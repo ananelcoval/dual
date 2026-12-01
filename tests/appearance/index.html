@@ -1,0 +1,2352 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+
+  <title>DUAL. — Appearance Diagnostics</title>
+
+  <link rel="stylesheet"
+        href="../../styles/themes/ananel.css">
+
+  <link rel="stylesheet"
+        href="../../styles/themes/milena.css">
+
+  <link rel="stylesheet"
+        href="../../styles/fonts.css">
+
+  <style>
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #F5F0E5;
+      color: #342720;
+    }
+
+    header {
+      background: #102E22;
+      color: white;
+      padding: 18px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    header strong {
+      font-size: 26px;
+      letter-spacing: -1px;
+    }
+
+    header strong span {
+      color: #DDA6BD;
+    }
+
+    header small {
+      font-size: 11px;
+      opacity: .8;
+    }
+
+    main {
+      max-width: 1000px;
+      margin: 28px auto;
+      padding: 0 20px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      color: #102E22;
+      font-size: 32px;
+      letter-spacing: -1px;
+    }
+
+    .description {
+      font-size: 14px;
+      line-height: 1.6;
+      color: #665C52;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 22px 0;
+    }
+
+    button {
+      border: 0;
+      border-radius: 7px;
+      padding: 11px 18px;
+      background: #102E22;
+      color: white;
+      font: inherit;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: transparent;
+      color: #102E22;
+      border: 1px solid #D8D4CA;
+    }
+
+    button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .stat {
+      padding: 18px;
+      background: #FAF9F6;
+      border: 1px solid #D8D4CA;
+      border-radius: 9px;
+    }
+
+    .stat span {
+      display: block;
+      font-size: 12px;
+      margin-bottom: 7px;
+    }
+
+    .stat strong {
+      font-size: 28px;
+    }
+
+    .passed {
+      color: #286344;
+    }
+
+    .failed {
+      color: #94134F;
+    }
+
+    .pending {
+      color: #C57A25;
+    }
+
+    .progress {
+      height: 5px;
+      background: #D8D4CA;
+      border-radius: 10px;
+      overflow: hidden;
+      margin-bottom: 20px;
+    }
+
+    #progressBar {
+      height: 100%;
+      width: 0;
+      background: #102E22;
+      transition: width .2s;
+    }
+
+    #results {
+      display: grid;
+      gap: 7px;
+    }
+
+    .result {
+      display: grid;
+      grid-template-columns: 25px 1fr auto;
+      align-items: start;
+      gap: 10px;
+      padding: 14px;
+      background: #FAF9F6;
+      border: 1px solid #D8D4CA;
+      border-radius: 7px;
+    }
+
+    .result-title {
+      font-size: 14px;
+      font-weight: bold;
+    }
+
+    .result-detail {
+      font-size: 12px;
+      line-height: 1.5;
+      margin-top: 5px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .result-time {
+      font-size: 11px;
+      opacity: .65;
+    }
+
+    #summary {
+      margin: 20px 0;
+      padding: 15px;
+      border: 1px solid #D8D4CA;
+      background: #FAF9F6;
+      border-radius: 7px;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .preview {
+      background: var(--desktop-background);
+      border: 1px solid var(--color-border);
+      border-radius: 10px;
+      overflow: hidden;
+      margin-bottom: 20px;
+    }
+
+    .preview-header {
+      background: var(--system-bar-background);
+      color: var(--system-bar-text);
+      padding: 12px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .preview-content {
+      display: grid;
+      grid-template-columns: 1fr 180px;
+      gap: 25px;
+      padding: 25px;
+      align-items: center;
+    }
+
+    .preview-display {
+      font-family: var(--font-display);
+      font-size: var(--font-size-display);
+      font-weight: 800;
+      line-height: 1.1;
+      color: var(--desktop-heading);
+      overflow-wrap: anywhere;
+    }
+
+    .preview-display span {
+      color: var(--desktop-heading-accent);
+    }
+
+    .preview-handwritten {
+      font-family: var(--font-handwritten);
+      font-size: var(--font-size-handwritten);
+      color: var(--desktop-heading);
+      margin: 10px 0 20px;
+    }
+
+    .preview-heading {
+      font-family: var(--font-heading);
+      font-size: var(--font-size-heading);
+      font-weight: 700;
+      color: var(--color-heading);
+    }
+
+    .preview-body {
+      font-family: var(--font-body);
+      font-size: var(--font-size-body);
+      color: var(--color-text);
+      line-height: 1.5;
+      margin-top: 10px;
+    }
+
+    .preview-mono {
+      font-family: var(--font-mono);
+      font-size: var(--font-size-mono);
+      color: var(--color-heading);
+      margin-top: 12px;
+    }
+
+    .polaroid {
+      background: white;
+      padding: 9px 9px 12px;
+      box-shadow: 0 5px 15px rgba(0,0,0,.12);
+      transform: rotate(4deg);
+      min-width: 0;
+    }
+
+    .polaroid img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 1;
+      object-fit: cover;
+      background: #E7E4DA;
+    }
+
+    .polaroid-caption {
+      text-align: center;
+      font-family: var(--font-handwritten);
+      font-size: var(--font-size-handwritten);
+      color: #342720;
+      padding-top: 7px;
+      overflow-wrap: anywhere;
+    }
+
+    footer {
+      padding: 20px 0;
+      font-size: 11px;
+      opacity: .6;
+    }
+
+    @media (max-width: 600px) {
+
+      .stats {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .preview-content {
+        grid-template-columns: 1fr;
+      }
+
+      .polaroid {
+        max-width: 180px;
+      }
+
+      main {
+        padding: 0 12px;
+      }
+
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+  <header>
+
+    <strong>DUAL<span>.</span></strong>
+
+    <small>APPEARANCE DIAGNOSTICS</small>
+
+  </header>
+
+  <main>
+
+    <h1>Personalization check.</h1>
+
+    <div class="description">
+
+      Проверка типографики, изображений,
+      независимости профилей и сохранения
+      после перезагрузки страницы.
+
+    </div>
+
+    <div class="toolbar">
+
+      <button id="runButton">
+        Запустить тесты
+      </button>
+
+      <button id="reloadButton" disabled>
+        Проверить перезагрузку
+      </button>
+
+      <button id="copyButton"
+              class="secondary"
+              disabled>
+        Копировать отчёт
+      </button>
+
+      <button id="cleanupButton"
+              class="secondary">
+        Очистить тестовые данные
+      </button>
+
+    </div>
+
+    <div class="stats">
+
+      <div class="stat">
+        <span>Всего тестов</span>
+        <strong id="total">0</strong>
+      </div>
+
+      <div class="stat">
+        <span>Пройдено</span>
+        <strong id="passed" class="passed">0</strong>
+      </div>
+
+      <div class="stat">
+        <span>Ошибки</span>
+        <strong id="failed" class="failed">0</strong>
+      </div>
+
+      <div class="stat">
+        <span>Осталось</span>
+        <strong id="pending" class="pending">0</strong>
+      </div>
+
+    </div>
+
+    <div class="progress">
+      <div id="progressBar"></div>
+    </div>
+
+    <section class="preview">
+
+      <div class="preview-header">
+
+        <strong>DUAL.</strong>
+
+        <small id="previewName">
+          Appearance preview
+        </small>
+
+      </div>
+
+      <div class="preview-content">
+
+        <div>
+
+          <div class="preview-display">
+
+            Всё под<br>
+
+            <span>контролем.</span>
+
+          </div>
+
+          <div class="preview-handwritten">
+            почти.
+          </div>
+
+          <div class="preview-heading">
+            Рабочая панель
+          </div>
+
+          <div class="preview-body">
+            Проверка типографики и персонализации.
+          </div>
+
+          <div class="preview-mono">
+            25:00
+          </div>
+
+        </div>
+
+        <div class="polaroid"
+             id="polaroid"
+             hidden>
+
+          <img id="polaroidImage"
+               alt="Тестовый полароид">
+
+          <div class="polaroid-caption"
+               id="polaroidCaption">
+          </div>
+
+        </div>
+
+      </div>
+
+    </section>
+
+    <div id="results"></div>
+
+    <div id="summary">
+      Ожидание запуска.
+    </div>
+
+    <footer>
+      DUAL. / Foundation / Appearance Diagnostics
+    </footer>
+
+  </main>
+
+  <script type="module">
+
+    // ==============================================
+    // Diagnostic state
+    // ==============================================
+
+    const $ = id => document.getElementById(id);
+
+    const root = document.documentElement;
+
+    const SESSION_KEY =
+      "dual-appearance-diagnostics-session";
+
+    const PREFIX =
+      "dual-test-appearance-";
+
+    let session;
+
+    let profiles;
+    let themes;
+    let typography;
+    let media;
+    let storage;
+
+    let ananelImage;
+    let milenaImage;
+    let replacementImage;
+
+    let passed = 0;
+    let failed = 0;
+    let running = false;
+
+    const tests = [];
+    const report = [];
+
+    // ==============================================
+    // Session
+    // ==============================================
+
+    function readSession() {
+
+      try {
+
+        const value = JSON.parse(
+
+          sessionStorage.getItem(SESSION_KEY)
+
+        );
+
+        if (
+
+          value &&
+
+          /^dual-test-appearance-[a-f0-9-]+$/
+            .test(value.namespace)
+
+        ) {
+
+          return value;
+
+        }
+
+      } catch {}
+
+      return null;
+
+    }
+
+    function saveSession() {
+
+      sessionStorage.setItem(
+
+        SESSION_KEY,
+
+        JSON.stringify(session)
+
+      );
+
+    }
+
+    function createSession() {
+
+      return {
+
+        namespace:
+          PREFIX + crypto.randomUUID(),
+
+        phase: "initial",
+
+        expected: null,
+
+        report: []
+
+      };
+
+    }
+
+    // ==============================================
+    // Assertions
+    // ==============================================
+
+    function test(name, execute) {
+
+      tests.push({ name, execute });
+
+    }
+
+    function assert(condition, message) {
+
+      if (!condition) {
+
+        throw new Error(
+
+          message || "Assertion failed."
+
+        );
+
+      }
+
+    }
+
+    function equal(actual, expected, message) {
+
+      assert(
+
+        Object.is(actual, expected),
+
+        message ||
+          `Expected ${expected}, received ${actual}`
+
+      );
+
+    }
+
+    async function expectError(execute, code) {
+
+      try {
+
+        await execute();
+
+      } catch (error) {
+
+        if (code) {
+
+          equal(error.code, code);
+
+        }
+
+        return error;
+
+      }
+
+      throw new Error(
+        "Expected an error."
+      );
+
+    }
+
+    function css(name) {
+
+      return getComputedStyle(root)
+
+        .getPropertyValue(name)
+
+        .trim();
+
+    }
+
+    // ==============================================
+    // Test image generation
+    // ==============================================
+
+    async function createImage(
+
+      color,
+
+      width = 600,
+
+      height = 400
+
+    ) {
+
+      const canvas = document.createElement("canvas");
+
+      canvas.width = width;
+
+      canvas.height = height;
+
+      const context = canvas.getContext("2d");
+
+      context.fillStyle = color;
+
+      context.fillRect(
+
+        0, 0, width, height
+
+      );
+
+      context.fillStyle = "#FFFFFF";
+
+      context.font = "bold 42px Arial";
+
+      context.textAlign = "center";
+
+      context.fillText(
+
+        "DUAL.",
+
+        width / 2,
+
+        height / 2
+
+      );
+
+      const blob = await new Promise(
+
+        (resolve, reject) => {
+
+          canvas.toBlob(
+
+            result => result
+
+              ? resolve(result)
+
+              : reject(new Error("Image generation failed.")),
+
+            "image/png"
+
+          );
+
+        }
+
+      );
+
+      return new File(
+
+        [blob],
+
+        "diagnostic.png",
+
+        { type: "image/png" }
+
+      );
+
+    }
+
+    // ==============================================
+    // Module initialization
+    // ==============================================
+
+    async function initializeModules() {
+
+      const { CONFIG } =
+        await import("../../core/config.js");
+
+      // Isolate all diagnostic storage.
+
+      CONFIG.storage.local.namespace =
+        session.namespace;
+
+      profiles =
+        await import("../../core/profiles.js");
+
+      storage =
+        (await import("../../core/storage.js")).storage;
+
+      themes =
+        await import("../../core/themes.js");
+
+      typography =
+        await import("../../core/typography.js");
+
+      media =
+        await import("../../core/media.js");
+
+      profiles.initializeProfiles();
+
+      await themes.initializeThemes();
+
+      await typography.initializeTypography();
+
+      await media.initializeMedia();
+
+    }
+
+    // ==============================================
+    // UI
+    // ==============================================
+
+    function updateStats() {
+
+      $("total").textContent = tests.length;
+
+      $("passed").textContent = passed;
+
+      $("failed").textContent = failed;
+
+      $("pending").textContent =
+        tests.length - passed - failed;
+
+      $("progressBar").style.width =
+
+        `${tests.length
+
+          ? (passed + failed) / tests.length * 100
+
+          : 0}%`;
+
+    }
+
+    function addResult(
+
+      name,
+
+      success,
+
+      detail,
+
+      duration
+
+    ) {
+
+      const row = document.createElement("div");
+
+      row.className = "result";
+
+      const status = document.createElement("strong");
+
+      status.className =
+        success ? "passed" : "failed";
+
+      status.textContent =
+        success ? "✓" : "✕";
+
+      const content = document.createElement("div");
+
+      const title = document.createElement("div");
+
+      title.className = "result-title";
+
+      title.textContent = name;
+
+      const description =
+        document.createElement("div");
+
+      description.className = "result-detail";
+
+      description.textContent = detail;
+
+      content.append(title, description);
+
+      const time = document.createElement("div");
+
+      time.className = "result-time";
+
+      time.textContent = `${duration} ms`;
+
+      row.append(status, content, time);
+
+      $("results").append(row);
+
+      report.push({
+
+        name,
+        success,
+        detail,
+        duration
+
+      });
+
+    }
+
+    async function updatePreview() {
+
+      const profileId =
+        profiles.getActiveProfileId();
+
+      const metadata =
+        await media.getPolaroidMetadata(profileId);
+
+      const url =
+        await media.getPolaroidUrl(profileId);
+
+      $("previewName").textContent =
+        `${profileId} / appearance`;
+
+      $("polaroid").hidden = !url;
+
+      if (url) {
+
+        $("polaroidImage").src = url;
+
+        $("polaroidCaption").textContent =
+          metadata.caption;
+
+      } else {
+
+        $("polaroidImage").removeAttribute("src");
+
+      }
+
+    }
+
+    // ==============================================
+    // Phase 1 — Functional diagnostics
+    // ==============================================
+
+    function registerInitialTests() {
+
+      test("01. Module initialization", async () => {
+
+        await initializeModules();
+
+        return "Модули персонализации загружены.";
+
+      });
+
+      // --------------------------------------------
+      // Typography
+      // --------------------------------------------
+
+      test("02. Font library", () => {
+
+        equal(typography.getFonts().length, 24);
+
+        assert(typography.getFont("montserrat"));
+
+        assert(typography.getFont("caveat"));
+
+        equal(
+
+          typography.getFont("unknown"),
+
+          null
+
+        );
+
+        return "Библиотека из 24 гарнитур доступна.";
+
+      });
+
+      test("03. Default typography", () => {
+
+        const a =
+          typography.getDefaultTypography("ananel");
+
+        const m =
+          typography.getDefaultTypography("milena");
+
+        equal(a.display.font, "montserrat");
+
+        equal(m.display.font, "playfair-display");
+
+        equal(a.body.size, 14);
+
+        equal(m.body.size, 14);
+
+        return "Базовые шрифты профилей корректны.";
+
+      });
+
+      test("04. Font family generation", () => {
+
+        equal(
+
+          typography.getFontFamily("montserrat"),
+
+          '"Montserrat", sans-serif'
+
+        );
+
+        return "CSS-гарнитуры формируются корректно.";
+
+      });
+
+      test("05. Typography CSS variables", () => {
+
+        profiles.setActiveProfile("ananel", {
+
+          persist: false
+
+        });
+
+        assert(
+
+          css("--font-display")
+            .includes("Montserrat")
+
+        );
+
+        equal(
+
+          css("--font-size-display"),
+
+          "46px"
+
+        );
+
+        return "Шрифты и размеры применены.";
+
+      });
+
+      test("06. Update Ananel typography", async () => {
+
+        await typography.updateTypography({
+
+          display: {
+
+            font: "manrope",
+
+            size: 48
+
+          },
+
+          body: {
+
+            font: "inter",
+
+            size: 16
+
+          }
+
+        }, "ananel");
+
+        equal(
+
+          typography.getTypography("ananel")
+            .display.font,
+
+          "manrope"
+
+        );
+
+        equal(
+
+          css("--font-size-display"),
+
+          "48px"
+
+        );
+
+        return "Шрифт и размер изменены.";
+
+      });
+
+      test("07. Update inactive profile", async () => {
+
+        await typography.updateTypography({
+
+          display: {
+
+            font: "lora",
+
+            size: 42
+
+          }
+
+        }, "milena");
+
+        equal(
+
+          css("--font-size-display"),
+
+          "48px"
+
+        );
+
+        return "Настройки Milena не меняют активный профиль.";
+
+      });
+
+      test("08. Typography profile separation", () => {
+
+        profiles.setActiveProfile("milena", {
+
+          persist: false
+
+        });
+
+        assert(
+
+          css("--font-display").includes("Lora")
+
+        );
+
+        equal(
+
+          css("--font-size-display"),
+
+          "42px"
+
+        );
+
+        profiles.setActiveProfile("ananel", {
+
+          persist: false
+
+        });
+
+        equal(
+
+          css("--font-size-display"),
+
+          "48px"
+
+        );
+
+        return "Типографика профилей независима.";
+
+      });
+
+      test("09. Typography preview", async () => {
+
+        const before = await storage.read(
+
+          "appearance/typography",
+
+          { scope: "ananel" }
+
+        );
+
+        typography.previewTypography({
+
+          display: {
+
+            font: "georgia",
+
+            size: 52
+
+          }
+
+        });
+
+        equal(
+
+          css("--font-size-display"),
+
+          "52px"
+
+        );
+
+        assert(
+
+          typography.isTypographyPreviewActive()
+
+        );
+
+        const after = await storage.read(
+
+          "appearance/typography",
+
+          { scope: "ananel" }
+
+        );
+
+        equal(
+
+          JSON.stringify(before),
+
+          JSON.stringify(after)
+
+        );
+
+        return "Предпросмотр не изменяет сохранённые настройки.";
+
+      });
+
+      test("10. Cancel typography preview", () => {
+
+        typography.cancelTypographyPreview();
+
+        equal(
+
+          css("--font-size-display"),
+
+          "48px"
+
+        );
+
+        assert(
+
+          !typography.isTypographyPreviewActive()
+
+        );
+
+        return "Отмена восстанавливает сохранённые шрифты.";
+
+      });
+
+      test("11. Invalid font protection", async () => {
+
+        await expectError(
+
+          () => typography.updateFontRole(
+
+            "display",
+
+            { font: "unknown-font" }
+
+          ),
+
+          "INVALID_FONT"
+
+        );
+
+        return "Неизвестный шрифт отклонён.";
+
+      });
+
+      test("12. Invalid size protection", async () => {
+
+        await expectError(
+
+          () => typography.updateFontRole(
+
+            "body",
+
+            { size: 100 }
+
+          ),
+
+          "INVALID_SIZE"
+
+        );
+
+        return "Некорректный размер отклонён.";
+
+      });
+
+      test("13. Reset typography", async () => {
+
+        await typography.resetTypography("ananel");
+
+        equal(
+
+          typography.getTypography("ananel")
+            .display.font,
+
+          "montserrat"
+
+        );
+
+        await typography.updateFontRole(
+
+          "display",
+
+          {
+
+            font: "manrope",
+
+            size: 48
+
+          },
+
+          "ananel"
+
+        );
+
+        return "Стандартные настройки восстанавливаются.";
+
+      });
+
+      test("14. Color and typography independence", async () => {
+
+        const before = typography.getTypography();
+
+        const custom = await themes.createTheme({
+
+          name: "Diagnostic color theme",
+
+          colors: {
+
+            primary: "#005533"
+
+          }
+
+        }, "ananel");
+
+        equal(
+
+          JSON.stringify(
+            typography.getTypography()
+          ),
+
+          JSON.stringify(before)
+
+        );
+
+        await themes.resetTheme("ananel");
+
+        await themes.deleteTheme(
+
+          custom.id,
+
+          {
+
+            profileId: "ananel",
+
+            confirmed: true
+
+          }
+
+        );
+
+        return "Смена цветовой темы не сбрасывает шрифты.";
+
+      });
+
+      // --------------------------------------------
+      // Media
+      // --------------------------------------------
+
+      test("15. Empty media storage", async () => {
+
+        equal(
+
+          await media.getPolaroid("ananel"),
+
+          null
+
+        );
+
+        equal(
+
+          await media.getPolaroid("milena"),
+
+          null
+
+        );
+
+        return "Тестовое хранилище изображений пустое.";
+
+      });
+
+      test("16. Image validation", async () => {
+
+        const file = await createImage("#102E22");
+
+        assert(media.validateImage(file));
+
+        return "Корректное изображение принято.";
+
+      });
+
+      test("17. Unsupported image format", async () => {
+
+        const file = new Blob(
+
+          ["invalid"],
+
+          { type: "text/plain" }
+
+        );
+
+        await expectError(
+
+          () => media.validateImage(file),
+
+          "UNSUPPORTED_TYPE"
+
+        );
+
+        return "Неподдерживаемый формат отклонён.";
+
+      });
+
+      test("18. Empty image protection", async () => {
+
+        const file = new Blob(
+
+          [],
+
+          { type: "image/png" }
+
+        );
+
+        await expectError(
+
+          () => media.validateImage(file),
+
+          "EMPTY_FILE"
+
+        );
+
+        return "Пустой файл отклонён.";
+
+      });
+
+      test("19. Image optimization", async () => {
+
+        const file = await createImage(
+
+          "#102E22",
+
+          2000,
+
+          1000
+
+        );
+
+        const optimized =
+
+          await media.optimizeImage(file);
+
+        equal(optimized.width, 1600);
+
+        equal(optimized.height, 800);
+
+        equal(optimized.type, "image/webp");
+
+        assert(optimized.blob.size > 0);
+
+        return "Изображение уменьшено без нарушения пропорций.";
+
+      });
+
+      test("20. Create Ananel polaroid", async () => {
+
+        const file = await createImage("#102E22");
+
+        ananelImage = await media.setPolaroid(
+
+          file,
+
+          {
+
+            profileId: "ananel",
+
+            caption: "Diagnostic Ananel"
+
+          }
+
+        );
+
+        equal(
+
+          ananelImage.filename,
+
+          "polaroid.webp"
+
+        );
+
+        equal(
+
+          ananelImage.caption,
+
+          "Diagnostic Ananel"
+
+        );
+
+        assert(
+
+          await media.hasPolaroid("ananel")
+
+        );
+
+        return "Полароид Ananel сохранён.";
+
+      });
+
+      test("21. Create Milena polaroid", async () => {
+
+        const file = await createImage("#390B17");
+
+        milenaImage = await media.setPolaroid(
+
+          file,
+
+          {
+
+            profileId: "milena",
+
+            caption: "Diagnostic Milena"
+
+          }
+
+        );
+
+        assert(
+
+          milenaImage.imageId !== ananelImage.imageId
+
+        );
+
+        return "Полароид Milena сохранён отдельно.";
+
+      });
+
+      test("22. Media profile separation", async () => {
+
+        const a = await media.getPolaroid("ananel");
+
+        const m = await media.getPolaroid("milena");
+
+        equal(a.imageId, ananelImage.imageId);
+
+        equal(m.imageId, milenaImage.imageId);
+
+        equal(a.caption, "Diagnostic Ananel");
+
+        equal(m.caption, "Diagnostic Milena");
+
+        return "Изображения профилей не перезаписывают друг друга.";
+
+      });
+
+      test("23. Image display URL", async () => {
+
+        const url =
+
+          await media.getPolaroidUrl("ananel");
+
+        assert(url.startsWith("blob:"));
+
+        const image = new Image();
+
+        image.src = url;
+
+        await image.decode();
+
+        equal(image.naturalWidth, 600);
+
+        equal(image.naturalHeight, 400);
+
+        return "Сохранённое изображение доступно для отображения.";
+
+      });
+
+      test("24. Replace existing polaroid", async () => {
+
+        const file = await createImage(
+
+          "#94134F",
+
+          800,
+
+          800
+
+        );
+
+        replacementImage = await media.setPolaroid(
+
+          file,
+
+          { profileId: "ananel" }
+
+        );
+
+        assert(
+
+          replacementImage.imageId !==
+
+          ananelImage.imageId
+
+        );
+
+        equal(replacementImage.width, 800);
+
+        equal(replacementImage.height, 800);
+
+        equal(
+
+          replacementImage.caption,
+
+          "Diagnostic Ananel"
+
+        );
+
+        const current =
+
+          await media.getPolaroid("ananel");
+
+        equal(
+
+          current.imageId,
+
+          replacementImage.imageId
+
+        );
+
+        return "Новое изображение заменило старое.";
+
+      });
+
+      test("25. Update polaroid caption", async () => {
+
+        const result = await media.updatePolaroidCaption(
+
+          "Winter diagnostic.",
+
+          "ananel"
+
+        );
+
+        equal(
+
+          result.caption,
+
+          "Winter diagnostic."
+
+        );
+
+        equal(
+
+          result.imageId,
+
+          replacementImage.imageId
+
+        );
+
+        return "Подпись изменена без замены изображения.";
+
+      });
+
+      test("26. Invalid caption protection", async () => {
+
+        await expectError(
+
+          () => media.updatePolaroidCaption(
+
+            "x".repeat(101),
+
+            "ananel"
+
+          ),
+
+          "CAPTION_TOO_LONG"
+
+        );
+
+        return "Слишком длинная подпись отклонена.";
+
+      });
+
+      test("27. Image export", async () => {
+
+        const exported =
+
+          await media.exportPolaroid("ananel");
+
+        equal(exported.filename, "polaroid.webp");
+
+        assert(exported.blob instanceof Blob);
+
+        equal(exported.blob.type, "image/webp");
+
+        equal(
+
+          exported.metadata.caption,
+
+          "Winter diagnostic."
+
+        );
+
+        return "Файл и метаданные доступны для будущей синхронизации.";
+
+      });
+
+      test("28. Deletion confirmation", async () => {
+
+        await expectError(
+
+          () => media.deletePolaroid({
+
+            profileId: "milena"
+
+          }),
+
+          "CONFIRMATION_REQUIRED"
+
+        );
+
+        assert(await media.hasPolaroid("milena"));
+
+        return "Удаление требует подтверждения.";
+
+      });
+
+      test("29. Delete and restore polaroid", async () => {
+
+        equal(
+
+          await media.deletePolaroid({
+
+            profileId: "milena",
+
+            confirmed: true
+
+          }),
+
+          true
+
+        );
+
+        equal(
+
+          await media.getPolaroid("milena"),
+
+          null
+
+        );
+
+        assert(await media.hasPolaroid("ananel"));
+
+        milenaImage = await media.setPolaroid(
+
+          await createImage("#390B17"),
+
+          {
+
+            profileId: "milena",
+
+            caption: "Diagnostic Milena"
+
+          }
+
+        );
+
+        return "Удаление не затрагивает другой профиль.";
+
+      });
+
+      test("30. Invalid image replacement", async () => {
+
+        const before =
+
+          await media.getPolaroidMetadata("ananel");
+
+        await expectError(
+
+          () => media.setPolaroid(
+
+            new Blob(
+
+              ["invalid image"],
+
+              { type: "image/png" }
+
+            ),
+
+            { profileId: "ananel" }
+
+          ),
+
+          "IMAGE_DECODE_ERROR"
+
+        );
+
+        const after =
+
+          await media.getPolaroidMetadata("ananel");
+
+        equal(after.imageId, before.imageId);
+
+        return "Неудачная загрузка не уничтожает старую фотографию.";
+
+      });
+
+      test("31. Prepare reload test", async () => {
+
+        profiles.setActiveProfile("ananel", {
+
+          persist: true
+
+        });
+
+        session.expected = {
+
+          ananelImageId: replacementImage.imageId,
+
+          milenaImageId: milenaImage.imageId
+
+        };
+
+        saveSession();
+
+        await updatePreview();
+
+        return "Шрифты и изображения подготовлены к перезагрузке.";
+
+      });
+
+    }
+
+    // ==============================================
+    // Phase 2 — Actual page reload
+    // ==============================================
+
+    function registerReloadTests() {
+
+      test("32. Reload initialization", async () => {
+
+        await initializeModules();
+
+        return "Модули повторно загружены.";
+
+      });
+
+      test("33. Restore Ananel typography", () => {
+
+        const value =
+
+          typography.getTypography("ananel");
+
+        equal(value.display.font, "manrope");
+
+        equal(value.display.size, 48);
+
+        equal(
+
+          css("--font-size-display"),
+
+          "48px"
+
+        );
+
+        return "Шрифты Ananel восстановлены.";
+
+      });
+
+      test("34. Restore Milena typography", () => {
+
+        const value =
+
+          typography.getTypography("milena");
+
+        equal(value.display.font, "lora");
+
+        equal(value.display.size, 42);
+
+        return "Шрифты Milena восстановлены отдельно.";
+
+      });
+
+      test("35. Restore Ananel polaroid", async () => {
+
+        const value =
+
+          await media.getPolaroid("ananel");
+
+        equal(
+
+          value.imageId,
+
+          session.expected.ananelImageId
+
+        );
+
+        equal(value.caption, "Winter diagnostic.");
+
+        equal(value.width, 800);
+
+        assert(value.blob instanceof Blob);
+
+        return "Последнее изображение и подпись восстановлены.";
+
+      });
+
+      test("36. Restore Milena polaroid", async () => {
+
+        const value =
+
+          await media.getPolaroid("milena");
+
+        equal(
+
+          value.imageId,
+
+          session.expected.milenaImageId
+
+        );
+
+        equal(value.caption, "Diagnostic Milena");
+
+        assert(value.blob instanceof Blob);
+
+        return "Изображение Milena восстановлено.";
+
+      });
+
+      test("37. Switch restored profiles", async () => {
+
+        profiles.setActiveProfile("milena", {
+
+          persist: false
+
+        });
+
+        equal(
+
+          css("--font-size-display"),
+
+          "42px"
+
+        );
+
+        const m = await media.getPolaroidMetadata();
+
+        equal(m.profileId, "milena");
+
+        profiles.setActiveProfile("ananel", {
+
+          persist: false
+
+        });
+
+        equal(
+
+          css("--font-size-display"),
+
+          "48px"
+
+        );
+
+        const a = await media.getPolaroidMetadata();
+
+        equal(a.profileId, "ananel");
+
+        return "Шрифты и полароиды соответствуют активному профилю.";
+
+      });
+
+      test("38. Display restored image", async () => {
+
+        await updatePreview();
+
+        await $("polaroidImage").decode();
+
+        equal(
+
+          $("polaroidImage").naturalWidth,
+
+          800
+
+        );
+
+        equal(
+
+          $("polaroidCaption").textContent,
+
+          "Winter diagnostic."
+
+        );
+
+        return "Полароид отображается после перезагрузки.";
+
+      });
+
+    }
+
+    // ==============================================
+    // Test runner
+    // ==============================================
+
+    async function runTests() {
+
+      if (running) return;
+
+      running = true;
+
+      $("runButton").disabled = true;
+
+      $("reloadButton").disabled = true;
+
+      $("cleanupButton").disabled = true;
+
+      $("copyButton").disabled = true;
+
+      $("summary").textContent =
+        "Выполняется диагностика...";
+
+      updateStats();
+
+      for (const item of tests) {
+
+        const start = performance.now();
+
+        try {
+
+          const detail = await item.execute();
+
+          passed++;
+
+          addResult(
+
+            item.name,
+
+            true,
+
+            detail || "OK",
+
+            Math.round(performance.now() - start)
+
+          );
+
+        } catch (error) {
+
+          failed++;
+
+          addResult(
+
+            item.name,
+
+            false,
+
+            error.message || String(error),
+
+            Math.round(performance.now() - start)
+
+          );
+
+        }
+
+        updateStats();
+
+      }
+
+      if (session.phase === "reload") {
+
+        session.report = [
+
+          ...session.report,
+
+          ...report
+
+        ];
+
+        const totalPassed = session.report.filter(
+
+          item => item.success
+
+        ).length;
+
+        const totalFailed = session.report.filter(
+
+          item => !item.success
+
+        ).length;
+
+        $("summary").textContent =
+
+          `Общий результат: ${totalPassed}/38. ` +
+
+          `Ошибок: ${totalFailed}. ` +
+
+          "Проверка перезагрузки завершена.";
+
+        session.phase = "complete";
+
+      } else {
+
+        session.report = [...report];
+
+        session.phase = failed === 0
+
+          ? "ready"
+
+          : "failed";
+
+        $("summary").textContent =
+
+          `${passed}/31 тестов пройдено. ` +
+
+          `${failed} ошибок. ` +
+
+          (
+
+            failed === 0
+
+              ? "Теперь проверь перезагрузку."
+
+              : "Необходимо исправить ошибки."
+
+          );
+
+        $("reloadButton").disabled =
+          failed !== 0;
+
+      }
+
+      saveSession();
+
+      $("copyButton").disabled = false;
+
+      $("cleanupButton").disabled = false;
+
+      running = false;
+
+    }
+
+    // ==============================================
+    // Cleanup
+    // ==============================================
+
+    async function cleanup() {
+
+      if (running || !session) return;
+
+      const namespace = session.namespace;
+
+      if (
+
+        !/^dual-test-appearance-[a-f0-9-]+$/
+          .test(namespace)
+
+      ) {
+
+        throw new Error(
+          "Unsafe diagnostic namespace."
+        );
+
+      }
+
+      const keys = [];
+
+      for (let i = 0; i < localStorage.length; i++) {
+
+        const key = localStorage.key(i);
+
+        if (
+
+          key === `${namespace}.activeProfile` ||
+
+          key.startsWith(`${namespace}:`)
+
+        ) {
+
+          keys.push(key);
+
+        }
+
+      }
+
+      // Delete only the temporary media database.
+      // Reload first to release the module connection.
+
+      session.phase = "cleanup";
+
+      saveSession();
+
+      location.reload();
+
+    }
+
+    async function finishCleanup() {
+
+      const namespace = session.namespace;
+
+      const keys = [];
+
+      for (let i = 0; i < localStorage.length; i++) {
+
+        const key = localStorage.key(i);
+
+        if (
+
+          key === `${namespace}.activeProfile` ||
+
+          key.startsWith(`${namespace}:`)
+
+        ) {
+
+          keys.push(key);
+
+        }
+
+      }
+
+      await new Promise((resolve, reject) => {
+
+        const request = indexedDB.deleteDatabase(
+
+          `${namespace}-media`
+
+        );
+
+        request.onsuccess = () => resolve();
+
+        request.onerror = () => reject(
+
+          request.error ||
+
+          new Error("Database cleanup failed.")
+
+        );
+
+        request.onblocked = () => reject(
+
+          new Error("Temporary database is blocked.")
+
+        );
+
+      });
+
+      for (const key of keys) {
+
+        localStorage.removeItem(key);
+
+      }
+
+      sessionStorage.removeItem(SESSION_KEY);
+
+      $("summary").textContent =
+
+        `Удалено временных записей: ${keys.length}. ` +
+
+        "Тестовая база изображений удалена. " +
+
+        "Основные данные DUAL. не затронуты.";
+
+      $("runButton").disabled = true;
+
+      $("reloadButton").disabled = true;
+
+      $("cleanupButton").disabled = true;
+
+    }
+
+    // ==============================================
+    // Controls
+    // ==============================================
+
+    $("runButton").addEventListener(
+
+      "click",
+
+      runTests
+
+    );
+
+    $("reloadButton").addEventListener(
+
+      "click",
+
+      () => {
+
+        session.phase = "reload";
+
+        saveSession();
+
+        location.reload();
+
+      }
+
+    );
+
+    $("cleanupButton").addEventListener(
+
+      "click",
+
+      async () => {
+
+        try {
+
+          await cleanup();
+
+        } catch (error) {
+
+          $("summary").textContent =
+            error.message;
+
+        }
+
+      }
+
+    );
+
+    $("copyButton").addEventListener(
+
+      "click",
+
+      async () => {
+
+        const text = [
+
+          "DUAL. — Appearance Diagnostics",
+
+          new Date().toISOString(),
+
+          "",
+
+          ...session.report.map(item =>
+
+            `${item.success ? "PASS" : "FAIL"} ` +
+
+            `${item.name} — ${item.detail}`
+
+          ),
+
+          "",
+
+          $("summary").textContent
+
+        ].join("\n");
+
+        try {
+
+          await navigator.clipboard.writeText(text);
+
+          $("copyButton").textContent =
+            "Отчёт скопирован";
+
+        } catch {
+
+          window.prompt(
+
+            "Скопируй отчёт:",
+
+            text
+
+          );
+
+        }
+
+      }
+
+    );
+
+    // ==============================================
+    // Start
+    // ==============================================
+
+    session = readSession();
+
+    if (!session) {
+
+      session = createSession();
+
+      saveSession();
+
+    }
+
+    if (session.phase === "cleanup") {
+
+      $("runButton").disabled = true;
+
+      $("cleanupButton").disabled = true;
+
+      try {
+
+        await finishCleanup();
+
+      } catch (error) {
+
+        $("summary").textContent = error.message;
+
+        $("cleanupButton").disabled = false;
+
+      }
+
+    } else if (session.phase === "reload") {
+
+      registerReloadTests();
+
+      runTests();
+
+    } else if (session.phase === "initial") {
+
+      registerInitialTests();
+
+      updateStats();
+
+    } else {
+
+      $("runButton").disabled = true;
+
+      $("copyButton").disabled =
+        !session.report.length;
+
+      $("reloadButton").disabled =
+        session.phase !== "ready";
+
+      $("summary").textContent =
+
+        session.phase === "ready"
+
+          ? "Первый этап завершён. Проверь перезагрузку."
+
+          : "Предыдущая диагностика завершена. Очисти тестовые данные перед новым запуском.";
+
+    }
+
+  </script>
+
+</body>
+</html>
