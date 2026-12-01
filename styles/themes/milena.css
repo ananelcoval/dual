@@ -1,0 +1,138 @@
+
+/* ==================================================
+   DUAL. — Milena Theme
+   Dark Cherry
+   ================================================== */
+
+:root[data-theme="milena"] {
+
+  color-scheme: light;
+
+  /* Identity */
+
+  --color-primary: #390B17;
+  --color-primary-hover: #501224;
+  --color-primary-active: #290710;
+  --color-on-primary: #FFFFFF;
+
+  --color-accent: #990C30;
+  --color-accent-hover: #7D0927;
+  --color-on-accent: #FFFFFF;
+
+  --color-secondary: #CE795D;
+  --color-on-secondary: #2F201C;
+
+  --color-tertiary: #2F201C;
+
+  /* Backgrounds */
+
+  --color-background: #FFF9F4;
+  --color-surface: #FFFFFF;
+  --color-surface-raised: #FFFFFF;
+  --color-surface-muted: #F0E8E2;
+  --color-surface-hover: #F7EEE8;
+  --color-surface-selected: #F2DCE1;
+
+  /* Typography */
+
+  --color-text: #424246;
+  --color-text-secondary: #2F201C;
+  --color-text-muted: #716762;
+  --color-heading: #390B17;
+  --color-link: #990C30;
+
+  /* Borders */
+
+  --color-border: #E2D7D0;
+  --color-border-strong: #BAAAA2;
+  --color-focus: #990C30;
+
+  /* Semantic colors */
+
+  --color-success: #37634E;
+  --color-success-soft: #DCE8E0;
+
+  --color-warning: #88451E;
+  --color-warning-soft: #F5E0D2;
+
+  --color-error: #990C30;
+  --color-error-soft: #F2DCE1;
+
+  --color-info: #425E79;
+  --color-info-soft: #E2EAF2;
+
+  /* Desktop */
+
+  --desktop-background: #FFF9F4;
+  --desktop-pattern-color: rgba(47, 32, 28, .16);
+  --desktop-pattern-size: 22px;
+
+  --desktop-heading: #424246;
+  --desktop-heading-accent: #390B17;
+  --desktop-caption: #2F201C;
+
+  /* System bar */
+
+  --system-bar-background: #390B17;
+  --system-bar-text: #FFFFFF;
+  --system-bar-muted: #E8C9D0;
+  --system-bar-accent: #CE795D;
+
+  /* Dock */
+
+  --dock-background: #424246;
+  --dock-text: #FFFFFF;
+  --dock-icon-background: #2F201C;
+  --dock-icon-active: #990C30;
+  --dock-indicator: #CE795D;
+
+  /* Windows */
+
+  --window-background: #FFFFFF;
+  --window-header-background: #FFF9F4;
+  --window-header-text: #390B17;
+  --window-border: #E2D7D0;
+  --window-active-border: #990C30;
+
+  --window-close: #990C30;
+  --window-minimize: #CE795D;
+  --window-maximize: #424246;
+
+  /* Widgets */
+
+  --widget-background: #FFFFFF;
+  --widget-heading: #390B17;
+  --widget-text: #424246;
+
+  --note-pink: #F2DCE1;
+  --note-pink-text: #390B17;
+
+  --note-orange: #F1D8CB;
+  --note-orange-text: #2F201C;
+
+  --note-green: #DCE8E0;
+  --note-green-text: #37634E;
+
+  --note-neutral: #F0E8E2;
+  --note-neutral-text: #2F201C;
+
+  /* Shadows */
+
+  --shadow-sm:
+    0 2px 5px rgba(47, 32, 28, .07);
+
+  --shadow-md:
+    0 5px 16px rgba(47, 32, 28, .10);
+
+  --shadow-lg:
+    0 12px 36px rgba(47, 32, 28, .16);
+
+  --shadow-window:
+    0 18px 55px rgba(47, 32, 28, .20);
+
+  /* Selection */
+
+  --selection-background: #F2DCE1;
+  --selection-text: #390B17;
+
+}
