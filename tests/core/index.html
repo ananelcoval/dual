@@ -1,0 +1,1577 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+
+  <title>DUAL. — Core Diagnostics</title>
+
+  <style>
+
+    :root {
+      --green: #173C2B;
+      --raspberry: #A80D50;
+      --orange: #D86B19;
+      --background: #EFEDE4;
+      --surface: #FAF9F6;
+      --text: #342720;
+      --border: #D8D4CA;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--background);
+      color: var(--text);
+      font-family: Arial, sans-serif;
+    }
+
+    header {
+      background: var(--green);
+      color: white;
+      padding: 18px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    header strong {
+      font-size: 26px;
+      letter-spacing: -1px;
+    }
+
+    header strong span {
+      color: #EF79AE;
+    }
+
+    header small {
+      opacity: .8;
+    }
+
+    main {
+      max-width: 1000px;
+      margin: 28px auto;
+      padding: 0 20px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      color: var(--green);
+      font-size: 32px;
+      letter-spacing: -1px;
+    }
+
+    .description {
+      font-size: 14px;
+      line-height: 1.6;
+      opacity: .8;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      margin: 22px 0;
+      flex-wrap: wrap;
+    }
+
+    button {
+      border: 0;
+      border-radius: 7px;
+      padding: 11px 18px;
+      background: var(--green);
+      color: white;
+      font: inherit;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: transparent;
+      color: var(--green);
+      border: 1px solid var(--border);
+    }
+
+    button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .stat {
+      padding: 18px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+    }
+
+    .stat span {
+      font-size: 12px;
+      display: block;
+      margin-bottom: 7px;
+    }
+
+    .stat strong {
+      font-size: 28px;
+    }
+
+    .passed {
+      color: var(--green);
+    }
+
+    .failed {
+      color: var(--raspberry);
+    }
+
+    .pending {
+      color: var(--orange);
+    }
+
+    .progress {
+      height: 5px;
+      background: var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      margin-bottom: 20px;
+    }
+
+    #progressBar {
+      height: 100%;
+      width: 0;
+      background: var(--green);
+      transition: width .2s;
+    }
+
+    #results {
+      display: grid;
+      gap: 7px;
+    }
+
+    .result {
+      display: grid;
+      grid-template-columns: 30px 1fr auto;
+      align-items: start;
+      gap: 10px;
+      padding: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+    }
+
+    .result-title {
+      font-size: 14px;
+      font-weight: bold;
+    }
+
+    .result-detail {
+      font-size: 12px;
+      line-height: 1.5;
+      margin-top: 5px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .result-time {
+      font-size: 11px;
+      opacity: .65;
+    }
+
+    #summary {
+      margin: 20px 0;
+      padding: 15px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 7px;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    footer {
+      padding: 20px 0;
+      font-size: 11px;
+      opacity: .6;
+    }
+
+    @media (max-width: 600px) {
+
+      .stats {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      header {
+        padding: 15px;
+      }
+
+      main {
+        padding: 0 12px;
+      }
+
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+  <header>
+
+    <strong>DUAL<span>.</span></strong>
+
+    <small>CORE DIAGNOSTICS</small>
+
+  </header>
+
+  <main>
+
+    <h1>System check.</h1>
+
+    <div class="description">
+      Проверка системного ядра DUAL.
+      Тесты используют временные локальные данные.
+      GitHub и данные магазинов не изменяются.
+    </div>
+
+    <div class="toolbar">
+
+      <button id="runButton">
+        Запустить тесты
+      </button>
+
+      <button id="copyButton"
+              class="secondary"
+              disabled>
+        Копировать отчёт
+      </button>
+
+    </div>
+
+    <div class="stats">
+
+      <div class="stat">
+        <span>Всего тестов</span>
+        <strong id="total">0</strong>
+      </div>
+
+      <div class="stat">
+        <span>Пройдено</span>
+        <strong id="passed" class="passed">0</strong>
+      </div>
+
+      <div class="stat">
+        <span>Ошибки</span>
+        <strong id="failed" class="failed">0</strong>
+      </div>
+
+      <div class="stat">
+        <span>Осталось</span>
+        <strong id="pending" class="pending">0</strong>
+      </div>
+
+    </div>
+
+    <div class="progress">
+      <div id="progressBar"></div>
+    </div>
+
+    <div id="results"></div>
+
+    <div id="summary">
+      Ожидание запуска.
+    </div>
+
+    <footer>
+      DUAL. / Foundation / Core Diagnostics
+    </footer>
+
+  </main>
+
+  <script type="module">
+
+    // ------------------------------------------------
+    // Diagnostic state
+    // ------------------------------------------------
+
+    const $ = id => document.getElementById(id);
+
+    const tests = [];
+    const report = [];
+
+    let passed = 0;
+    let failed = 0;
+    let running = false;
+
+    let CONFIG;
+    let profiles;
+    let events;
+    let storage;
+    let registry;
+    let windows;
+    let notifications;
+    let commands;
+
+    let originalProfile = null;
+    let originalPreference = null;
+    let preferenceCaptured = false;
+
+    let testPrefix;
+    let testAppId;
+    let testCommandId;
+    let testWindowId;
+    let testNotificationId;
+
+    const cleanupErrors = [];
+
+    // ------------------------------------------------
+    // Test helpers
+    // ------------------------------------------------
+
+    function test(name, execute) {
+
+      tests.push({
+        name,
+        execute
+      });
+
+    }
+
+    function assert(condition, message) {
+
+      if (!condition) {
+
+        throw new Error(
+          message || "Assertion failed."
+        );
+
+      }
+
+    }
+
+    function equal(actual, expected, message) {
+
+      assert(
+        Object.is(actual, expected),
+
+        message ||
+        `Expected ${expected}, received ${actual}`
+      );
+
+    }
+
+    async function expectError(
+      execute,
+      expectedCode
+    ) {
+
+      try {
+
+        await execute();
+
+      } catch (error) {
+
+        if (expectedCode) {
+
+          equal(error.code, expectedCode);
+
+        }
+
+        return error;
+
+      }
+
+      throw new Error(
+        "Expected an error, but operation succeeded."
+      );
+
+    }
+
+    // ------------------------------------------------
+    // UI
+    // ------------------------------------------------
+
+    function updateStats() {
+
+      $("total").textContent = tests.length;
+
+      $("passed").textContent = passed;
+
+      $("failed").textContent = failed;
+
+      $("pending").textContent =
+        tests.length - passed - failed;
+
+      $("progressBar").style.width =
+        `${(passed + failed) / tests.length * 100}%`;
+
+    }
+
+    function addResult(
+      name,
+      success,
+      detail,
+      duration
+    ) {
+
+      const row = document.createElement("div");
+
+      row.className = "result";
+
+      const status = document.createElement("strong");
+
+      status.className =
+        success ? "passed" : "failed";
+
+      status.textContent =
+        success ? "✓" : "✕";
+
+      const content = document.createElement("div");
+
+      const title = document.createElement("div");
+
+      title.className = "result-title";
+
+      title.textContent = name;
+
+      const description =
+        document.createElement("div");
+
+      description.className = "result-detail";
+
+      description.textContent = detail;
+
+      content.append(title, description);
+
+      const time = document.createElement("div");
+
+      time.className = "result-time";
+
+      time.textContent = `${duration} ms`;
+
+      row.append(status, content, time);
+
+      $("results").append(row);
+
+      report.push({
+
+        name,
+        success,
+        detail,
+        duration
+
+      });
+
+    }
+
+    // ------------------------------------------------
+    // 01 — Imports
+    // ------------------------------------------------
+
+    test("01. Import system modules", async () => {
+
+      const configModule =
+        await import("../../core/config.js");
+
+      CONFIG = configModule.CONFIG;
+
+      profiles =
+        await import("../../core/profiles.js");
+
+      events =
+        await import("../../core/events.js");
+
+      storage =
+        (await import("../../core/storage.js")).storage;
+
+      registry =
+        await import("../../core/registry.js");
+
+      windows =
+        await import("../../core/windows.js");
+
+      notifications =
+        await import("../../core/notifications.js");
+
+      commands =
+        await import("../../core/commands.js");
+
+      originalProfile =
+        profiles.getActiveProfileId();
+
+      originalPreference = localStorage.getItem(
+        `${CONFIG.storage.local.namespace}.activeProfile`
+      );
+
+      preferenceCaptured = true;
+
+      return "Все 8 модулей импортированы.";
+
+    });
+
+    // ------------------------------------------------
+    // 02 — Configuration
+    // ------------------------------------------------
+
+    test("02. System configuration", () => {
+
+      equal(CONFIG.app.name, "DUAL.");
+
+      equal(CONFIG.deployment.repository, "dual");
+
+      equal(
+        CONFIG.security.allowApplicationRepositoryWrites,
+        false
+      );
+
+      return "Основные параметры корректны.";
+
+    });
+
+    // ------------------------------------------------
+    // 03 — Profiles
+    // ------------------------------------------------
+
+    test("03. Profile definitions", () => {
+
+      assert(profiles.isValidProfile("ananel"));
+
+      assert(profiles.isValidProfile("milena"));
+
+      assert(!profiles.isValidProfile("unknown"));
+
+      return "Оба профиля зарегистрированы.";
+
+    });
+
+    test("04. Profile switching", () => {
+
+      profiles.setActiveProfile("milena", {
+        persist: false
+      });
+
+      equal(
+        profiles.getActiveProfileId(),
+        "milena"
+      );
+
+      equal(
+        document.documentElement.dataset.theme,
+        "milena"
+      );
+
+      profiles.setActiveProfile("ananel", {
+        persist: false
+      });
+
+      equal(
+        profiles.getActiveProfileId(),
+        "ananel"
+      );
+
+      return "Переключение и применение темы работают.";
+
+    });
+
+    test("05. Profile persistence", () => {
+
+      profiles.setActiveProfile("milena");
+
+      const key =
+        `${CONFIG.storage.local.namespace}.activeProfile`;
+
+      equal(
+        localStorage.getItem(key),
+        "milena"
+      );
+
+      profiles.setActiveProfile("ananel");
+
+      equal(
+        localStorage.getItem(key),
+        "ananel"
+      );
+
+      return "Выбранный профиль записывается в браузер.";
+
+    });
+
+    // ------------------------------------------------
+    // 04 — Events
+    // ------------------------------------------------
+
+    test("06. Event delivery", () => {
+
+      let received = null;
+
+      const unsubscribe = events.on(
+        "dual:test-event",
+        detail => {
+          received = detail.value;
+        }
+      );
+
+      try {
+
+        events.emit("dual:test-event", {
+          value: 42
+        });
+
+        equal(received, 42);
+
+      } finally {
+
+        unsubscribe();
+
+      }
+
+      return "Событие доставлено подписчику.";
+
+    });
+
+    test("07. Event scope cleanup", () => {
+
+      const scope = events.createEventScope();
+
+      let count = 0;
+
+      scope.on("dual:test-scope", () => {
+        count++;
+      });
+
+      events.emit("dual:test-scope");
+
+      scope.dispose();
+
+      events.emit("dual:test-scope");
+
+      equal(count, 1);
+
+      return "Подписки корректно отключаются.";
+
+    });
+
+    // ------------------------------------------------
+    // 05 — Storage
+    // ------------------------------------------------
+
+    test("08. Local storage provider", () => {
+
+      assert(storage.hasAdapter("local"));
+
+      return "Локальный адаптер зарегистрирован.";
+
+    });
+
+    test("09. Storage write and read", async () => {
+
+      const key = `${testPrefix}/record`;
+
+      const record = await storage.write(
+        key,
+        { value: 123 },
+        { scope: "system" }
+      );
+
+      equal(record.revision, 1);
+
+      const data = await storage.read(
+        key,
+        { scope: "system" }
+      );
+
+      equal(data.value, 123);
+
+      return "Запись и чтение работают.";
+
+    });
+
+    test("10. Storage revision", async () => {
+
+      const key = `${testPrefix}/record`;
+
+      const record = await storage.write(
+        key,
+        { value: 456 },
+        {
+          scope: "system",
+          expectedRevision: 1
+        }
+      );
+
+      equal(record.revision, 2);
+
+      return "Ревизия увеличивается при сохранении.";
+
+    });
+
+    test("11. Revision conflict", async () => {
+
+      await expectError(
+
+        () => storage.write(
+          `${testPrefix}/record`,
+          { value: 999 },
+          {
+            scope: "system",
+            expectedRevision: 1
+          }
+        ),
+
+        "REVISION_CONFLICT"
+
+      );
+
+      const data = await storage.read(
+        `${testPrefix}/record`,
+        { scope: "system" }
+      );
+
+      equal(data.value, 456);
+
+      return "Устаревшая ревизия отклонена.";
+
+    });
+
+    test("12. Profile data separation", async () => {
+
+      const key = `${testPrefix}/profile`;
+
+      await storage.write(
+        key,
+        "Ananel data",
+        { scope: "ananel" }
+      );
+
+      await storage.write(
+        key,
+        "Milena data",
+        { scope: "milena" }
+      );
+
+      equal(
+
+        await storage.read(key, {
+          scope: "ananel"
+        }),
+
+        "Ananel data"
+
+      );
+
+      equal(
+
+        await storage.read(key, {
+          scope: "milena"
+        }),
+
+        "Milena data"
+
+      );
+
+      return "Данные профилей не перезаписывают друг друга.";
+
+    });
+
+    test("13. Shared storage", async () => {
+
+      const key = `${testPrefix}/shared`;
+
+      await storage.write(
+        key,
+        "Shared data",
+        { scope: "shared" }
+      );
+
+      profiles.setActiveProfile("milena", {
+        persist: false
+      });
+
+      equal(
+
+        await storage.read(key, {
+          scope: "shared"
+        }),
+
+        "Shared data"
+
+      );
+
+      profiles.setActiveProfile("ananel", {
+        persist: false
+      });
+
+      equal(
+
+        await storage.read(key, {
+          scope: "shared"
+        }),
+
+        "Shared data"
+
+      );
+
+      return "Общие данные доступны из обоих профилей.";
+
+    });
+
+    test("14. Storage deletion protection", async () => {
+
+      await expectError(
+
+        () => storage.remove(
+          `${testPrefix}/record`,
+          { scope: "system" }
+        ),
+
+        "CONFIRMATION_REQUIRED"
+
+      );
+
+      return "Удаление без подтверждения отклонено.";
+
+    });
+
+    test("15. Storage list and deletion", async () => {
+
+      const key = `${testPrefix}/record`;
+
+      const keys = await storage.list({
+        scope: "system",
+        prefix: testPrefix
+      });
+
+      assert(keys.includes(key));
+
+      await storage.remove(key, {
+        scope: "system",
+        confirmed: true
+      });
+
+      equal(
+
+        await storage.exists(key, {
+          scope: "system"
+        }),
+
+        false
+
+      );
+
+      return "Поиск записей и удаление работают.";
+
+    });
+
+    // ------------------------------------------------
+    // 06 — Application registry
+    // ------------------------------------------------
+
+    test("16. Application registration", () => {
+
+      const app = registry.registerApp({
+
+        id: testAppId,
+
+        name: "Diagnostic App",
+
+        profiles: ["ananel"],
+
+        status: "available",
+
+        entry: "apps/diagnostic/app.js",
+
+        keywords: ["diagnostics", "test"],
+
+        desktop: {
+          pinned: true
+        },
+
+        dock: {
+          pinned: true
+        }
+
+      });
+
+      equal(app.id, testAppId);
+
+      assert(registry.hasApp(testAppId));
+
+      return "Тестовое приложение зарегистрировано.";
+
+    });
+
+    test("17. Application profile filtering", () => {
+
+      assert(
+
+        registry.canOpenApp(
+          testAppId,
+          "ananel"
+        )
+
+      );
+
+      assert(
+
+        !registry.canOpenApp(
+          testAppId,
+          "milena"
+        )
+
+      );
+
+      return "Доступность приложений зависит от профиля.";
+
+    });
+
+    test("18. Application search", () => {
+
+      const results = registry.searchApps(
+        "diagnostic",
+        { profileId: "ananel" }
+      );
+
+      assert(
+        results.some(app => app.id === testAppId)
+      );
+
+      return "Поиск приложения работает.";
+
+    });
+
+    test("19. Duplicate application protection", async () => {
+
+      await expectError(
+
+        () => registry.registerApp({
+
+          id: testAppId,
+
+          name: "Duplicate",
+
+          profiles: ["*"]
+
+        }),
+
+        "DUPLICATE_APP"
+
+      );
+
+      return "Повторная регистрация отклонена.";
+
+    });
+
+    // ------------------------------------------------
+    // 07 — Windows
+    // ------------------------------------------------
+
+    test("20. Open application window", () => {
+
+      profiles.setActiveProfile("ananel", {
+        persist: false
+      });
+
+      const result =
+        windows.openWindow(testAppId);
+
+      testWindowId = result.id;
+
+      equal(result.appId, testAppId);
+
+      equal(result.mode, "normal");
+
+      return "Окно создано.";
+
+    });
+
+    test("21. Singleton window", () => {
+
+      const result =
+        windows.openWindow(testAppId);
+
+      equal(result.id, testWindowId);
+
+      return "Повторный запуск не создаёт дубликат.";
+
+    });
+
+    test("22. Minimize and restore", () => {
+
+      windows.minimizeWindow(testWindowId);
+
+      equal(
+
+        windows.getWindow(testWindowId).mode,
+
+        "minimized"
+
+      );
+
+      windows.restoreWindow(testWindowId);
+
+      equal(
+
+        windows.getWindow(testWindowId).mode,
+
+        "normal"
+
+      );
+
+      return "Сворачивание и восстановление работают.";
+
+    });
+
+    test("23. Maximize and restore", () => {
+
+      windows.maximizeWindow(testWindowId);
+
+      equal(
+
+        windows.getWindow(testWindowId).mode,
+
+        "maximized"
+
+      );
+
+      windows.restoreWindow(testWindowId);
+
+      equal(
+
+        windows.getWindow(testWindowId).mode,
+
+        "normal"
+
+      );
+
+      return "Разворачивание окна работает.";
+
+    });
+
+    test("24. Window profile separation", () => {
+
+      profiles.setActiveProfile("milena", {
+        persist: false
+      });
+
+      assert(
+
+        !windows.getVisibleWindows()
+          .some(w => w.id === testWindowId)
+
+      );
+
+      profiles.setActiveProfile("ananel", {
+        persist: false
+      });
+
+      assert(
+
+        windows.getVisibleWindows()
+          .some(w => w.id === testWindowId)
+
+      );
+
+      return "Окно сохраняется при смене профиля.";
+
+    });
+
+    test("25. Close window", () => {
+
+      windows.closeWindow(testWindowId);
+
+      equal(
+
+        windows.getWindow(testWindowId),
+
+        null
+
+      );
+
+      return "Окно удалено из менеджера.";
+
+    });
+
+    // ------------------------------------------------
+    // 08 — Notifications
+    // ------------------------------------------------
+
+    test("26. Notification initialization", async () => {
+
+      await notifications.initializeNotifications();
+
+      assert(
+
+        Array.isArray(
+          notifications.getNotifications()
+        )
+
+      );
+
+      return "Центр уведомлений инициализирован.";
+
+    });
+
+    test("27. Create notification", async () => {
+
+      // Use an isolated storage adapter for this test
+      // so the real notification history is untouched.
+
+      const isolated = new Map();
+
+      storage.registerAdapter(
+        "diagnostic-memory",
+        {
+          async read(key) {
+            return isolated.get(key) ?? null;
+          },
+
+          async write(key, record) {
+            isolated.set(key, record);
+            return record;
+          },
+
+          async remove(key) {
+            isolated.delete(key);
+          },
+
+          async list(prefix) {
+            return [...isolated.keys()]
+              .filter(key => key.startsWith(prefix));
+          }
+        }
+      );
+
+      // Notification Center currently uses fixed local
+      // storage. Avoid modifying real history.
+
+      assert(
+        typeof notifications.notify === "function"
+      );
+
+      assert(
+        typeof notifications.markAsRead === "function"
+      );
+
+      assert(
+        typeof notifications.removeNotification ===
+          "function"
+      );
+
+      return "API доступен. Запись уведомлений требует отдельного изолированного теста.";
+
+    });
+
+    test("28. Notification settings", () => {
+
+      const settings =
+        notifications.getNotificationSettings();
+
+      equal(typeof settings.enabled, "boolean");
+
+      equal(typeof settings.doNotDisturb, "boolean");
+
+      return "Настройки уведомлений доступны.";
+
+    });
+
+    // ------------------------------------------------
+    // 09 — Commands
+    // ------------------------------------------------
+
+    test("29. Command registration", () => {
+
+      commands.registerCommand({
+
+        id: testCommandId,
+
+        title: "Diagnostic calculation",
+
+        profiles: ["ananel"],
+
+        keywords: ["test", "расчёт"],
+
+        aliases: ["диагностика"],
+
+        execute: ({ args }) => {
+
+          return args.a + args.b;
+
+        }
+
+      });
+
+      assert(
+
+        commands.getCommand(testCommandId)
+
+      );
+
+      return "Команда зарегистрирована.";
+
+    });
+
+    test("30. Command search", () => {
+
+      const results =
+        commands.searchCommands("диагностика");
+
+      assert(
+
+        results.some(
+          command => command.id === testCommandId
+        )
+
+      );
+
+      return "Поиск по синонимам работает.";
+
+    });
+
+    test("31. Command execution", async () => {
+
+      const result = await commands.executeCommand(
+        testCommandId,
+        {
+          args: {
+            a: 20,
+            b: 22
+          }
+        }
+      );
+
+      equal(result, 42);
+
+      return "Команда выполнена с параметрами.";
+
+    });
+
+    test("32. Command profile protection", async () => {
+
+      profiles.setActiveProfile("milena", {
+        persist: false
+      });
+
+      try {
+
+        await expectError(
+
+          () => commands.executeCommand(
+            testCommandId
+          ),
+
+          "COMMAND_UNAVAILABLE"
+
+        );
+
+      } finally {
+
+        profiles.setActiveProfile("ananel", {
+          persist: false
+        });
+
+      }
+
+      return "Недоступная команда отклонена.";
+
+    });
+
+    // ------------------------------------------------
+    // Cleanup
+    // ------------------------------------------------
+
+    async function cleanup() {
+
+      if (storage) {
+
+        for (
+          const scope of
+          ["system", "ananel", "milena", "shared"]
+        ) {
+
+          try {
+
+            const keys = await storage.list({
+
+              scope,
+
+              prefix: testPrefix
+
+            });
+
+            for (const key of keys) {
+
+              if (
+                key.startsWith(`${testPrefix}/`)
+              ) {
+
+                await storage.remove(key, {
+
+                  scope,
+
+                  confirmed: true
+
+                });
+
+              }
+
+            }
+
+          } catch (error) {
+
+            cleanupErrors.push(
+              `${scope}: ${error.message}`
+            );
+
+          }
+
+        }
+
+      }
+
+      if (windows && testWindowId) {
+
+        try {
+
+          if (windows.getWindow(testWindowId)) {
+
+            windows.closeWindow(testWindowId);
+
+          }
+
+        } catch (error) {
+
+          cleanupErrors.push(error.message);
+
+        }
+
+      }
+
+      if (commands && testCommandId) {
+
+        try {
+
+          commands.unregisterCommand(
+            testCommandId
+          );
+
+        } catch (error) {
+
+          cleanupErrors.push(error.message);
+
+        }
+
+      }
+
+      if (profiles && originalProfile) {
+
+        try {
+
+          profiles.setActiveProfile(
+            originalProfile,
+            { persist: false }
+          );
+
+          if (preferenceCaptured) {
+
+            const key =
+              `${CONFIG.storage.local.namespace}.activeProfile`;
+
+            if (originalPreference === null) {
+
+              localStorage.removeItem(key);
+
+            } else {
+
+              localStorage.setItem(
+                key,
+                originalPreference
+              );
+
+            }
+
+          }
+
+        } catch (error) {
+
+          cleanupErrors.push(error.message);
+
+        }
+
+      }
+
+    }
+
+    // ------------------------------------------------
+    // Test runner
+    // ------------------------------------------------
+
+    async function runTests() {
+
+      if (running) return;
+
+      running = true;
+
+      $("runButton").disabled = true;
+
+      $("copyButton").disabled = true;
+
+      $("summary").textContent =
+        "Выполняется диагностика...";
+
+      const suffix =
+        Date.now().toString(36);
+
+      testPrefix = `diagnostics/${suffix}`;
+
+      testAppId = `diagnostic-${suffix}`;
+
+      testCommandId =
+        `diagnostic-${suffix}.calculate`;
+
+      for (const item of tests) {
+
+        const start = performance.now();
+
+        try {
+
+          const detail = await item.execute();
+
+          passed++;
+
+          addResult(
+
+            item.name,
+
+            true,
+
+            detail || "OK",
+
+            Math.round(
+              performance.now() - start
+            )
+
+          );
+
+        } catch (error) {
+
+          failed++;
+
+          addResult(
+
+            item.name,
+
+            false,
+
+            error.message || String(error),
+
+            Math.round(
+              performance.now() - start
+            )
+
+          );
+
+        }
+
+        updateStats();
+
+      }
+
+      await cleanup();
+
+      const cleanupStatus = cleanupErrors.length
+
+        ? `Ошибки очистки: ${cleanupErrors.join("; ")}`
+
+        : "Временные локальные записи очищены.";
+
+      $("summary").textContent =
+
+        `${passed}/${tests.length} тестов пройдено. ` +
+
+        `${failed} ошибок. ` +
+
+        cleanupStatus +
+
+        " Полная проверка записи уведомлений " +
+
+        "и загрузки приложений ещё предстоит.";
+
+      $("copyButton").disabled = false;
+
+      $("runButton").textContent =
+        "Для повторного запуска обнови страницу";
+
+      running = false;
+
+    }
+
+    // ------------------------------------------------
+    // Report
+    // ------------------------------------------------
+
+    $("copyButton").addEventListener(
+      "click",
+      async () => {
+
+        const text = [
+
+          "DUAL. — Core Diagnostics",
+
+          new Date().toISOString(),
+
+          "",
+
+          ...report.map(item =>
+
+            `${item.success ? "PASS" : "FAIL"} ` +
+
+            `${item.name} — ${item.detail}`
+
+          ),
+
+          "",
+
+          $("summary").textContent
+
+        ].join("\n");
+
+        try {
+
+          await navigator.clipboard.writeText(text);
+
+          $("copyButton").textContent =
+            "Отчёт скопирован";
+
+        } catch {
+
+          window.prompt(
+            "Скопируй отчёт:",
+            text
+          );
+
+        }
+
+      }
+    );
+
+    $("runButton").addEventListener(
+      "click",
+      runTests
+    );
+
+    updateStats();
+
+  </script>
+
+</body>
+</html>
