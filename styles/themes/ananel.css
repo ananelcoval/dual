@@ -16,7 +16,9 @@
 
   color-scheme: light;
 
-  /* Identity */
+  /* ==================================================
+     Identity
+     ================================================== */
 
   --color-primary: #102E22;
   --color-primary-hover: #092017;
@@ -31,8 +33,11 @@
   --color-on-secondary: #171717;
 
   --color-tertiary: #666A43;
+  --color-on-tertiary: #FFFFFF;
 
-  /* Backgrounds */
+  /* ==================================================
+     Backgrounds
+     ================================================== */
 
   --color-background: #F5F0E5;
   --color-surface: #FAF9F6;
@@ -41,7 +46,9 @@
   --color-surface-hover: #F1F1EE;
   --color-surface-selected: #EEE0E2;
 
-  /* Typography */
+  /* ==================================================
+     Typography
+     ================================================== */
 
   --color-text: #342720;
   --color-text-secondary: #665C52;
@@ -49,13 +56,17 @@
   --color-heading: #102E22;
   --color-link: #94134F;
 
-  /* Borders */
+  /* ==================================================
+     Borders
+     ================================================== */
 
   --color-border: #DAD4C9;
   --color-border-strong: #BBB4AA;
   --color-focus: #94134F;
 
-  /* Semantic colors */
+  /* ==================================================
+     Semantic colors
+     ================================================== */
 
   --color-success: #286344;
   --color-success-soft: #DCE9DF;
@@ -69,51 +80,296 @@
   --color-info: #365E79;
   --color-info-soft: #E0EBF2;
 
-  /* Desktop */
+  /* ==================================================
+     Desktop
+     ================================================== */
 
-  --desktop-background: #F5F0E5;
+  --desktop-background:
+    var(--color-background);
 
   --desktop-pattern-color:
     rgba(102, 106, 67, .20);
 
   --desktop-pattern-size: 22px;
 
-  --desktop-heading: #102E22;
-  --desktop-heading-accent: #94134F;
-  --desktop-caption: #342720;
+  --desktop-heading:
+    var(--color-primary);
 
-  /* System bar */
+  --desktop-heading-accent:
+    var(--color-accent);
 
-  --system-bar-background: #102E22;
-  --system-bar-text: #FFFFFF;
-  --system-bar-muted: #D5DFD7;
+  --desktop-caption:
+    var(--color-text);
+
+  --desktop-handwritten:
+    var(--color-accent);
+
+  /* ==================================================
+     System bar — Editorial Control Center
+     ================================================== */
+
+  --system-bar-background:
+    var(--color-accent);
+
+  --system-bar-text:
+    var(--color-on-accent);
+
+  --system-bar-muted: #EAD0DC;
+
   --system-bar-accent: #DDA6BD;
 
-  /* Dock */
+  --system-bar-divider:
+    rgba(255, 255, 255, .24);
 
-  --dock-background: #102E22;
-  --dock-text: #FFFFFF;
-  --dock-icon-background: #666A43;
-  --dock-icon-active: #94134F;
-  --dock-indicator: #C57A25;
+  --system-bar-date-background:
+    var(--color-surface);
 
-  /* Windows */
+  --system-bar-date-text:
+    var(--color-accent);
 
-  --window-background: #FAF9F6;
-  --window-header-background: #F1F1EE;
-  --window-header-text: #102E22;
-  --window-border: #DAD4C9;
-  --window-active-border: #94134F;
+  /* ==================================================
+     Workspace selector
+     ================================================== */
 
-  --window-close: #94134F;
-  --window-minimize: #C57A25;
-  --window-maximize: #666A43;
+  --workspace-menu-background:
+    var(--color-surface);
 
-  /* Widgets */
+  --workspace-menu-text:
+    var(--color-text);
 
-  --widget-background: #FAF9F6;
-  --widget-heading: #102E22;
-  --widget-text: #342720;
+  --workspace-menu-active:
+    var(--color-accent);
+
+  --workspace-menu-border:
+    var(--color-border);
+
+  /* ==================================================
+     Dock — Light editorial
+     ================================================== */
+
+  --dock-background:
+    var(--color-surface);
+
+  --dock-text:
+    var(--color-primary);
+
+  --dock-border:
+    var(--color-border);
+
+  --dock-divider:
+    var(--color-border-strong);
+
+  --dock-icon-background:
+    var(--color-tertiary);
+
+  --dock-icon-text:
+    var(--color-on-tertiary);
+
+  --dock-icon-active:
+    var(--color-accent);
+
+  --dock-icon-active-text:
+    var(--color-on-accent);
+
+  --dock-system-hover:
+    var(--color-surface-hover);
+
+  --dock-indicator:
+    var(--color-secondary);
+
+  /* ==================================================
+     Application groups
+     ================================================== */
+
+  --app-group-background:
+    var(--color-surface);
+
+  --app-group-border:
+    var(--color-border);
+
+  --app-group-heading:
+    var(--color-text-muted);
+
+  --app-group-edit:
+    var(--color-accent);
+
+  /* ==================================================
+     Application identity — fallback
+     ================================================== */
+
+  --app-color:
+    var(--color-primary);
+
+  --app-color-text:
+    var(--color-on-primary);
+
+  --app-color-hover:
+    var(--color-primary-hover);
+
+  --app-color-hover-text:
+    var(--color-on-primary);
+
+  --app-color-soft: #E3E5E1;
+
+  --app-color-soft-text:
+    var(--color-primary);
+
+  --app-icon-background:
+    var(--app-color);
+
+  --app-icon-text:
+    var(--app-color-text);
+
+  --app-navigation-active-background:
+    var(--app-color-soft);
+
+  --app-navigation-active-text:
+    var(--app-color-soft-text);
+
+  /* ==================================================
+     Windows
+     ================================================== */
+
+  --window-background:
+    var(--color-surface);
+
+  --window-header-background:
+    var(--color-primary);
+
+  --window-header-text:
+    var(--color-on-primary);
+
+  --window-border:
+    var(--color-border);
+
+  --window-active-border:
+    var(--color-accent);
+
+  --window-close:
+    var(--color-accent);
+
+  --window-minimize:
+    var(--color-secondary);
+
+  --window-maximize:
+    var(--color-tertiary);
+
+  /* ==================================================
+     General widgets
+     ================================================== */
+
+  --widget-background:
+    var(--color-surface);
+
+  --widget-heading:
+    var(--color-heading);
+
+  --widget-text:
+    var(--color-text);
+
+  --widget-border:
+    var(--color-border);
+
+  /* ==================================================
+     Calendar — Classic editorial
+     ================================================== */
+
+  --calendar-background:
+    var(--color-surface);
+
+  --calendar-heading:
+    var(--color-heading);
+
+  --calendar-text:
+    var(--color-text);
+
+  --calendar-muted:
+    var(--color-text-muted);
+
+  --calendar-weekend:
+    var(--color-accent);
+
+  --calendar-today-background:
+    var(--color-primary);
+
+  --calendar-today-text:
+    var(--color-on-primary);
+
+  --calendar-selected-background:
+    var(--color-surface-selected);
+
+  --calendar-selected-text:
+    var(--color-accent);
+
+  --calendar-event-primary:
+    var(--color-primary);
+
+  --calendar-event-accent:
+    var(--color-accent);
+
+  --calendar-event-secondary:
+    var(--color-secondary);
+
+  /* ==================================================
+     Upcoming event — Date ticket
+     ================================================== */
+
+  --ticket-background:
+    var(--color-surface);
+
+  --ticket-border:
+    var(--color-border);
+
+  --ticket-stub-background:
+    var(--color-secondary);
+
+  --ticket-stub-text:
+    var(--color-on-secondary);
+
+  --ticket-perforation:
+    rgba(23, 23, 23, .40);
+
+  --ticket-heading:
+    var(--color-heading);
+
+  --ticket-text:
+    var(--color-text);
+
+  --ticket-countdown:
+    var(--color-accent);
+
+  --ticket-cutout:
+    var(--desktop-background);
+
+  /* ==================================================
+     Notes — Paper stack
+     ================================================== */
+
+  --paper-ivory: #FAF7EF;
+  --paper-ivory-text: #342720;
+
+  --paper-pink: #E7C6D4;
+  --paper-pink-text: #342720;
+
+  --paper-border:
+    rgba(52, 39, 32, .12);
+
+  --paper-shadow:
+    1px 3px 8px rgba(52, 39, 32, .12);
+
+  /* Priority indicators */
+
+  --note-priority-low: #89977C;
+
+  --note-priority-normal: #A18B58;
+
+  --note-priority-high:
+    var(--color-accent);
+
+  --note-priority-inactive:
+    rgba(52, 39, 32, .16);
+
+  /* Existing note colors — compatibility */
 
   --note-pink: #DDA6BD;
   --note-pink-text: #171717;
@@ -127,7 +383,20 @@
   --note-neutral: #EBE6DB;
   --note-neutral-text: #342720;
 
-  /* Shadows */
+  /* ==================================================
+     Polaroid — Personal corner
+     ================================================== */
+
+  --polaroid-frame: #FFFFFF;
+
+  --polaroid-caption: #342720;
+
+  --polaroid-shadow:
+    3px 5px 12px rgba(52, 39, 32, .18);
+
+  /* ==================================================
+     Shadows
+     ================================================== */
 
   --shadow-sm:
     0 2px 5px rgba(16, 46, 34, .07);
@@ -141,7 +410,9 @@
   --shadow-window:
     0 18px 55px rgba(16, 46, 34, .20);
 
-  /* Selection */
+  /* ==================================================
+     Selection
+     ================================================== */
 
   --selection-background: #DDA6BD;
   --selection-text: #171717;
