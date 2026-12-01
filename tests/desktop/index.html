@@ -1,0 +1,2402 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  >
+
+  <title>DUAL. — Desktop Diagnostics</title>
+
+  <style>
+
+    :root {
+      color-scheme: light;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #F5F0E5;
+      color: #342720;
+      font-family: Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    main {
+      max-width: 1000px;
+      margin: auto;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      color: #102E22;
+      font-size: 28px;
+      font-weight: 500;
+    }
+
+    .subtitle {
+      margin-bottom: 24px;
+      color: #706B60;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .metric {
+      padding: 16px;
+      background: #FAF9F6;
+      border: 1px solid #DAD4C9;
+      border-radius: 14px;
+    }
+
+    .metric-label {
+      color: #706B60;
+      font-size: 12px;
+    }
+
+    .metric-value {
+      margin-top: 5px;
+      font-size: 28px;
+      color: #102E22;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress {
+      height: 7px;
+      overflow: hidden;
+      margin-bottom: 20px;
+      background: #DED8CE;
+      border-radius: 999px;
+    }
+
+    .progress-fill {
+      width: 0;
+      height: 100%;
+      background: #286344;
+      transition: width .2s;
+    }
+
+    .results {
+      display: grid;
+      gap: 6px;
+    }
+
+    .result {
+      display: grid;
+      grid-template-columns: 54px 1fr;
+      gap: 12px;
+      padding: 12px 14px;
+      background: #FAF9F6;
+      border: 1px solid #DAD4C9;
+      border-radius: 8px;
+    }
+
+    .status {
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    .pass .status {
+      color: #286344;
+    }
+
+    .fail .status {
+      color: #A12640;
+    }
+
+    .fail {
+      border-color: #A12640;
+      background: #F4DCE2;
+    }
+
+    .description {
+      margin-top: 3px;
+      color: #706B60;
+      overflow-wrap: anywhere;
+    }
+
+    .message {
+      margin: 18px 0;
+      padding: 16px;
+      background: #FAF9F6;
+      border: 1px solid #DAD4C9;
+      border-radius: 10px;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 18px;
+    }
+
+    button {
+      padding: 10px 16px;
+      border: 0;
+      border-radius: 8px;
+      background: #102E22;
+      color: white;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: #FAF9F6;
+      color: #102E22;
+      border: 1px solid #DAD4C9;
+    }
+
+    button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
+    @media (max-width: 600px) {
+
+      body {
+        padding: 14px;
+      }
+
+      .summary {
+        gap: 6px;
+      }
+
+      .metric {
+        padding: 10px;
+      }
+
+      .metric-value {
+        font-size: 22px;
+      }
+
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+  <main>
+
+    <h1>DUAL. — Desktop Diagnostics</h1>
+
+    <div class="subtitle">
+      Изолированная диагностика рабочего стола и Dock
+    </div>
+
+    <div class="summary">
+
+      <div class="metric">
+        <div class="metric-label">Пройдено</div>
+        <div class="metric-value" id="passed">0</div>
+      </div>
+
+      <div class="metric">
+        <div class="metric-label">Ошибок</div>
+        <div class="metric-value" id="failed">0</div>
+      </div>
+
+      <div class="metric">
+        <div class="metric-label">Всего</div>
+        <div class="metric-value" id="total">40</div>
+      </div>
+
+    </div>
+
+    <div class="progress">
+      <div class="progress-fill" id="progress"></div>
+    </div>
+
+    <div class="results" id="results"></div>
+
+    <div class="message" id="message">
+      Подготовка диагностики...
+    </div>
+
+    <div class="actions">
+
+      <button id="copy" disabled>
+        Скопировать отчёт
+      </button>
+
+      <button id="restart" class="secondary" disabled>
+        Запустить заново
+      </button>
+
+      <button id="cleanup" class="secondary" disabled>
+        Очистить тестовые данные
+      </button>
+
+    </div>
+
+  </main>
+
+  <script type="module">
+
+    // ==================================================
+    // DUAL. — Desktop Diagnostics
+    // ==================================================
+
+    const SESSION_KEY =
+      "dual-desktop-diagnostics-session";
+
+    const TOTAL_TESTS = 40;
+
+    const PREFIX = "dual-test-desktop-";
+
+    const resultsElement =
+      document.getElementById("results");
+
+    const messageElement =
+      document.getElementById("message");
+
+    const copyButton =
+      document.getElementById("copy");
+
+    const restartButton =
+      document.getElementById("restart");
+
+    const cleanupButton =
+      document.getElementById("cleanup");
+
+    let session;
+
+    let results = [];
+
+    let config;
+
+    let profiles;
+
+    let registry;
+
+    let events;
+
+    let storage;
+
+    let desktop;
+
+    // --------------------------------------------------
+    // Session
+    // --------------------------------------------------
+
+    function createSession() {
+
+      return {
+
+        namespace:
+          `${PREFIX}${crypto.randomUUID()}`,
+
+        phase: 1,
+
+        startedAt:
+          new Date().toISOString(),
+
+        results: [],
+
+        expected: null
+
+      };
+
+    }
+
+    function loadSession() {
+
+      try {
+
+        const raw =
+          sessionStorage.getItem(SESSION_KEY);
+
+        if (raw) {
+
+          const value = JSON.parse(raw);
+
+          if (
+
+            typeof value.namespace === "string" &&
+
+            value.namespace.startsWith(PREFIX) &&
+
+            [1, 2, 3].includes(value.phase) &&
+
+            Array.isArray(value.results)
+
+          ) {
+
+            return value;
+
+          }
+
+        }
+
+      } catch {
+
+        // Start a new isolated session.
+
+      }
+
+      return createSession();
+
+    }
+
+    function saveSession() {
+
+      session.results = results;
+
+      sessionStorage.setItem(
+
+        SESSION_KEY,
+
+        JSON.stringify(session)
+
+      );
+
+    }
+
+    // --------------------------------------------------
+    // Assertions
+    // --------------------------------------------------
+
+    function assert(condition, message) {
+
+      if (!condition) {
+
+        throw new Error(
+
+          message || "Assertion failed."
+
+        );
+
+      }
+
+    }
+
+    function equal(actual, expected, message) {
+
+      assert(
+
+        JSON.stringify(actual) ===
+
+        JSON.stringify(expected),
+
+        message ||
+
+        `Expected ${JSON.stringify(expected)}, ` +
+
+        `received ${JSON.stringify(actual)}.`
+
+      );
+
+    }
+
+    async function expectError(action, code) {
+
+      let caught = null;
+
+      try {
+
+        await action();
+
+      } catch (error) {
+
+        caught = error;
+
+      }
+
+      assert(
+
+        caught !== null,
+
+        `Expected error: ${code}`
+
+      );
+
+      equal(
+
+        caught.code,
+
+        code,
+
+        `Unexpected error code: ${caught.code}`
+
+      );
+
+    }
+
+    // --------------------------------------------------
+    // Results
+    // --------------------------------------------------
+
+    function renderResults() {
+
+      resultsElement.replaceChildren();
+
+      for (const result of results) {
+
+        const row =
+          document.createElement("div");
+
+        row.className =
+
+          `result ${result.passed ? "pass" : "fail"}`;
+
+        const status =
+          document.createElement("div");
+
+        status.className = "status";
+
+        status.textContent =
+
+          result.passed ? "PASS" : "FAIL";
+
+        const content =
+          document.createElement("div");
+
+        const title =
+          document.createElement("strong");
+
+        title.textContent =
+
+          `${String(result.number).padStart(2, "0")}. ` +
+
+          result.name;
+
+        const description =
+          document.createElement("div");
+
+        description.className = "description";
+
+        description.textContent =
+          result.description;
+
+        content.append(title, description);
+
+        row.append(status, content);
+
+        resultsElement.append(row);
+
+      }
+
+      const passed = results.filter(
+
+        result => result.passed
+
+      ).length;
+
+      const failed = results.length - passed;
+
+      document.getElementById("passed")
+        .textContent = passed;
+
+      document.getElementById("failed")
+        .textContent = failed;
+
+      document.getElementById("total")
+        .textContent = TOTAL_TESTS;
+
+      document.getElementById("progress")
+        .style.width =
+
+          `${results.length / TOTAL_TESTS * 100}%`;
+
+    }
+
+    async function test(name, action) {
+
+      const number = results.length + 1;
+
+      try {
+
+        const description = await action();
+
+        results.push({
+
+          number,
+
+          name,
+
+          passed: true,
+
+          description:
+            description || "Проверка пройдена."
+
+        });
+
+      } catch (error) {
+
+        results.push({
+
+          number,
+
+          name,
+
+          passed: false,
+
+          description:
+
+            `${error.code ? error.code + ": " : ""}` +
+
+            error.message
+
+        });
+
+        console.error(name, error);
+
+      }
+
+      saveSession();
+
+      renderResults();
+
+    }
+
+    // --------------------------------------------------
+    // Isolated module initialization
+    // --------------------------------------------------
+
+    async function loadModules() {
+
+      // Import configuration first.
+      // Set the isolated namespace before importing
+      // modules that access persistent storage.
+
+      const configModule = await import(
+
+        "../../core/config.js"
+
+      );
+
+      config = configModule.CONFIG;
+
+      assert(
+
+        config?.storage?.local,
+
+        "Storage configuration unavailable."
+
+      );
+
+      assert(
+
+        session.namespace.startsWith(PREFIX),
+
+        "Unsafe test namespace."
+
+      );
+
+      config.storage.local.namespace =
+        session.namespace;
+
+      profiles = await import(
+
+        "../../core/profiles.js"
+
+      );
+
+      registry = await import(
+
+        "../../core/registry.js"
+
+      );
+
+      events = await import(
+
+        "../../core/events.js"
+
+      );
+
+      const storageModule = await import(
+
+        "../../core/storage.js"
+
+      );
+
+      storage = storageModule.storage;
+
+      const desktopModule = await import(
+
+        "../../core/desktop.js"
+
+      );
+
+      desktop = desktopModule.desktopManager;
+
+      profiles.initializeProfiles();
+
+    }
+
+    // --------------------------------------------------
+    // Test applications
+    // --------------------------------------------------
+
+    function createManifest(
+
+      id,
+
+      name,
+
+      {
+
+        allowedProfiles = ["*"],
+
+        category = "utilities",
+
+        status = "available",
+
+        desktopPinned = false,
+
+        dockPinned = false,
+
+        order = 100
+
+      } = {}
+
+    ) {
+
+      return {
+
+        id,
+
+        name,
+
+        shortName: name,
+
+        description:
+          "Desktop diagnostics application",
+
+        version: "1.0.0",
+
+        category,
+
+        status,
+
+        profiles: allowedProfiles,
+
+        entry: `apps/${id}/index.js`,
+
+        icon: "box",
+
+        color: "primary",
+
+        desktop: {
+
+          visible: true,
+
+          pinned: desktopPinned,
+
+          order
+
+        },
+
+        dock: {
+
+          pinned: dockPinned,
+
+          order
+
+        }
+
+      };
+
+    }
+
+    function registerTestApps() {
+
+      registry.registerApps([
+
+        createManifest(
+
+          "diagnostic-hosting",
+
+          "Hosting",
+
+          {
+
+            allowedProfiles: ["ananel"],
+
+            category: "business",
+
+            desktopPinned: true,
+
+            dockPinned: true,
+
+            order: 10
+
+          }
+
+        ),
+
+        createManifest(
+
+          "diagnostic-bbcode",
+
+          "BBCode",
+
+          {
+
+            allowedProfiles: ["ananel"],
+
+            desktopPinned: true,
+
+            dockPinned: true,
+
+            order: 20
+
+          }
+
+        ),
+
+        createManifest(
+
+          "diagnostic-calendar",
+
+          "Calendar",
+
+          {
+
+            category: "productivity",
+
+            desktopPinned: true,
+
+            order: 30
+
+          }
+
+        ),
+
+        createManifest(
+
+          "diagnostic-notes",
+
+          "Notes",
+
+          {
+
+            category: "productivity",
+
+            order: 40
+
+          }
+
+        ),
+
+        createManifest(
+
+          "diagnostic-study",
+
+          "Study",
+
+          {
+
+            allowedProfiles: ["milena"],
+
+            category: "productivity",
+
+            desktopPinned: true,
+
+            dockPinned: true,
+
+            order: 50
+
+          }
+
+        ),
+
+        createManifest(
+
+          "diagnostic-planned",
+
+          "Planned",
+
+          {
+
+            status: "planned",
+
+            desktopPinned: true,
+
+            dockPinned: true,
+
+            order: 60
+
+          }
+
+        ),
+
+        createManifest(
+
+          "settings",
+
+          "Settings",
+
+          {
+
+            category: "system",
+
+            desktopPinned: true,
+
+            dockPinned: true,
+
+            order: 70
+
+          }
+
+        )
+
+      ]);
+
+    }
+
+    // --------------------------------------------------
+    // Phase 1 — Functional tests
+    // --------------------------------------------------
+
+    async function runPhaseOne() {
+
+      let groupId = null;
+
+      let secondGroupId = null;
+
+      let originalAnanel = null;
+
+      let originalMilena = null;
+
+      let savedAnanel = null;
+
+      let savedMilena = null;
+
+      const ANANEL = "ananel";
+
+      const MILENA = "milena";
+
+      const HOSTING = "diagnostic-hosting";
+
+      const BBCODE = "diagnostic-bbcode";
+
+      const CALENDAR = "diagnostic-calendar";
+
+      const NOTES = "diagnostic-notes";
+
+      const STUDY = "diagnostic-study";
+
+      await test(
+
+        "Module initialization",
+
+        async () => {
+
+          await loadModules();
+
+          assert(desktop);
+
+          assert(storage);
+
+          assert(events.EVENTS.DESKTOP_CHANGED);
+
+          return "Модули рабочего стола загружены.";
+
+        }
+
+      );
+
+      // Stop dependent tests if imports failed.
+
+      if (!results[0].passed) {
+        return;
+      }
+
+      await test(
+
+        "Isolated storage namespace",
+
+        () => {
+
+          equal(
+
+            config.storage.local.namespace,
+
+            session.namespace
+
+          );
+
+          assert(
+
+            session.namespace.startsWith(PREFIX)
+
+          );
+
+          return "Используется отдельное тестовое хранилище.";
+
+        }
+
+      );
+
+      await test(
+
+        "Register diagnostic applications",
+
+        () => {
+
+          registerTestApps();
+
+          assert(registry.getApp(HOSTING));
+
+          assert(registry.getApp(STUDY));
+
+          assert(registry.getApp("settings"));
+
+          return "Тестовые приложения зарегистрированы.";
+
+        }
+
+      );
+
+      await test(
+
+        "Desktop initialization",
+
+        async () => {
+
+          profiles.setActiveProfile(ANANEL);
+
+          await desktop.initialize();
+
+          originalAnanel =
+
+            desktop.getSaved(ANANEL);
+
+          originalMilena =
+
+            desktop.getSaved(MILENA);
+
+          assert(Array.isArray(originalAnanel.groups));
+
+          assert(Array.isArray(originalMilena.groups));
+
+          return "Конфигурации обоих профилей загружены.";
+
+        }
+
+      );
+
+      await test(
+
+        "Default desktop groups",
+
+        () => {
+
+          assert(
+
+            desktop.isAppPinned(HOSTING, ANANEL)
+
+          );
+
+          assert(
+
+            desktop.isAppPinned(BBCODE, ANANEL)
+
+          );
+
+          assert(
+
+            desktop.isAppPinned(CALENDAR, ANANEL)
+
+          );
+
+          assert(
+
+            !desktop.isAppPinned(NOTES, ANANEL)
+
+          );
+
+          return "Стандартные группы формируются из реестра.";
+
+        }
+
+      );
+
+      await test(
+
+        "Default Dock",
+
+        () => {
+
+          equal(
+
+            desktop.getDock(ANANEL),
+
+            [HOSTING, BBCODE]
+
+          );
+
+          return "Dock сохраняет заданный порядок приложений.";
+
+        }
+
+      );
+
+      await test(
+
+        "Permanent system controls",
+
+        () => {
+
+          for (const profileId of [ANANEL, MILENA]) {
+
+            assert(
+
+              !desktop.isAppPinned("settings", profileId)
+
+            );
+
+            assert(
+
+              !desktop.isAppInDock("settings", profileId)
+
+            );
+
+          }
+
+          return "Системные кнопки исключены из пользовательских закреплений.";
+
+        }
+
+      );
+
+      await test(
+
+        "Profile application separation",
+
+        () => {
+
+          assert(
+
+            !desktop.isAppPinned(STUDY, ANANEL)
+
+          );
+
+          assert(
+
+            !desktop.isAppPinned(HOSTING, MILENA)
+
+          );
+
+          assert(
+
+            desktop.isAppPinned(STUDY, MILENA)
+
+          );
+
+          return "Каждый профиль получает только доступные приложения.";
+
+        }
+
+      );
+
+      await test(
+
+        "Unavailable applications",
+
+        () => {
+
+          assert(
+
+            !desktop.isAppPinned(
+
+              "diagnostic-planned",
+
+              ANANEL
+
+            )
+
+          );
+
+          assert(
+
+            !desktop.isAppInDock(
+
+              "diagnostic-planned",
+
+              ANANEL
+
+            )
+
+          );
+
+          return "Запланированные приложения не закрепляются автоматически.";
+
+        }
+
+      );
+
+      await test(
+
+        "Configuration snapshot protection",
+
+        () => {
+
+          const snapshot = desktop.get(ANANEL);
+
+          snapshot.groups.length = 0;
+
+          snapshot.dock.length = 0;
+
+          equal(
+
+            desktop.get(ANANEL),
+
+            originalAnanel
+
+          );
+
+          return "Изменение копии не повреждает конфигурацию.";
+
+        }
+
+      );
+
+      await test(
+
+        "Edit mode protection",
+
+        async () => {
+
+          await expectError(
+
+            () => desktop.createGroup("Test"),
+
+            "EDIT_REQUIRED"
+
+          );
+
+          return "Изменения вне режима редактирования отклоняются.";
+
+        }
+
+      );
+
+      await test(
+
+        "Begin desktop edit",
+
+        () => {
+
+          desktop.beginEdit(ANANEL);
+
+          assert(desktop.isEditing(ANANEL));
+
+          assert(!desktop.hasChanges(ANANEL));
+
+          return "Создан независимый черновик рабочего стола.";
+
+        }
+
+      );
+
+      await test(
+
+        "Create desktop group",
+
+        () => {
+
+          const group =
+
+            desktop.createGroup("Диагностика");
+
+          groupId = group.id;
+
+          assert(
+
+            desktop.getGroups().some(
+
+              item => item.id === groupId
+
+            )
+
+          );
+
+          assert(desktop.hasChanges());
+
+          return "Новая группа создана в черновике.";
+
+        }
+
+      );
+
+      await test(
+
+        "Rename desktop group",
+
+        () => {
+
+          desktop.renameGroup(
+
+            groupId,
+
+            "Рабочие инструменты"
+
+          );
+
+          equal(
+
+            desktop.getGroups().find(
+
+              group => group.id === groupId
+
+            ).name,
+
+            "Рабочие инструменты"
+
+          );
+
+          return "Название группы изменено.";
+
+        }
+
+      );
+
+      await test(
+
+        "Invalid group name",
+
+        async () => {
+
+          await expectError(
+
+            () => desktop.renameGroup(groupId, " "),
+
+            "INVALID_GROUP_NAME"
+
+          );
+
+          return "Пустое название группы отклонено.";
+
+        }
+
+      );
+
+      await test(
+
+        "Pin application",
+
+        () => {
+
+          desktop.pinApp(NOTES, groupId);
+
+          assert(desktop.isAppPinned(NOTES));
+
+          equal(
+
+            desktop.getAppGroup(NOTES).id,
+
+            groupId
+
+          );
+
+          return "Приложение закреплено в выбранной группе.";
+
+        }
+
+      );
+
+      await test(
+
+        "Prevent duplicate desktop pins",
+
+        () => {
+
+          desktop.pinApp(NOTES, groupId);
+
+          const count = desktop.getGroups()
+
+            .flatMap(group => group.appIds)
+
+            .filter(id => id === NOTES)
+
+            .length;
+
+          equal(count, 1);
+
+          return "Повторное закрепление не создаёт дубликат.";
+
+        }
+
+      );
+
+      await test(
+
+        "Move application between groups",
+
+        () => {
+
+          secondGroupId =
+
+            desktop.createGroup("Вторая группа").id;
+
+          desktop.moveApp(
+
+            NOTES,
+
+            secondGroupId,
+
+            0
+
+          );
+
+          equal(
+
+            desktop.getAppGroup(NOTES).id,
+
+            secondGroupId
+
+          );
+
+          return "Приложение перемещается между группами.";
+
+        }
+
+      );
+
+      await test(
+
+        "Reorder applications",
+
+        () => {
+
+          desktop.pinApp(HOSTING, secondGroupId);
+
+          desktop.moveApp(
+
+            HOSTING,
+
+            secondGroupId,
+
+            0
+
+          );
+
+          equal(
+
+            desktop.getAppGroup(HOSTING).appIds,
+
+            [HOSTING, NOTES]
+
+          );
+
+          return "Порядок иконок изменяется корректно.";
+
+        }
+
+      );
+
+      await test(
+
+        "Reorder desktop groups",
+
+        () => {
+
+          desktop.moveGroup(secondGroupId, 0);
+
+          equal(
+
+            desktop.getGroups()[0].id,
+
+            secondGroupId
+
+          );
+
+          return "Порядок групп изменён.";
+
+        }
+
+      );
+
+      await test(
+
+        "Reject foreign profile application",
+
+        async () => {
+
+          await expectError(
+
+            () => desktop.pinApp(STUDY, groupId),
+
+            "APP_UNAVAILABLE"
+
+          );
+
+          return "Приложение другого профиля отклонено.";
+
+        }
+
+      );
+
+      await test(
+
+        "Reject permanent system application",
+
+        async () => {
+
+          await expectError(
+
+            () => desktop.pinApp("settings", groupId),
+
+            "SYSTEM_APP"
+
+          );
+
+          return "Системное приложение нельзя добавить в обычную группу.";
+
+        }
+
+      );
+
+      await test(
+
+        "Unpin without unregistering",
+
+        () => {
+
+          desktop.unpinApp(NOTES);
+
+          assert(!desktop.isAppPinned(NOTES));
+
+          assert(registry.getApp(NOTES));
+
+          assert(registry.canOpenApp(NOTES, ANANEL));
+
+          return "Открепление не удаляет приложение из реестра.";
+
+        }
+
+      );
+
+      await test(
+
+        "Dock pin and duplicate protection",
+
+        () => {
+
+          desktop.pinDockApp(NOTES);
+
+          desktop.pinDockApp(NOTES);
+
+          equal(
+
+            desktop.getDock().filter(
+
+              id => id === NOTES
+
+            ).length,
+
+            1
+
+          );
+
+          return "Закрепление в Dock работает без дубликатов.";
+
+        }
+
+      );
+
+      await test(
+
+        "Dock reorder and unpin",
+
+        () => {
+
+          desktop.moveDockApp(NOTES, 0);
+
+          equal(desktop.getDock()[0], NOTES);
+
+          desktop.unpinDockApp(BBCODE);
+
+          assert(!desktop.isAppInDock(BBCODE));
+
+          assert(registry.getApp(BBCODE));
+
+          return "Порядок Dock изменяется, открепление безопасно.";
+
+        }
+
+      );
+
+      await test(
+
+        "Group removal confirmation",
+
+        async () => {
+
+          await expectError(
+
+            () => desktop.removeGroup(secondGroupId),
+
+            "CONFIRMATION_REQUIRED"
+
+          );
+
+          assert(
+
+            desktop.getGroups().some(
+
+              group => group.id === secondGroupId
+
+            )
+
+          );
+
+          return "Удаление непустой группы требует подтверждения.";
+
+        }
+
+      );
+
+      await test(
+
+        "Remove group without deleting apps",
+
+        () => {
+
+          desktop.removeGroup(
+
+            secondGroupId,
+
+            { confirmed: true }
+
+          );
+
+          assert(
+
+            !desktop.getGroups().some(
+
+              group => group.id === secondGroupId
+
+            )
+
+          );
+
+          assert(registry.getApp(HOSTING));
+
+          assert(desktop.isAppInDock(HOSTING));
+
+          return "Удаление группы не затрагивает реестр и Dock.";
+
+        }
+
+      );
+
+      await test(
+
+        "Draft isolation",
+
+        () => {
+
+          equal(
+
+            desktop.getSaved(ANANEL),
+
+            originalAnanel
+
+          );
+
+          equal(
+
+            desktop.getSaved(MILENA),
+
+            originalMilena
+
+          );
+
+          assert(desktop.hasChanges(ANANEL));
+
+          return "Черновик не изменяет сохранённые данные.";
+
+        }
+
+      );
+
+      await test(
+
+        "Cancel desktop edit",
+
+        () => {
+
+          desktop.cancelEdit();
+
+          assert(!desktop.isEditing());
+
+          equal(
+
+            desktop.get(ANANEL),
+
+            originalAnanel
+
+          );
+
+          return "Отмена полностью восстанавливает исходную компоновку.";
+
+        }
+
+      );
+
+      await test(
+
+        "Save desktop configuration",
+
+        async () => {
+
+          desktop.beginEdit(ANANEL);
+
+          const group = desktop.createGroup(
+
+            "Сохранённая группа"
+
+          );
+
+          groupId = group.id;
+
+          desktop.pinApp(NOTES, groupId);
+
+          desktop.pinDockApp(NOTES);
+
+          desktop.moveDockApp(NOTES, 0);
+
+          savedAnanel = await desktop.saveEdit();
+
+          assert(!desktop.isEditing());
+
+          equal(
+
+            desktop.getSaved(ANANEL),
+
+            savedAnanel
+
+          );
+
+          const stored = await storage.read(
+
+            "desktop/configuration",
+
+            {
+
+              provider: "local",
+
+              scope: ANANEL
+
+            }
+
+          );
+
+          equal(stored, savedAnanel);
+
+          return "Компоновка сохранена в постоянное локальное хранилище.";
+
+        }
+
+      );
+
+      await test(
+
+        "Desktop event delivery",
+
+        () => {
+
+          let received = 0;
+
+          const unsubscribe = events.on(
+
+            events.EVENTS.DESKTOP_CHANGED,
+
+            () => received++
+
+          );
+
+          try {
+
+            desktop.beginEdit();
+
+            desktop.createGroup("Event test");
+
+            desktop.cancelEdit();
+
+            assert(received >= 3);
+
+          } finally {
+
+            if (typeof unsubscribe === "function") {
+
+              unsubscribe();
+
+            }
+
+          }
+
+          return "События редактирования доставляются подписчикам.";
+
+        }
+
+      );
+
+      await test(
+
+        "Profile switching with unsaved draft",
+
+        async () => {
+
+          desktop.beginEdit(ANANEL);
+
+          desktop.createGroup("Несохранённая группа");
+
+          const draft = desktop.get(ANANEL);
+
+          profiles.setActiveProfile(MILENA);
+
+          equal(
+
+            desktop.get(MILENA),
+
+            originalMilena
+
+          );
+
+          await expectError(
+
+            () => desktop.createGroup(
+
+              "Foreign edit",
+
+              { profileId: ANANEL }
+
+            ),
+
+            "PROFILE_MISMATCH"
+
+          );
+
+          profiles.setActiveProfile(ANANEL);
+
+          equal(desktop.get(ANANEL), draft);
+
+          equal(
+
+            desktop.getSaved(ANANEL),
+
+            savedAnanel
+
+          );
+
+          desktop.cancelEdit(ANANEL);
+
+          return "Черновики изолированы и не сохраняются при переключении.";
+
+        }
+
+      );
+
+      await test(
+
+        "Independent Milena configuration",
+
+        async () => {
+
+          profiles.setActiveProfile(MILENA);
+
+          desktop.beginEdit(MILENA);
+
+          const group = desktop.createGroup(
+
+            "Учёба и организация"
+
+          );
+
+          desktop.pinApp(
+
+            NOTES,
+
+            group.id,
+
+            { profileId: MILENA }
+
+          );
+
+          desktop.pinDockApp(NOTES);
+
+          savedMilena = await desktop.saveEdit();
+
+          equal(
+
+            desktop.getSaved(ANANEL),
+
+            savedAnanel
+
+          );
+
+          assert(
+
+            desktop.isAppPinned(NOTES, MILENA)
+
+          );
+
+          return "Настройки Milena сохраняются независимо.";
+
+        }
+
+      );
+
+      await test(
+
+        "Reset and reload protection",
+
+        async () => {
+
+          desktop.beginEdit(MILENA);
+
+          desktop.reset(MILENA);
+
+          equal(
+
+            desktop.get(MILENA),
+
+            desktop.getDefaults(MILENA)
+
+          );
+
+          await expectError(
+
+            () => desktop.reload(MILENA),
+
+            "EDIT_IN_PROGRESS"
+
+          );
+
+          desktop.cancelEdit(MILENA);
+
+          equal(
+
+            desktop.get(MILENA),
+
+            savedMilena
+
+          );
+
+          await desktop.reload(MILENA);
+
+          equal(
+
+            desktop.get(MILENA),
+
+            savedMilena
+
+          );
+
+          return "Сброс отменяется, загрузка не уничтожает активный черновик.";
+
+        }
+
+      );
+
+      await test(
+
+        "Prepare real reload test",
+
+        () => {
+
+          assert(savedAnanel);
+
+          assert(savedMilena);
+
+          assert(!desktop.isEditing(ANANEL));
+
+          assert(!desktop.isEditing(MILENA));
+
+          profiles.setActiveProfile(MILENA);
+
+          session.expected = {
+
+            ananel: savedAnanel,
+
+            milena: savedMilena,
+
+            activeProfile: MILENA
+
+          };
+
+          return "Данные обоих профилей подготовлены к перезагрузке.";
+
+        }
+
+      );
+
+      const hasErrors = results.some(
+
+        result => !result.passed
+
+      );
+
+      if (hasErrors) {
+
+        finish();
+
+        return;
+
+      }
+
+      session.phase = 2;
+
+      saveSession();
+
+      messageElement.textContent =
+
+        "Первый этап пройден. " +
+
+        "Автоматическая перезагрузка через 1 секунду...";
+
+      setTimeout(
+
+        () => location.reload(),
+
+        1000
+
+      );
+
+    }
+
+    // --------------------------------------------------
+    // Phase 2 — Real reload tests
+    // --------------------------------------------------
+
+    async function runPhaseTwo() {
+
+      await test(
+
+        "Reload initialization",
+
+        async () => {
+
+          await loadModules();
+
+          registerTestApps();
+
+          await desktop.initialize();
+
+          return "Модули повторно загружены после обновления страницы.";
+
+        }
+
+      );
+
+      await test(
+
+        "Restore active profile",
+
+        () => {
+
+          equal(
+
+            profiles.getActiveProfileId(),
+
+            session.expected.activeProfile
+
+          );
+
+          return "Активный профиль восстановлен.";
+
+        }
+
+      );
+
+      await test(
+
+        "Restore Ananel desktop",
+
+        () => {
+
+          equal(
+
+            desktop.getSaved("ananel"),
+
+            session.expected.ananel
+
+          );
+
+          return "Группы, иконки и Dock Ananel восстановлены.";
+
+        }
+
+      );
+
+      await test(
+
+        "Restore Milena desktop",
+
+        () => {
+
+          equal(
+
+            desktop.getSaved("milena"),
+
+            session.expected.milena
+
+          );
+
+          return "Независимая конфигурация Milena восстановлена.";
+
+        }
+
+      );
+
+      await test(
+
+        "Restore resolved applications",
+
+        () => {
+
+          profiles.setActiveProfile("ananel");
+
+          const ananelGroups =
+
+            desktop.getResolvedGroups("ananel");
+
+          const ananelApps = ananelGroups
+
+            .flatMap(group => group.apps)
+
+            .map(app => app.id);
+
+          assert(
+
+            ananelApps.includes("diagnostic-notes")
+
+          );
+
+          equal(
+
+            desktop.getResolvedDockApps("ananel")
+
+              .map(app => app.id),
+
+            session.expected.ananel.dock
+
+          );
+
+          profiles.setActiveProfile("milena");
+
+          equal(
+
+            desktop.getResolvedDockApps("milena")
+
+              .map(app => app.id),
+
+            session.expected.milena.dock
+
+          );
+
+          assert(!desktop.isEditing("ananel"));
+
+          assert(!desktop.isEditing("milena"));
+
+          return "Оба рабочих стола восстановлены, приложения доступны, черновики отсутствуют.";
+
+        }
+
+      );
+
+      finish();
+
+    }
+
+    // --------------------------------------------------
+    // Final report
+    // --------------------------------------------------
+
+    function finish() {
+
+      session.phase = 3;
+
+      saveSession();
+
+      renderResults();
+
+      const passed = results.filter(
+
+        result => result.passed
+
+      ).length;
+
+      const failed = results.length - passed;
+
+      const complete =
+
+        results.length === TOTAL_TESTS &&
+
+        failed === 0;
+
+      messageElement.textContent =
+
+        `Общий результат: ${passed}/${TOTAL_TESTS}. ` +
+
+        `Ошибок: ${failed}. ` +
+
+        (
+
+          complete
+
+            ? "Проверка перезагрузки завершена. " +
+
+              "Можно очистить тестовые данные."
+
+            : "Диагностика требует проверки ошибок."
+
+        );
+
+      copyButton.disabled = false;
+
+      restartButton.disabled = false;
+
+      cleanupButton.disabled = false;
+
+    }
+
+    function buildReport() {
+
+      return [
+
+        "DUAL. — Desktop Diagnostics",
+
+        session.startedAt,
+
+        "",
+
+        ...results.map(result =>
+
+          `${result.passed ? "PASS" : "FAIL"} ` +
+
+          `${String(result.number).padStart(2, "0")}. ` +
+
+          `${result.name} — ${result.description}`
+
+        ),
+
+        "",
+
+        messageElement.textContent
+
+      ].join("\n");
+
+    }
+
+    // --------------------------------------------------
+    // Safe cleanup
+    // --------------------------------------------------
+
+    function cleanupTestData() {
+
+      const namespace = session?.namespace;
+
+      if (
+
+        typeof namespace !== "string" ||
+
+        !namespace.startsWith(PREFIX)
+
+      ) {
+
+        throw new Error(
+
+          "Unsafe cleanup namespace."
+
+        );
+
+      }
+
+      const keys = [];
+
+      for (let i = 0; i < localStorage.length; i++) {
+
+        const key = localStorage.key(i);
+
+        if (
+
+          key && (
+
+            key === namespace ||
+
+            key.startsWith(`${namespace}:`) ||
+
+            key.startsWith(`${namespace}.`)
+
+          )
+
+        ) {
+
+          keys.push(key);
+
+        }
+
+      }
+
+      for (const key of keys) {
+
+        localStorage.removeItem(key);
+
+      }
+
+      sessionStorage.removeItem(SESSION_KEY);
+
+      return keys.length;
+
+    }
+
+    // --------------------------------------------------
+    // Actions
+    // --------------------------------------------------
+
+    copyButton.addEventListener(
+
+      "click",
+
+      async () => {
+
+        try {
+
+          await navigator.clipboard.writeText(
+
+            buildReport()
+
+          );
+
+          copyButton.textContent = "Скопировано";
+
+        } catch {
+
+          const report =
+            document.createElement("textarea");
+
+          report.value = buildReport();
+
+          report.style.width = "100%";
+
+          report.style.minHeight = "220px";
+
+          document.querySelector("main")
+
+            .append(report);
+
+          report.select();
+
+        }
+
+      }
+
+    );
+
+    cleanupButton.addEventListener(
+
+      "click",
+
+      () => {
+
+        const count = cleanupTestData();
+
+        cleanupButton.disabled = true;
+
+        messageElement.textContent +=
+
+          ` Тестовые записи очищены: ${count}.`;
+
+      }
+
+    );
+
+    restartButton.addEventListener(
+
+      "click",
+
+      () => {
+
+        cleanupTestData();
+
+        location.reload();
+
+      }
+
+    );
+
+    // --------------------------------------------------
+    // Start diagnostics
+    // --------------------------------------------------
+
+    async function run() {
+
+      session = loadSession();
+
+      results = session.results || [];
+
+      renderResults();
+
+      if (session.phase === 3) {
+
+        finish();
+
+        return;
+
+      }
+
+      if (session.phase === 2) {
+
+        // Remove any incomplete second-phase results
+        // before repeating the reload diagnostics.
+
+        results = results.slice(0, 35);
+
+        saveSession();
+
+        await runPhaseTwo();
+
+        return;
+
+      }
+
+      results = [];
+
+      saveSession();
+
+      await runPhaseOne();
+
+    }
+
+    run().catch(error => {
+
+      console.error(error);
+
+      messageElement.textContent =
+
+        `Критическая ошибка: ${error.message}`;
+
+      copyButton.disabled = false;
+
+      restartButton.disabled = false;
+
+      cleanupButton.disabled = false;
+
+    });
+
+  </script>
+
+</body>
+
+</html>
