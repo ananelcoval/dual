@@ -4,58 +4,10 @@
    ================================================== */
 
 /* --------------------------------------------------
-   Sans serif
+   Google Fonts
    -------------------------------------------------- */
 
-@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap');
-
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
-
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
-
-@import url('https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800;900&display=swap');
-
-@import url('https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700;800;900&display=swap');
-
-@import url('https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600;700;800;900&display=swap');
-
-@import url('https://fonts.googleapis.com/css2?family=Raleway:wght@400;500;600;700;800;900&display=swap');
-
-@import url('https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800;900&display=swap');
-
-/* --------------------------------------------------
-   Serif
-   -------------------------------------------------- */
-
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700;800;900&display=swap');
-
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&display=swap');
-
-@import url('https://fonts.googleapis.com/css2?family=Prata&display=swap');
-
-@import url('https://fonts.googleapis.com/css2?family=Lora:wght@400;500;600;700&display=swap');
-
-@import url('https://fonts.googleapis.com/css2?family=PT+Serif:wght@400;700&display=swap');
-
-/* --------------------------------------------------
-   Handwritten
-   -------------------------------------------------- */
-
-@import url('https://fonts.googleapis.com/css2?family=Caveat:wght@400;500;600;700&display=swap');
-
-@import url('https://fonts.googleapis.com/css2?family=Marck+Script&display=swap');
-
-@import url('https://fonts.googleapis.com/css2?family=Bad+Script&display=swap');
-
-@import url('https://fonts.googleapis.com/css2?family=Comforter&display=swap');
-
-/* --------------------------------------------------
-   Monospace
-   -------------------------------------------------- */
-
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&display=swap');
-
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Bad+Script&family=Caveat:wght@400;500;600;700&family=Comforter&family=Cormorant+Garamond:wght@300;400;500;600;700&family=Golos+Text:wght@400;500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700;800&family=Lora:wght@400;500;600;700&family=Manrope:wght@300;400;500;600;700;800&family=Marck+Script&family=Montserrat:wght@300;400;500;600;700;800;900&family=Onest:wght@300;400;500;600;700;800;900&family=PT+Serif:wght@400;700&family=Playfair+Display:wght@400;500;600;700;800;900&family=Prata&family=Raleway:wght@300;400;500;600;700;800;900&family=Rubik:wght@300;400;500;600;700;800;900&family=Unbounded:wght@300;400;500;600;700;800;900&display=swap');
 
 /* --------------------------------------------------
    Default typography — Ananel
@@ -130,7 +82,14 @@
 
 :root {
 
+  /* Editorial typography */
+
+  --font-editorial:
+    Georgia, "Times New Roman", serif;
+
   /* Font weights */
+
+  --font-weight-light: 300;
 
   --font-weight-regular: 400;
 
@@ -142,6 +101,10 @@
 
   --font-weight-display: 800;
 
+  --font-weight-hero: 300;
+
+  --font-weight-editorial: 400;
+
   /* Line heights */
 
   --line-height-tight: 1.1;
@@ -152,6 +115,10 @@
 
   --line-height-relaxed: 1.7;
 
+  --line-height-hero: 1.08;
+
+  --line-height-editorial: 1.2;
+
   /* Letter spacing */
 
   --letter-spacing-display: -0.045em;
@@ -161,6 +128,12 @@
   --letter-spacing-body: 0;
 
   --letter-spacing-label: 0.06em;
+
+  --letter-spacing-hero: -0.045em;
+
+  --letter-spacing-editorial: -0.02em;
+
+  --letter-spacing-uppercase: 0.08em;
 
 }
 
@@ -181,6 +154,34 @@
 
   --font-size-label:
     calc(var(--font-size-body) * 0.85);
+
+  /* Desktop heading */
+
+  --font-size-hero:
+    var(--font-size-display);
+
+  /* Editorial components */
+
+  --font-size-editorial:
+    var(--font-size-heading);
+
+  --font-size-workspace:
+    calc(var(--font-size-heading) * 1.1);
+
+  --font-size-system-date:
+    calc(var(--font-size-mono) * 0.85);
+
+  --font-size-calendar-month:
+    var(--font-size-heading);
+
+  --font-size-ticket-day:
+    calc(var(--font-size-mono) * 1.25);
+
+  --font-size-ticket-title:
+    var(--font-size-heading);
+
+  --font-size-polaroid-caption:
+    var(--font-size-handwritten);
 
 }
 
@@ -281,5 +282,207 @@
   font-weight: var(--font-weight-semibold);
 
   letter-spacing: var(--letter-spacing-label);
+
+}
+
+/* --------------------------------------------------
+   Quiet luxury — Desktop heading
+   -------------------------------------------------- */
+
+.font-hero {
+
+  font-family: var(--font-display);
+
+  font-size: var(--font-size-hero);
+
+  font-weight: var(--font-weight-hero);
+
+  line-height: var(--line-height-hero);
+
+  letter-spacing: var(--letter-spacing-hero);
+
+}
+
+/* --------------------------------------------------
+   Editorial typography
+   -------------------------------------------------- */
+
+.font-editorial {
+
+  font-family: var(--font-editorial);
+
+  font-size: var(--font-size-editorial);
+
+  font-weight: var(--font-weight-editorial);
+
+  line-height: var(--line-height-editorial);
+
+  letter-spacing: var(--letter-spacing-editorial);
+
+}
+
+.font-workspace {
+
+  font-family: var(--font-editorial);
+
+  font-size: var(--font-size-workspace);
+
+  font-weight: var(--font-weight-editorial);
+
+  line-height: var(--line-height-tight);
+
+  letter-spacing: var(--letter-spacing-editorial);
+
+}
+
+.font-system-date {
+
+  font-family: var(--font-editorial);
+
+  font-size: var(--font-size-system-date);
+
+  font-weight: var(--font-weight-editorial);
+
+  font-variant-numeric: tabular-nums;
+
+  line-height: 1;
+
+}
+
+.font-calendar-month {
+
+  font-family: var(--font-editorial);
+
+  font-size: var(--font-size-calendar-month);
+
+  font-weight: var(--font-weight-editorial);
+
+  line-height: var(--line-height-editorial);
+
+}
+
+.font-ticket-day {
+
+  font-family: var(--font-editorial);
+
+  font-size: var(--font-size-ticket-day);
+
+  font-weight: var(--font-weight-editorial);
+
+  font-variant-numeric: tabular-nums;
+
+  line-height: 1;
+
+}
+
+.font-ticket-title {
+
+  font-family: var(--font-editorial);
+
+  font-size: var(--font-size-ticket-title);
+
+  font-weight: var(--font-weight-editorial);
+
+  line-height: var(--line-height-editorial);
+
+}
+
+.font-polaroid-caption {
+
+  font-family: var(--font-handwritten);
+
+  font-size: var(--font-size-polaroid-caption);
+
+  font-weight: var(--font-weight-regular);
+
+  line-height: var(--line-height-heading);
+
+}
+
+/* --------------------------------------------------
+   Additional typography utilities
+   -------------------------------------------------- */
+
+.font-light {
+
+  font-weight: var(--font-weight-light);
+
+}
+
+.font-regular {
+
+  font-weight: var(--font-weight-regular);
+
+}
+
+.font-uppercase {
+
+  text-transform: uppercase;
+
+  letter-spacing: var(--letter-spacing-uppercase);
+
+}
+
+.font-lowercase {
+
+  text-transform: lowercase;
+
+}
+
+/* --------------------------------------------------
+   Responsive desktop typography
+   --------------------------------------------------
+
+   User settings remain unchanged.
+
+   Only the effective desktop heading size
+   is adjusted to the available screen width.
+
+   -------------------------------------------------- */
+
+@media (max-width: 1024px) {
+
+  :root {
+
+    --font-size-hero:
+      calc(var(--font-size-display) * 0.9);
+
+  }
+
+}
+
+@media (max-width: 600px) {
+
+  :root {
+
+    --font-size-hero:
+      clamp(
+        24px,
+        calc(var(--font-size-display) * 0.78),
+        46px
+      );
+
+    --font-size-workspace:
+      var(--font-size-heading);
+
+    --font-size-system-date:
+      calc(var(--font-size-mono) * 0.75);
+
+  }
+
+}
+
+@media (max-width: 360px) {
+
+  :root {
+
+    --font-size-hero:
+      clamp(
+        22px,
+        calc(var(--font-size-display) * 0.68),
+        38px
+      );
+
+  }
 
 }
