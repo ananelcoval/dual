@@ -3106,7 +3106,7 @@ export function refreshNotesDate(
 
   const profileId = getActiveProfileId();
 
-  widgetSelections.clear();
+  widgetSelections.delete(profileId);
 
   emit(EVENTS.NOTES_CHANGED, {
 
@@ -3128,13 +3128,25 @@ export function refreshNotesDate(
 
 }
 
-on(TIME_EVENTS.DATE_CHANGED, () => {
+on(TIME_EVENTS.DATE_CHANGED, (detail) => {
+
+  if (detail?.reason === "profile-changed") {
+
+    return;
+
+  }
 
   refreshNotesDate("date-changed");
 
 });
 
-on(TIME_EVENTS.TIMEZONE_CHANGED, () => {
+on(TIME_EVENTS.TIMEZONE_CHANGED, (detail) => {
+
+  if (detail?.reason === "profile-changed") {
+
+    return;
+
+  }
 
   refreshNotesDate("timezone-changed");
 
