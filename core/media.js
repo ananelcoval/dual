@@ -27,6 +27,14 @@ const DATABASE_VERSION = 1;
 
 const STORE_NAME = "polaroids";
 
+export const CAPTION_MODE = Object.freeze({
+
+  AUTO: "auto",
+
+  CUSTOM: "custom"
+
+});
+
 export const MEDIA_CONFIG = Object.freeze({
 
   maxFileSize: 20 * 1024 * 1024,
@@ -40,6 +48,8 @@ export const MEDIA_CONFIG = Object.freeze({
   outputType: "image/webp",
 
   maxCaptionLength: 100,
+
+  defaultCaptionMode: CAPTION_MODE.AUTO,
 
   allowedTypes: Object.freeze([
 
@@ -85,7 +95,7 @@ export class MediaError extends Error {
 }
 
 // --------------------------------------------------
-// Validation
+// Profile validation
 // --------------------------------------------------
 
 function validateProfile(profileId) {
@@ -105,6 +115,10 @@ function validateProfile(profileId) {
   return profileId;
 
 }
+
+// --------------------------------------------------
+// Caption validation
+// --------------------------------------------------
 
 function normalizeCaption(value = "") {
 
@@ -141,6 +155,203 @@ function normalizeCaption(value = "") {
 
 }
 
+function validateCaptionMode(mode) {
+
+  if (
+    mode !== CAPTION_MODE.AUTO &&
+    mode !== CAPTION_MODE.CUSTOM
+  ) {
+
+    throw new MediaError(
+
+      `Invalid caption mode: ${mode}`,
+
+      "INVALID_CAPTION_MODE"
+
+    );
+
+  }
+
+  return mode;
+
+}
+
+// --------------------------------------------------
+// Default monthly caption
+// --------------------------------------------------
+
+export function getDefaultCaption(
+  date = new Date()
+) {
+
+  if (
+    !(date instanceof Date) ||
+    !Number.isFinite(date.getTime())
+  ) {
+
+    throw new MediaError(
+
+      "Invalid caption date.",
+
+      "INVALID_DATE"
+
+    );
+
+  }
+
+  const month = new Intl.DateTimeFormat(
+
+    "en-US",
+
+    { month: "long" }
+
+  ).format(date);
+
+  return `${month.toLowerCase()}.`;
+
+}
+
+// --------------------------------------------------
+// Caption compatibility
+// --------------------------------------------------
+
+function getStoredCaptionMode(record) {
+
+  if (!record) {
+
+    return CAPTION_MODE.AUTO;
+
+  }
+
+  if (
+    record.captionMode === CAPTION_MODE.AUTO ||
+    record.captionMode === CAPTION_MODE.CUSTOM
+  ) {
+
+    return record.captionMode;
+
+  }
+
+  // Legacy records stored only a caption string.
+  // Preserve existing captions, including empty ones.
+
+  if (typeof record.caption === "string") {
+
+    return CAPTION_MODE.CUSTOM;
+
+  }
+
+  return CAPTION_MODE.AUTO;
+
+}
+
+function getStoredCustomCaption(record) {
+
+  if (!record) return "";
+
+  if (typeof record.customCaption === "string") {
+
+    return normalizeCaption(
+      record.customCaption
+    );
+
+  }
+
+  if (
+    getStoredCaptionMode(record) ===
+      CAPTION_MODE.CUSTOM &&
+    typeof record.caption === "string"
+  ) {
+
+    return normalizeCaption(
+      record.caption
+    );
+
+  }
+
+  return "";
+
+}
+
+// --------------------------------------------------
+// Resolve displayed caption
+// --------------------------------------------------
+
+export function resolveCaption(
+  record,
+  date = new Date()
+) {
+
+  if (!record) {
+
+    return getDefaultCaption(date);
+
+  }
+
+  const mode = getStoredCaptionMode(record);
+
+  if (mode === CAPTION_MODE.AUTO) {
+
+    return getDefaultCaption(date);
+
+  }
+
+  return getStoredCustomCaption(record);
+
+}
+
+// --------------------------------------------------
+// Build caption fields
+// --------------------------------------------------
+
+function buildCaptionFields({
+
+  previous = null,
+
+  caption,
+
+  captionMode
+
+} = {}) {
+
+  const mode = captionMode !== undefined
+
+    ? validateCaptionMode(captionMode)
+
+    : caption !== undefined
+
+      ? CAPTION_MODE.CUSTOM
+
+      : getStoredCaptionMode(previous);
+
+  const customCaption = caption !== undefined
+
+    ? normalizeCaption(caption)
+
+    : getStoredCustomCaption(previous);
+
+  return {
+
+    captionMode: mode,
+
+    customCaption,
+
+    caption:
+
+      mode === CAPTION_MODE.AUTO
+
+        ? getDefaultCaption()
+
+        : customCaption
+
+  };
+
+}
+
+// --------------------------------------------------
+// Image validation
+// --------------------------------------------------
+
 export function validateImage(file) {
 
   if (!(file instanceof Blob)) {
@@ -156,11 +367,9 @@ export function validateImage(file) {
   }
 
   if (
-
     !MEDIA_CONFIG.allowedTypes.includes(
       file.type
     )
-
   ) {
 
     throw new MediaError(
@@ -237,16 +446,16 @@ function openDatabase() {
 
         );
 
+        let blocked = false;
+
         request.onupgradeneeded = () => {
 
           const database = request.result;
 
           if (
-
             !database.objectStoreNames.contains(
               STORE_NAME
             )
-
           ) {
 
             database.createObjectStore(
@@ -264,6 +473,14 @@ function openDatabase() {
         request.onsuccess = () => {
 
           const database = request.result;
+
+          if (blocked) {
+
+            database.close();
+
+            return;
+
+          }
 
           database.onversionchange = () => {
 
@@ -292,6 +509,8 @@ function openDatabase() {
         };
 
         request.onblocked = () => {
+
+          blocked = true;
 
           reject(new MediaError(
 
@@ -410,7 +629,15 @@ async function runTransaction(
 
     } catch (error) {
 
-      transaction.abort();
+      try {
+
+        transaction.abort();
+
+      } catch {
+
+        // Transaction may already be inactive.
+
+      }
 
       reject(error);
 
@@ -468,7 +695,9 @@ async function decodeImage(file) {
     ) {
 
       throw new Error(
+
         "Invalid image dimensions."
+
       );
 
     }
@@ -677,7 +906,23 @@ export async function getPolaroid(
 
   );
 
-  return record || null;
+  if (!record) {
+
+    return null;
+
+  }
+
+  return {
+
+    ...record,
+
+    captionMode: getStoredCaptionMode(record),
+
+    customCaption: getStoredCustomCaption(record),
+
+    caption: resolveCaption(record)
+
+  };
 
 }
 
@@ -720,11 +965,8 @@ export async function getPolaroidUrl(
   const cached = objectUrls.get(profileId);
 
   if (
-
     cached &&
-
     cached.imageId === record.imageId
-
   ) {
 
     return cached.url;
@@ -763,7 +1005,11 @@ function getMetadata(record) {
 
     filename: record.filename,
 
-    caption: record.caption,
+    caption: resolveCaption(record),
+
+    captionMode: getStoredCaptionMode(record),
+
+    customCaption: getStoredCustomCaption(record),
 
     width: record.width,
 
@@ -798,6 +1044,36 @@ export async function getPolaroidMetadata(
 }
 
 // --------------------------------------------------
+// Caption settings
+// --------------------------------------------------
+
+export async function getPolaroidCaptionSettings(
+
+  profileId = getActiveProfileId()
+
+) {
+
+  const record = await getPolaroid(profileId);
+
+  return {
+
+    profileId,
+
+    mode: getStoredCaptionMode(record),
+
+    customCaption: getStoredCustomCaption(record),
+
+    caption: resolveCaption(record),
+
+    defaultCaption: getDefaultCaption(),
+
+    hasImage: Boolean(record)
+
+  };
+
+}
+
+// --------------------------------------------------
 // Save or replace polaroid
 // --------------------------------------------------
 
@@ -809,7 +1085,9 @@ export function setPolaroid(
 
     profileId = getActiveProfileId(),
 
-    caption
+    caption,
+
+    captionMode
 
   } = {}
 
@@ -817,13 +1095,23 @@ export function setPolaroid(
 
   return enqueue(profileId, async () => {
 
-    const optimized = await optimizeImage(file);
-
     const previous = await getPolaroid(
 
       profileId
 
     );
+
+    const captionFields = buildCaptionFields({
+
+      previous,
+
+      caption,
+
+      captionMode
+
+    });
+
+    const optimized = await optimizeImage(file);
 
     const now = new Date().toISOString();
 
@@ -835,11 +1123,7 @@ export function setPolaroid(
 
       filename: "polaroid.webp",
 
-      caption: normalizeCaption(
-
-        caption ?? previous?.caption ?? ""
-
-      ),
+      ...captionFields,
 
       blob: optimized.blob,
 
@@ -859,8 +1143,8 @@ export function setPolaroid(
 
     };
 
-    // A successful transaction replaces the old
-    // image for this profile. No duplicate records.
+    // Replace the previous image only after
+    // successful optimization and validation.
 
     await runTransaction(
 
@@ -874,7 +1158,7 @@ export function setPolaroid(
 
     const metadata = getMetadata(record);
 
-    emit("dual:polaroid-changed", {
+    emit(EVENTS.POLAROID_CHANGED, {
 
       profileId,
 
@@ -891,12 +1175,18 @@ export function setPolaroid(
 }
 
 // --------------------------------------------------
-// Update caption
+// Update caption settings
 // --------------------------------------------------
 
-export function updatePolaroidCaption(
+export function updatePolaroidCaptionSettings(
 
-  caption,
+  {
+
+    caption,
+
+    mode
+
+  } = {},
 
   profileId = getActiveProfileId()
 
@@ -918,11 +1208,21 @@ export function updatePolaroidCaption(
 
     }
 
+    const captionFields = buildCaptionFields({
+
+      previous: record,
+
+      caption,
+
+      captionMode: mode
+
+    });
+
     const updated = {
 
       ...record,
 
-      caption: normalizeCaption(caption),
+      ...captionFields,
 
       updatedAt: new Date().toISOString()
 
@@ -938,7 +1238,7 @@ export function updatePolaroidCaption(
 
     const metadata = getMetadata(updated);
 
-    emit("dual:polaroid-changed", {
+    emit(EVENTS.POLAROID_CHANGED, {
 
       profileId,
 
@@ -951,6 +1251,80 @@ export function updatePolaroidCaption(
     return metadata;
 
   });
+
+}
+
+// --------------------------------------------------
+// Update custom caption
+// --------------------------------------------------
+
+export function updatePolaroidCaption(
+
+  caption,
+
+  profileId = getActiveProfileId()
+
+) {
+
+  return updatePolaroidCaptionSettings(
+
+    {
+
+      caption: normalizeCaption(caption),
+
+      mode: CAPTION_MODE.CUSTOM
+
+    },
+
+    profileId
+
+  );
+
+}
+
+// --------------------------------------------------
+// Change caption mode
+// --------------------------------------------------
+
+export function setPolaroidCaptionMode(
+
+  mode,
+
+  profileId = getActiveProfileId()
+
+) {
+
+  return updatePolaroidCaptionSettings(
+
+    {
+
+      mode: validateCaptionMode(mode)
+
+    },
+
+    profileId
+
+  );
+
+}
+
+// --------------------------------------------------
+// Restore automatic caption
+// --------------------------------------------------
+
+export function resetPolaroidCaption(
+
+  profileId = getActiveProfileId()
+
+) {
+
+  return setPolaroidCaptionMode(
+
+    CAPTION_MODE.AUTO,
+
+    profileId
+
+  );
 
 }
 
@@ -1002,7 +1376,7 @@ export function deletePolaroid(
 
     releaseObjectUrl(profileId);
 
-    emit("dual:polaroid-changed", {
+    emit(EVENTS.POLAROID_CHANGED, {
 
       profileId,
 
@@ -1037,7 +1411,7 @@ export async function hasPolaroid(
 }
 
 // --------------------------------------------------
-// Export image for future GitHub synchronization
+// Export image for GitHub synchronization
 // --------------------------------------------------
 
 export async function exportPolaroid(
@@ -1084,7 +1458,7 @@ export async function initializeMedia() {
 
 on(EVENTS.PROFILE_CHANGED, detail => {
 
-  emit("dual:polaroid-profile-changed", {
+  emit(EVENTS.POLAROID_PROFILE_CHANGED, {
 
     profileId: detail.profileId
 
@@ -1096,7 +1470,16 @@ on(EVENTS.PROFILE_CHANGED, detail => {
 // Resource cleanup
 // --------------------------------------------------
 
-window.addEventListener("pagehide", () => {
+window.addEventListener("pagehide", event => {
+
+  // Preserve object URLs when the page is
+  // entering the back-forward cache.
+
+  if (event.persisted) {
+
+    return;
+
+  }
 
   for (const profileId of objectUrls.keys()) {
 
@@ -1126,7 +1509,20 @@ export const mediaManager = Object.freeze({
 
   set: setPolaroid,
 
+  getDefaultCaption,
+
+  resolveCaption,
+
+  getCaptionSettings: getPolaroidCaptionSettings,
+
   updateCaption: updatePolaroidCaption,
+
+  updateCaptionSettings:
+    updatePolaroidCaptionSettings,
+
+  setCaptionMode: setPolaroidCaptionMode,
+
+  resetCaption: resetPolaroidCaption,
 
   remove: deletePolaroid,
 
