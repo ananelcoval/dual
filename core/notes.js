@@ -1603,7 +1603,7 @@ function emitQueueChanged(
 
   const widget = getNotesWidget(profileId);
 
-  emit(EVENTS.NOTES_QUEUE_CHANGED, {
+  emit(EVENTS.NOTE_QUEUE_CHANGED, {
 
     profileId,
 
