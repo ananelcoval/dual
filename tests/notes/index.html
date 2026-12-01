@@ -1,0 +1,4018 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  >
+
+  <title>DUAL. — Notes Diagnostics</title>
+
+  <style>
+
+    :root {
+      color-scheme: light;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #F5F0E5;
+      color: #342720;
+      font: 14px/1.5 Arial, sans-serif;
+    }
+
+    main {
+      max-width: 1000px;
+      margin: auto;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      color: #102E22;
+      font-size: 28px;
+      font-weight: 500;
+    }
+
+    .subtitle {
+      margin-bottom: 24px;
+      color: #706B60;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .metric {
+      padding: 16px;
+      background: #FAF9F6;
+      border: 1px solid #DAD4C9;
+      border-radius: 14px;
+    }
+
+    .metric-label {
+      color: #706B60;
+      font-size: 12px;
+    }
+
+    .metric-value {
+      margin-top: 5px;
+      color: #102E22;
+      font-size: 28px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress {
+      height: 7px;
+      overflow: hidden;
+      margin-bottom: 20px;
+      background: #DED8CE;
+      border-radius: 999px;
+    }
+
+    .progress-fill {
+      width: 0;
+      height: 100%;
+      background: #286344;
+      transition: width .2s;
+    }
+
+    .results {
+      display: grid;
+      gap: 6px;
+    }
+
+    .result {
+      display: grid;
+      grid-template-columns: 54px 1fr;
+      gap: 12px;
+      padding: 12px 14px;
+      background: #FAF9F6;
+      border: 1px solid #DAD4C9;
+      border-radius: 8px;
+    }
+
+    .status {
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    .pass .status {
+      color: #286344;
+    }
+
+    .fail .status {
+      color: #A12640;
+    }
+
+    .fail {
+      border-color: #A12640;
+      background: #F4DCE2;
+    }
+
+    .description {
+      margin-top: 3px;
+      color: #706B60;
+      overflow-wrap: anywhere;
+    }
+
+    .message {
+      margin: 18px 0;
+      padding: 16px;
+      background: #FAF9F6;
+      border: 1px solid #DAD4C9;
+      border-radius: 10px;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 18px;
+    }
+
+    button {
+      padding: 10px 16px;
+      border: 0;
+      border-radius: 8px;
+      background: #102E22;
+      color: white;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: #FAF9F6;
+      color: #102E22;
+      border: 1px solid #DAD4C9;
+    }
+
+    button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
+    @media (max-width: 600px) {
+
+      body {
+        padding: 14px;
+      }
+
+      .summary {
+        gap: 6px;
+      }
+
+      .metric {
+        padding: 10px;
+      }
+
+      .metric-value {
+        font-size: 22px;
+      }
+
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+  <main>
+
+    <h1>DUAL. — Notes Diagnostics</h1>
+
+    <div class="subtitle">
+      Записки, сроки, приоритеты, бумажная стопка,
+      архив и независимые профили
+    </div>
+
+    <div class="summary">
+
+      <div class="metric">
+        <div class="metric-label">Пройдено</div>
+        <div class="metric-value" id="passed">0</div>
+      </div>
+
+      <div class="metric">
+        <div class="metric-label">Ошибок</div>
+        <div class="metric-value" id="failed">0</div>
+      </div>
+
+      <div class="metric">
+        <div class="metric-label">Всего</div>
+        <div class="metric-value" id="total">50</div>
+      </div>
+
+    </div>
+
+    <div class="progress">
+      <div class="progress-fill" id="progress"></div>
+    </div>
+
+    <div class="results" id="results"></div>
+
+    <div class="message" id="message">
+      Подготовка диагностики...
+    </div>
+
+    <div class="actions">
+
+      <button id="copy" disabled>
+        Скопировать отчёт
+      </button>
+
+      <button id="restart" class="secondary" disabled>
+        Запустить заново
+      </button>
+
+      <button id="cleanup" class="secondary" disabled>
+        Очистить тестовые данные
+      </button>
+
+    </div>
+
+  </main>
+
+  <script type="module">
+
+    // ==================================================
+    // DUAL. — Notes Diagnostics
+    // ==================================================
+
+    const SESSION_KEY =
+      "dual-notes-diagnostics-session";
+
+    const PREFIX = "dual-test-notes-";
+
+    const TOTAL_TESTS = 50;
+
+    const PHASE_ONE_TESTS = 44;
+
+    const ANANEL = "ananel";
+
+    const MILENA = "milena";
+
+    const SHARED = "shared";
+
+    const GENEVA = "Europe/Zurich";
+
+    const MOSCOW = "Europe/Moscow";
+
+    const FIXED_TODAY = "2026-12-01";
+
+    const resultsElement =
+      document.getElementById("results");
+
+    const messageElement =
+      document.getElementById("message");
+
+    const copyButton =
+      document.getElementById("copy");
+
+    const restartButton =
+      document.getElementById("restart");
+
+    const cleanupButton =
+      document.getElementById("cleanup");
+
+    let session;
+
+    let results = [];
+
+    let config;
+
+    let profiles;
+
+    let events;
+
+    let storage;
+
+    let time;
+
+    let timeModule;
+
+    let calendar;
+
+    let notes;
+
+    let notesModule;
+
+    const records = {};
+
+    // --------------------------------------------------
+    // Session
+    // --------------------------------------------------
+
+    function createSession() {
+
+      return {
+
+        namespace:
+          `${PREFIX}${crypto.randomUUID()}`,
+
+        phase: 1,
+
+        startedAt:
+          new Date().toISOString(),
+
+        results: [],
+
+        expected: null
+
+      };
+
+    }
+
+    function loadSession() {
+
+      try {
+
+        const raw =
+          sessionStorage.getItem(SESSION_KEY);
+
+        if (raw) {
+
+          const value = JSON.parse(raw);
+
+          if (
+
+            typeof value.namespace === "string" &&
+
+            value.namespace.startsWith(PREFIX) &&
+
+            [1, 2, 3].includes(value.phase) &&
+
+            Array.isArray(value.results)
+
+          ) {
+
+            return value;
+
+          }
+
+        }
+
+      } catch {
+
+        // Start a new isolated session.
+
+      }
+
+      return createSession();
+
+    }
+
+    function saveSession() {
+
+      session.results = results;
+
+      sessionStorage.setItem(
+
+        SESSION_KEY,
+
+        JSON.stringify(session)
+
+      );
+
+    }
+
+    // --------------------------------------------------
+    // Assertions
+    // --------------------------------------------------
+
+    function assert(condition, message) {
+
+      if (!condition) {
+
+        throw new Error(
+
+          message || "Assertion failed."
+
+        );
+
+      }
+
+    }
+
+    function equal(actual, expected, message) {
+
+      assert(
+
+        JSON.stringify(actual) ===
+
+        JSON.stringify(expected),
+
+        message ||
+
+        `Expected ${JSON.stringify(expected)}, ` +
+
+        `received ${JSON.stringify(actual)}.`
+
+      );
+
+    }
+
+    async function expectError(action, code) {
+
+      let caught = null;
+
+      try {
+
+        await action();
+
+      } catch (error) {
+
+        caught = error;
+
+      }
+
+      assert(
+
+        caught !== null,
+
+        `Expected error: ${code}`
+
+      );
+
+      if (code) {
+
+        equal(
+
+          caught.code,
+
+          code,
+
+          `Unexpected error code: ${caught.code}`
+
+        );
+
+      }
+
+    }
+
+    function containsNote(items, note) {
+
+      return items.some(item =>
+
+        item.id === note.id &&
+
+        item.profileId === note.profileId
+
+      );
+
+    }
+
+    function getStoredNote(note) {
+
+      return notes.getNote(
+
+        note.id,
+
+        {
+
+          profileId: note.profileId,
+
+          includeShared: false
+
+        }
+
+      );
+
+    }
+
+    function getActiveIds(
+
+      profileId = ANANEL
+
+    ) {
+
+      return notes.getActiveNotes({
+
+        profileId,
+
+        includeShared: false
+
+      }).map(note => note.id);
+
+    }
+
+    function getDueInfo(date) {
+
+      return notes.getDueInfo(
+
+        date,
+
+        {
+
+          profileId: ANANEL,
+
+          today: FIXED_TODAY
+
+        }
+
+      );
+
+    }
+
+    function wait(milliseconds) {
+
+      return new Promise(resolve =>
+
+        setTimeout(resolve, milliseconds)
+
+      );
+
+    }
+
+    // --------------------------------------------------
+    // Results
+    // --------------------------------------------------
+
+    function renderResults() {
+
+      resultsElement.replaceChildren();
+
+      for (const result of results) {
+
+        const row =
+          document.createElement("div");
+
+        row.className =
+
+          `result ${result.passed ? "pass" : "fail"}`;
+
+        const status =
+          document.createElement("div");
+
+        status.className = "status";
+
+        status.textContent =
+
+          result.passed ? "PASS" : "FAIL";
+
+        const content =
+          document.createElement("div");
+
+        const title =
+          document.createElement("strong");
+
+        title.textContent =
+
+          `${String(result.number).padStart(2, "0")}. ` +
+
+          result.name;
+
+        const description =
+          document.createElement("div");
+
+        description.className = "description";
+
+        description.textContent =
+          result.description;
+
+        content.append(title, description);
+
+        row.append(status, content);
+
+        resultsElement.append(row);
+
+      }
+
+      const passed = results.filter(
+
+        result => result.passed
+
+      ).length;
+
+      document.getElementById("passed")
+        .textContent = passed;
+
+      document.getElementById("failed")
+        .textContent = results.length - passed;
+
+      document.getElementById("total")
+        .textContent = TOTAL_TESTS;
+
+      document.getElementById("progress")
+        .style.width =
+
+          `${Math.min(
+            100,
+            results.length / TOTAL_TESTS * 100
+          )}%`;
+
+    }
+
+    async function test(name, action) {
+
+      const number = results.length + 1;
+
+      try {
+
+        const description = await action();
+
+        results.push({
+
+          number,
+
+          name,
+
+          passed: true,
+
+          description:
+
+            description || "Проверка пройдена."
+
+        });
+
+      } catch (error) {
+
+        results.push({
+
+          number,
+
+          name,
+
+          passed: false,
+
+          description:
+
+            `${error.code ? error.code + ": " : ""}` +
+
+            error.message
+
+        });
+
+        console.error(name, error);
+
+      }
+
+      saveSession();
+
+      renderResults();
+
+    }
+
+    // --------------------------------------------------
+    // Isolated initialization
+    // --------------------------------------------------
+
+    async function loadModules() {
+
+      const configModule = await import(
+
+        "../../core/config.js"
+
+      );
+
+      config = configModule.CONFIG;
+
+      assert(config?.storage?.local);
+
+      assert(
+
+        session.namespace.startsWith(PREFIX),
+
+        "Unsafe test namespace."
+
+      );
+
+      config.storage.local.namespace =
+
+        session.namespace;
+
+      profiles = await import(
+
+        "../../core/profiles.js"
+
+      );
+
+      events = await import(
+
+        "../../core/events.js"
+
+      );
+
+      const storageModule = await import(
+
+        "../../core/storage.js"
+
+      );
+
+      storage = storageModule.storage;
+
+      timeModule = await import(
+
+        "../../core/time.js"
+
+      );
+
+      time = timeModule.timeManager;
+
+      const calendarModule = await import(
+
+        "../../core/calendar.js"
+
+      );
+
+      calendar = calendarModule.calendarManager;
+
+      notesModule = await import(
+
+        "../../core/notes.js"
+
+      );
+
+      notes = notesModule.notesManager;
+
+      profiles.initializeProfiles();
+
+      await time.initialize({
+
+        monitor: false
+
+      });
+
+      await calendar.initialize();
+
+      await notes.initialize();
+
+      time.stopMonitoring();
+
+    }
+
+    // --------------------------------------------------
+    // Phase 1 — Functional diagnostics
+    // --------------------------------------------------
+
+    async function runPhaseOne() {
+
+      // 01
+
+      await test(
+
+        "Module initialization",
+
+        async () => {
+
+          await loadModules();
+
+          assert(notes);
+
+          assert(time);
+
+          assert(calendar);
+
+          assert(storage);
+
+          assert(events.EVENTS.NOTES_CHANGED);
+
+          assert(events.EVENTS.NOTES_QUEUE_CHANGED);
+
+          return "Модуль записок и зависимости загружены.";
+
+        }
+
+      );
+
+      if (!results[0].passed) {
+
+        finish();
+
+        return;
+
+      }
+
+      // 02
+
+      await test(
+
+        "Isolated storage namespace",
+
+        () => {
+
+          equal(
+
+            config.storage.local.namespace,
+
+            session.namespace
+
+          );
+
+          assert(
+
+            session.namespace.startsWith(PREFIX)
+
+          );
+
+          return "Настоящие записки DUAL не затрагиваются.";
+
+        }
+
+      );
+
+      // 03
+
+      await test(
+
+        "Empty notes libraries",
+
+        () => {
+
+          for (const scope of [
+
+            ANANEL,
+
+            MILENA,
+
+            SHARED
+
+          ]) {
+
+            equal(
+
+              notes.getNotes({
+
+                profileId: scope,
+
+                includeShared: false,
+
+                status: "all"
+
+              }),
+
+              []
+
+            );
+
+          }
+
+          const widget = notes.getWidget();
+
+          equal(widget.note, null);
+
+          equal(widget.total, 0);
+
+          equal(widget.position, 0);
+
+          equal(widget.stack, []);
+
+          return "Все библиотеки пусты, пустая стопка обрабатывается.";
+
+        }
+
+      );
+
+      // 04
+
+      await test(
+
+        "Profile timezone setup",
+
+        async () => {
+
+          profiles.setActiveProfile(ANANEL);
+
+          await time.setManualTimeZone(
+
+            GENEVA,
+
+            ANANEL
+
+          );
+
+          await time.setManualTimeZone(
+
+            MOSCOW,
+
+            MILENA
+
+          );
+
+          equal(
+
+            time.getEffectiveTimeZone(ANANEL),
+
+            GENEVA
+
+          );
+
+          equal(
+
+            time.getEffectiveTimeZone(MILENA),
+
+            MOSCOW
+
+          );
+
+          return "Сроки могут рассчитываться в независимых поясах профилей.";
+
+        }
+
+      );
+
+      // 05
+
+      await test(
+
+        "Priority information",
+
+        () => {
+
+          equal(
+
+            notes.getPriorityInfo("low").bars,
+
+            1
+
+          );
+
+          equal(
+
+            notes.getPriorityInfo("normal").bars,
+
+            2
+
+          );
+
+          equal(
+
+            notes.getPriorityInfo("high").bars,
+
+            3
+
+          );
+
+          equal(
+
+            notes.getPriorityInfo("high")
+
+              .colorVariable,
+
+            "--note-priority-high"
+
+          );
+
+          return "Все три уровня приоритета имеют правильное число полос.";
+
+        }
+
+      );
+
+      // 06
+
+      await test(
+
+        "Paper style variables",
+
+        () => {
+
+          const ivory = notes.getPaperStyle("ivory");
+
+          const pink = notes.getPaperStyle("pink");
+
+          equal(
+
+            ivory.backgroundVariable,
+
+            "--paper-ivory"
+
+          );
+
+          equal(
+
+            pink.backgroundVariable,
+
+            "--paper-pink"
+
+          );
+
+          equal(
+
+            pink.textVariable,
+
+            "--paper-pink-text"
+
+          );
+
+          equal(
+
+            ivory.borderVariable,
+
+            "--paper-border"
+
+          );
+
+          return "Цвет бумаги связан с переменными активной темы.";
+
+        }
+
+      );
+
+      // 07
+
+      await test(
+
+        "Due date classification",
+
+        () => {
+
+          equal(
+
+            getDueInfo("2026-11-30").status,
+
+            "overdue"
+
+          );
+
+          equal(
+
+            getDueInfo("2026-12-01").status,
+
+            "today"
+
+          );
+
+          equal(
+
+            getDueInfo("2026-12-02").status,
+
+            "tomorrow"
+
+          );
+
+          equal(
+
+            getDueInfo("2026-12-10").status,
+
+            "upcoming"
+
+          );
+
+          equal(
+
+            getDueInfo(null).status,
+
+            "undated"
+
+          );
+
+          return "Все пять состояний срока определяются корректно.";
+
+        }
+
+      );
+
+      // 08
+
+      await test(
+
+        "Due date arithmetic",
+
+        () => {
+
+          equal(
+
+            getDueInfo("2026-11-29").days,
+
+            -2
+
+          );
+
+          equal(
+
+            getDueInfo("2026-12-10").days,
+
+            9
+
+          );
+
+          equal(
+
+            getDueInfo("2026-11-29").isOverdue,
+
+            true
+
+          );
+
+          equal(
+
+            getDueInfo("2026-12-01").isOverdue,
+
+            false
+
+          );
+
+          equal(
+
+            getDueInfo(null).days,
+
+            null
+
+          );
+
+          equal(
+
+            notes.getDueInfo(
+
+              "2028-03-01",
+
+              { today: "2028-02-28" }
+
+            ).days,
+
+            2
+
+          );
+
+          return "Расчёт сроков учитывает календарные и високосные даты.";
+
+        }
+
+      );
+
+      // 09
+
+      await test(
+
+        "Create first note",
+
+        async () => {
+
+          records.future = await notes.create({
+
+            title: "Рождественская ярмарка",
+
+            text: "Подготовить коллекции SÓLE и EXTRA.",
+
+            dueDate: "2026-12-10",
+
+            priority: "high"
+
+          });
+
+          equal(records.future.profileId, ANANEL);
+
+          equal(records.future.color, "ivory");
+
+          equal(records.future.status, "active");
+
+          equal(records.future.visibility, "private");
+
+          equal(records.future.completedAt, null);
+
+          return "Первая записка создана с кремовой бумагой.";
+
+        }
+
+      );
+
+      // 10
+
+      await test(
+
+        "Automatic paper alternation",
+
+        async () => {
+
+          records.overdue = await notes.create({
+
+            title: "Просроченная задача",
+
+            dueDate: "2026-11-30",
+
+            priority: "low"
+
+          });
+
+          records.today = await notes.create({
+
+            title: "Задача на сегодня",
+
+            dueDate: "2026-12-01",
+
+            priority: "normal"
+
+          });
+
+          equal(records.overdue.color, "pink");
+
+          equal(records.today.color, "ivory");
+
+          equal(
+
+            getStoredNote(records.future).color,
+
+            "ivory"
+
+          );
+
+          return "Автоматические цвета чередуются без перекрашивания старых листов.";
+
+        }
+
+      );
+
+      // 11
+
+      await test(
+
+        "Manual paper color",
+
+        async () => {
+
+          records.tomorrow = await notes.create({
+
+            title: "Задача на завтра",
+
+            dueDate: "2026-12-02",
+
+            priority: "normal",
+
+            color: "ivory"
+
+          });
+
+          records.undated = await notes.create({
+
+            title: "Задача без срока",
+
+            priority: "high"
+
+          });
+
+          equal(records.tomorrow.color, "ivory");
+
+          equal(records.undated.color, "pink");
+
+          return "Ручной цвет не нарушает последовательность автоматических цветов.";
+
+        }
+
+      );
+
+      // 12
+
+      await test(
+
+        "Optional title and text",
+
+        async () => {
+
+          const textOnly = await notes.create({
+
+            text: "Записка без заголовка."
+
+          });
+
+          const titleOnly = await notes.create({
+
+            title: "Записка без описания"
+
+          });
+
+          equal(textOnly.title, "");
+
+          equal(titleOnly.text, "");
+
+          equal(
+
+            notes.getDisplay(textOnly).displayTitle,
+
+            "Без названия"
+
+          );
+
+          await notes.remove(
+
+            textOnly.id,
+
+            { confirmed: true }
+
+          );
+
+          await notes.remove(
+
+            titleOnly.id,
+
+            { confirmed: true }
+
+          );
+
+          return "Достаточно заголовка или текста, оба поля не обязательны.";
+
+        }
+
+      );
+
+      // 13
+
+      await test(
+
+        "Default note properties",
+
+        async () => {
+
+          const note = await notes.create({
+
+            title: "Default fixture"
+
+          });
+
+          equal(note.priority, "normal");
+
+          equal(note.dueDate, null);
+
+          equal(note.status, "active");
+
+          equal(note.visibility, "private");
+
+          equal(note.completedAt, null);
+
+          assert(Number.isFinite(Date.parse(note.createdAt)));
+
+          assert(Number.isFinite(Date.parse(note.updatedAt)));
+
+          await notes.remove(
+
+            note.id,
+
+            { confirmed: true }
+
+          );
+
+          return "Стандартные значения и даты создания корректны.";
+
+        }
+
+      );
+
+      // 14
+
+      await test(
+
+        "Reject empty notes",
+
+        async () => {
+
+          await expectError(
+
+            () => notes.create({
+
+              title: " ",
+
+              text: " "
+
+            }),
+
+            "EMPTY_NOTE"
+
+          );
+
+          return "Пустые записки не сохраняются.";
+
+        }
+
+      );
+
+      // 15
+
+      await test(
+
+        "Reject invalid note properties",
+
+        async () => {
+
+          await expectError(
+
+            () => notes.create({
+
+              title: "Invalid priority",
+
+              priority: "urgent"
+
+            }),
+
+            "INVALID_PRIORITY"
+
+          );
+
+          await expectError(
+
+            () => notes.create({
+
+              title: "Invalid color",
+
+              color: "blue"
+
+            }),
+
+            "INVALID_COLOR"
+
+          );
+
+          await expectError(
+
+            () => notes.create({
+
+              title: "Invalid date",
+
+              dueDate: "2026-02-29"
+
+            }),
+
+            "INVALID_DATE"
+
+          );
+
+          await expectError(
+
+            () => notes.create({
+
+              title: "Invalid visibility",
+
+              visibility: "invalid"
+
+            }),
+
+            "INVALID_VISIBILITY"
+
+          );
+
+          return "Некорректные параметры отклоняются.";
+
+        }
+
+      );
+
+      // 16
+
+      await test(
+
+        "Text length protection",
+
+        async () => {
+
+          await expectError(
+
+            () => notes.create({
+
+              title: "A".repeat(
+
+                notesModule.NOTES_CONFIG
+
+                  .maxTitleLength + 1
+
+              )
+
+            }),
+
+            "TEXT_LIMIT"
+
+          );
+
+          await expectError(
+
+            () => notes.create({
+
+              text: "A".repeat(
+
+                notesModule.NOTES_CONFIG
+
+                  .maxTextLength + 1
+
+              )
+
+            }),
+
+            "TEXT_LIMIT"
+
+          );
+
+          return "Ограничения длины текста соблюдаются.";
+
+        }
+
+      );
+
+      // 17
+
+      await test(
+
+        "Deadline sorting",
+
+        () => {
+
+          equal(
+
+            getActiveIds(),
+
+            [
+
+              records.overdue.id,
+
+              records.today.id,
+
+              records.tomorrow.id,
+
+              records.future.id,
+
+              records.undated.id
+
+            ]
+
+          );
+
+          return "Срок важнее приоритета: просроченные, ближайшие, будущие, без срока.";
+
+        }
+
+      );
+
+      // 18
+
+      await test(
+
+        "Same-date priority sorting",
+
+        async () => {
+
+          records.todayHigh = await notes.create({
+
+            title: "Срочная задача на сегодня",
+
+            dueDate: "2026-12-01",
+
+            priority: "high"
+
+          });
+
+          records.todayLow = await notes.create({
+
+            title: "Несрочная задача на сегодня",
+
+            dueDate: "2026-12-01",
+
+            priority: "low"
+
+          });
+
+          const items = notes.getActiveNotes({
+
+            profileId: ANANEL,
+
+            includeShared: false
+
+          }).filter(
+
+            note => note.dueDate === FIXED_TODAY
+
+          );
+
+          equal(
+
+            items.map(note => note.id),
+
+            [
+
+              records.todayHigh.id,
+
+              records.today.id,
+
+              records.todayLow.id
+
+            ]
+
+          );
+
+          return "При одинаковом сроке высокий приоритет идёт первым.";
+
+        }
+
+      );
+
+      // 19
+
+      await test(
+
+        "Stable creation order",
+
+        async () => {
+
+          const first = await notes.create({
+
+            title: "Stable fixture A",
+
+            dueDate: "2027-01-01",
+
+            priority: "normal"
+
+          });
+
+          await wait(5);
+
+          const second = await notes.create({
+
+            title: "Stable fixture B",
+
+            dueDate: "2027-01-01",
+
+            priority: "normal"
+
+          });
+
+          const items = notes.getNotes({
+
+            search: "Stable fixture"
+
+          });
+
+          equal(
+
+            items.map(note => note.id),
+
+            [first.id, second.id]
+
+          );
+
+          await notes.remove(
+
+            first.id,
+
+            { confirmed: true }
+
+          );
+
+          await notes.remove(
+
+            second.id,
+
+            { confirmed: true }
+
+          );
+
+          return "При одинаковом сроке и приоритете сохраняется порядок создания.";
+
+        }
+
+      );
+
+      // 20
+
+      await test(
+
+        "Undated priority sorting",
+
+        async () => {
+
+          const low = await notes.create({
+
+            title: "Undated low",
+
+            priority: "low"
+
+          });
+
+          const normal = await notes.create({
+
+            title: "Undated normal",
+
+            priority: "normal"
+
+          });
+
+          const items = notes.getActiveNotes({
+
+            profileId: ANANEL,
+
+            includeShared: false
+
+          }).filter(note => !note.dueDate);
+
+          equal(
+
+            items.map(note => note.id),
+
+            [
+
+              records.undated.id,
+
+              normal.id,
+
+              low.id
+
+            ]
+
+          );
+
+          await notes.remove(
+
+            low.id,
+
+            { confirmed: true }
+
+          );
+
+          await notes.remove(
+
+            normal.id,
+
+            { confirmed: true }
+
+          );
+
+          return "Записки без срока сортируются по приоритету.";
+
+        }
+
+      );
+
+      // 21
+
+      await test(
+
+        "Initial widget queue",
+
+        () => {
+
+          const widget = notes.resetWidget(ANANEL);
+
+          equal(widget.position, 1);
+
+          equal(widget.index, 0);
+
+          equal(widget.note.id, records.overdue.id);
+
+          equal(widget.total, getActiveIds().length);
+
+          equal(widget.stack.length, widget.total);
+
+          equal(widget.stack[0].id, widget.note.id);
+
+          return "При запуске сверху находится наиболее срочная записка.";
+
+        }
+
+      );
+
+      // 22
+
+      await test(
+
+        "Forward paper stack rotation",
+
+        () => {
+
+          const before = notes.resetWidget();
+
+          const after = notes.next();
+
+          equal(after.position, 2);
+
+          equal(
+
+            after.note.key,
+
+            before.queue[1].key
+
+          );
+
+          equal(
+
+            after.stack.at(-1).key,
+
+            before.note.key
+
+          );
+
+          equal(
+
+            after.queue.map(note => note.key),
+
+            before.queue.map(note => note.key)
+
+          );
+
+          return "Верхний лист перемещается вниз без изменения исходной сортировки.";
+
+        }
+
+      );
+
+      // 23
+
+      await test(
+
+        "Backward paper stack rotation",
+
+        () => {
+
+          const before = notes.resetWidget();
+
+          const after = notes.previous();
+
+          equal(after.position, before.total);
+
+          equal(
+
+            after.note.key,
+
+            before.queue.at(-1).key
+
+          );
+
+          equal(
+
+            after.stack[1].key,
+
+            before.note.key
+
+          );
+
+          return "Последний лист переносится наверх.";
+
+        }
+
+      );
+
+      // 24
+
+      await test(
+
+        "Cyclic widget navigation",
+
+        () => {
+
+          const first = notes.resetWidget();
+
+          const last = notes.previous();
+
+          equal(last.position, last.total);
+
+          const wrapped = notes.next();
+
+          equal(wrapped.position, 1);
+
+          equal(wrapped.note.key, first.note.key);
+
+          const fullCycle = notes.moveWidget(
+
+            first.total
+
+          );
+
+          equal(
+
+            fullCycle.note.key,
+
+            first.note.key
+
+          );
+
+          return "Перелистывание работает циклически в обе стороны.";
+
+        }
+
+      );
+
+      // 25
+
+      await test(
+
+        "Text editing preserves widget position",
+
+        async () => {
+
+          notes.resetWidget();
+
+          const before = notes.next();
+
+          const selected = before.note;
+
+          const updated = await notes.update(
+
+            selected.id,
+
+            {
+
+              text: "Обновлённый текст записки."
+
+            },
+
+            {
+
+              profileId: selected.profileId
+
+            }
+
+          );
+
+          const after = notes.getWidget();
+
+          equal(after.note.key, selected.key);
+
+          equal(after.position, before.position);
+
+          equal(updated.color, selected.color);
+
+          equal(updated.createdAt, selected.createdAt);
+
+          return "Редактирование текста не сбрасывает выбранный лист.";
+
+        }
+
+      );
+
+      // 26
+
+      await test(
+
+        "Urgency changes reset widget",
+
+        async () => {
+
+          notes.resetWidget();
+
+          notes.next();
+
+          records.future = await notes.setDueDate(
+
+            records.future.id,
+
+            "2026-11-29"
+
+          );
+
+          const widget = notes.getWidget();
+
+          equal(widget.position, 1);
+
+          equal(widget.note.id, records.future.id);
+
+          records.future = await notes.setDueDate(
+
+            records.future.id,
+
+            "2026-12-10"
+
+          );
+
+          return "Изменение срока возвращает наиболее срочную записку наверх.";
+
+        }
+
+      );
+
+      // 27
+
+      await test(
+
+        "Priority editing",
+
+        async () => {
+
+          notes.next();
+
+          records.todayLow = await notes.setPriority(
+
+            records.todayLow.id,
+
+            "high"
+
+          );
+
+          equal(records.todayLow.priority, "high");
+
+          equal(notes.getWidget().position, 1);
+
+          records.todayLow = await notes.setPriority(
+
+            records.todayLow.id,
+
+            "low"
+
+          );
+
+          return "Изменение приоритета пересортировывает очередь.";
+
+        }
+
+      );
+
+      // 28
+
+      await test(
+
+        "Paper color editing",
+
+        async () => {
+
+          const before = notes.next();
+
+          const current = getStoredNote(before.note);
+
+          const targetColor = current.color === "ivory"
+
+            ? "pink"
+
+            : "ivory";
+
+          const updated = await notes.setColor(
+
+            current.id,
+
+            targetColor,
+
+            { profileId: current.profileId }
+
+          );
+
+          equal(updated.color, targetColor);
+
+          equal(
+
+            notes.getWidget().note.key,
+
+            before.note.key
+
+          );
+
+          equal(
+
+            notes.getWidget().position,
+
+            before.position
+
+          );
+
+          await notes.setColor(
+
+            current.id,
+
+            current.color,
+
+            { profileId: current.profileId }
+
+          );
+
+          return "Ручное перекрашивание не изменяет порядок листов.";
+
+        }
+
+      );
+
+      // 29
+
+      await test(
+
+        "Invalid update preserves data",
+
+        async () => {
+
+          const before = getStoredNote(
+
+            records.future
+
+          );
+
+          await expectError(
+
+            () => notes.update(
+
+              before.id,
+
+              {
+
+                title: "",
+
+                text: ""
+
+              }
+
+            ),
+
+            "EMPTY_NOTE"
+
+          );
+
+          equal(
+
+            getStoredNote(before),
+
+            before
+
+          );
+
+          const unchanged = await notes.update(
+
+            before.id,
+
+            { title: before.title }
+
+          );
+
+          equal(unchanged, before);
+
+          return "Неудачное и пустое редактирование не повреждает запись.";
+
+        }
+
+      );
+
+      // 30
+
+      await test(
+
+        "Complete note and preserve next position",
+
+        async () => {
+
+          notes.resetWidget();
+
+          const before = notes.next();
+
+          const current = before.note;
+
+          const expectedNext =
+
+            before.queue[
+
+              (before.index + 1) %
+
+              before.total
+
+            ];
+
+          records.completed = await notes.complete(
+
+            current.id,
+
+            { profileId: current.profileId }
+
+          );
+
+          equal(
+
+            records.completed.status,
+
+            "completed"
+
+          );
+
+          assert(records.completed.completedAt);
+
+          const after = notes.getWidget();
+
+          equal(after.total, before.total - 1);
+
+          equal(after.note.key, expectedNext.key);
+
+          assert(
+
+            !containsNote(
+
+              notes.getActiveNotes(),
+
+              records.completed
+
+            )
+
+          );
+
+          assert(
+
+            containsNote(
+
+              notes.getCompletedNotes(),
+
+              records.completed
+
+            )
+
+          );
+
+          return "Выполненная записка уходит в архив, сверху появляется следующий лист.";
+
+        }
+
+      );
+
+      // 31
+
+      await test(
+
+        "Restore completed note",
+
+        async () => {
+
+          const completed = getStoredNote(
+
+            records.completed
+
+          );
+
+          const restored = await notes.restore(
+
+            completed.id,
+
+            { profileId: completed.profileId }
+
+          );
+
+          equal(restored.status, "active");
+
+          equal(restored.completedAt, null);
+
+          equal(restored.title, completed.title);
+
+          equal(restored.text, completed.text);
+
+          equal(restored.color, completed.color);
+
+          equal(restored.dueDate, completed.dueDate);
+
+          equal(restored.priority, completed.priority);
+
+          equal(restored.createdAt, completed.createdAt);
+
+          equal(notes.getWidget().position, 1);
+
+          return "Восстановление сохраняет содержимое, срок, приоритет и цвет.";
+
+        }
+
+      );
+
+      // 32
+
+      await test(
+
+        "Deletion confirmation",
+
+        async () => {
+
+          const note = await notes.create({
+
+            title: "Deletion fixture"
+
+          });
+
+          await expectError(
+
+            () => notes.remove(note.id),
+
+            "CONFIRMATION_REQUIRED"
+
+          );
+
+          assert(getStoredNote(note));
+
+          equal(
+
+            await notes.remove(
+
+              note.id,
+
+              { confirmed: true }
+
+            ),
+
+            true
+
+          );
+
+          equal(getStoredNote(note), null);
+
+          return "Удаление без подтверждения запрещено.";
+
+        }
+
+      );
+
+      // 33
+
+      await test(
+
+        "Delete visible note and preserve colors",
+
+        async () => {
+
+          const fixture = await notes.create({
+
+            title: "Visible deletion fixture",
+
+            dueDate: "2020-01-01"
+
+          });
+
+          const before = notes.resetWidget();
+
+          equal(before.note.id, fixture.id);
+
+          const expectedNext = before.queue[1];
+
+          const colors = new Map(
+
+            before.queue.map(note => [
+
+              note.key,
+
+              note.color
+
+            ])
+
+          );
+
+          await notes.remove(
+
+            fixture.id,
+
+            { confirmed: true }
+
+          );
+
+          const after = notes.getWidget();
+
+          equal(after.note.key, expectedNext.key);
+
+          equal(after.total, before.total - 1);
+
+          for (const note of after.queue) {
+
+            equal(
+
+              note.color,
+
+              colors.get(note.key)
+
+            );
+
+          }
+
+          return "После удаления отображается следующий лист, остальные цвета не меняются.";
+
+        }
+
+      );
+
+      // 34
+
+      await test(
+
+        "Delete non-visible note",
+
+        async () => {
+
+          const fixture = await notes.create({
+
+            title: "Hidden deletion fixture"
+
+          });
+
+          const before = notes.resetWidget();
+
+          assert(before.note.id !== fixture.id);
+
+          await notes.remove(
+
+            fixture.id,
+
+            { confirmed: true }
+
+          );
+
+          const after = notes.getWidget();
+
+          equal(after.note.key, before.note.key);
+
+          equal(after.total, before.total - 1);
+
+          return "Удаление другого листа не сбрасывает текущую записку.";
+
+        }
+
+      );
+
+      // 35
+
+      await test(
+
+        "Duplicate note",
+
+        async () => {
+
+          const source = getStoredNote(
+
+            records.future
+
+          );
+
+          const duplicate = await notes.duplicate(
+
+            source.id
+
+          );
+
+          assert(duplicate.id !== source.id);
+
+          equal(duplicate.title, source.title);
+
+          equal(duplicate.text, source.text);
+
+          equal(duplicate.priority, source.priority);
+
+          equal(duplicate.dueDate, source.dueDate);
+
+          equal(duplicate.status, "active");
+
+          equal(getStoredNote(source), source);
+
+          await notes.remove(
+
+            duplicate.id,
+
+            { confirmed: true }
+
+          );
+
+          return "Копия получает новый ID и не изменяет оригинал.";
+
+        }
+
+      );
+
+      // 36
+
+      await test(
+
+        "Independent profile libraries",
+
+        async () => {
+
+          records.study = await notes.create({
+
+            title: "Учебная задача",
+
+            dueDate: "2026-12-08",
+
+            priority: "high"
+
+          }, {
+
+            profileId: MILENA
+
+          });
+
+          equal(records.study.color, "ivory");
+
+          assert(
+
+            !containsNote(
+
+              notes.getActiveNotes({
+
+                profileId: ANANEL
+
+              }),
+
+              records.study
+
+            )
+
+          );
+
+          assert(
+
+            !containsNote(
+
+              notes.getActiveNotes({
+
+                profileId: MILENA
+
+              }),
+
+              records.future
+
+            )
+
+          );
+
+          return "Личные записки и чередование цветов профилей независимы.";
+
+        }
+
+      );
+
+      // 37
+
+      await test(
+
+        "Shared notes",
+
+        async () => {
+
+          records.shared = await notes.create({
+
+            title: "Общая задача",
+
+            dueDate: "2026-12-12"
+
+          }, {
+
+            profileId: SHARED
+
+          });
+
+          equal(records.shared.visibility, "private");
+
+          for (const profileId of [
+
+            ANANEL,
+
+            MILENA
+
+          ]) {
+
+            assert(
+
+              containsNote(
+
+                notes.getActiveNotes({
+
+                  profileId,
+
+                  includeShared: true
+
+                }),
+
+                records.shared
+
+              )
+
+            );
+
+            assert(
+
+              !containsNote(
+
+                notes.getActiveNotes({
+
+                  profileId,
+
+                  includeShared: false
+
+                }),
+
+                records.shared
+
+              )
+
+            );
+
+          }
+
+          return "Общие записки доступны обоим профилям, но не становятся публичными.";
+
+        }
+
+      );
+
+      // 38
+
+      await test(
+
+        "Independent widget and app selections",
+
+        () => {
+
+          profiles.setActiveProfile(ANANEL);
+
+          notes.resetWidget();
+
+          const selected = notes.next();
+
+          const application = notes.selectWidgetNote();
+
+          equal(
+
+            application.noteId,
+
+            selected.note.id
+
+          );
+
+          profiles.setActiveProfile(MILENA);
+
+          notes.resetWidget();
+
+          notes.select(
+
+            records.study.id,
+
+            { profileId: MILENA }
+
+          );
+
+          equal(
+
+            notes.getSelection(MILENA).noteId,
+
+            records.study.id
+
+          );
+
+          profiles.setActiveProfile(ANANEL);
+
+          equal(
+
+            notes.getWidget().note.key,
+
+            selected.note.key
+
+          );
+
+          equal(
+
+            notes.getSelection(ANANEL).noteId,
+
+            selected.note.id
+
+          );
+
+          return "Позиции стопки и выбранные записки независимы.";
+
+        }
+
+      );
+
+      // 39
+
+      await test(
+
+        "Search, filters and statistics",
+
+        () => {
+
+          const found = notes.getNotes({
+
+            profileId: ANANEL,
+
+            search: "рождественская extra",
+
+            priority: "high"
+
+          });
+
+          assert(
+
+            containsNote(
+
+              found,
+
+              records.future
+
+            )
+
+          );
+
+          const active = notes.getActiveNotes({
+
+            profileId: ANANEL
+
+          });
+
+          const completed = notes.getCompletedNotes({
+
+            profileId: ANANEL
+
+          });
+
+          const stats = notes.getStatistics({
+
+            profileId: ANANEL,
+
+            today: FIXED_TODAY
+
+          });
+
+          equal(stats.active, active.length);
+
+          equal(stats.completed, completed.length);
+
+          equal(
+
+            stats.total,
+
+            active.length + completed.length
+
+          );
+
+          equal(
+
+            stats.overdue +
+
+            stats.today +
+
+            stats.tomorrow +
+
+            stats.upcoming +
+
+            stats.undated,
+
+            stats.active
+
+          );
+
+          equal(
+
+            stats.highPriority +
+
+            stats.normalPriority +
+
+            stats.lowPriority,
+
+            stats.active
+
+          );
+
+          return "Поиск, фильтры и статистика используют реальные записи.";
+
+        }
+
+      );
+
+      // 40
+
+      await test(
+
+        "Archive cleanup protection",
+
+        async () => {
+
+          const fixture = await notes.create({
+
+            title: "Archive cleanup fixture"
+
+          }, {
+
+            profileId: MILENA
+
+          });
+
+          await notes.complete(
+
+            fixture.id,
+
+            { profileId: MILENA }
+
+          );
+
+          const activeBefore = notes.getActiveNotes({
+
+            profileId: MILENA,
+
+            includeShared: false
+
+          });
+
+          await expectError(
+
+            () => notes.clearCompleted({
+
+              profileId: MILENA
+
+            }),
+
+            "CONFIRMATION_REQUIRED"
+
+          );
+
+          equal(
+
+            await notes.clearCompleted({
+
+              profileId: MILENA,
+
+              confirmed: true
+
+            }),
+
+            1
+
+          );
+
+          equal(
+
+            notes.getActiveNotes({
+
+              profileId: MILENA,
+
+              includeShared: false
+
+            }),
+
+            activeBefore
+
+          );
+
+          equal(getStoredNote(fixture), null);
+
+          return "Очистка архива требует подтверждения и не удаляет активные задачи.";
+
+        }
+
+      );
+
+      // 41
+
+      await test(
+
+        "Date and timezone integration",
+
+        async () => {
+
+          let dateEvents = 0;
+
+          let timezoneEvents = 0;
+
+          let queueEvents = 0;
+
+          const offNotes = events.on(
+
+            events.EVENTS.NOTES_CHANGED,
+
+            detail => {
+
+              if (detail?.reason === "date-changed") {
+
+                dateEvents++;
+
+              }
+
+              if (detail?.reason === "timezone-changed") {
+
+                timezoneEvents++;
+
+              }
+
+            }
+
+          );
+
+          const offQueue = events.on(
+
+            events.EVENTS.NOTES_QUEUE_CHANGED,
+
+            () => queueEvents++
+
+          );
+
+          try {
+
+            const before = getStoredNote(
+
+              records.future
+
+            );
+
+            const instant = Date.parse(
+
+              "2026-12-06T22:30:00Z"
+
+            );
+
+            equal(
+
+              time.getLocalDate(ANANEL, instant),
+
+              "2026-12-06"
+
+            );
+
+            equal(
+
+              time.getLocalDate(MILENA, instant),
+
+              "2026-12-07"
+
+            );
+
+            notes.next();
+
+            time.refreshClock({ force: true });
+
+            await time.setManualTimeZone(
+
+              MOSCOW,
+
+              ANANEL
+
+            );
+
+            equal(notes.getWidget().position, 1);
+
+            assert(timezoneEvents >= 1);
+
+            // Simulate the system date-change event.
+
+            events.emit(
+
+              timeModule.TIME_EVENTS.DATE_CHANGED,
+
+              {
+
+                profileId: ANANEL,
+
+                reason: "diagnostics"
+
+              }
+
+            );
+
+            assert(dateEvents >= 1);
+
+            assert(queueEvents >= 2);
+
+            equal(
+
+              getStoredNote(records.future),
+
+              before
+
+            );
+
+            await time.setManualTimeZone(
+
+              GENEVA,
+
+              ANANEL
+
+            );
+
+          } finally {
+
+            if (typeof offNotes === "function") {
+
+              offNotes();
+
+            }
+
+            if (typeof offQueue === "function") {
+
+              offQueue();
+
+            }
+
+          }
+
+          return "Смена пояса и событие нового дня обновляют стопку без перезаписи сроков.";
+
+        }
+
+      );
+
+      // 42
+
+      await test(
+
+        "Backup export and import conflicts",
+
+        async () => {
+
+          const backup = notes.export(ANANEL);
+
+          const parsed = JSON.parse(backup);
+
+          equal(parsed.format, "dual-notes");
+
+          equal(parsed.scope, ANANEL);
+
+          await expectError(
+
+            () => notes.import(backup),
+
+            "CONFIRMATION_REQUIRED"
+
+          );
+
+          const identical = await notes.import(
+
+            backup,
+
+            { confirmed: true }
+
+          );
+
+          equal(identical.imported, 0);
+
+          equal(identical.conflicts, 0);
+
+          equal(
+
+            identical.skipped,
+
+            parsed.notes.length
+
+          );
+
+          const original = getStoredNote(
+
+            records.future
+
+          );
+
+          const conflictBackup = {
+
+            ...parsed,
+
+            notes: [{
+
+              ...original,
+
+              title: "Conflict fixture"
+
+            }]
+
+          };
+
+          const conflict = await notes.import(
+
+            conflictBackup,
+
+            { confirmed: true }
+
+          );
+
+          equal(conflict.imported, 1);
+
+          equal(conflict.conflicts, 1);
+
+          equal(getStoredNote(original), original);
+
+          const copy = notes.getNotes({
+
+            search: "Conflict fixture"
+
+          })[0];
+
+          assert(copy);
+
+          assert(copy.id !== original.id);
+
+          equal(copy.visibility, "private");
+
+          await notes.remove(
+
+            copy.id,
+
+            { confirmed: true }
+
+          );
+
+          return "Одинаковые записи пропускаются, конфликтующие версии сохраняются отдельно.";
+
+        }
+
+      );
+
+      // 43
+
+      await test(
+
+        "Serialized writes and snapshot protection",
+
+        async () => {
+
+          const created = await Promise.all(
+
+            Array.from(
+
+              { length: 5 },
+
+              (_, index) => notes.create({
+
+                title: `Concurrent fixture ${index}`
+
+              })
+
+            )
+
+          );
+
+          const stored = notes.getNotes({
+
+            search: "Concurrent fixture"
+
+          });
+
+          equal(stored.length, 5);
+
+          for (const note of created) {
+
+            assert(containsNote(stored, note));
+
+          }
+
+          const snapshot = getStoredNote(
+
+            records.future
+
+          );
+
+          const originalTitle = snapshot.title;
+
+          snapshot.title = "External modification";
+
+          equal(
+
+            getStoredNote(records.future).title,
+
+            originalTitle
+
+          );
+
+          await Promise.all(
+
+            created.map(note =>
+
+              notes.remove(
+
+                note.id,
+
+                { confirmed: true }
+
+              )
+
+            )
+
+          );
+
+          equal(
+
+            notes.getNotes({
+
+              search: "Concurrent fixture"
+
+            }).length,
+
+            0
+
+          );
+
+          return "Параллельные операции не теряют записи, возвращаемые копии безопасны.";
+
+        }
+
+      );
+
+      // 44
+
+      await test(
+
+        "Prepare real reload test",
+
+        async () => {
+
+          const archiveFixture = await notes.create({
+
+            title: "Архивная записка",
+
+            text: "Проверка восстановления архива.",
+
+            priority: "high",
+
+            color: "pink",
+
+            dueDate: "2026-12-05"
+
+          });
+
+          records.archive = await notes.complete(
+
+            archiveFixture.id
+
+          );
+
+          const expected = {};
+
+          const paperColors = {};
+
+          for (const scope of [
+
+            ANANEL,
+
+            MILENA,
+
+            SHARED
+
+          ]) {
+
+            const stored = await storage.read(
+
+              "notes/items",
+
+              {
+
+                provider: "local",
+
+                scope
+
+              }
+
+            );
+
+            equal(stored.schemaVersion, 1);
+
+            assert(Array.isArray(stored.notes));
+
+            expected[scope] = notes.getNotes({
+
+              profileId: scope,
+
+              includeShared: false,
+
+              status: "all"
+
+            });
+
+            equal(
+
+              stored.notes.length,
+
+              expected[scope].length
+
+            );
+
+            paperColors[scope] =
+
+              stored.nextPaperColor;
+
+          }
+
+          profiles.setActiveProfile(MILENA);
+
+          time.stopMonitoring();
+
+          session.expected = {
+
+            ...expected,
+
+            paperColors,
+
+            activeProfile: MILENA,
+
+            futureId: records.future.id,
+
+            archiveId: records.archive.id,
+
+            studyId: records.study.id,
+
+            sharedId: records.shared.id
+
+          };
+
+          return "Записки, архив и последовательность цветов сохранены для перезагрузки.";
+
+        }
+
+      );
+
+      time.stopMonitoring();
+
+      if (
+
+        results.length !== PHASE_ONE_TESTS ||
+
+        results.some(result => !result.passed)
+
+      ) {
+
+        finish();
+
+        return;
+
+      }
+
+      session.phase = 2;
+
+      saveSession();
+
+      messageElement.textContent =
+
+        "Первый этап пройден. " +
+
+        "Автоматическая перезагрузка через 1 секунду...";
+
+      setTimeout(
+
+        () => location.reload(),
+
+        1000
+
+      );
+
+    }
+
+    // --------------------------------------------------
+    // Phase 2 — Real reload diagnostics
+    // --------------------------------------------------
+
+    async function runPhaseTwo() {
+
+      // 45
+
+      await test(
+
+        "Reload initialization",
+
+        async () => {
+
+          await loadModules();
+
+          equal(
+
+            profiles.getActiveProfileId(),
+
+            session.expected.activeProfile
+
+          );
+
+          return "Модули и активный профиль восстановлены.";
+
+        }
+
+      );
+
+      if (!results.at(-1).passed) {
+
+        finish();
+
+        return;
+
+      }
+
+      // 46
+
+      await test(
+
+        "Restore Ananel notes",
+
+        () => {
+
+          equal(
+
+            notes.getNotes({
+
+              profileId: ANANEL,
+
+              includeShared: false,
+
+              status: "all"
+
+            }),
+
+            session.expected.ananel
+
+          );
+
+          return "Все записки Ananel восстановлены без изменений.";
+
+        }
+
+      );
+
+      // 47
+
+      await test(
+
+        "Restore Milena and shared notes",
+
+        () => {
+
+          equal(
+
+            notes.getNotes({
+
+              profileId: MILENA,
+
+              includeShared: false,
+
+              status: "all"
+
+            }),
+
+            session.expected.milena
+
+          );
+
+          equal(
+
+            notes.getNotes({
+
+              profileId: SHARED,
+
+              includeShared: false,
+
+              status: "all"
+
+            }),
+
+            session.expected.shared
+
+          );
+
+          return "Независимые и общие записки восстановлены.";
+
+        }
+
+      );
+
+      // 48
+
+      await test(
+
+        "Restore archive and initial queue",
+
+        async () => {
+
+          profiles.setActiveProfile(ANANEL);
+
+          const archive = notes.getNote(
+
+            session.expected.archiveId
+
+          );
+
+          assert(archive);
+
+          equal(archive.status, "completed");
+
+          assert(archive.completedAt);
+
+          const widget = notes.getWidget();
+
+          equal(widget.position, 1);
+
+          assert(
+
+            !containsNote(widget.queue, archive)
+
+          );
+
+          const restored = await notes.restore(
+
+            archive.id
+
+          );
+
+          equal(restored.status, "active");
+
+          equal(restored.color, archive.color);
+
+          equal(restored.dueDate, archive.dueDate);
+
+          assert(
+
+            containsNote(
+
+              notes.getWidget().queue,
+
+              restored
+
+            )
+
+          );
+
+          return "Архив сохранён, стопка начинается с наиболее срочной записки.";
+
+        }
+
+      );
+
+      // 49
+
+      await test(
+
+        "Restore automatic paper sequence",
+
+        async () => {
+
+          for (const scope of [
+
+            ANANEL,
+
+            MILENA,
+
+            SHARED
+
+          ]) {
+
+            const before = await storage.read(
+
+              "notes/items",
+
+              {
+
+                provider: "local",
+
+                scope
+
+              }
+
+            );
+
+            equal(
+
+              before.nextPaperColor,
+
+              session.expected.paperColors[scope]
+
+            );
+
+            const note = await notes.create({
+
+              title: "Paper reload fixture"
+
+            }, {
+
+              profileId: scope
+
+            });
+
+            equal(
+
+              note.color,
+
+              before.nextPaperColor
+
+            );
+
+            const after = await storage.read(
+
+              "notes/items",
+
+              {
+
+                provider: "local",
+
+                scope
+
+              }
+
+            );
+
+            equal(
+
+              after.nextPaperColor,
+
+              note.color === "ivory"
+
+                ? "pink"
+
+                : "ivory"
+
+            );
+
+            await notes.remove(
+
+              note.id,
+
+              {
+
+                profileId: scope,
+
+                confirmed: true
+
+              }
+
+            );
+
+          }
+
+          return "Чередование бумаги продолжается с сохранённого значения после перезагрузки.";
+
+        }
+
+      );
+
+      // 50
+
+      await test(
+
+        "Reload notes from storage",
+
+        async () => {
+
+          const stored = await storage.read(
+
+            "notes/items",
+
+            {
+
+              provider: "local",
+
+              scope: ANANEL
+
+            }
+
+          );
+
+          const note = stored.notes.find(
+
+            item =>
+
+              item.id === session.expected.futureId
+
+          );
+
+          assert(note);
+
+          const previous = notes.getNote(note.id);
+
+          const milenaBefore = notes.getNotes({
+
+            profileId: MILENA,
+
+            includeShared: false,
+
+            status: "all"
+
+          });
+
+          note.text = "Обновление из хранилища.";
+
+          await storage.write(
+
+            "notes/items",
+
+            stored,
+
+            {
+
+              provider: "local",
+
+              scope: ANANEL,
+
+              schemaVersion: 1
+
+            }
+
+          );
+
+          await notes.reload(ANANEL);
+
+          const updated = notes.getNote(note.id);
+
+          equal(
+
+            updated.text,
+
+            "Обновление из хранилища."
+
+          );
+
+          equal(updated.color, previous.color);
+
+          equal(updated.dueDate, previous.dueDate);
+
+          equal(
+
+            notes.getNotes({
+
+              profileId: MILENA,
+
+              includeShared: false,
+
+              status: "all"
+
+            }),
+
+            milenaBefore
+
+          );
+
+          return "Повторная загрузка данных работает без перезапуска и не затрагивает другой профиль.";
+
+        }
+
+      );
+
+      finish();
+
+    }
+
+    // --------------------------------------------------
+    // Final report
+    // --------------------------------------------------
+
+    function finish() {
+
+      if (time) {
+
+        time.stopMonitoring();
+
+      }
+
+      session.phase = 3;
+
+      saveSession();
+
+      renderResults();
+
+      const passed = results.filter(
+
+        result => result.passed
+
+      ).length;
+
+      const failed = results.length - passed;
+
+      const complete =
+
+        results.length === TOTAL_TESTS &&
+
+        failed === 0;
+
+      messageElement.textContent =
+
+        `Общий результат: ${passed}/${TOTAL_TESTS}. ` +
+
+        `Ошибок: ${failed}. ` +
+
+        (
+
+          complete
+
+            ? "Проверка перезагрузки завершена. " +
+
+              "Можно очистить тестовые данные."
+
+            : "Диагностика требует проверки ошибок."
+
+        );
+
+      copyButton.disabled = false;
+
+      restartButton.disabled = false;
+
+      cleanupButton.disabled = false;
+
+    }
+
+    function buildReport() {
+
+      return [
+
+        "DUAL. — Notes Diagnostics",
+
+        session.startedAt,
+
+        "",
+
+        ...results.map(result =>
+
+          `${result.passed ? "PASS" : "FAIL"} ` +
+
+          `${String(result.number).padStart(2, "0")}. ` +
+
+          `${result.name} — ${result.description}`
+
+        ),
+
+        "",
+
+        messageElement.textContent
+
+      ].join("\n");
+
+    }
+
+    // --------------------------------------------------
+    // Safe cleanup
+    // --------------------------------------------------
+
+    function cleanupTestData() {
+
+      if (time) {
+
+        time.stopMonitoring();
+
+      }
+
+      const namespace = session?.namespace;
+
+      if (
+
+        typeof namespace !== "string" ||
+
+        !namespace.startsWith(PREFIX)
+
+      ) {
+
+        throw new Error(
+
+          "Unsafe cleanup namespace."
+
+        );
+
+      }
+
+      const keys = [];
+
+      for (let i = 0; i < localStorage.length; i++) {
+
+        const key = localStorage.key(i);
+
+        if (
+
+          key && (
+
+            key === namespace ||
+
+            key.startsWith(`${namespace}:`) ||
+
+            key.startsWith(`${namespace}.`)
+
+          )
+
+        ) {
+
+          keys.push(key);
+
+        }
+
+      }
+
+      for (const key of keys) {
+
+        localStorage.removeItem(key);
+
+      }
+
+      sessionStorage.removeItem(SESSION_KEY);
+
+      return keys.length;
+
+    }
+
+    // --------------------------------------------------
+    // Actions
+    // --------------------------------------------------
+
+    copyButton.addEventListener(
+
+      "click",
+
+      async () => {
+
+        try {
+
+          await navigator.clipboard.writeText(
+
+            buildReport()
+
+          );
+
+          copyButton.textContent = "Скопировано";
+
+        } catch {
+
+          const report =
+            document.createElement("textarea");
+
+          report.value = buildReport();
+
+          report.style.width = "100%";
+
+          report.style.minHeight = "220px";
+
+          document.querySelector("main")
+
+            .append(report);
+
+          report.select();
+
+        }
+
+      }
+
+    );
+
+    cleanupButton.addEventListener(
+
+      "click",
+
+      () => {
+
+        const count = cleanupTestData();
+
+        cleanupButton.disabled = true;
+
+        messageElement.textContent +=
+
+          ` Тестовые записи очищены: ${count}.`;
+
+      }
+
+    );
+
+    restartButton.addEventListener(
+
+      "click",
+
+      () => {
+
+        cleanupTestData();
+
+        location.reload();
+
+      }
+
+    );
+
+    // --------------------------------------------------
+    // Start diagnostics
+    // --------------------------------------------------
+
+    async function run() {
+
+      session = loadSession();
+
+      results = session.results || [];
+
+      renderResults();
+
+      if (session.phase === 3) {
+
+        finish();
+
+        return;
+
+      }
+
+      if (session.phase === 2) {
+
+        results = results.slice(
+
+          0,
+
+          PHASE_ONE_TESTS
+
+        );
+
+        saveSession();
+
+        await runPhaseTwo();
+
+        return;
+
+      }
+
+      results = [];
+
+      saveSession();
+
+      await runPhaseOne();
+
+    }
+
+    run().catch(error => {
+
+      console.error(error);
+
+      if (time) {
+
+        time.stopMonitoring();
+
+      }
+
+      messageElement.textContent =
+
+        `Критическая ошибка: ${error.message}`;
+
+      copyButton.disabled = false;
+
+      restartButton.disabled = false;
+
+      cleanupButton.disabled = false;
+
+    });
+
+  </script>
+
+</body>
+
+</html>
