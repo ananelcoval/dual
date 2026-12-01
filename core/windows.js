@@ -19,29 +19,62 @@ import {
 } from "./events.js";
 
 // --------------------------------------------------
-// Window state
+// Configuration
 // --------------------------------------------------
 
-const windows = new Map();
+export const WINDOW_CONFIG = Object.freeze({
 
-let activeWindowId = null;
-let zIndexCounter = 100;
-let windowCounter = 0;
+  minWidth: 320,
+  minHeight: 240,
 
-// --------------------------------------------------
-// Window modes
-// --------------------------------------------------
+  mobileBreakpoint: 600,
+  tabletBreakpoint: 1024,
+
+  initialZIndex: 100,
+  cascadeOffset: 24
+
+});
 
 export const WINDOW_MODE = Object.freeze({
 
   NORMAL: "normal",
   MINIMIZED: "minimized",
-  MAXIMIZED: "maximized"
+  MAXIMIZED: "maximized",
+  FULLSCREEN: "fullscreen"
+
+});
+
+export const DEVICE_MODE = Object.freeze({
+
+  DESKTOP: "desktop",
+  TABLET: "tablet",
+  MOBILE: "mobile"
 
 });
 
 // --------------------------------------------------
-// Window error
+// State
+// --------------------------------------------------
+
+const windows = new Map();
+
+const mobileSelections = new Map();
+
+let activeWindowId = null;
+
+let zIndexCounter =
+  WINDOW_CONFIG.initialZIndex;
+
+let windowCounter = 0;
+
+let initialized = false;
+
+let workspaceOverride = null;
+
+let viewport = readViewport();
+
+// --------------------------------------------------
+// Errors
 // --------------------------------------------------
 
 export class WindowError extends Error {
@@ -58,8 +91,205 @@ export class WindowError extends Error {
 }
 
 // --------------------------------------------------
+// Viewport
+// --------------------------------------------------
+
+function readViewport() {
+
+  const width = Math.max(
+    1,
+    window.innerWidth
+  );
+
+  const height = Math.max(
+    1,
+    window.innerHeight
+  );
+
+  const mode =
+
+    width <= WINDOW_CONFIG.mobileBreakpoint
+
+      ? DEVICE_MODE.MOBILE
+
+      : width <= WINDOW_CONFIG.tabletBreakpoint
+
+        ? DEVICE_MODE.TABLET
+
+        : DEVICE_MODE.DESKTOP;
+
+  return {
+
+    width,
+    height,
+    mode
+
+  };
+
+}
+
+export function getViewport() {
+
+  return { ...viewport };
+
+}
+
+export function getDeviceMode() {
+
+  return viewport.mode;
+
+}
+
+export function isMobileMode() {
+
+  return viewport.mode === DEVICE_MODE.MOBILE;
+
+}
+
+// --------------------------------------------------
+// Available workspace
+// --------------------------------------------------
+
+export function getWorkspaceBounds() {
+
+  if (isMobileMode()) {
+
+    return {
+
+      x: 0,
+      y: 0,
+      width: viewport.width,
+      height: viewport.height
+
+    };
+
+  }
+
+  if (workspaceOverride) {
+
+    const x = Math.min(
+      workspaceOverride.x,
+      viewport.width - 1
+    );
+
+    const y = Math.min(
+      workspaceOverride.y,
+      viewport.height - 1
+    );
+
+    return {
+
+      x,
+      y,
+
+      width: Math.max(
+        1,
+        Math.min(
+          workspaceOverride.width,
+          viewport.width - x
+        )
+      ),
+
+      height: Math.max(
+        1,
+        Math.min(
+          workspaceOverride.height,
+          viewport.height - y
+        )
+      )
+
+    };
+
+  }
+
+  const margin =
+    viewport.mode === DEVICE_MODE.TABLET
+      ? 12
+      : 20;
+
+  const top = Math.min(
+    80,
+    Math.floor(viewport.height / 4)
+  );
+
+  const bottom = Math.min(
+    90,
+    Math.floor(viewport.height / 4)
+  );
+
+  return {
+
+    x: margin,
+    y: top,
+
+    width: Math.max(
+      1,
+      viewport.width - margin * 2
+    ),
+
+    height: Math.max(
+      1,
+      viewport.height - top - bottom
+    )
+
+  };
+
+}
+
+export function setWorkspaceBounds(bounds = null) {
+
+  if (bounds === null) {
+
+    workspaceOverride = null;
+
+  } else {
+
+    const { x, y, width, height } = bounds;
+
+    if (
+      ![x, y, width, height].every(Number.isFinite) ||
+      x < 0 ||
+      y < 0 ||
+      width <= 0 ||
+      height <= 0
+    ) {
+
+      throw new WindowError(
+        "Invalid workspace bounds.",
+        "INVALID_BOUNDS"
+      );
+
+    }
+
+    workspaceOverride = {
+
+      x,
+      y,
+      width,
+      height
+
+    };
+
+  }
+
+  emitWindowsChanged();
+
+  return getWorkspaceBounds();
+
+}
+
+// --------------------------------------------------
 // Helpers
 // --------------------------------------------------
+
+function clamp(value, min, max) {
+
+  return Math.min(
+    max,
+    Math.max(min, value)
+  );
+
+}
 
 function createWindowId(appId) {
 
@@ -69,25 +299,14 @@ function createWindowId(appId) {
 
 }
 
-function snapshot(windowState) {
+function belongsToActiveProfile(windowState) {
 
-  if (!windowState) {
-    return null;
-  }
+  return (
 
-  return {
+    windowState.profileId ===
+    getActiveProfileId()
 
-    ...windowState,
-
-    bounds: {
-      ...windowState.bounds
-    },
-
-    restoreBounds: windowState.restoreBounds
-      ? { ...windowState.restoreBounds }
-      : null
-
-  };
+  );
 
 }
 
@@ -108,12 +327,238 @@ function requireWindow(windowId) {
 
 }
 
-function belongsToActiveProfile(windowState) {
+function requireActiveWindow(windowId) {
 
-  return (
-    windowState.profileId ===
-    getActiveProfileId()
+  const windowState = requireWindow(windowId);
+
+  if (!belongsToActiveProfile(windowState)) {
+
+    throw new WindowError(
+      "Window belongs to another profile.",
+      "PROFILE_MISMATCH"
+    );
+
+  }
+
+  return windowState;
+
+}
+
+// --------------------------------------------------
+// Fit window into available workspace
+// --------------------------------------------------
+
+function fitBounds(bounds) {
+
+  const area = getWorkspaceBounds();
+
+  const minWidth = Math.min(
+    WINDOW_CONFIG.minWidth,
+    area.width
   );
+
+  const minHeight = Math.min(
+    WINDOW_CONFIG.minHeight,
+    area.height
+  );
+
+  const width = clamp(
+
+    bounds.width,
+
+    minWidth,
+
+    area.width
+
+  );
+
+  const height = clamp(
+
+    bounds.height,
+
+    minHeight,
+
+    area.height
+
+  );
+
+  const defaultX =
+    area.x + (area.width - width) / 2;
+
+  const defaultY =
+    area.y + (area.height - height) / 2;
+
+  const x = clamp(
+
+    Number.isFinite(bounds.x)
+      ? bounds.x
+      : defaultX,
+
+    area.x,
+
+    area.x + area.width - width
+
+  );
+
+  const y = clamp(
+
+    Number.isFinite(bounds.y)
+      ? bounds.y
+      : defaultY,
+
+    area.y,
+
+    area.y + area.height - height
+
+  );
+
+  return {
+
+    x: Math.round(x),
+    y: Math.round(y),
+    width: Math.round(width),
+    height: Math.round(height)
+
+  };
+
+}
+
+// --------------------------------------------------
+// Mobile window selection
+// --------------------------------------------------
+
+function getMobileSelection(profileId) {
+
+  const windowId =
+    mobileSelections.get(profileId);
+
+  const selected =
+    windows.get(windowId);
+
+  if (
+    !selected ||
+    selected.profileId !== profileId
+  ) {
+
+    return null;
+
+  }
+
+  return selected.id;
+
+}
+
+function setMobileSelection(
+  profileId,
+  windowId
+) {
+
+  mobileSelections.set(
+    profileId,
+    windowId || null
+  );
+
+}
+
+// --------------------------------------------------
+// Effective window mode
+// --------------------------------------------------
+
+function getEffectiveMode(windowState) {
+
+  if (isMobileMode()) {
+
+    return (
+
+      getMobileSelection(windowState.profileId) ===
+      windowState.id
+
+    )
+
+      ? WINDOW_MODE.FULLSCREEN
+
+      : WINDOW_MODE.MINIMIZED;
+
+  }
+
+  return windowState.mode;
+
+}
+
+function getEffectiveBounds(windowState) {
+
+  const mode = getEffectiveMode(windowState);
+
+  if (
+    mode === WINDOW_MODE.FULLSCREEN ||
+    mode === WINDOW_MODE.MAXIMIZED
+  ) {
+
+    return getWorkspaceBounds();
+
+  }
+
+  if (isMobileMode()) {
+
+    return { ...windowState.bounds };
+
+  }
+
+  return fitBounds(windowState.bounds);
+
+}
+
+// --------------------------------------------------
+// Public window snapshot
+// --------------------------------------------------
+
+function snapshot(windowState) {
+
+  if (!windowState) {
+
+    return null;
+
+  }
+
+  const mobile = isMobileMode();
+
+  return {
+
+    ...windowState,
+
+    // Effective mode used by the interface.
+
+    mode: getEffectiveMode(windowState),
+
+    // Original desktop mode is preserved.
+
+    desktopMode: windowState.mode,
+
+    bounds: getEffectiveBounds(windowState),
+
+    desktopBounds: {
+      ...windowState.bounds
+    },
+
+    restoreBounds: windowState.restoreBounds
+
+      ? { ...windowState.restoreBounds }
+
+      : null,
+
+    draggable: !mobile,
+
+    resizable:
+      !mobile && windowState.resizable,
+
+    maximizable:
+      !mobile && windowState.maximizable,
+
+    minimizable: !mobile,
+
+    deviceMode: viewport.mode
+
+  };
 
 }
 
@@ -169,7 +614,9 @@ export function getVisibleWindows(
 export function getActiveWindow() {
 
   return activeWindowId
+
     ? getWindow(activeWindowId)
+
     : null;
 
 }
@@ -181,49 +628,122 @@ export function getActiveWindowId() {
 }
 
 // --------------------------------------------------
+// System events
+// --------------------------------------------------
+
+function emitWindowsChanged() {
+
+  emit(EVENTS.WINDOWS_CHANGED, {
+
+    profileId: getActiveProfileId(),
+
+    deviceMode: viewport.mode,
+
+    activeWindowId,
+
+    windows: getWindowsForProfile()
+
+  });
+
+}
+
+function emitWindowUpdated(windowState) {
+
+  emit("dual:window-updated", {
+
+    windowId: windowState.id,
+
+    window: snapshot(windowState)
+
+  });
+
+  emitWindowsChanged();
+
+}
+
+// --------------------------------------------------
 // Focus management
 // --------------------------------------------------
 
 function selectNextActiveWindow() {
 
-  const candidates = getVisibleWindows();
+  const profileId = getActiveProfileId();
 
-  const next = candidates.at(-1);
+  if (isMobileMode()) {
 
-  activeWindowId = next?.id || null;
+    activeWindowId =
+      getMobileSelection(profileId);
+
+  } else {
+
+    const candidates =
+      getVisibleWindows(profileId);
+
+    activeWindowId =
+      candidates.at(-1)?.id || null;
+
+  }
+
+  const next = getActiveWindow();
 
   emit(EVENTS.WINDOW_FOCUSED, {
 
     windowId: activeWindowId,
 
-    window: next || null
+    window: next
 
   });
 
-  return next || null;
+  return next;
+
+}
+
+function normalizeZIndexes() {
+
+  if (zIndexCounter < 9000) {
+
+    return;
+
+  }
+
+  const ordered = [...windows.values()]
+
+    .sort((a, b) =>
+      a.zIndex - b.zIndex
+    );
+
+  zIndexCounter =
+    WINDOW_CONFIG.initialZIndex;
+
+  for (const windowState of ordered) {
+
+    windowState.zIndex = ++zIndexCounter;
+
+  }
 
 }
 
 export function focusWindow(windowId) {
 
-  const windowState = requireWindow(windowId);
+  const windowState =
+    requireActiveWindow(windowId);
 
-  if (!belongsToActiveProfile(windowState)) {
+  if (isMobileMode()) {
 
-    throw new WindowError(
-      "Window belongs to another profile.",
-      "PROFILE_MISMATCH"
+    setMobileSelection(
+      windowState.profileId,
+      windowId
     );
 
-  }
-
-  if (
+  } else if (
     windowState.mode === WINDOW_MODE.MINIMIZED
   ) {
 
     return restoreWindow(windowId);
 
   }
+
+  normalizeZIndexes();
 
   windowState.zIndex = ++zIndexCounter;
 
@@ -236,6 +756,8 @@ export function focusWindow(windowId) {
     window: snapshot(windowState)
 
   });
+
+  emitWindowsChanged();
 
   return snapshot(windowState);
 
@@ -278,19 +800,27 @@ export function openWindow(
 
   }
 
-  // Reuse an existing window when required.
+  // Reuse singleton applications.
+  // Mobile also reuses existing app windows.
 
-  if (app.window.singleton) {
+  if (
+    app.window.singleton ||
+    isMobileMode()
+  ) {
 
     const existing = [...windows.values()]
 
-      .find(windowState =>
+      .filter(windowState =>
 
         windowState.appId === appId &&
 
         windowState.profileId === profileId
 
-      );
+      )
+
+      .sort((a, b) =>
+        b.zIndex - a.zIndex
+      )[0];
 
     if (existing) {
 
@@ -302,6 +832,28 @@ export function openWindow(
 
   const id = createWindowId(appId);
 
+  normalizeZIndexes();
+
+  const offset =
+
+    (
+      getWindowsForProfile(profileId).length % 5
+    ) * WINDOW_CONFIG.cascadeOffset;
+
+  const area = getWorkspaceBounds();
+
+  const initialWidth = Number.isFinite(width)
+
+    ? Math.max(WINDOW_CONFIG.minWidth, width)
+
+    : app.window.width;
+
+  const initialHeight = Number.isFinite(height)
+
+    ? Math.max(WINDOW_CONFIG.minHeight, height)
+
+    : app.window.height;
+
   const windowState = {
 
     id,
@@ -310,7 +862,13 @@ export function openWindow(
 
     profileId,
 
-    title: title || app.name,
+    title:
+
+      typeof title === "string" && title.trim()
+
+        ? title.trim()
+
+        : app.name,
 
     mode: WINDOW_MODE.NORMAL,
 
@@ -320,17 +878,33 @@ export function openWindow(
 
     bounds: {
 
-      x: Number.isFinite(x) ? x : null,
+      x: Number.isFinite(x)
 
-      y: Number.isFinite(y) ? y : null,
+        ? x
 
-      width: Number.isFinite(width)
-        ? Math.max(320, width)
-        : app.window.width,
+        : isMobileMode()
 
-      height: Number.isFinite(height)
-        ? Math.max(240, height)
-        : app.window.height
+          ? null
+
+          : area.x +
+            (area.width - initialWidth) / 2 +
+            offset,
+
+      y: Number.isFinite(y)
+
+        ? y
+
+        : isMobileMode()
+
+          ? null
+
+          : area.y +
+            (area.height - initialHeight) / 2 +
+            offset,
+
+      width: initialWidth,
+
+      height: initialHeight
 
     },
 
@@ -345,6 +919,12 @@ export function openWindow(
   };
 
   windows.set(id, windowState);
+
+  if (isMobileMode()) {
+
+    setMobileSelection(profileId, id);
+
+  }
 
   activeWindowId = id;
 
@@ -374,6 +954,8 @@ export function openWindow(
 
   });
 
+  emitWindowsChanged();
+
   return snapshot(windowState);
 
 }
@@ -384,7 +966,16 @@ export function openWindow(
 
 export function minimizeWindow(windowId) {
 
-  const windowState = requireWindow(windowId);
+  const windowState =
+    requireActiveWindow(windowId);
+
+  // Mobile applications cannot be minimized.
+
+  if (isMobileMode()) {
+
+    return snapshot(windowState);
+
+  }
 
   if (
     windowState.mode === WINDOW_MODE.MINIMIZED
@@ -394,9 +985,11 @@ export function minimizeWindow(windowId) {
 
   }
 
-  windowState.previousMode = windowState.mode;
+  windowState.previousMode =
+    windowState.mode;
 
-  windowState.mode = WINDOW_MODE.MINIMIZED;
+  windowState.mode =
+    WINDOW_MODE.MINIMIZED;
 
   if (activeWindowId === windowId) {
 
@@ -412,6 +1005,8 @@ export function minimizeWindow(windowId) {
 
   });
 
+  emitWindowsChanged();
+
   return snapshot(windowState);
 
 }
@@ -422,18 +1017,13 @@ export function minimizeWindow(windowId) {
 
 export function maximizeWindow(windowId) {
 
-  const windowState = requireWindow(windowId);
+  const windowState =
+    requireActiveWindow(windowId);
 
-  if (!belongsToActiveProfile(windowState)) {
-
-    throw new WindowError(
-      "Window belongs to another profile.",
-      "PROFILE_MISMATCH"
-    );
-
-  }
-
-  if (!windowState.maximizable) {
+  if (
+    isMobileMode() ||
+    !windowState.maximizable
+  ) {
 
     return snapshot(windowState);
 
@@ -461,7 +1051,8 @@ export function maximizeWindow(windowId) {
 
   };
 
-  windowState.mode = WINDOW_MODE.MAXIMIZED;
+  windowState.mode =
+    WINDOW_MODE.MAXIMIZED;
 
   focusWindow(windowId);
 
@@ -473,6 +1064,8 @@ export function maximizeWindow(windowId) {
 
   });
 
+  emitWindowsChanged();
+
   return snapshot(windowState);
 
 }
@@ -483,14 +1076,12 @@ export function maximizeWindow(windowId) {
 
 export function restoreWindow(windowId) {
 
-  const windowState = requireWindow(windowId);
+  const windowState =
+    requireActiveWindow(windowId);
 
-  if (!belongsToActiveProfile(windowState)) {
+  if (isMobileMode()) {
 
-    throw new WindowError(
-      "Window belongs to another profile.",
-      "PROFILE_MISMATCH"
-    );
+    return focusWindow(windowId);
 
   }
 
@@ -498,13 +1089,15 @@ export function restoreWindow(windowId) {
     windowState.mode === WINDOW_MODE.MINIMIZED
   ) {
 
-    windowState.mode = windowState.previousMode;
+    windowState.mode =
+      windowState.previousMode;
 
   } else if (
     windowState.mode === WINDOW_MODE.MAXIMIZED
   ) {
 
-    windowState.mode = WINDOW_MODE.NORMAL;
+    windowState.mode =
+      WINDOW_MODE.NORMAL;
 
     if (windowState.restoreBounds) {
 
@@ -520,7 +1113,8 @@ export function restoreWindow(windowId) {
 
   }
 
-  windowState.previousMode = windowState.mode;
+  windowState.previousMode =
+    windowState.mode;
 
   focusWindow(windowId);
 
@@ -532,6 +1126,8 @@ export function restoreWindow(windowId) {
 
   });
 
+  emitWindowsChanged();
+
   return snapshot(windowState);
 
 }
@@ -542,7 +1138,14 @@ export function restoreWindow(windowId) {
 
 export function toggleMaximize(windowId) {
 
-  const windowState = requireWindow(windowId);
+  const windowState =
+    requireActiveWindow(windowId);
+
+  if (isMobileMode()) {
+
+    return snapshot(windowState);
+
+  }
 
   return windowState.mode === WINDOW_MODE.MAXIMIZED
 
@@ -558,7 +1161,8 @@ export function toggleMaximize(windowId) {
 
 export function setWindowTitle(windowId, title) {
 
-  const windowState = requireWindow(windowId);
+  const windowState =
+    requireActiveWindow(windowId);
 
   if (
     typeof title !== "string" ||
@@ -574,13 +1178,7 @@ export function setWindowTitle(windowId, title) {
 
   windowState.title = title.trim();
 
-  emit("dual:window-updated", {
-
-    windowId,
-
-    window: snapshot(windowState)
-
-  });
+  emitWindowUpdated(windowState);
 
   return snapshot(windowState);
 
@@ -595,9 +1193,11 @@ export function setWindowBounds(
   bounds = {}
 ) {
 
-  const windowState = requireWindow(windowId);
+  const windowState =
+    requireActiveWindow(windowId);
 
   if (
+    isMobileMode() ||
     windowState.mode !== WINDOW_MODE.NORMAL
   ) {
 
@@ -605,15 +1205,17 @@ export function setWindowBounds(
 
   }
 
+  const next = getEffectiveBounds(windowState);
+
   if (Number.isFinite(bounds.x)) {
 
-    windowState.bounds.x = bounds.x;
+    next.x = bounds.x;
 
   }
 
   if (Number.isFinite(bounds.y)) {
 
-    windowState.bounds.y = bounds.y;
+    next.y = bounds.y;
 
   }
 
@@ -621,27 +1223,21 @@ export function setWindowBounds(
 
     if (Number.isFinite(bounds.width)) {
 
-      windowState.bounds.width =
-        Math.max(320, bounds.width);
+      next.width = bounds.width;
 
     }
 
     if (Number.isFinite(bounds.height)) {
 
-      windowState.bounds.height =
-        Math.max(240, bounds.height);
+      next.height = bounds.height;
 
     }
 
   }
 
-  emit("dual:window-updated", {
+  windowState.bounds = fitBounds(next);
 
-    windowId,
-
-    window: snapshot(windowState)
-
-  });
+  emitWindowUpdated(windowState);
 
   return snapshot(windowState);
 
@@ -653,13 +1249,29 @@ export function setWindowBounds(
 
 export function closeWindow(windowId) {
 
-  const windowState = requireWindow(windowId);
+  const windowState =
+    requireActiveWindow(windowId);
 
   const closed = snapshot(windowState);
 
   windows.delete(windowId);
 
+  if (
+    mobileSelections.get(closed.profileId) ===
+    windowId
+  ) {
+
+    setMobileSelection(
+      closed.profileId,
+      null
+    );
+
+  }
+
   if (activeWindowId === windowId) {
+
+    // On mobile, closing the current app
+    // returns to the desktop.
 
     selectNextActiveWindow();
 
@@ -683,6 +1295,8 @@ export function closeWindow(windowId) {
 
   });
 
+  emitWindowsChanged();
+
   return closed;
 
 }
@@ -693,17 +1307,170 @@ export function closeWindow(windowId) {
 
 export function showDesktop() {
 
-  const visibleWindows = getVisibleWindows();
+  if (isMobileMode()) {
 
-  for (const windowState of visibleWindows) {
+    const current = getActiveWindow();
 
-    minimizeWindow(windowState.id);
+    if (current) {
+
+      closeWindow(current.id);
+
+    }
+
+    setMobileSelection(
+      getActiveProfileId(),
+      null
+    );
+
+  } else {
+
+    const visibleWindows =
+      getVisibleWindows();
+
+    for (const windowState of visibleWindows) {
+
+      minimizeWindow(windowState.id);
+
+    }
 
   }
 
   activeWindowId = null;
 
+  emitWindowsChanged();
+
   return getWindowsForProfile();
+
+}
+
+// --------------------------------------------------
+// Responsive viewport updates
+// --------------------------------------------------
+
+export function refreshViewport() {
+
+  const previous = viewport;
+
+  const next = readViewport();
+
+  if (
+
+    previous.width === next.width &&
+
+    previous.height === next.height &&
+
+    previous.mode === next.mode
+
+  ) {
+
+    return getViewport();
+
+  }
+
+  const profileId = getActiveProfileId();
+
+  const previousActiveWindowId =
+    activeWindowId;
+
+  viewport = next;
+
+  if (
+    previous.mode !== DEVICE_MODE.MOBILE &&
+    next.mode === DEVICE_MODE.MOBILE
+  ) {
+
+    mobileSelections.clear();
+
+    // Preserve desktop window states.
+    // Only the previously focused app is visible.
+
+    const selected =
+
+      windows.get(previousActiveWindowId);
+
+    setMobileSelection(
+
+      profileId,
+
+      selected?.profileId === profileId
+
+        ? selected.id
+
+        : null
+
+    );
+
+  }
+
+  if (
+    previous.mode === DEVICE_MODE.MOBILE &&
+    next.mode !== DEVICE_MODE.MOBILE
+  ) {
+
+    mobileSelections.clear();
+
+    // Original desktop modes and bounds
+    // remain unchanged.
+
+  }
+
+  document.documentElement.dataset.device =
+    next.mode;
+
+  selectNextActiveWindow();
+
+  emit(EVENTS.VIEWPORT_CHANGED, {
+
+    previous: { ...previous },
+
+    viewport: { ...next }
+
+  });
+
+  if (previous.mode !== next.mode) {
+
+    emit(EVENTS.DEVICE_MODE_CHANGED, {
+
+      previousMode: previous.mode,
+
+      mode: next.mode
+
+    });
+
+  }
+
+  emitWindowsChanged();
+
+  return getViewport();
+
+}
+
+// --------------------------------------------------
+// Initialization
+// --------------------------------------------------
+
+export function initializeWindows() {
+
+  if (!initialized) {
+
+    refreshViewport();
+
+    document.documentElement.dataset.device =
+      viewport.mode;
+
+    window.addEventListener(
+
+      "resize",
+
+      refreshViewport
+
+    );
+
+    initialized = true;
+
+  }
+
+  return getViewport();
 
 }
 
@@ -715,13 +1482,7 @@ on(EVENTS.PROFILE_CHANGED, () => {
 
   selectNextActiveWindow();
 
-  emit("dual:windows-changed", {
-
-    profileId: getActiveProfileId(),
-
-    windows: getWindowsForProfile()
-
-  });
+  emitWindowsChanged();
 
 });
 
@@ -730,6 +1491,8 @@ on(EVENTS.PROFILE_CHANGED, () => {
 // --------------------------------------------------
 
 export const windowManager = Object.freeze({
+
+  initialize: initializeWindows,
 
   open: openWindow,
 
@@ -760,6 +1523,18 @@ export const windowManager = Object.freeze({
   getActiveWindow,
 
   getActiveWindowId,
+
+  getViewport,
+
+  getDeviceMode,
+
+  isMobileMode,
+
+  getWorkspaceBounds,
+
+  setWorkspaceBounds,
+
+  refreshViewport,
 
   showDesktop
 
