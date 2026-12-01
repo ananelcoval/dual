@@ -6,35 +6,7 @@
 import { CONFIG } from "./config.js";
 
 // --------------------------------------------------
-// Profile definitions
-// --------------------------------------------------
-
-export const PROFILES = Object.freeze({
-
-  ananel: Object.freeze({
-    id: "ananel",
-    name: "Ananel",
-    displayName: "ananel.",
-    initials: "AC",
-    description: "Hogwarts workspace",
-    theme: "ananel",
-    enabled: true
-  }),
-
-  milena: Object.freeze({
-    id: "milena",
-    name: "Milena",
-    displayName: "milena.",
-    initials: "M",
-    description: "Personal workspace",
-    theme: "milena",
-    enabled: true
-  })
-
-});
-
-// --------------------------------------------------
-// Constants
+// Configuration
 // --------------------------------------------------
 
 const STORAGE_KEY =
@@ -44,26 +16,72 @@ export const PROFILE_CHANGE_EVENT =
   "dual:profile-changed";
 
 // --------------------------------------------------
-// Profile validation
+// Profile definitions
+// --------------------------------------------------
+
+export const PROFILES = Object.freeze({
+
+  ananel: Object.freeze({
+
+    id: "ananel",
+
+    name: "Ananel",
+
+    displayName: "ananel.",
+
+    initials: "AC",
+
+    description: "Hogwarts workspace",
+
+    theme: "ananel",
+
+    defaultThemeId: "default",
+
+    enabled: true
+
+  }),
+
+  milena: Object.freeze({
+
+    id: "milena",
+
+    name: "Milena",
+
+    displayName: "milena.",
+
+    initials: "M",
+
+    description: "Personal workspace",
+
+    theme: "milena",
+
+    defaultThemeId: "default",
+
+    enabled: true
+
+  })
+
+});
+
+// --------------------------------------------------
+// Validation
 // --------------------------------------------------
 
 export function isValidProfile(profileId) {
+
   return (
+
     typeof profileId === "string" &&
-    Object.hasOwn(PROFILES, profileId) &&
+
+    Object.prototype.hasOwnProperty.call(
+      PROFILES,
+      profileId
+    ) &&
+
     PROFILES[profileId].enabled === true
+
   );
-}
 
-export function getProfile(profileId) {
-  return isValidProfile(profileId)
-    ? PROFILES[profileId]
-    : null;
-}
-
-export function getProfiles() {
-  return Object.values(PROFILES)
-    .filter(profile => profile.enabled);
 }
 
 // --------------------------------------------------
@@ -72,176 +90,327 @@ export function getProfiles() {
 
 function getDefaultProfileId() {
 
-  if (isValidProfile(CONFIG.app.defaultProfile)) {
-    return CONFIG.app.defaultProfile;
+  const configured =
+    CONFIG.app.defaultProfile;
+
+  if (isValidProfile(configured)) {
+
+    return configured;
+
   }
 
-  const fallback = getProfiles()[0];
+  return Object.keys(PROFILES).find(
 
-  if (!fallback) {
-    throw new Error("No enabled profiles found.");
-  }
+    profileId => isValidProfile(profileId)
 
-  return fallback.id;
+  );
+
 }
 
 // --------------------------------------------------
-// Saved profile
+// Persistent profile preference
 // --------------------------------------------------
 
 function readSavedProfile() {
 
   try {
 
-    const saved = localStorage.getItem(STORAGE_KEY);
+    const saved =
+      localStorage.getItem(STORAGE_KEY);
 
     if (isValidProfile(saved)) {
+
       return saved;
+
     }
 
   } catch (error) {
 
     console.warn(
-      "[DUAL.] Unable to read profile preference.",
+
+      "[DUAL.] Cannot read profile preference.",
+
       error
+
     );
 
   }
 
   return getDefaultProfileId();
+
 }
 
-function saveProfile(profileId) {
+function saveProfilePreference(profileId) {
 
   try {
 
-    localStorage.setItem(STORAGE_KEY, profileId);
+    localStorage.setItem(
+
+      STORAGE_KEY,
+
+      profileId
+
+    );
 
     return true;
 
   } catch (error) {
 
     console.warn(
-      "[DUAL.] Unable to save profile preference.",
+
+      "[DUAL.] Cannot save profile preference.",
+
       error
+
     );
 
     return false;
 
   }
+
 }
 
 // --------------------------------------------------
-// Active profile state
+// State
 // --------------------------------------------------
 
 let activeProfileId = readSavedProfile();
 
+// --------------------------------------------------
+// Profile lookup
+// --------------------------------------------------
+
+export function getProfile(profileId) {
+
+  if (!isValidProfile(profileId)) {
+
+    return null;
+
+  }
+
+  return PROFILES[profileId];
+
+}
+
+export function getProfiles() {
+
+  return Object.values(PROFILES).filter(
+
+    profile => profile.enabled
+
+  );
+
+}
+
 export function getActiveProfileId() {
+
   return activeProfileId;
+
 }
 
 export function getActiveProfile() {
-  return PROFILES[activeProfileId];
+
+  return getProfile(activeProfileId);
+
 }
 
 // --------------------------------------------------
-// Apply profile theme
+// Base profile appearance
 // --------------------------------------------------
 
+// This function sets the profile identity and the
+// fallback CSS theme.
+//
+// Custom palettes are managed by themes.js.
+//
+// data-profile  = active workspace
+// data-theme    = base CSS theme family
+// data-theme-id = selected palette, managed by themes.js
+
 export function applyProfileTheme(
+
   profileId = activeProfileId
+
 ) {
 
   const profile = getProfile(profileId);
 
   if (!profile) {
-    throw new Error(`Invalid profile: ${profileId}`);
-  }
 
-  document.documentElement.dataset.profile =
-    profile.id;
+    throw new Error(
 
-  document.documentElement.dataset.theme =
-    profile.theme;
-
-  return profile;
-}
-
-// --------------------------------------------------
-// Switch profile
-// --------------------------------------------------
-
-export function setActiveProfile(
-  profileId,
-  { persist = true } = {}
-) {
-
-  if (!isValidProfile(profileId)) {
-    throw new Error(`Invalid profile: ${profileId}`);
-  }
-
-  const previousProfileId = activeProfileId;
-
-  activeProfileId = profileId;
-
-  const profile = applyProfileTheme(profileId);
-
-  const persisted = persist
-    ? saveProfile(profileId)
-    : false;
-
-  if (previousProfileId !== profileId) {
-
-    window.dispatchEvent(
-
-      new CustomEvent(PROFILE_CHANGE_EVENT, {
-
-        detail: {
-          previousProfileId,
-          profileId,
-          profile,
-          persisted
-        }
-
-      })
+      `Invalid profile: ${profileId}`
 
     );
 
   }
 
+  const root = document.documentElement;
+
+  root.dataset.profile = profile.id;
+
+  root.dataset.theme = profile.theme;
+
   return profile;
+
 }
 
 // --------------------------------------------------
-// Profile availability
+// Profile change event
 // --------------------------------------------------
 
-export function isAvailableForProfile(
-  allowedProfiles = [],
-  profileId = activeProfileId
+function dispatchProfileChange({
+
+  previousProfileId,
+
+  profileId,
+
+  persisted
+
+}) {
+
+  window.dispatchEvent(
+
+    new CustomEvent(
+
+      PROFILE_CHANGE_EVENT,
+
+      {
+
+        detail: {
+
+          previousProfileId,
+
+          profileId,
+
+          profile: getProfile(profileId),
+
+          persisted
+
+        }
+
+      }
+
+    )
+
+  );
+
+}
+
+// --------------------------------------------------
+// Switch active profile
+// --------------------------------------------------
+
+export function setActiveProfile(
+
+  profileId,
+
+  { persist = true } = {}
+
 ) {
 
   if (!isValidProfile(profileId)) {
+
+    throw new Error(
+
+      `Invalid profile: ${profileId}`
+
+    );
+
+  }
+
+  const previousProfileId =
+    activeProfileId;
+
+  activeProfileId = profileId;
+
+  // Apply the profile identity and fallback theme.
+
+  applyProfileTheme(profileId);
+
+  // Save the selected workspace independently
+  // from its selected color palette.
+
+  const persisted = persist
+
+    ? saveProfilePreference(profileId)
+
+    : false;
+
+  // Other system modules react to this event.
+  // Theme Manager restores the selected palette.
+  // Window Manager restores the profile workspace.
+
+  if (previousProfileId !== profileId) {
+
+    dispatchProfileChange({
+
+      previousProfileId,
+
+      profileId,
+
+      persisted
+
+    });
+
+  }
+
+  return getActiveProfile();
+
+}
+
+// --------------------------------------------------
+// Application availability
+// --------------------------------------------------
+
+export function isAvailableForProfile(
+
+  allowedProfiles = [],
+
+  profileId = activeProfileId
+
+) {
+
+  if (!isValidProfile(profileId)) {
+
     return false;
+
   }
 
   if (!Array.isArray(allowedProfiles)) {
+
     return false;
+
   }
 
   return (
+
     allowedProfiles.includes("*") ||
+
     allowedProfiles.includes(profileId)
+
   );
+
 }
 
 // --------------------------------------------------
 // Reset profile
 // --------------------------------------------------
 
-export function resetActiveProfile() {
-  return setActiveProfile(getDefaultProfileId());
+export function resetActiveProfile(
+
+  { persist = true } = {}
+
+) {
+
+  return setActiveProfile(
+
+    getDefaultProfileId(),
+
+    { persist }
+
+  );
+
 }
 
 // --------------------------------------------------
@@ -249,5 +418,45 @@ export function resetActiveProfile() {
 // --------------------------------------------------
 
 export function initializeProfiles() {
-  return applyProfileTheme(activeProfileId);
+
+  const profileId = readSavedProfile();
+
+  return setActiveProfile(
+
+    profileId,
+
+    { persist: false }
+
+  );
+
 }
+
+// --------------------------------------------------
+// Public interface
+// --------------------------------------------------
+
+export const profileManager = Object.freeze({
+
+  get: getProfile,
+
+  getAll: getProfiles,
+
+  getActive: getActiveProfile,
+
+  getActiveId: getActiveProfileId,
+
+  setActive: setActiveProfile,
+
+  isValid: isValidProfile,
+
+  isAvailable: isAvailableForProfile,
+
+  applyTheme: applyProfileTheme,
+
+  reset: resetActiveProfile,
+
+  initialize: initializeProfiles
+
+});
+
+export default profileManager;
