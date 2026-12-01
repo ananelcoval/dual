@@ -780,7 +780,7 @@
 
           assert(events.EVENTS.NOTES_CHANGED);
 
-          assert(events.EVENTS.NOTES_QUEUE_CHANGED);
+          assert(events.EVENTS.NOTE_QUEUE_CHANGED);
 
           return "Модуль записок и зависимости загружены.";
 
@@ -2874,7 +2874,7 @@
 
           const offQueue = events.on(
 
-            events.EVENTS.NOTES_QUEUE_CHANGED,
+            events.EVENTS.NOTE_QUEUE_CHANGED,
 
             () => queueEvents++
 
