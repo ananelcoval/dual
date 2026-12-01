@@ -1,0 +1,2164 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+
+  <meta charset="UTF-8">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+
+  <title>DUAL. — Theme Diagnostics</title>
+
+  <link rel="stylesheet"
+        href="../../styles/themes/ananel.css">
+
+  <link rel="stylesheet"
+        href="../../styles/themes/milena.css">
+
+  <style>
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #F5F0E5;
+      color: #342720;
+    }
+
+    header {
+      background: #102E22;
+      color: white;
+      padding: 18px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    header strong {
+      font-size: 26px;
+      letter-spacing: -1px;
+    }
+
+    header strong span {
+      color: #DDA6BD;
+    }
+
+    header small {
+      font-size: 11px;
+      opacity: .8;
+    }
+
+    main {
+      max-width: 1000px;
+      margin: 28px auto;
+      padding: 0 20px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      color: #102E22;
+      font-size: 32px;
+      letter-spacing: -1px;
+    }
+
+    .description {
+      font-size: 14px;
+      line-height: 1.6;
+      color: #665C52;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 22px 0;
+    }
+
+    button {
+      border: 0;
+      border-radius: 7px;
+      padding: 11px 18px;
+      background: #102E22;
+      color: white;
+      font: inherit;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: transparent;
+      color: #102E22;
+      border: 1px solid #D8D4CA;
+    }
+
+    button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .stat {
+      padding: 18px;
+      background: #FAF9F6;
+      border: 1px solid #D8D4CA;
+      border-radius: 9px;
+    }
+
+    .stat span {
+      display: block;
+      font-size: 12px;
+      margin-bottom: 7px;
+    }
+
+    .stat strong {
+      font-size: 28px;
+    }
+
+    .passed {
+      color: #286344;
+    }
+
+    .failed {
+      color: #94134F;
+    }
+
+    .pending {
+      color: #C57A25;
+    }
+
+    .progress {
+      height: 5px;
+      background: #D8D4CA;
+      border-radius: 10px;
+      overflow: hidden;
+      margin-bottom: 20px;
+    }
+
+    #progressBar {
+      height: 100%;
+      width: 0;
+      background: #102E22;
+      transition: width .2s;
+    }
+
+    #results {
+      display: grid;
+      gap: 7px;
+    }
+
+    .result {
+      display: grid;
+      grid-template-columns: 25px 1fr auto;
+      align-items: start;
+      gap: 10px;
+      padding: 14px;
+      background: #FAF9F6;
+      border: 1px solid #D8D4CA;
+      border-radius: 7px;
+    }
+
+    .result-title {
+      font-size: 14px;
+      font-weight: bold;
+    }
+
+    .result-detail {
+      font-size: 12px;
+      line-height: 1.5;
+      margin-top: 5px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .result-time {
+      font-size: 11px;
+      opacity: .65;
+    }
+
+    #summary {
+      margin: 20px 0;
+      padding: 15px;
+      border: 1px solid #D8D4CA;
+      background: #FAF9F6;
+      border-radius: 7px;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .preview {
+      background: var(--desktop-background);
+      color: var(--desktop-caption);
+      border: 1px solid var(--color-border);
+      border-radius: 10px;
+      overflow: hidden;
+      margin-bottom: 20px;
+    }
+
+    .preview-header {
+      background: var(--system-bar-background);
+      color: var(--system-bar-text);
+      padding: 12px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .preview-content {
+      padding: 22px;
+    }
+
+    .preview-content h2 {
+      color: var(--desktop-heading);
+      margin: 0 0 15px;
+      font-size: 24px;
+    }
+
+    .preview-content h2 span {
+      color: var(--desktop-heading-accent);
+    }
+
+    .preview-colors {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 7px;
+      margin-bottom: 15px;
+    }
+
+    .swatch {
+      height: 42px;
+      border-radius: 5px;
+      border: 1px solid rgba(0,0,0,.08);
+    }
+
+    .preview-panels {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 12px;
+    }
+
+    .preview-window {
+      background: var(--window-background);
+      color: var(--color-text);
+      border: 1px solid var(--window-border);
+      border-radius: 7px;
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .preview-note {
+      background: var(--note-pink);
+      color: var(--note-pink-text);
+      padding: 16px;
+      border-radius: 3px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .preview-action {
+      display: inline-block;
+      margin-top: 12px;
+      padding: 8px 12px;
+      border-radius: 5px;
+      background: var(--color-accent);
+      color: var(--color-on-accent);
+      font-size: 12px;
+    }
+
+    footer {
+      padding: 20px 0;
+      font-size: 11px;
+      opacity: .6;
+    }
+
+    @media (max-width: 600px) {
+
+      .stats {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .preview-colors {
+        grid-template-columns: repeat(4, 1fr);
+      }
+
+      .preview-panels {
+        grid-template-columns: 1fr;
+      }
+
+      main {
+        padding: 0 12px;
+      }
+
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+  <header>
+
+    <strong>DUAL<span>.</span></strong>
+
+    <small>THEME DIAGNOSTICS</small>
+
+  </header>
+
+  <main>
+
+    <h1>Appearance check.</h1>
+
+    <div class="description">
+
+      Проверка цветов, пользовательских тем,
+      сохранения и разделения профилей.
+
+      Все тесты выполняются в отдельном
+      временном пространстве хранения.
+
+    </div>
+
+    <div class="toolbar">
+
+      <button id="runButton">
+        Запустить тесты
+      </button>
+
+      <button id="reloadButton" disabled>
+        Проверить перезагрузку
+      </button>
+
+      <button id="copyButton"
+              class="secondary"
+              disabled>
+        Копировать отчёт
+      </button>
+
+      <button id="cleanupButton"
+              class="secondary">
+        Очистить тестовые данные
+      </button>
+
+    </div>
+
+    <div class="stats">
+
+      <div class="stat">
+        <span>Всего тестов</span>
+        <strong id="total">0</strong>
+      </div>
+
+      <div class="stat">
+        <span>Пройдено</span>
+        <strong id="passed" class="passed">0</strong>
+      </div>
+
+      <div class="stat">
+        <span>Ошибки</span>
+        <strong id="failed" class="failed">0</strong>
+      </div>
+
+      <div class="stat">
+        <span>Осталось</span>
+        <strong id="pending" class="pending">0</strong>
+      </div>
+
+    </div>
+
+    <div class="progress">
+      <div id="progressBar"></div>
+    </div>
+
+    <section class="preview">
+
+      <div class="preview-header">
+
+        <strong>DUAL.</strong>
+
+        <small id="previewName">
+          Theme preview
+        </small>
+
+      </div>
+
+      <div class="preview-content">
+
+        <h2>
+          Всё под <span>контролем.</span>
+        </h2>
+
+        <div class="preview-colors">
+
+          <div class="swatch"
+               style="background:var(--color-primary)">
+          </div>
+
+          <div class="swatch"
+               style="background:var(--color-accent)">
+          </div>
+
+          <div class="swatch"
+               style="background:var(--color-secondary)">
+          </div>
+
+          <div class="swatch"
+               style="background:var(--color-tertiary)">
+          </div>
+
+          <div class="swatch"
+               style="background:var(--color-background)">
+          </div>
+
+          <div class="swatch"
+               style="background:var(--color-surface)">
+          </div>
+
+          <div class="swatch"
+               style="background:var(--color-text)">
+          </div>
+
+          <div class="swatch"
+               style="background:var(--note-pink)">
+          </div>
+
+        </div>
+
+        <div class="preview-panels">
+
+          <div class="preview-window">
+
+            <strong>Рабочая панель</strong>
+
+            <div>
+              Проверка поверхности и текста.
+            </div>
+
+            <span class="preview-action">
+              Основное действие
+            </span>
+
+          </div>
+
+          <div class="preview-note">
+
+            <strong>Заметка.</strong>
+
+            <p>Проверка оформления виджетов.</p>
+
+          </div>
+
+        </div>
+
+      </div>
+
+    </section>
+
+    <div id="results"></div>
+
+    <div id="summary">
+      Ожидание запуска.
+    </div>
+
+    <footer>
+      DUAL. / Foundation / Theme Diagnostics
+    </footer>
+
+  </main>
+
+  <script type="module">
+
+    // ==============================================
+    // Diagnostic state
+    // ==============================================
+
+    const $ = id => document.getElementById(id);
+
+    const SESSION_KEY =
+      "dual-theme-diagnostics-session";
+
+    const NAMESPACE_PREFIX =
+      "dual-test-themes-";
+
+    const root = document.documentElement;
+
+    let session = null;
+
+    let colors;
+    let profiles;
+    let themes;
+    let storage;
+
+    let ananelTheme;
+    let milenaTheme;
+    let duplicate;
+
+    let passed = 0;
+    let failed = 0;
+
+    let running = false;
+
+    const tests = [];
+    const report = [];
+
+    // ==============================================
+    // Session helpers
+    // ==============================================
+
+    function readSession() {
+
+      try {
+
+        const value = JSON.parse(
+          sessionStorage.getItem(SESSION_KEY)
+        );
+
+        if (
+
+          value &&
+
+          typeof value.namespace === "string" &&
+
+          /^dual-test-themes-[a-f0-9-]+$/
+            .test(value.namespace)
+
+        ) {
+
+          return value;
+
+        }
+
+      } catch {}
+
+      return null;
+
+    }
+
+    function saveSession() {
+
+      sessionStorage.setItem(
+
+        SESSION_KEY,
+
+        JSON.stringify(session)
+
+      );
+
+    }
+
+    function createSession() {
+
+      return {
+
+        namespace:
+          NAMESPACE_PREFIX + crypto.randomUUID(),
+
+        phase: "initial",
+
+        expected: null,
+
+        report: []
+
+      };
+
+    }
+
+    // ==============================================
+    // Assertions
+    // ==============================================
+
+    function test(name, execute) {
+
+      tests.push({ name, execute });
+
+    }
+
+    function assert(condition, message) {
+
+      if (!condition) {
+
+        throw new Error(
+          message || "Assertion failed."
+        );
+
+      }
+
+    }
+
+    function equal(actual, expected, message) {
+
+      assert(
+
+        Object.is(actual, expected),
+
+        message ||
+          `Expected ${expected}, received ${actual}`
+
+      );
+
+    }
+
+    async function expectError(execute, code) {
+
+      try {
+
+        await execute();
+
+      } catch (error) {
+
+        if (code) {
+
+          equal(error.code, code);
+
+        }
+
+        return error;
+
+      }
+
+      throw new Error(
+        "Expected an error."
+      );
+
+    }
+
+    function css(name) {
+
+      return getComputedStyle(root)
+
+        .getPropertyValue(name)
+
+        .trim();
+
+    }
+
+    // ==============================================
+    // UI
+    // ==============================================
+
+    function updateStats() {
+
+      $("total").textContent = tests.length;
+
+      $("passed").textContent = passed;
+
+      $("failed").textContent = failed;
+
+      $("pending").textContent =
+        tests.length - passed - failed;
+
+      $("progressBar").style.width =
+
+        `${tests.length
+
+          ? (passed + failed) / tests.length * 100
+
+          : 0}%`;
+
+    }
+
+    function addResult(
+      name,
+      success,
+      detail,
+      duration
+    ) {
+
+      const row = document.createElement("div");
+
+      row.className = "result";
+
+      const status = document.createElement("strong");
+
+      status.className =
+        success ? "passed" : "failed";
+
+      status.textContent =
+        success ? "✓" : "✕";
+
+      const content = document.createElement("div");
+
+      const title = document.createElement("div");
+
+      title.className = "result-title";
+
+      title.textContent = name;
+
+      const description =
+        document.createElement("div");
+
+      description.className = "result-detail";
+
+      description.textContent = detail;
+
+      content.append(title, description);
+
+      const time = document.createElement("div");
+
+      time.className = "result-time";
+
+      time.textContent = `${duration} ms`;
+
+      row.append(status, content, time);
+
+      $("results").append(row);
+
+      report.push({
+
+        name,
+        success,
+        detail,
+        duration
+
+      });
+
+    }
+
+    function updatePreview() {
+
+      if (!themes || !profiles) return;
+
+      const theme = themes.getActiveTheme();
+
+      $("previewName").textContent =
+
+        `${profiles.getActiveProfileId()} / ${theme.name}`;
+
+    }
+
+    // ==============================================
+    // Isolated module initialization
+    // ==============================================
+
+    async function initializeModules() {
+
+      const { CONFIG } =
+        await import("../../core/config.js");
+
+      // IMPORTANT:
+      // Set the temporary namespace BEFORE importing
+      // profiles, storage or themes.
+
+      CONFIG.storage.local.namespace =
+        session.namespace;
+
+      colors =
+        await import("../../core/colors.js");
+
+      profiles =
+        await import("../../core/profiles.js");
+
+      storage =
+        (await import("../../core/storage.js")).storage;
+
+      themes =
+        await import("../../core/themes.js");
+
+      profiles.initializeProfiles();
+
+      await themes.initializeThemes();
+
+      updatePreview();
+
+    }
+
+    // ==============================================
+    // Phase 1 — Functional tests
+    // ==============================================
+
+    function registerInitialTests() {
+
+      test("01. Module initialization", async () => {
+
+        await initializeModules();
+
+        return "Все необходимые модули загружены.";
+
+      });
+
+      test("02. HEX normalization", () => {
+
+        equal(
+          colors.normalizeHex("#abc"),
+          "#AABBCC"
+        );
+
+        equal(
+          colors.normalizeHex("102e22"),
+          "#102E22"
+        );
+
+        assert(!colors.isValidHex("#XYZ"));
+
+        return "HEX-форматы обрабатываются корректно.";
+
+      });
+
+      test("03. RGB conversion", () => {
+
+        const rgb = colors.hexToRgb("#102E22");
+
+        equal(rgb.r, 16);
+        equal(rgb.g, 46);
+        equal(rgb.b, 34);
+
+        equal(
+          colors.rgbToHex(rgb),
+          "#102E22"
+        );
+
+        return "Преобразование HEX ↔ RGB работает.";
+
+      });
+
+      test("04. HSL conversion", () => {
+
+        for (const color of [
+
+          "#102E22",
+          "#94134F",
+          "#390B17",
+          "#990C30",
+          "#FFFFFF",
+          "#000000",
+          "#808080",
+          "#FF0000"
+
+        ]) {
+
+          equal(
+
+            colors.hslToHex(
+              colors.hexToHsl(color)
+            ),
+
+            color
+
+          );
+
+        }
+
+        return "HEX ↔ HSL сохраняет исходные цвета.";
+
+      });
+
+      test("05. Hue and channel limits", () => {
+
+        equal(colors.normalizeHue(360), 0);
+
+        equal(colors.normalizeHue(-30), 330);
+
+        equal(colors.clamp(120), 100);
+
+        equal(colors.clamp(-20), 0);
+
+        return "Границы ползунков корректны.";
+
+      });
+
+      test("06. Color mixing", () => {
+
+        equal(
+
+          colors.mixColors(
+            "#000000",
+            "#FFFFFF",
+            50
+          ),
+
+          "#808080"
+
+        );
+
+        return "Смешивание цветов работает.";
+
+      });
+
+      test("07. Color adjustment", () => {
+
+        equal(
+          colors.lighten("#000000", 100),
+          "#FFFFFF"
+        );
+
+        equal(
+          colors.darken("#FFFFFF", 100),
+          "#000000"
+        );
+
+        return "Изменение светлоты работает.";
+
+      });
+
+      test("08. Contrast calculation", () => {
+
+        equal(
+
+          colors.getContrastRatio(
+            "#000000",
+            "#FFFFFF"
+          ),
+
+          21
+
+        );
+
+        equal(
+
+          colors.getContrastRatio(
+            "#FFFFFF",
+            "#FFFFFF"
+          ),
+
+          1
+
+        );
+
+        return "Контраст рассчитывается корректно.";
+
+      });
+
+      test("09. Readable foreground", () => {
+
+        for (const background of [
+
+          "#102E22",
+          "#CE795D",
+          "#FFFFFF",
+          "#777777",
+          "#000000"
+
+        ]) {
+
+          const foreground =
+            colors.getReadableTextColor(background);
+
+          assert(
+
+            colors.getContrastRatio(
+              foreground,
+              background
+            ) >= 4.5
+
+          );
+
+        }
+
+        return "Контрастный текст подбирается автоматически.";
+
+      });
+
+      test("10. Ananel default palette", () => {
+
+        const theme =
+          themes.getDefaultTheme("ananel");
+
+        equal(theme.name, "Slytherin Editorial");
+
+        equal(theme.colors.primary, "#102E22");
+
+        equal(theme.colors.accent, "#94134F");
+
+        equal(theme.colors.background, "#F5F0E5");
+
+        equal(theme.builtin, true);
+
+        return "Базовая палитра Ananel корректна.";
+
+      });
+
+      test("11. Milena default palette", () => {
+
+        const theme =
+          themes.getDefaultTheme("milena");
+
+        equal(theme.name, "Dark Cherry");
+
+        equal(theme.colors.primary, "#390B17");
+
+        equal(theme.colors.accent, "#990C30");
+
+        equal(theme.colors.background, "#FFF9F4");
+
+        equal(theme.builtin, true);
+
+        return "Базовая палитра Milena корректна.";
+
+      });
+
+      test("12. Empty custom libraries", () => {
+
+        equal(
+          themes.getThemes("ananel").length,
+          1
+        );
+
+        equal(
+          themes.getThemes("milena").length,
+          1
+        );
+
+        return "Лишние готовые темы отсутствуют.";
+
+      });
+
+      test("13. Create Ananel custom theme", async () => {
+
+        profiles.setActiveProfile("ananel", {
+          persist: false
+        });
+
+        ananelTheme = await themes.createTheme({
+
+          name: "Diagnostic Ananel",
+
+          colors: {
+            primary: "#005533",
+            accent: "#D4007E"
+          },
+
+          pattern: "grid",
+
+          activate: true
+
+        }, "ananel");
+
+        equal(ananelTheme.builtin, false);
+
+        equal(
+          themes.getActiveTheme("ananel").id,
+          ananelTheme.id
+        );
+
+        equal(
+          css("--color-primary"),
+          "#005533"
+        );
+
+        return "Пользовательская тема создана и применена.";
+
+      });
+
+      test("14. Create Milena custom theme", async () => {
+
+        milenaTheme = await themes.createTheme({
+
+          name: "Diagnostic Milena",
+
+          colors: {
+            primary: "#542A22",
+            accent: "#AA2244"
+          },
+
+          pattern: "plain",
+
+          activate: true
+
+        }, "milena");
+
+        equal(
+          themes.getActiveTheme("milena").id,
+          milenaTheme.id
+        );
+
+        equal(
+          css("--color-primary"),
+          "#005533"
+        );
+
+        return "Тема неактивного профиля сохранена без смены текущего оформления.";
+
+      });
+
+      test("15. Independent theme libraries", () => {
+
+        equal(
+          themes.getThemes("ananel").length,
+          2
+        );
+
+        equal(
+          themes.getThemes("milena").length,
+          2
+        );
+
+        equal(
+
+          themes.getTheme(
+            milenaTheme.id,
+            "ananel"
+          ),
+
+          null
+
+        );
+
+        return "Библиотеки профилей разделены.";
+
+      });
+
+      test("16. Profile switching", () => {
+
+        profiles.setActiveProfile("milena", {
+          persist: false
+        });
+
+        equal(
+          css("--color-primary"),
+          "#542A22"
+        );
+
+        equal(root.dataset.desktopPattern, "plain");
+
+        profiles.setActiveProfile("ananel", {
+          persist: false
+        });
+
+        equal(
+          css("--color-primary"),
+          "#005533"
+        );
+
+        equal(root.dataset.desktopPattern, "grid");
+
+        return "Каждый профиль восстанавливает собственную тему.";
+
+      });
+
+      test("17. Preview without saving", async () => {
+
+        const before = await storage.read(
+
+          "appearance/themes",
+
+          { scope: "ananel" }
+
+        );
+
+        themes.previewTheme({
+
+          colors: {
+            primary: "#123456"
+          },
+
+          pattern: "plain"
+
+        });
+
+        equal(
+          css("--color-primary"),
+          "#123456"
+        );
+
+        assert(themes.isPreviewActive());
+
+        const after = await storage.read(
+
+          "appearance/themes",
+
+          { scope: "ananel" }
+
+        );
+
+        equal(
+          JSON.stringify(after),
+          JSON.stringify(before)
+        );
+
+        return "Предпросмотр не изменяет сохранённую библиотеку.";
+
+      });
+
+      test("18. Cancel preview", () => {
+
+        themes.cancelThemePreview();
+
+        equal(
+          css("--color-primary"),
+          "#005533"
+        );
+
+        assert(!themes.isPreviewActive());
+
+        equal(root.dataset.desktopPattern, "grid");
+
+        return "Отмена восстанавливает сохранённое оформление.";
+
+      });
+
+      test("19. Preview and profile switch", () => {
+
+        themes.previewTheme({
+
+          colors: {
+            primary: "#112233"
+          }
+
+        });
+
+        profiles.setActiveProfile("milena", {
+          persist: false
+        });
+
+        assert(!themes.isPreviewActive());
+
+        equal(
+          css("--color-primary"),
+          "#542A22"
+        );
+
+        profiles.setActiveProfile("ananel", {
+          persist: false
+        });
+
+        equal(
+          css("--color-primary"),
+          "#005533"
+        );
+
+        return "Несохранённый предпросмотр сбрасывается при смене профиля.";
+
+      });
+
+      test("20. Update custom theme", async () => {
+
+        ananelTheme = await themes.updateTheme(
+
+          ananelTheme.id,
+
+          {
+
+            name: "Diagnostic Ananel Updated",
+
+            colors: {
+              secondary: "#E08020"
+            }
+
+          },
+
+          "ananel"
+
+        );
+
+        equal(
+          ananelTheme.name,
+          "Diagnostic Ananel Updated"
+        );
+
+        equal(
+          css("--color-secondary"),
+          "#E08020"
+        );
+
+        return "Редактирование и переименование работают.";
+
+      });
+
+      test("21. Duplicate theme", async () => {
+
+        duplicate = await themes.duplicateTheme(
+
+          ananelTheme.id,
+
+          "Diagnostic Copy",
+
+          "ananel"
+
+        );
+
+        assert(duplicate.id !== ananelTheme.id);
+
+        equal(
+
+          duplicate.colors.primary,
+
+          ananelTheme.colors.primary
+
+        );
+
+        equal(
+          themes.getThemes("ananel").length,
+          3
+        );
+
+        return "Копия получает независимый идентификатор.";
+
+      });
+
+      test("22. Protect default theme", async () => {
+
+        await expectError(
+
+          () => themes.updateTheme(
+
+            "default",
+
+            { name: "Invalid" },
+
+            "ananel"
+
+          ),
+
+          "BUILTIN_THEME"
+
+        );
+
+        await expectError(
+
+          () => themes.deleteTheme(
+
+            "default",
+
+            {
+              profileId: "ananel",
+              confirmed: true
+            }
+
+          ),
+
+          "BUILTIN_THEME"
+
+        );
+
+        return "Базовая тема защищена от изменения и удаления.";
+
+      });
+
+      test("23. Deletion confirmation", async () => {
+
+        await expectError(
+
+          () => themes.deleteTheme(
+
+            duplicate.id,
+
+            { profileId: "ananel" }
+
+          ),
+
+          "CONFIRMATION_REQUIRED"
+
+        );
+
+        assert(
+          themes.getTheme(duplicate.id, "ananel")
+        );
+
+        return "Удаление требует подтверждения.";
+
+      });
+
+      test("24. Delete custom theme", async () => {
+
+        equal(
+
+          await themes.deleteTheme(
+
+            duplicate.id,
+
+            {
+              profileId: "ananel",
+              confirmed: true
+            }
+
+          ),
+
+          true
+
+        );
+
+        equal(
+
+          themes.getTheme(
+            duplicate.id,
+            "ananel"
+          ),
+
+          null
+
+        );
+
+        return "Пользовательская тема удалена.";
+
+      });
+
+      test("25. Export and import", async () => {
+
+        const exported = themes.exportTheme(
+
+          ananelTheme.id,
+
+          "ananel"
+
+        );
+
+        const imported = await themes.importTheme(
+
+          exported,
+
+          {
+            profileId: "milena",
+            activate: false
+          }
+
+        );
+
+        assert(imported.id !== ananelTheme.id);
+
+        equal(imported.profileId, "milena");
+
+        equal(
+
+          imported.colors.primary,
+
+          ananelTheme.colors.primary
+
+        );
+
+        equal(imported.pattern, "grid");
+
+        await themes.deleteTheme(
+
+          imported.id,
+
+          {
+            profileId: "milena",
+            confirmed: true
+          }
+
+        );
+
+        return "Тему можно переносить через JSON.";
+
+      });
+
+      test("26. Invalid color protection", async () => {
+
+        const before =
+          themes.getThemes("ananel").length;
+
+        await expectError(
+
+          () => themes.createTheme({
+
+            name: "Invalid theme",
+
+            colors: {
+              primary: "#INVALID"
+            }
+
+          }, "ananel")
+
+        );
+
+        equal(
+
+          themes.getThemes("ananel").length,
+
+          before
+
+        );
+
+        return "Некорректный цвет не сохраняется.";
+
+      });
+
+      test("27. Invalid pattern protection", async () => {
+
+        await expectError(
+
+          () => themes.createTheme({
+
+            name: "Invalid pattern",
+
+            pattern: "unknown"
+
+          }, "ananel"),
+
+          "INVALID_PATTERN"
+
+        );
+
+        return "Некорректный фон отклонён.";
+
+      });
+
+      test("28. Reset to default", async () => {
+
+        await themes.resetTheme("ananel");
+
+        equal(
+          themes.getActiveTheme("ananel").id,
+          "default"
+        );
+
+        equal(
+          css("--color-primary"),
+          "#102E22"
+        );
+
+        equal(
+          themes.getThemes("ananel").length,
+          2
+        );
+
+        await themes.setActiveTheme(
+
+          ananelTheme.id,
+
+          "ananel"
+
+        );
+
+        return "Сброс не удаляет пользовательские темы.";
+
+      });
+
+      test("29. Delete active theme fallback", async () => {
+
+        const temporary = await themes.createTheme({
+
+          name: "Temporary active theme",
+
+          colors: {
+            primary: "#223344"
+          },
+
+          activate: true
+
+        }, "ananel");
+
+        await themes.deleteTheme(
+
+          temporary.id,
+
+          {
+            profileId: "ananel",
+            confirmed: true
+          }
+
+        );
+
+        equal(
+
+          themes.getActiveTheme("ananel").id,
+
+          "default"
+
+        );
+
+        await themes.setActiveTheme(
+
+          ananelTheme.id,
+
+          "ananel"
+
+        );
+
+        return "Удаление активной темы возвращает базовую.";
+
+      });
+
+      test("30. Accessibility warnings", () => {
+
+        const base =
+          themes.getDefaultTheme("ananel");
+
+        const result = themes.validateThemeColors({
+
+          ...base.colors,
+
+          background: "#000000",
+
+          surface: "#FFFFFF",
+
+          text: "#FFFFFF"
+
+        });
+
+        assert(
+
+          result.warnings.some(
+
+            warning =>
+              warning.field === "background"
+
+          )
+
+        );
+
+        assert(
+
+          result.warnings.some(
+
+            warning =>
+              warning.field === "text"
+
+          )
+
+        );
+
+        return "Проблемы читаемости обнаруживаются.";
+
+      });
+
+      test("31. Persistent storage records", async () => {
+
+        const a = await storage.read(
+
+          "appearance/themes",
+
+          { scope: "ananel" }
+
+        );
+
+        const m = await storage.read(
+
+          "appearance/themes",
+
+          { scope: "milena" }
+
+        );
+
+        equal(a.activeThemeId, ananelTheme.id);
+
+        equal(m.activeThemeId, milenaTheme.id);
+
+        equal(a.customThemes.length, 1);
+
+        equal(m.customThemes.length, 1);
+
+        return "Обе библиотеки записаны в отдельные области хранения.";
+
+      });
+
+      test("32. Prepare real reload test", () => {
+
+        profiles.setActiveProfile("ananel", {
+          persist: true
+        });
+
+        session.expected = {
+
+          ananel: ananelTheme.id,
+
+          milena: milenaTheme.id
+
+        };
+
+        saveSession();
+
+        return "Данные подготовлены для проверки после перезагрузки.";
+
+      });
+
+    }
+
+    // ==============================================
+    // Phase 2 — Actual page reload
+    // ==============================================
+
+    function registerReloadTests() {
+
+      test("33. Reload initialization", async () => {
+
+        await initializeModules();
+
+        return "Модули повторно загружены после обновления страницы.";
+
+      });
+
+      test("34. Active profile restored", () => {
+
+        equal(
+          profiles.getActiveProfileId(),
+          "ananel"
+        );
+
+        return "Активный профиль восстановлен.";
+
+      });
+
+      test("35. Ananel library restored", () => {
+
+        const theme = themes.getActiveTheme("ananel");
+
+        equal(theme.id, session.expected.ananel);
+
+        equal(theme.name, "Diagnostic Ananel Updated");
+
+        equal(theme.colors.primary, "#005533");
+
+        equal(theme.colors.secondary, "#E08020");
+
+        equal(theme.pattern, "grid");
+
+        equal(
+          themes.getThemes("ananel").length,
+          2
+        );
+
+        return "Палитра, название и фоновый узор Ananel восстановлены.";
+
+      });
+
+      test("36. Milena library restored", () => {
+
+        const theme = themes.getActiveTheme("milena");
+
+        equal(theme.id, session.expected.milena);
+
+        equal(theme.name, "Diagnostic Milena");
+
+        equal(theme.colors.primary, "#542A22");
+
+        equal(theme.pattern, "plain");
+
+        equal(
+          themes.getThemes("milena").length,
+          2
+        );
+
+        return "Независимая библиотека Milena восстановлена.";
+
+      });
+
+      test("37. CSS restored after reload", () => {
+
+        equal(
+          css("--color-primary"),
+          "#005533"
+        );
+
+        equal(
+          css("--color-accent"),
+          "#D4007E"
+        );
+
+        equal(
+          root.dataset.desktopPattern,
+          "grid"
+        );
+
+        return "Сохранённая палитра автоматически применена.";
+
+      });
+
+      test("38. Switch restored profiles", () => {
+
+        profiles.setActiveProfile("milena", {
+          persist: false
+        });
+
+        equal(
+          css("--color-primary"),
+          "#542A22"
+        );
+
+        equal(
+          root.dataset.desktopPattern,
+          "plain"
+        );
+
+        profiles.setActiveProfile("ananel", {
+          persist: false
+        });
+
+        equal(
+          css("--color-primary"),
+          "#005533"
+        );
+
+        return "Оба профиля корректно переключаются после перезагрузки.";
+
+      });
+
+    }
+
+    // ==============================================
+    // Test runner
+    // ==============================================
+
+    async function runTests() {
+
+      if (running) return;
+
+      running = true;
+
+      $("runButton").disabled = true;
+
+      $("reloadButton").disabled = true;
+
+      $("cleanupButton").disabled = true;
+
+      $("copyButton").disabled = true;
+
+      $("summary").textContent =
+        "Выполняется диагностика...";
+
+      updateStats();
+
+      for (const item of tests) {
+
+        const start = performance.now();
+
+        try {
+
+          const detail = await item.execute();
+
+          passed++;
+
+          addResult(
+
+            item.name,
+
+            true,
+
+            detail || "OK",
+
+            Math.round(
+              performance.now() - start
+            )
+
+          );
+
+        } catch (error) {
+
+          failed++;
+
+          addResult(
+
+            item.name,
+
+            false,
+
+            error.message || String(error),
+
+            Math.round(
+              performance.now() - start
+            )
+
+          );
+
+        }
+
+        updateStats();
+
+      }
+
+      const reloadPhase =
+        session.phase === "reload";
+
+      const previousReport = reloadPhase
+
+        ? session.report
+
+        : [];
+
+      const combined = [
+
+        ...previousReport,
+
+        ...report
+
+      ];
+
+      const combinedPassed = combined.filter(
+
+        item => item.success
+
+      ).length;
+
+      const combinedFailed = combined.filter(
+
+        item => !item.success
+
+      ).length;
+
+      if (reloadPhase) {
+
+        $("summary").textContent =
+
+          `Общий результат: ${combinedPassed}/38. ` +
+
+          `Ошибок: ${combinedFailed}. ` +
+
+          "Проверка перезагрузки завершена. " +
+
+          "Можно очистить тестовые данные.";
+
+        session.phase = "complete";
+
+        session.report = combined;
+
+      } else {
+
+        $("summary").textContent =
+
+          `${passed}/32 тестов пройдено. ` +
+
+          `${failed} ошибок. ` +
+
+          (
+
+            failed === 0
+
+              ? "Теперь нажми «Проверить перезагрузку»."
+
+              : "Сначала необходимо исправить ошибки."
+
+          );
+
+        session.report = [...report];
+
+        if (failed === 0) {
+
+          session.phase = "ready";
+
+          $("reloadButton").disabled = false;
+
+        } else {
+
+          session.phase = "failed";
+
+        }
+
+      }
+
+      saveSession();
+
+      try {
+
+        updatePreview();
+
+      } catch {}
+
+      $("copyButton").disabled = false;
+
+      $("cleanupButton").disabled = false;
+
+      running = false;
+
+    }
+
+    // ==============================================
+    // Cleanup — temporary namespace only
+    // ==============================================
+
+    function cleanup() {
+
+      if (running || !session) return;
+
+      const namespace = session.namespace;
+
+      if (
+
+        !/^dual-test-themes-[a-f0-9-]+$/
+          .test(namespace)
+
+      ) {
+
+        throw new Error(
+          "Unsafe diagnostic namespace."
+        );
+
+      }
+
+      const keys = [];
+
+      for (let i = 0; i < localStorage.length; i++) {
+
+        const key = localStorage.key(i);
+
+        if (
+
+          key === `${namespace}.activeProfile` ||
+
+          key.startsWith(`${namespace}:`)
+
+        ) {
+
+          keys.push(key);
+
+        }
+
+      }
+
+      for (const key of keys) {
+
+        localStorage.removeItem(key);
+
+      }
+
+      sessionStorage.removeItem(SESSION_KEY);
+
+      $("summary").textContent =
+
+        `Удалено временных записей: ${keys.length}. ` +
+
+        "Основное хранилище DUAL. не затронуто. " +
+
+        "Для нового теста обнови страницу.";
+
+      $("reloadButton").disabled = true;
+
+      $("runButton").disabled = true;
+
+      $("cleanupButton").disabled = true;
+
+    }
+
+    // ==============================================
+    // Controls
+    // ==============================================
+
+    $("runButton").addEventListener(
+
+      "click",
+
+      runTests
+
+    );
+
+    $("reloadButton").addEventListener(
+
+      "click",
+
+      () => {
+
+        session.phase = "reload";
+
+        saveSession();
+
+        location.reload();
+
+      }
+
+    );
+
+    $("cleanupButton").addEventListener(
+
+      "click",
+
+      () => {
+
+        try {
+
+          cleanup();
+
+        } catch (error) {
+
+          $("summary").textContent =
+            error.message;
+
+        }
+
+      }
+
+    );
+
+    $("copyButton").addEventListener(
+
+      "click",
+
+      async () => {
+
+        const text = [
+
+          "DUAL. — Theme Diagnostics",
+
+          new Date().toISOString(),
+
+          "",
+
+          ...session.report.map(item =>
+
+            `${item.success ? "PASS" : "FAIL"} ` +
+
+            `${item.name} — ${item.detail}`
+
+          ),
+
+          "",
+
+          $("summary").textContent
+
+        ].join("\n");
+
+        try {
+
+          await navigator.clipboard.writeText(text);
+
+          $("copyButton").textContent =
+            "Отчёт скопирован";
+
+        } catch {
+
+          window.prompt(
+            "Скопируй отчёт:",
+            text
+          );
+
+        }
+
+      }
+
+    );
+
+    // ==============================================
+    // Start
+    // ==============================================
+
+    session = readSession();
+
+    if (!session) {
+
+      session = createSession();
+
+      saveSession();
+
+    }
+
+    if (session.phase === "reload") {
+
+      registerReloadTests();
+
+      runTests();
+
+    } else if (session.phase === "initial") {
+
+      registerInitialTests();
+
+      updateStats();
+
+    } else {
+
+      $("runButton").disabled = true;
+
+      $("copyButton").disabled =
+        !session.report.length;
+
+      $("reloadButton").disabled =
+        session.phase !== "ready";
+
+      $("summary").textContent =
+
+        session.phase === "ready"
+
+          ? "Первый этап завершён. Проверь перезагрузку."
+
+          : "Предыдущая диагностика завершена. Очисти тестовые данные перед новым запуском.";
+
+    }
+
+  </script>
+
+</body>
+</html>
