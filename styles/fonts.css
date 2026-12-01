@@ -1,0 +1,285 @@
+
+/* ==================================================
+   DUAL. — Font Library
+   ================================================== */
+
+/* --------------------------------------------------
+   Sans serif
+   -------------------------------------------------- */
+
+@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap');
+
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+@import url('https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800;900&display=swap');
+
+@import url('https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700;800;900&display=swap');
+
+@import url('https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600;700;800;900&display=swap');
+
+@import url('https://fonts.googleapis.com/css2?family=Raleway:wght@400;500;600;700;800;900&display=swap');
+
+@import url('https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800;900&display=swap');
+
+/* --------------------------------------------------
+   Serif
+   -------------------------------------------------- */
+
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700;800;900&display=swap');
+
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&display=swap');
+
+@import url('https://fonts.googleapis.com/css2?family=Prata&display=swap');
+
+@import url('https://fonts.googleapis.com/css2?family=Lora:wght@400;500;600;700&display=swap');
+
+@import url('https://fonts.googleapis.com/css2?family=PT+Serif:wght@400;700&display=swap');
+
+/* --------------------------------------------------
+   Handwritten
+   -------------------------------------------------- */
+
+@import url('https://fonts.googleapis.com/css2?family=Caveat:wght@400;500;600;700&display=swap');
+
+@import url('https://fonts.googleapis.com/css2?family=Marck+Script&display=swap');
+
+@import url('https://fonts.googleapis.com/css2?family=Bad+Script&display=swap');
+
+@import url('https://fonts.googleapis.com/css2?family=Comforter&display=swap');
+
+/* --------------------------------------------------
+   Monospace
+   -------------------------------------------------- */
+
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&display=swap');
+
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&display=swap');
+
+/* --------------------------------------------------
+   Default typography — Ananel
+   -------------------------------------------------- */
+
+:root,
+:root[data-profile="ananel"] {
+
+  --font-display:
+    "Montserrat", Arial, sans-serif;
+
+  --font-heading:
+    "Manrope", Arial, sans-serif;
+
+  --font-body:
+    "Inter", Arial, sans-serif;
+
+  --font-handwritten:
+    "Caveat", Georgia, cursive;
+
+  --font-mono:
+    "JetBrains Mono", "Courier New", monospace;
+
+  --font-size-display: 46px;
+
+  --font-size-heading: 20px;
+
+  --font-size-body: 14px;
+
+  --font-size-handwritten: 26px;
+
+  --font-size-mono: 28px;
+
+}
+
+/* --------------------------------------------------
+   Default typography — Milena
+   -------------------------------------------------- */
+
+:root[data-profile="milena"] {
+
+  --font-display:
+    "Playfair Display", Georgia, serif;
+
+  --font-heading:
+    "Manrope", Arial, sans-serif;
+
+  --font-body:
+    "Inter", Arial, sans-serif;
+
+  --font-handwritten:
+    "Marck Script", Georgia, cursive;
+
+  --font-mono:
+    "JetBrains Mono", "Courier New", monospace;
+
+  --font-size-display: 46px;
+
+  --font-size-heading: 20px;
+
+  --font-size-body: 14px;
+
+  --font-size-handwritten: 24px;
+
+  --font-size-mono: 28px;
+
+}
+
+/* --------------------------------------------------
+   Shared typography rules
+   -------------------------------------------------- */
+
+:root {
+
+  /* Font weights */
+
+  --font-weight-regular: 400;
+
+  --font-weight-medium: 500;
+
+  --font-weight-semibold: 600;
+
+  --font-weight-bold: 700;
+
+  --font-weight-display: 800;
+
+  /* Line heights */
+
+  --line-height-tight: 1.1;
+
+  --line-height-heading: 1.25;
+
+  --line-height-body: 1.5;
+
+  --line-height-relaxed: 1.7;
+
+  /* Letter spacing */
+
+  --letter-spacing-display: -0.045em;
+
+  --letter-spacing-heading: -0.025em;
+
+  --letter-spacing-body: 0;
+
+  --letter-spacing-label: 0.06em;
+
+}
+
+/* --------------------------------------------------
+   Derived font sizes
+   -------------------------------------------------- */
+
+:root {
+
+  --font-size-small:
+    calc(var(--font-size-body) * 0.86);
+
+  --font-size-caption:
+    calc(var(--font-size-body) * 0.78);
+
+  --font-size-subheading:
+    calc(var(--font-size-heading) * 0.85);
+
+  --font-size-label:
+    calc(var(--font-size-body) * 0.85);
+
+}
+
+/* --------------------------------------------------
+   Typography utility classes
+   -------------------------------------------------- */
+
+.font-display {
+
+  font-family: var(--font-display);
+
+  font-size: var(--font-size-display);
+
+  font-weight: var(--font-weight-display);
+
+  line-height: var(--line-height-tight);
+
+  letter-spacing: var(--letter-spacing-display);
+
+}
+
+.font-heading {
+
+  font-family: var(--font-heading);
+
+  font-size: var(--font-size-heading);
+
+  font-weight: var(--font-weight-bold);
+
+  line-height: var(--line-height-heading);
+
+  letter-spacing: var(--letter-spacing-heading);
+
+}
+
+.font-body {
+
+  font-family: var(--font-body);
+
+  font-size: var(--font-size-body);
+
+  font-weight: var(--font-weight-regular);
+
+  line-height: var(--line-height-body);
+
+}
+
+.font-handwritten {
+
+  font-family: var(--font-handwritten);
+
+  font-size: var(--font-size-handwritten);
+
+  font-weight: var(--font-weight-regular);
+
+  line-height: var(--line-height-heading);
+
+}
+
+.font-mono {
+
+  font-family: var(--font-mono);
+
+  font-size: var(--font-size-mono);
+
+  font-variant-numeric: tabular-nums;
+
+  line-height: var(--line-height-tight);
+
+}
+
+.font-small {
+
+  font-family: var(--font-body);
+
+  font-size: var(--font-size-small);
+
+  line-height: var(--line-height-body);
+
+}
+
+.font-caption {
+
+  font-family: var(--font-body);
+
+  font-size: var(--font-size-caption);
+
+  line-height: var(--line-height-body);
+
+}
+
+.font-label {
+
+  font-family: var(--font-body);
+
+  font-size: var(--font-size-label);
+
+  font-weight: var(--font-weight-semibold);
+
+  letter-spacing: var(--letter-spacing-label);
+
+}
