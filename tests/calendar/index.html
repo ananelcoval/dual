@@ -1,0 +1,4234 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  >
+
+  <title>DUAL. — Calendar Diagnostics</title>
+
+  <style>
+
+    :root {
+      color-scheme: light;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #F5F0E5;
+      color: #342720;
+      font: 14px/1.5 Arial, sans-serif;
+    }
+
+    main {
+      max-width: 1000px;
+      margin: auto;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      color: #102E22;
+      font-size: 28px;
+      font-weight: 500;
+    }
+
+    .subtitle {
+      margin-bottom: 24px;
+      color: #706B60;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .metric {
+      padding: 16px;
+      background: #FAF9F6;
+      border: 1px solid #DAD4C9;
+      border-radius: 14px;
+    }
+
+    .metric-label {
+      color: #706B60;
+      font-size: 12px;
+    }
+
+    .metric-value {
+      margin-top: 5px;
+      color: #102E22;
+      font-size: 28px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress {
+      height: 7px;
+      overflow: hidden;
+      margin-bottom: 20px;
+      background: #DED8CE;
+      border-radius: 999px;
+    }
+
+    .progress-fill {
+      width: 0;
+      height: 100%;
+      background: #286344;
+      transition: width .2s;
+    }
+
+    .results {
+      display: grid;
+      gap: 6px;
+    }
+
+    .result {
+      display: grid;
+      grid-template-columns: 54px 1fr;
+      gap: 12px;
+      padding: 12px 14px;
+      background: #FAF9F6;
+      border: 1px solid #DAD4C9;
+      border-radius: 8px;
+    }
+
+    .status {
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    .pass .status {
+      color: #286344;
+    }
+
+    .fail .status {
+      color: #A12640;
+    }
+
+    .fail {
+      border-color: #A12640;
+      background: #F4DCE2;
+    }
+
+    .description {
+      margin-top: 3px;
+      color: #706B60;
+      overflow-wrap: anywhere;
+    }
+
+    .message {
+      margin: 18px 0;
+      padding: 16px;
+      background: #FAF9F6;
+      border: 1px solid #DAD4C9;
+      border-radius: 10px;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 18px;
+    }
+
+    button {
+      padding: 10px 16px;
+      border: 0;
+      border-radius: 8px;
+      background: #102E22;
+      color: white;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: #FAF9F6;
+      color: #102E22;
+      border: 1px solid #DAD4C9;
+    }
+
+    button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
+    @media (max-width: 600px) {
+
+      body {
+        padding: 14px;
+      }
+
+      .summary {
+        gap: 6px;
+      }
+
+      .metric {
+        padding: 10px;
+      }
+
+      .metric-value {
+        font-size: 22px;
+      }
+
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+  <main>
+
+    <h1>DUAL. — Calendar Diagnostics</h1>
+
+    <div class="subtitle">
+      События, календарная сетка, часовые пояса,
+      повторения и ближайшие даты
+    </div>
+
+    <div class="summary">
+
+      <div class="metric">
+        <div class="metric-label">Пройдено</div>
+        <div class="metric-value" id="passed">0</div>
+      </div>
+
+      <div class="metric">
+        <div class="metric-label">Ошибок</div>
+        <div class="metric-value" id="failed">0</div>
+      </div>
+
+      <div class="metric">
+        <div class="metric-label">Всего</div>
+        <div class="metric-value" id="total">60</div>
+      </div>
+
+    </div>
+
+    <div class="progress">
+      <div class="progress-fill" id="progress"></div>
+    </div>
+
+    <div class="results" id="results"></div>
+
+    <div class="message" id="message">
+      Подготовка диагностики...
+    </div>
+
+    <div class="actions">
+
+      <button id="copy" disabled>
+        Скопировать отчёт
+      </button>
+
+      <button id="restart" class="secondary" disabled>
+        Запустить заново
+      </button>
+
+      <button id="cleanup" class="secondary" disabled>
+        Очистить тестовые данные
+      </button>
+
+    </div>
+
+  </main>
+
+  <script type="module">
+
+    // ==================================================
+    // DUAL. — Calendar Diagnostics
+    // ==================================================
+
+    const SESSION_KEY =
+      "dual-calendar-diagnostics-session";
+
+    const PREFIX = "dual-test-calendar-";
+
+    const TOTAL_TESTS = 60;
+
+    const PHASE_ONE_TESTS = 54;
+
+    const ANANEL = "ananel";
+
+    const MILENA = "milena";
+
+    const SHARED = "shared";
+
+    const MOSCOW = "Europe/Moscow";
+
+    const GENEVA = "Europe/Zurich";
+
+    const TOKYO = "Asia/Tokyo";
+
+    const FIXED_NOW =
+      new Date("2026-12-01T12:00:00Z");
+
+    const resultsElement =
+      document.getElementById("results");
+
+    const messageElement =
+      document.getElementById("message");
+
+    const copyButton =
+      document.getElementById("copy");
+
+    const restartButton =
+      document.getElementById("restart");
+
+    const cleanupButton =
+      document.getElementById("cleanup");
+
+    let session;
+
+    let results = [];
+
+    let config;
+
+    let profiles;
+
+    let events;
+
+    let storage;
+
+    let time;
+
+    let calendar;
+
+    let calendarModule;
+
+    const records = {};
+
+    // --------------------------------------------------
+    // Session
+    // --------------------------------------------------
+
+    function createSession() {
+
+      return {
+
+        namespace:
+          `${PREFIX}${crypto.randomUUID()}`,
+
+        phase: 1,
+
+        startedAt:
+          new Date().toISOString(),
+
+        results: [],
+
+        expected: null
+
+      };
+
+    }
+
+    function loadSession() {
+
+      try {
+
+        const raw =
+          sessionStorage.getItem(SESSION_KEY);
+
+        if (raw) {
+
+          const value = JSON.parse(raw);
+
+          if (
+
+            typeof value.namespace === "string" &&
+
+            value.namespace.startsWith(PREFIX) &&
+
+            [1, 2, 3].includes(value.phase) &&
+
+            Array.isArray(value.results)
+
+          ) {
+
+            return value;
+
+          }
+
+        }
+
+      } catch {
+
+        // Start a new isolated session.
+
+      }
+
+      return createSession();
+
+    }
+
+    function saveSession() {
+
+      session.results = results;
+
+      sessionStorage.setItem(
+
+        SESSION_KEY,
+
+        JSON.stringify(session)
+
+      );
+
+    }
+
+    // --------------------------------------------------
+    // Assertions
+    // --------------------------------------------------
+
+    function assert(condition, message) {
+
+      if (!condition) {
+
+        throw new Error(
+
+          message || "Assertion failed."
+
+        );
+
+      }
+
+    }
+
+    function equal(actual, expected, message) {
+
+      assert(
+
+        JSON.stringify(actual) ===
+
+        JSON.stringify(expected),
+
+        message ||
+
+        `Expected ${JSON.stringify(expected)}, ` +
+
+        `received ${JSON.stringify(actual)}.`
+
+      );
+
+    }
+
+    async function expectError(action, code) {
+
+      let caught = null;
+
+      try {
+
+        await action();
+
+      } catch (error) {
+
+        caught = error;
+
+      }
+
+      assert(
+
+        caught !== null,
+
+        `Expected error: ${code}`
+
+      );
+
+      if (code) {
+
+        equal(
+
+          caught.code,
+
+          code,
+
+          `Unexpected error code: ${caught.code}`
+
+        );
+
+      }
+
+    }
+
+    function containsEvent(items, event) {
+
+      return items.some(item =>
+
+        item.id === event.id &&
+
+        item.profileId === event.profileId
+
+      );
+
+    }
+
+    function getStoredEvent(event) {
+
+      return calendar.getEvent(
+
+        event.id,
+
+        {
+
+          profileId: event.profileId,
+
+          includeShared: false
+
+        }
+
+      );
+
+    }
+
+    function upcoming(options = {}) {
+
+      return calendar.getUpcomingEvents({
+
+        profileId: ANANEL,
+
+        displayTimeZone: GENEVA,
+
+        now: FIXED_NOW,
+
+        limit: null,
+
+        ...options
+
+      });
+
+    }
+
+    function getOccurrence(
+
+      event,
+
+      date,
+
+      displayTimeZone = GENEVA
+
+    ) {
+
+      return calendar.getEventsForDate(
+
+        date,
+
+        {
+
+          profileId: event.profileId,
+
+          includeShared: false,
+
+          displayTimeZone
+
+        }
+
+      ).find(item => item.id === event.id);
+
+    }
+
+    // --------------------------------------------------
+    // Results
+    // --------------------------------------------------
+
+    function renderResults() {
+
+      resultsElement.replaceChildren();
+
+      for (const result of results) {
+
+        const row =
+          document.createElement("div");
+
+        row.className =
+
+          `result ${result.passed ? "pass" : "fail"}`;
+
+        const status =
+          document.createElement("div");
+
+        status.className = "status";
+
+        status.textContent =
+
+          result.passed ? "PASS" : "FAIL";
+
+        const content =
+          document.createElement("div");
+
+        const title =
+          document.createElement("strong");
+
+        title.textContent =
+
+          `${String(result.number).padStart(2, "0")}. ` +
+
+          result.name;
+
+        const description =
+          document.createElement("div");
+
+        description.className = "description";
+
+        description.textContent =
+          result.description;
+
+        content.append(title, description);
+
+        row.append(status, content);
+
+        resultsElement.append(row);
+
+      }
+
+      const passed = results.filter(
+
+        result => result.passed
+
+      ).length;
+
+      document.getElementById("passed")
+        .textContent = passed;
+
+      document.getElementById("failed")
+        .textContent = results.length - passed;
+
+      document.getElementById("total")
+        .textContent = TOTAL_TESTS;
+
+      document.getElementById("progress")
+        .style.width =
+
+          `${Math.min(
+            100,
+            results.length / TOTAL_TESTS * 100
+          )}%`;
+
+    }
+
+    async function test(name, action) {
+
+      const number = results.length + 1;
+
+      try {
+
+        const description = await action();
+
+        results.push({
+
+          number,
+
+          name,
+
+          passed: true,
+
+          description:
+
+            description || "Проверка пройдена."
+
+        });
+
+      } catch (error) {
+
+        results.push({
+
+          number,
+
+          name,
+
+          passed: false,
+
+          description:
+
+            `${error.code ? error.code + ": " : ""}` +
+
+            error.message
+
+        });
+
+        console.error(name, error);
+
+      }
+
+      saveSession();
+
+      renderResults();
+
+    }
+
+    // --------------------------------------------------
+    // Isolated initialization
+    // --------------------------------------------------
+
+    async function loadModules() {
+
+      const configModule = await import(
+
+        "../../core/config.js"
+
+      );
+
+      config = configModule.CONFIG;
+
+      assert(config?.storage?.local);
+
+      assert(
+
+        session.namespace.startsWith(PREFIX),
+
+        "Unsafe test namespace."
+
+      );
+
+      config.storage.local.namespace =
+
+        session.namespace;
+
+      profiles = await import(
+
+        "../../core/profiles.js"
+
+      );
+
+      events = await import(
+
+        "../../core/events.js"
+
+      );
+
+      const storageModule = await import(
+
+        "../../core/storage.js"
+
+      );
+
+      storage = storageModule.storage;
+
+      const timeModule = await import(
+
+        "../../core/time.js"
+
+      );
+
+      time = timeModule.timeManager;
+
+      calendarModule = await import(
+
+        "../../core/calendar.js"
+
+      );
+
+      calendar = calendarModule.calendarManager;
+
+      profiles.initializeProfiles();
+
+      await time.initialize({
+
+        monitor: false
+
+      });
+
+      await calendar.initialize();
+
+      time.stopMonitoring();
+
+    }
+
+    // --------------------------------------------------
+    // Phase 1 — Functional diagnostics
+    // --------------------------------------------------
+
+    async function runPhaseOne() {
+
+      // 01
+
+      await test(
+
+        "Module initialization",
+
+        async () => {
+
+          await loadModules();
+
+          assert(calendar);
+
+          assert(time);
+
+          assert(storage);
+
+          assert(events.EVENTS.CALENDAR_CHANGED);
+
+          return "Календарь и модуль времени загружены.";
+
+        }
+
+      );
+
+      if (!results[0].passed) {
+
+        finish();
+
+        return;
+
+      }
+
+      // 02
+
+      await test(
+
+        "Isolated storage namespace",
+
+        () => {
+
+          equal(
+
+            config.storage.local.namespace,
+
+            session.namespace
+
+          );
+
+          assert(
+
+            session.namespace.startsWith(PREFIX)
+
+          );
+
+          return "Настоящие события DUAL не затрагиваются.";
+
+        }
+
+      );
+
+      // 03
+
+      await test(
+
+        "Empty calendar libraries",
+
+        () => {
+
+          for (const scope of [
+
+            ANANEL,
+
+            MILENA,
+
+            SHARED
+
+          ]) {
+
+            equal(
+
+              calendar.getEvents({
+
+                profileId: scope,
+
+                includeShared: false
+
+              }),
+
+              []
+
+            );
+
+          }
+
+          return "Все три области хранения изначально пусты.";
+
+        }
+
+      );
+
+      // 04
+
+      await test(
+
+        "Profile timezone setup",
+
+        async () => {
+
+          profiles.setActiveProfile(ANANEL);
+
+          await time.setManualTimeZone(
+
+            GENEVA,
+
+            ANANEL
+
+          );
+
+          await time.setDefaultEventTimeZone(
+
+            MOSCOW,
+
+            ANANEL
+
+          );
+
+          await time.setManualTimeZone(
+
+            TOKYO,
+
+            MILENA
+
+          );
+
+          await time.setLocalEventTimeZone(
+
+            MILENA
+
+          );
+
+          equal(
+
+            time.getEffectiveTimeZone(ANANEL),
+
+            GENEVA
+
+          );
+
+          equal(
+
+            time.getDefaultEventTimeZone(ANANEL),
+
+            MOSCOW
+
+          );
+
+          equal(
+
+            time.getEffectiveTimeZone(MILENA),
+
+            TOKYO
+
+          );
+
+          return "Профили получили независимые часовые пояса.";
+
+        }
+
+      );
+
+      // 05
+
+      await test(
+
+        "Date validation",
+
+        () => {
+
+          assert(
+
+            calendar.isValidDate("2028-02-29")
+
+          );
+
+          assert(
+
+            !calendar.isValidDate("2026-02-29")
+
+          );
+
+          assert(
+
+            !calendar.isValidDate("2026-04-31")
+
+          );
+
+          assert(
+
+            !calendar.isValidDate("2026-13-01")
+
+          );
+
+          assert(
+
+            !calendar.isValidDate("06.12.2026")
+
+          );
+
+          return "Проверяются реальные календарные даты.";
+
+        }
+
+      );
+
+      // 06
+
+      await test(
+
+        "Calendar date arithmetic",
+
+        () => {
+
+          equal(
+
+            calendar.addDays("2026-12-31", 1),
+
+            "2027-01-01"
+
+          );
+
+          equal(
+
+            calendar.addDays("2028-03-01", -1),
+
+            "2028-02-29"
+
+          );
+
+          equal(
+
+            calendar.daysBetween(
+
+              "2026-03-28",
+
+              "2026-03-30"
+
+            ),
+
+            2
+
+          );
+
+          return "Расчёт календарных дней не зависит от DST.";
+
+        }
+
+      );
+
+      // 07
+
+      await test(
+
+        "Local current date",
+
+        () => {
+
+          const instant = new Date(
+
+            "2026-12-06T22:30:00Z"
+
+          );
+
+          equal(
+
+            calendar.getToday(instant, GENEVA),
+
+            "2026-12-06"
+
+          );
+
+          equal(
+
+            calendar.getToday(instant, MOSCOW),
+
+            "2026-12-07"
+
+          );
+
+          return "Текущая дата зависит от пояса отображения.";
+
+        }
+
+      );
+
+      // 08
+
+      await test(
+
+        "Month navigation",
+
+        () => {
+
+          equal(
+
+            calendar.shiftMonth(2026, 12, 1),
+
+            { year: 2027, month: 1 }
+
+          );
+
+          equal(
+
+            calendar.shiftMonth(2027, 1, -1),
+
+            { year: 2026, month: 12 }
+
+          );
+
+          equal(
+
+            calendar.getDaysInMonth(2028, 2),
+
+            29
+
+          );
+
+          equal(
+
+            calendar.getDaysInMonth(2026, 2),
+
+            28
+
+          );
+
+          return "Месяцы, годы и високосные даты обрабатываются.";
+
+        }
+
+      );
+
+      // 09
+
+      await test(
+
+        "Monday-first calendar grid",
+
+        () => {
+
+          const grid = calendar.getMonthGrid(
+
+            2026,
+
+            12,
+
+            {
+
+              today: "2026-12-01",
+
+              displayTimeZone: GENEVA
+
+            }
+
+          );
+
+          equal(grid.cells.length, 42);
+
+          equal(grid.weeks.length, 6);
+
+          equal(grid.cells[0].date, "2026-11-30");
+
+          equal(grid.cells[1].date, "2026-12-01");
+
+          equal(grid.cells[41].date, "2027-01-10");
+
+          equal(grid.weekdays[0], "Пн");
+
+          equal(grid.weekdays[6], "Вс");
+
+          assert(grid.cells[1].isToday);
+
+          assert(grid.cells[5].isWeekend);
+
+          assert(!grid.cells[0].isCurrentMonth);
+
+          return "Сетка содержит 42 ячейки, неделя начинается с понедельника.";
+
+        }
+
+      );
+
+      // 10
+
+      await test(
+
+        "Variable calendar grid",
+
+        () => {
+
+          const grid = calendar.getMonthGrid(
+
+            2027,
+
+            2,
+
+            { fixedWeeks: false }
+
+          );
+
+          equal(grid.cells.length, 28);
+
+          equal(grid.weeks.length, 4);
+
+          return "При необходимости поддерживается компактная сетка.";
+
+        }
+
+      );
+
+      // 11
+
+      await test(
+
+        "Create all-day event",
+
+        async () => {
+
+          records.holiday = await calendar.create({
+
+            title: "День волшебника",
+
+            startDate: "2026-12-06",
+
+            category: "holiday",
+
+            color: "secondary"
+
+          });
+
+          equal(records.holiday.profileId, ANANEL);
+
+          equal(records.holiday.allDay, true);
+
+          equal(records.holiday.endDate, "2026-12-06");
+
+          equal(records.holiday.startTime, null);
+
+          equal(records.holiday.timeZone, null);
+
+          equal(records.holiday.visibility, "private");
+
+          return "Однодневное событие создано без привязки ко времени.";
+
+        }
+
+      );
+
+      // 12
+
+      await test(
+
+        "Create multi-day event",
+
+        async () => {
+
+          records.fair = await calendar.create({
+
+            title: "Рождественская ярмарка",
+
+            description: "Тестовая коллекция",
+
+            startDate: "2026-12-14",
+
+            endDate: "2026-12-20",
+
+            category: "store",
+
+            color: "tertiary"
+
+          });
+
+          equal(
+
+            records.fair.endDate,
+
+            "2026-12-20"
+
+          );
+
+          assert(
+
+            getOccurrence(
+
+              records.fair,
+
+              "2026-12-17"
+
+            )
+
+          );
+
+          return "Многодневное событие отображается на всём диапазоне.";
+
+        }
+
+      );
+
+      // 13
+
+      await test(
+
+        "Create timed event with default timezone",
+
+        async () => {
+
+          records.broadcast = await calendar.create({
+
+            title: "Эфир RavenFM",
+
+            startDate: "2026-12-06",
+
+            allDay: false,
+
+            startTime: "19:30",
+
+            endTime: "21:00",
+
+            category: "school",
+
+            color: "accent"
+
+          });
+
+          equal(
+
+            records.broadcast.timeZone,
+
+            MOSCOW
+
+          );
+
+          equal(
+
+            records.broadcast.startTime,
+
+            "19:30"
+
+          );
+
+          return "Для нового события Ananel автоматически выбран МСК.";
+
+        }
+
+      );
+
+      // 14
+
+      await test(
+
+        "Create event with explicit timezone",
+
+        async () => {
+
+          records.meeting = await calendar.create({
+
+            title: "Встреча",
+
+            startDate: "2026-12-08",
+
+            allDay: false,
+
+            startTime: "10:00",
+
+            timeZone: GENEVA
+
+          });
+
+          equal(
+
+            records.meeting.timeZone,
+
+            GENEVA
+
+          );
+
+          return "Пояс конкретного события переопределяет настройки профиля.";
+
+        }
+
+      );
+
+      // 15
+
+      await test(
+
+        "Local and original time display",
+
+        () => {
+
+          const display = calendar.getEventDisplay(
+
+            records.broadcast,
+
+            { displayTimeZone: GENEVA }
+
+          );
+
+          equal(display.primaryTime, "17:30");
+
+          equal(display.primaryEndTime, "19:00");
+
+          equal(display.secondaryTime, "19:30");
+
+          equal(display.secondaryEndTime, "21:00");
+
+          equal(display.secondaryTimeZoneLabel, "МСК");
+
+          equal(display.showSecondaryTime, true);
+
+          return "Местное время основное, московское — дополнительное.";
+
+        }
+
+      );
+
+      // 16
+
+      await test(
+
+        "Identical time display",
+
+        () => {
+
+          const display = calendar.getEventDisplay(
+
+            records.broadcast,
+
+            { displayTimeZone: MOSCOW }
+
+          );
+
+          equal(display.primaryTime, "19:30");
+
+          equal(display.secondaryTime, null);
+
+          equal(display.showSecondaryTime, false);
+
+          return "В Москве исходное время не дублируется.";
+
+        }
+
+      );
+
+      // 17
+
+      await test(
+
+        "All-day timezone independence",
+
+        () => {
+
+          for (const zone of [
+
+            MOSCOW,
+
+            GENEVA,
+
+            TOKYO,
+
+            "America/Los_Angeles"
+
+          ]) {
+
+            const display = calendar.getEventDisplay(
+
+              records.holiday,
+
+              { displayTimeZone: zone }
+
+            );
+
+            equal(display.primaryDate, "2026-12-06");
+
+            equal(display.primaryTime, null);
+
+            equal(display.timeLabel, "Весь день");
+
+          }
+
+          return "Праздник остаётся на одной дате при путешествиях.";
+
+        }
+
+      );
+
+      // 18
+
+      await test(
+
+        "Previous-day timezone conversion",
+
+        async () => {
+
+          records.midnight = await calendar.create({
+
+            title: "Ночной эфир",
+
+            startDate: "2026-12-07",
+
+            allDay: false,
+
+            startTime: "00:30",
+
+            timeZone: MOSCOW
+
+          });
+
+          const occurrence = getOccurrence(
+
+            records.midnight,
+
+            "2026-12-06"
+
+          );
+
+          assert(occurrence);
+
+          equal(
+
+            occurrence.localStartDate,
+
+            "2026-12-06"
+
+          );
+
+          equal(
+
+            occurrence.localStartTime,
+
+            "22:30"
+
+          );
+
+          equal(
+
+            occurrence.sourceStartDate,
+
+            "2026-12-07"
+
+          );
+
+          return "Ночной эфир отображается на предыдущем местном дне.";
+
+        }
+
+      );
+
+      // 19
+
+      await test(
+
+        "Next-day timezone conversion",
+
+        async () => {
+
+          records.late = await calendar.create({
+
+            title: "Поздний эфир",
+
+            startDate: "2026-12-06",
+
+            allDay: false,
+
+            startTime: "22:30",
+
+            timeZone: MOSCOW
+
+          });
+
+          const occurrence = getOccurrence(
+
+            records.late,
+
+            "2026-12-07",
+
+            TOKYO
+
+          );
+
+          assert(occurrence);
+
+          equal(
+
+            occurrence.localStartTime,
+
+            "04:30"
+
+          );
+
+          return "В Токио событие попадает на следующий день.";
+
+        }
+
+      );
+
+      // 20
+
+      await test(
+
+        "Timed event spanning midnight",
+
+        async () => {
+
+          records.overnight = await calendar.create({
+
+            title: "Ночная программа",
+
+            startDate: "2026-12-08",
+
+            endDate: "2026-12-09",
+
+            allDay: false,
+
+            startTime: "23:00",
+
+            endTime: "03:00",
+
+            timeZone: MOSCOW
+
+          });
+
+          const display = calendar.getEventDisplay(
+
+            records.overnight,
+
+            { displayTimeZone: GENEVA }
+
+          );
+
+          equal(display.primaryDate, "2026-12-08");
+
+          equal(display.primaryEndDate, "2026-12-09");
+
+          equal(display.primaryTime, "21:00");
+
+          equal(display.primaryEndTime, "01:00");
+
+          return "Начало и конец многодневного эфира пересчитываются отдельно.";
+
+        }
+
+      );
+
+      // 21
+
+      await test(
+
+        "Source event preservation",
+
+        async () => {
+
+          const before = getStoredEvent(
+
+            records.broadcast
+
+          );
+
+          await time.setManualTimeZone(
+
+            MOSCOW,
+
+            ANANEL
+
+          );
+
+          equal(
+
+            calendar.getEventDisplay(before)
+
+              .primaryTime,
+
+            "19:30"
+
+          );
+
+          await time.setManualTimeZone(
+
+            GENEVA,
+
+            ANANEL
+
+          );
+
+          equal(
+
+            calendar.getEventDisplay(before)
+
+              .primaryTime,
+
+            "17:30"
+
+          );
+
+          equal(
+
+            getStoredEvent(records.broadcast),
+
+            before
+
+          );
+
+          return "Смена пояса не перезаписывает исходное событие.";
+
+        }
+
+      );
+
+      // 22
+
+      await test(
+
+        "Calendar grid uses local event dates",
+
+        () => {
+
+          const grid = calendar.getMonthGrid(
+
+            2026,
+
+            12,
+
+            { displayTimeZone: GENEVA }
+
+          );
+
+          const sixth = grid.cells.find(
+
+            cell => cell.date === "2026-12-06"
+
+          );
+
+          const seventh = grid.cells.find(
+
+            cell => cell.date === "2026-12-07"
+
+          );
+
+          assert(
+
+            containsEvent(
+
+              sixth.events,
+
+              records.midnight
+
+            )
+
+          );
+
+          assert(
+
+            !containsEvent(
+
+              seventh.events,
+
+              records.midnight
+
+            )
+
+          );
+
+          assert(sixth.hasEvents);
+
+          assert(sixth.colors.includes("accent"));
+
+          return "Точки событий появляются на правильных местных датах.";
+
+        }
+
+      );
+
+      // 23
+
+      await test(
+
+        "Yearly all-day recurrence",
+
+        async () => {
+
+          records.birthday = await calendar.create({
+
+            title: "День рождения",
+
+            startDate: "2026-11-06",
+
+            repeat: "yearly",
+
+            category: "birthday"
+
+          });
+
+          const occurrence = getOccurrence(
+
+            records.birthday,
+
+            "2027-11-06"
+
+          );
+
+          assert(occurrence);
+
+          equal(
+
+            occurrence.originalStartDate,
+
+            "2026-11-06"
+
+          );
+
+          equal(
+
+            occurrence.localStartDate,
+
+            "2027-11-06"
+
+          );
+
+          return "Ежегодная дата создаёт новое вхождение без дублирования записи.";
+
+        }
+
+      );
+
+      // 24
+
+      await test(
+
+        "Leap-day recurrence",
+
+        async () => {
+
+          records.leap = await calendar.create({
+
+            title: "Високосная дата",
+
+            startDate: "2028-02-29",
+
+            repeat: "yearly"
+
+          });
+
+          assert(
+
+            getOccurrence(
+
+              records.leap,
+
+              "2029-02-28"
+
+            )
+
+          );
+
+          assert(
+
+            getOccurrence(
+
+              records.leap,
+
+              "2032-02-29"
+
+            )
+
+          );
+
+          return "29 февраля переносится на 28 февраля в невисокосный год.";
+
+        }
+
+      );
+
+      // 25
+
+      await test(
+
+        "Yearly timed recurrence",
+
+        async () => {
+
+          records.annualBroadcast = await calendar.create({
+
+            title: "Ежегодный эфир",
+
+            startDate: "2026-07-06",
+
+            allDay: false,
+
+            startTime: "19:30",
+
+            timeZone: MOSCOW,
+
+            repeat: "yearly"
+
+          });
+
+          const occurrence = getOccurrence(
+
+            records.annualBroadcast,
+
+            "2027-07-06"
+
+          );
+
+          assert(occurrence);
+
+          equal(occurrence.localStartTime, "18:30");
+
+          equal(occurrence.sourceStartTime, "19:30");
+
+          return "Ежегодный эфир сохраняет исходный часовой пояс.";
+
+        }
+
+      );
+
+      // 26
+
+      await test(
+
+        "Yearly recurrence across calendar years",
+
+        async () => {
+
+          records.newYear = await calendar.create({
+
+            title: "Ежегодный ночной эфир",
+
+            startDate: "2027-01-01",
+
+            allDay: false,
+
+            startTime: "00:30",
+
+            timeZone: MOSCOW,
+
+            repeat: "yearly"
+
+          });
+
+          const occurrence = getOccurrence(
+
+            records.newYear,
+
+            "2026-12-31"
+
+          );
+
+          assert(occurrence);
+
+          equal(
+
+            occurrence.sourceStartDate,
+
+            "2027-01-01"
+
+          );
+
+          assert(
+
+            getOccurrence(
+
+              records.newYear,
+
+              "2027-12-31"
+
+            )
+
+          );
+
+          return "Ежегодное событие корректно пересекает границу года.";
+
+        }
+
+      );
+
+      // 27
+
+      await test(
+
+        "No recurrence before original date",
+
+        () => {
+
+          assert(
+
+            !getOccurrence(
+
+              records.birthday,
+
+              "2025-11-06"
+
+            )
+
+          );
+
+          assert(
+
+            !getOccurrence(
+
+              records.leap,
+
+              "2027-02-28"
+
+            )
+
+          );
+
+          return "Повторения не создаются до исходного события.";
+
+        }
+
+      );
+
+      // 28
+
+      await test(
+
+        "Reject multi-day yearly recurrence",
+
+        async () => {
+
+          await expectError(
+
+            () => calendar.create({
+
+              title: "Invalid yearly event",
+
+              startDate: "2026-12-14",
+
+              endDate: "2026-12-20",
+
+              repeat: "yearly"
+
+            }),
+
+            "INVALID_RECURRING_RANGE"
+
+          );
+
+          return "Ежегодное повторение разрешено только для однодневных событий.";
+
+        }
+
+      );
+
+      // 29
+
+      await test(
+
+        "Reject invalid date ranges",
+
+        async () => {
+
+          await expectError(
+
+            () => calendar.create({
+
+              title: "Invalid range",
+
+              startDate: "2026-12-20",
+
+              endDate: "2026-12-14"
+
+            }),
+
+            "INVALID_DATE_RANGE"
+
+          );
+
+          await expectError(
+
+            () => calendar.getEventsInRange(
+
+              "2026-12-20",
+
+              "2026-12-14"
+
+            ),
+
+            "INVALID_DATE_RANGE"
+
+          );
+
+          return "Обратные диапазоны дат отклоняются.";
+
+        }
+
+      );
+
+      // 30
+
+      await test(
+
+        "Reject invalid event data",
+
+        async () => {
+
+          await expectError(
+
+            () => calendar.create({
+
+              title: " ",
+
+              startDate: "2026-12-06"
+
+            }),
+
+            "INVALID_TEXT"
+
+          );
+
+          await expectError(
+
+            () => calendar.create({
+
+              title: "Invalid date",
+
+              startDate: "2026-02-29"
+
+            }),
+
+            "INVALID_DATE"
+
+          );
+
+          await expectError(
+
+            () => calendar.create({
+
+              title: "Invalid repeat",
+
+              startDate: "2026-12-06",
+
+              repeat: "weekly"
+
+            }),
+
+            "INVALID_REPEAT"
+
+          );
+
+          return "Пустые названия, невозможные даты и неподдерживаемые повторения отклоняются.";
+
+        }
+
+      );
+
+      // 31
+
+      await test(
+
+        "Reject invalid timed events",
+
+        async () => {
+
+          await expectError(
+
+            () => calendar.create({
+
+              title: "Missing time",
+
+              startDate: "2026-12-06",
+
+              allDay: false
+
+            }),
+
+            "START_TIME_REQUIRED"
+
+          );
+
+          await expectError(
+
+            () => calendar.create({
+
+              title: "Invalid time",
+
+              startDate: "2026-12-06",
+
+              allDay: false,
+
+              startTime: "24:00"
+
+            }),
+
+            "INVALID_TIME"
+
+          );
+
+          await expectError(
+
+            () => calendar.create({
+
+              title: "Invalid end",
+
+              startDate: "2026-12-06",
+
+              allDay: false,
+
+              startTime: "19:30",
+
+              endTime: "18:00"
+
+            }),
+
+            "INVALID_TIME_RANGE"
+
+          );
+
+          await expectError(
+
+            () => calendar.create({
+
+              title: "Missing end time",
+
+              startDate: "2026-12-06",
+
+              endDate: "2026-12-07",
+
+              allDay: false,
+
+              startTime: "19:30"
+
+            }),
+
+            "END_TIME_REQUIRED"
+
+          );
+
+          return "Некорректные интервалы времени не сохраняются.";
+
+        }
+
+      );
+
+      // 32
+
+      await test(
+
+        "Nonexistent DST event time",
+
+        async () => {
+
+          await expectError(
+
+            () => calendar.create({
+
+              title: "DST gap",
+
+              startDate: "2026-03-29",
+
+              allDay: false,
+
+              startTime: "02:30",
+
+              timeZone: GENEVA
+
+            }),
+
+            "NONEXISTENT_LOCAL_TIME"
+
+          );
+
+          return "Несуществующее время события требует исправления.";
+
+        }
+
+      );
+
+      // 33
+
+      await test(
+
+        "Ambiguous DST event time",
+
+        async () => {
+
+          records.ambiguous = await calendar.create({
+
+            title: "DST overlap",
+
+            startDate: "2026-10-25",
+
+            allDay: false,
+
+            startTime: "02:30",
+
+            timeZone: GENEVA,
+
+            startDisambiguation: "later"
+
+          });
+
+          const display = calendar.getEventDisplay(
+
+            records.ambiguous,
+
+            { displayTimeZone: "UTC" }
+
+          );
+
+          equal(
+
+            new Date(display.startTimestamp)
+
+              .toISOString(),
+
+            "2026-10-25T01:30:00.000Z"
+
+          );
+
+          return "Выбранное второе значение повторяющегося времени сохранено.";
+
+        }
+
+      );
+
+      // 34
+
+      await test(
+
+        "Future recurrence DST gap",
+
+        async () => {
+
+          records.dstYearly = await calendar.create({
+
+            title: "Ежегодное событие DST",
+
+            startDate: "2025-03-29",
+
+            allDay: false,
+
+            startTime: "02:30",
+
+            timeZone: GENEVA,
+
+            repeat: "yearly"
+
+          });
+
+          const occurrence = getOccurrence(
+
+            records.dstYearly,
+
+            "2026-03-29"
+
+          );
+
+          assert(occurrence);
+
+          equal(
+
+            occurrence.timeResolutionError?.code,
+
+            "NONEXISTENT_LOCAL_TIME"
+
+          );
+
+          const display = calendar.getEventDisplay(
+
+            occurrence,
+
+            { displayTimeZone: GENEVA }
+
+          );
+
+          equal(display.primaryTime, null);
+
+          equal(
+
+            display.timeLabel,
+
+            "Уточнить время события"
+
+          );
+
+          return "Будущее повторение с невозможным временем не теряется.";
+
+        }
+
+      );
+
+      // 35
+
+      await test(
+
+        "Independent profile events",
+
+        async () => {
+
+          records.study = await calendar.create({
+
+            title: "Учебная встреча",
+
+            startDate: "2026-12-09",
+
+            allDay: false,
+
+            startTime: "10:00",
+
+            category: "school"
+
+          }, {
+
+            profileId: MILENA
+
+          });
+
+          equal(records.study.timeZone, TOKYO);
+
+          assert(
+
+            !containsEvent(
+
+              calendar.getEvents({
+
+                profileId: ANANEL
+
+              }),
+
+              records.study
+
+            )
+
+          );
+
+          assert(
+
+            !containsEvent(
+
+              calendar.getEvents({
+
+                profileId: MILENA
+
+              }),
+
+              records.broadcast
+
+            )
+
+          );
+
+          return "Личные события и исходные часовые пояса профилей разделены.";
+
+        }
+
+      );
+
+      // 36
+
+      await test(
+
+        "Shared events",
+
+        async () => {
+
+          records.shared = await calendar.create({
+
+            title: "Общее событие",
+
+            startDate: "2026-12-11"
+
+          }, {
+
+            profileId: SHARED
+
+          });
+
+          for (const profileId of [
+
+            ANANEL,
+
+            MILENA
+
+          ]) {
+
+            assert(
+
+              containsEvent(
+
+                calendar.getEvents({
+
+                  profileId,
+
+                  includeShared: true
+
+                }),
+
+                records.shared
+
+              )
+
+            );
+
+            assert(
+
+              !containsEvent(
+
+                calendar.getEvents({
+
+                  profileId,
+
+                  includeShared: false
+
+                }),
+
+                records.shared
+
+              )
+
+            );
+
+          }
+
+          return "Общие события доступны обоим профилям.";
+
+        }
+
+      );
+
+      // 37
+
+      await test(
+
+        "Search and category filters",
+
+        () => {
+
+          const found = calendar.getEvents({
+
+            profileId: ANANEL,
+
+            search: "рождественская коллекция",
+
+            category: "store"
+
+          });
+
+          equal(found.length, 1);
+
+          equal(found[0].id, records.fair.id);
+
+          return "Поиск учитывает название, описание и категорию.";
+
+        }
+
+      );
+
+      // 38
+
+      await test(
+
+        "Calendar snapshot protection",
+
+        () => {
+
+          const copy = getStoredEvent(
+
+            records.broadcast
+
+          );
+
+          copy.title = "Changed externally";
+
+          equal(
+
+            getStoredEvent(records.broadcast).title,
+
+            "Эфир RavenFM"
+
+          );
+
+          return "Изменение возвращённой копии не повреждает данные.";
+
+        }
+
+      );
+
+      // 39
+
+      await test(
+
+        "Update single-day event",
+
+        async () => {
+
+          records.meeting = await calendar.update(
+
+            records.meeting.id,
+
+            {
+
+              title: "Перенесённая встреча",
+
+              startDate: "2026-12-10"
+
+            }
+
+          );
+
+          equal(
+
+            records.meeting.startDate,
+
+            "2026-12-10"
+
+          );
+
+          equal(
+
+            records.meeting.endDate,
+
+            "2026-12-10"
+
+          );
+
+          equal(
+
+            records.meeting.timeZone,
+
+            GENEVA
+
+          );
+
+          return "При переносе однодневного события обе даты изменяются вместе.";
+
+        }
+
+      );
+
+      // 40
+
+      await test(
+
+        "Duplicate multi-day event",
+
+        async () => {
+
+          records.copy = await calendar.duplicate(
+
+            records.fair.id,
+
+            {
+
+              startDate: "2027-01-10",
+
+              title: "Копия ярмарки"
+
+            }
+
+          );
+
+          assert(
+
+            records.copy.id !== records.fair.id
+
+          );
+
+          equal(
+
+            records.copy.endDate,
+
+            "2027-01-16"
+
+          );
+
+          equal(
+
+            getStoredEvent(records.fair).startDate,
+
+            "2026-12-14"
+
+          );
+
+          return "Копирование сохраняет продолжительность и не меняет оригинал.";
+
+        }
+
+      );
+
+      // 41
+
+      await test(
+
+        "Deletion confirmation and cleanup",
+
+        async () => {
+
+          await expectError(
+
+            () => calendar.remove(records.copy.id),
+
+            "CONFIRMATION_REQUIRED"
+
+          );
+
+          assert(getStoredEvent(records.copy));
+
+          equal(
+
+            await calendar.remove(
+
+              records.copy.id,
+
+              { confirmed: true }
+
+            ),
+
+            true
+
+          );
+
+          equal(
+
+            getStoredEvent(records.copy),
+
+            null
+
+          );
+
+          assert(getStoredEvent(records.fair));
+
+          return "Удаление требует подтверждения и не затрагивает оригинал.";
+
+        }
+
+      );
+
+      // 42
+
+      await test(
+
+        "Countdown labels",
+
+        () => {
+
+          const from = "2026-12-01";
+
+          equal(
+
+            calendar.getCountdown(
+
+              "2026-12-01",
+
+              { from }
+
+            ).label,
+
+            "Сегодня"
+
+          );
+
+          equal(
+
+            calendar.getCountdown(
+
+              "2026-12-02",
+
+              { from }
+
+            ).label,
+
+            "Завтра"
+
+          );
+
+          equal(
+
+            calendar.getCountdown(
+
+              "2026-12-06",
+
+              { from }
+
+            ).label,
+
+            "Через 5 дней"
+
+          );
+
+          equal(
+
+            calendar.getCountdown(
+
+              "2026-12-22",
+
+              { from }
+
+            ).label,
+
+            "Через 21 день"
+
+          );
+
+          equal(
+
+            calendar.getCountdown(
+
+              "2026-11-30",
+
+              { from }
+
+            ).label,
+
+            "Вчера"
+
+          );
+
+          equal(
+
+            calendar.getCountdown(
+
+              "2026-11-29",
+
+              { from }
+
+            ).label,
+
+            "2 дня назад"
+
+          );
+
+          return "Обратный отсчёт и склонения работают.";
+
+        }
+
+      );
+
+      // 43
+
+      await test(
+
+        "Upcoming event ordering",
+
+        () => {
+
+          const list = upcoming();
+
+          assert(list.length > 0);
+
+          for (let i = 1; i < list.length; i++) {
+
+            assert(
+
+              list[i - 1].localStartDate <=
+
+              list[i].localStartDate
+
+            );
+
+          }
+
+          const next = calendar.getNextEvent({
+
+            profileId: ANANEL,
+
+            displayTimeZone: GENEVA,
+
+            now: FIXED_NOW
+
+          });
+
+          equal(next.occurrenceId, list[0].occurrenceId);
+
+          equal(
+
+            next.localStartDate,
+
+            "2026-12-06"
+
+          );
+
+          return "Ближайшее событие выбирается по местной дате.";
+
+        }
+
+      );
+
+      // 44
+
+      await test(
+
+        "Past timed event exclusion",
+
+        async () => {
+
+          records.past = await calendar.create({
+
+            title: "Завершившийся эфир",
+
+            startDate: "2026-12-01",
+
+            allDay: false,
+
+            startTime: "08:00",
+
+            endTime: "09:00",
+
+            timeZone: GENEVA
+
+          });
+
+          assert(
+
+            !containsEvent(
+
+              upcoming(),
+
+              records.past
+
+            )
+
+          );
+
+          assert(
+
+            getOccurrence(
+
+              records.past,
+
+              "2026-12-01"
+
+            )
+
+          );
+
+          return "Прошедший эфир остаётся в календаре, но исключается из билета.";
+
+        }
+
+      );
+
+      // 45
+
+      await test(
+
+        "Ongoing timed event",
+
+        async () => {
+
+          records.ongoing = await calendar.create({
+
+            title: "Текущий эфир",
+
+            startDate: "2026-12-01",
+
+            allDay: false,
+
+            startTime: "12:00",
+
+            endTime: "15:00",
+
+            timeZone: GENEVA
+
+          });
+
+          const item = upcoming().find(
+
+            event => event.id === records.ongoing.id
+
+          );
+
+          assert(item);
+
+          equal(item.status, "ongoing");
+
+          equal(item.countdown.label, "Уже идёт");
+
+          assert(
+
+            !containsEvent(
+
+              upcoming({ includeOngoing: false }),
+
+              records.ongoing
+
+            )
+
+          );
+
+          return "Текущее событие имеет отдельный статус.";
+
+        }
+
+      );
+
+      // 46
+
+      await test(
+
+        "Upcoming yearly occurrence",
+
+        () => {
+
+          const item = upcoming().find(
+
+            event => event.id === records.birthday.id
+
+          );
+
+          assert(item);
+
+          equal(
+
+            item.sourceStartDate,
+
+            "2027-11-06"
+
+          );
+
+          equal(
+
+            item.originalStartDate,
+
+            "2026-11-06"
+
+          );
+
+          return "После прошедшей ежегодной даты выбирается следующий год.";
+
+        }
+
+      );
+
+      // 47
+
+      await test(
+
+        "Independent widget month navigation",
+
+        () => {
+
+          calendar.setWidgetMonth(
+
+            2026,
+
+            12,
+
+            ANANEL
+
+          );
+
+          calendar.setWidgetMonth(
+
+            2027,
+
+            3,
+
+            MILENA
+
+          );
+
+          calendar.moveWidgetMonth(1, ANANEL);
+
+          equal(
+
+            calendar.getWidgetMonth(ANANEL),
+
+            { year: 2027, month: 1 }
+
+          );
+
+          equal(
+
+            calendar.getWidgetMonth(MILENA),
+
+            { year: 2027, month: 3 }
+
+          );
+
+          calendar.resetWidgetMonth(ANANEL);
+
+          equal(
+
+            calendar.getWidgetMonth(ANANEL),
+
+            calendar.getCurrentMonth()
+
+          );
+
+          return "Месяцы виджетов независимы, сброс возвращает текущий месяц.";
+
+        }
+
+      );
+
+      // 48
+
+      await test(
+
+        "Calendar date and event selection",
+
+        () => {
+
+          const dateSelection = calendar.selectDate(
+
+            "2026-12-14",
+
+            { source: "widget" }
+
+          );
+
+          equal(dateSelection.date, "2026-12-14");
+
+          equal(dateSelection.eventId, null);
+
+          const eventSelection = calendar.selectEvent(
+
+            records.midnight.id,
+
+            {
+
+              occurrenceDate: "2026-12-07",
+
+              displayTimeZone: GENEVA
+
+            }
+
+          );
+
+          equal(
+
+            eventSelection.date,
+
+            "2026-12-06"
+
+          );
+
+          equal(
+
+            eventSelection.occurrenceDate,
+
+            "2026-12-07"
+
+          );
+
+          equal(
+
+            eventSelection.eventId,
+
+            records.midnight.id
+
+          );
+
+          return "Выбор события открывает его местную дату.";
+
+        }
+
+      );
+
+      // 49
+
+      await test(
+
+        "Upcoming ticket navigation",
+
+        async () => {
+
+          // Dynamic fixtures are used here because
+          // ticket navigation follows the actual clock.
+
+          const tomorrow = calendar.addDays(
+
+            calendar.getToday(),
+
+            1
+
+          );
+
+          const dayAfter = calendar.addDays(
+
+            tomorrow,
+
+            1
+
+          );
+
+          records.ticketOne = await calendar.create({
+
+            title: "Ticket fixture A",
+
+            startDate: tomorrow
+
+          });
+
+          records.ticketTwo = await calendar.create({
+
+            title: "Ticket fixture B",
+
+            startDate: dayAfter
+
+          });
+
+          const first = calendar.resetUpcomingTicket();
+
+          assert(first.total >= 2);
+
+          equal(first.position, 1);
+
+          const last = calendar.moveUpcomingTicket(-1);
+
+          equal(last.position, last.total);
+
+          const wrapped = calendar.moveUpcomingTicket(1);
+
+          equal(wrapped.position, 1);
+
+          equal(
+
+            wrapped.event.occurrenceId,
+
+            first.event.occurrenceId
+
+          );
+
+          const selected = calendar.selectUpcomingEvent();
+
+          equal(
+
+            selected.eventId,
+
+            wrapped.event.eventId
+
+          );
+
+          return "Билет перелистывается циклически и открывает выбранное событие.";
+
+        }
+
+      );
+
+      // 50
+
+      await test(
+
+        "Calendar events and timezone refresh",
+
+        async () => {
+
+          let changes = 0;
+
+          let timezoneChanges = 0;
+
+          let ticketChanges = 0;
+
+          const offCalendar = events.on(
+
+            events.EVENTS.CALENDAR_CHANGED,
+
+            detail => {
+
+              changes++;
+
+              if (detail?.reason === "timezone-changed") {
+
+                timezoneChanges++;
+
+              }
+
+            }
+
+          );
+
+          const offTicket = events.on(
+
+            events.EVENTS.UPCOMING_EVENT_CHANGED,
+
+            () => ticketChanges++
+
+          );
+
+          try {
+
+            calendar.selectEvent(
+
+              records.midnight.id,
+
+              {
+
+                occurrenceDate: "2026-12-07"
+
+              }
+
+            );
+
+            time.refreshClock({ force: true });
+
+            await time.setManualTimeZone(
+
+              MOSCOW,
+
+              ANANEL
+
+            );
+
+            equal(
+
+              calendar.getSelection().date,
+
+              "2026-12-07"
+
+            );
+
+            await time.setManualTimeZone(
+
+              GENEVA,
+
+              ANANEL
+
+            );
+
+            equal(
+
+              calendar.getSelection().date,
+
+              "2026-12-06"
+
+            );
+
+            assert(changes >= 2);
+
+            assert(timezoneChanges >= 2);
+
+            assert(ticketChanges >= 2);
+
+          } finally {
+
+            if (typeof offCalendar === "function") {
+
+              offCalendar();
+
+            }
+
+            if (typeof offTicket === "function") {
+
+              offTicket();
+
+            }
+
+          }
+
+          return "Календарь и билет реагируют на изменение часового пояса.";
+
+        }
+
+      );
+
+      // 51
+
+      await test(
+
+        "Export and identical import",
+
+        async () => {
+
+          const backup = calendar.export(ANANEL);
+
+          const parsed = JSON.parse(backup);
+
+          equal(parsed.format, "dual-calendar");
+
+          equal(parsed.scope, ANANEL);
+
+          assert(
+
+            containsEvent(
+
+              parsed.events,
+
+              records.broadcast
+
+            )
+
+          );
+
+          await expectError(
+
+            () => calendar.import(backup),
+
+            "CONFIRMATION_REQUIRED"
+
+          );
+
+          const result = await calendar.import(
+
+            backup,
+
+            { confirmed: true }
+
+          );
+
+          equal(result.imported, 0);
+
+          equal(result.conflicts, 0);
+
+          equal(result.skipped, parsed.events.length);
+
+          return "Повторный импорт одинаковых данных не создаёт дубликаты.";
+
+        }
+
+      );
+
+      // 52
+
+      await test(
+
+        "Import conflict preservation",
+
+        async () => {
+
+          const original = getStoredEvent(
+
+            records.broadcast
+
+          );
+
+          const backup = JSON.parse(
+
+            calendar.export(ANANEL)
+
+          );
+
+          backup.events = [{
+
+            ...original,
+
+            title: "Конфликтующая версия"
+
+          }];
+
+          const result = await calendar.import(
+
+            backup,
+
+            { confirmed: true }
+
+          );
+
+          equal(result.conflicts, 1);
+
+          equal(result.imported, 1);
+
+          equal(
+
+            getStoredEvent(records.broadcast),
+
+            original
+
+          );
+
+          const conflict = calendar.getEvents({
+
+            search: "Конфликтующая версия"
+
+          })[0];
+
+          assert(conflict);
+
+          assert(conflict.id !== original.id);
+
+          equal(conflict.visibility, "private");
+
+          await calendar.remove(
+
+            conflict.id,
+
+            { confirmed: true }
+
+          );
+
+          return "Конфликтующая версия сохраняется отдельно без потери оригинала.";
+
+        }
+
+      );
+
+      // 53
+
+      await test(
+
+        "Serialized calendar writes",
+
+        async () => {
+
+          const created = await Promise.all(
+
+            Array.from(
+
+              { length: 5 },
+
+              (_, index) => calendar.create({
+
+                title: `Concurrent fixture ${index}`,
+
+                startDate: "2027-12-01"
+
+              })
+
+            )
+
+          );
+
+          const stored = calendar.getEvents({
+
+            search: "Concurrent fixture"
+
+          });
+
+          equal(stored.length, 5);
+
+          for (const event of created) {
+
+            assert(containsEvent(stored, event));
+
+          }
+
+          await Promise.all(
+
+            created.map(event =>
+
+              calendar.remove(
+
+                event.id,
+
+                { confirmed: true }
+
+              )
+
+            )
+
+          );
+
+          equal(
+
+            calendar.getEvents({
+
+              search: "Concurrent fixture"
+
+            }).length,
+
+            0
+
+          );
+
+          return "Параллельные операции внутри вкладки не теряют записи.";
+
+        }
+
+      );
+
+      // 54
+
+      await test(
+
+        "Prepare real reload test",
+
+        async () => {
+
+          const expected = {};
+
+          for (const scope of [
+
+            ANANEL,
+
+            MILENA,
+
+            SHARED
+
+          ]) {
+
+            const stored = await storage.read(
+
+              "calendar/events",
+
+              {
+
+                provider: "local",
+
+                scope
+
+              }
+
+            );
+
+            equal(stored.schemaVersion, 1);
+
+            assert(Array.isArray(stored.events));
+
+            expected[scope] = calendar.getEvents({
+
+              profileId: scope,
+
+              includeShared: false
+
+            });
+
+            equal(
+
+              stored.events.length,
+
+              expected[scope].length
+
+            );
+
+          }
+
+          profiles.setActiveProfile(MILENA);
+
+          time.stopMonitoring();
+
+          session.expected = {
+
+            ...expected,
+
+            activeProfile: MILENA,
+
+            broadcastId: records.broadcast.id,
+
+            midnightId: records.midnight.id,
+
+            birthdayId: records.birthday.id
+
+          };
+
+          return "Все области календаря сохранены для проверки перезагрузки.";
+
+        }
+
+      );
+
+      time.stopMonitoring();
+
+      if (
+
+        results.length !== PHASE_ONE_TESTS ||
+
+        results.some(result => !result.passed)
+
+      ) {
+
+        finish();
+
+        return;
+
+      }
+
+      session.phase = 2;
+
+      saveSession();
+
+      messageElement.textContent =
+
+        "Первый этап пройден. " +
+
+        "Автоматическая перезагрузка через 1 секунду...";
+
+      setTimeout(
+
+        () => location.reload(),
+
+        1000
+
+      );
+
+    }
+
+    // --------------------------------------------------
+    // Phase 2 — Real reload diagnostics
+    // --------------------------------------------------
+
+    async function runPhaseTwo() {
+
+      // 55
+
+      await test(
+
+        "Reload initialization",
+
+        async () => {
+
+          await loadModules();
+
+          equal(
+
+            profiles.getActiveProfileId(),
+
+            session.expected.activeProfile
+
+          );
+
+          return "Календарь, время и активный профиль восстановлены.";
+
+        }
+
+      );
+
+      if (!results.at(-1).passed) {
+
+        finish();
+
+        return;
+
+      }
+
+      // 56
+
+      await test(
+
+        "Restore Ananel calendar",
+
+        () => {
+
+          equal(
+
+            calendar.getEvents({
+
+              profileId: ANANEL,
+
+              includeShared: false
+
+            }),
+
+            session.expected.ananel
+
+          );
+
+          return "Все события Ananel восстановлены без изменений.";
+
+        }
+
+      );
+
+      // 57
+
+      await test(
+
+        "Restore Milena and shared calendars",
+
+        () => {
+
+          equal(
+
+            calendar.getEvents({
+
+              profileId: MILENA,
+
+              includeShared: false
+
+            }),
+
+            session.expected.milena
+
+          );
+
+          equal(
+
+            calendar.getEvents({
+
+              profileId: SHARED,
+
+              includeShared: false
+
+            }),
+
+            session.expected.shared
+
+          );
+
+          return "Личные и общие события восстановлены отдельно.";
+
+        }
+
+      );
+
+      // 58
+
+      await test(
+
+        "Restore timezone-aware event display",
+
+        () => {
+
+          profiles.setActiveProfile(ANANEL);
+
+          const broadcast = calendar.getEvent(
+
+            session.expected.broadcastId
+
+          );
+
+          equal(broadcast.startTime, "19:30");
+
+          equal(broadcast.timeZone, MOSCOW);
+
+          equal(
+
+            time.getEffectiveTimeZone(ANANEL),
+
+            GENEVA
+
+          );
+
+          const display = calendar.getEventDisplay(
+
+            broadcast
+
+          );
+
+          equal(display.primaryTime, "17:30");
+
+          equal(display.secondaryTime, "19:30");
+
+          const midnight = calendar.getEvent(
+
+            session.expected.midnightId
+
+          );
+
+          equal(
+
+            calendar.getEventDisplay(midnight)
+
+              .primaryDate,
+
+            "2026-12-06"
+
+          );
+
+          return "После перезагрузки сохраняются исходные даты, время и правильное отображение.";
+
+        }
+
+      );
+
+      // 59
+
+      await test(
+
+        "Restore yearly recurrence",
+
+        () => {
+
+          const birthday = calendar.getEvent(
+
+            session.expected.birthdayId
+
+          );
+
+          const occurrence = getOccurrence(
+
+            birthday,
+
+            "2028-11-06"
+
+          );
+
+          assert(occurrence);
+
+          equal(occurrence.repeat, "yearly");
+
+          equal(
+
+            occurrence.originalStartDate,
+
+            "2026-11-06"
+
+          );
+
+          return "Ежегодные повторения работают после восстановления.";
+
+        }
+
+      );
+
+      // 60
+
+      await test(
+
+        "Reload calendar from storage",
+
+        async () => {
+
+          const stored = await storage.read(
+
+            "calendar/events",
+
+            {
+
+              provider: "local",
+
+              scope: ANANEL
+
+            }
+
+          );
+
+          const event = stored.events.find(
+
+            item =>
+
+              item.id === session.expected.broadcastId
+
+          );
+
+          assert(event);
+
+          event.title = "Обновление из хранилища";
+
+          await storage.write(
+
+            "calendar/events",
+
+            stored,
+
+            {
+
+              provider: "local",
+
+              scope: ANANEL,
+
+              schemaVersion: 1
+
+            }
+
+          );
+
+          await calendar.reload(ANANEL);
+
+          equal(
+
+            calendar.getEvent(event.id).title,
+
+            "Обновление из хранилища"
+
+          );
+
+          equal(
+
+            calendar.getEvent(event.id).startTime,
+
+            "19:30"
+
+          );
+
+          equal(
+
+            calendar.getEvents({
+
+              profileId: MILENA,
+
+              includeShared: false
+
+            }),
+
+            session.expected.milena
+
+          );
+
+          return "Повторная загрузка данных не требует перезапуска приложения и не затрагивает другой профиль.";
+
+        }
+
+      );
+
+      finish();
+
+    }
+
+    // --------------------------------------------------
+    // Final report
+    // --------------------------------------------------
+
+    function finish() {
+
+      if (time) {
+
+        time.stopMonitoring();
+
+      }
+
+      session.phase = 3;
+
+      saveSession();
+
+      renderResults();
+
+      const passed = results.filter(
+
+        result => result.passed
+
+      ).length;
+
+      const failed = results.length - passed;
+
+      const complete =
+
+        results.length === TOTAL_TESTS &&
+
+        failed === 0;
+
+      messageElement.textContent =
+
+        `Общий результат: ${passed}/${TOTAL_TESTS}. ` +
+
+        `Ошибок: ${failed}. ` +
+
+        (
+
+          complete
+
+            ? "Проверка перезагрузки завершена. " +
+
+              "Можно очистить тестовые данные."
+
+            : "Диагностика требует проверки ошибок."
+
+        );
+
+      copyButton.disabled = false;
+
+      restartButton.disabled = false;
+
+      cleanupButton.disabled = false;
+
+    }
+
+    function buildReport() {
+
+      return [
+
+        "DUAL. — Calendar Diagnostics",
+
+        session.startedAt,
+
+        "",
+
+        ...results.map(result =>
+
+          `${result.passed ? "PASS" : "FAIL"} ` +
+
+          `${String(result.number).padStart(2, "0")}. ` +
+
+          `${result.name} — ${result.description}`
+
+        ),
+
+        "",
+
+        messageElement.textContent
+
+      ].join("\n");
+
+    }
+
+    // --------------------------------------------------
+    // Safe cleanup
+    // --------------------------------------------------
+
+    function cleanupTestData() {
+
+      if (time) {
+
+        time.stopMonitoring();
+
+      }
+
+      const namespace = session?.namespace;
+
+      if (
+
+        typeof namespace !== "string" ||
+
+        !namespace.startsWith(PREFIX)
+
+      ) {
+
+        throw new Error(
+
+          "Unsafe cleanup namespace."
+
+        );
+
+      }
+
+      const keys = [];
+
+      for (let i = 0; i < localStorage.length; i++) {
+
+        const key = localStorage.key(i);
+
+        if (
+
+          key && (
+
+            key === namespace ||
+
+            key.startsWith(`${namespace}:`) ||
+
+            key.startsWith(`${namespace}.`)
+
+          )
+
+        ) {
+
+          keys.push(key);
+
+        }
+
+      }
+
+      for (const key of keys) {
+
+        localStorage.removeItem(key);
+
+      }
+
+      sessionStorage.removeItem(SESSION_KEY);
+
+      return keys.length;
+
+    }
+
+    // --------------------------------------------------
+    // Actions
+    // --------------------------------------------------
+
+    copyButton.addEventListener(
+
+      "click",
+
+      async () => {
+
+        try {
+
+          await navigator.clipboard.writeText(
+
+            buildReport()
+
+          );
+
+          copyButton.textContent = "Скопировано";
+
+        } catch {
+
+          const report =
+            document.createElement("textarea");
+
+          report.value = buildReport();
+
+          report.style.width = "100%";
+
+          report.style.minHeight = "220px";
+
+          document.querySelector("main")
+
+            .append(report);
+
+          report.select();
+
+        }
+
+      }
+
+    );
+
+    cleanupButton.addEventListener(
+
+      "click",
+
+      () => {
+
+        const count = cleanupTestData();
+
+        cleanupButton.disabled = true;
+
+        messageElement.textContent +=
+
+          ` Тестовые записи очищены: ${count}.`;
+
+      }
+
+    );
+
+    restartButton.addEventListener(
+
+      "click",
+
+      () => {
+
+        cleanupTestData();
+
+        location.reload();
+
+      }
+
+    );
+
+    // --------------------------------------------------
+    // Start diagnostics
+    // --------------------------------------------------
+
+    async function run() {
+
+      session = loadSession();
+
+      results = session.results || [];
+
+      renderResults();
+
+      if (session.phase === 3) {
+
+        finish();
+
+        return;
+
+      }
+
+      if (session.phase === 2) {
+
+        results = results.slice(
+
+          0,
+
+          PHASE_ONE_TESTS
+
+        );
+
+        saveSession();
+
+        await runPhaseTwo();
+
+        return;
+
+      }
+
+      results = [];
+
+      saveSession();
+
+      await runPhaseOne();
+
+    }
+
+    run().catch(error => {
+
+      console.error(error);
+
+      if (time) {
+
+        time.stopMonitoring();
+
+      }
+
+      messageElement.textContent =
+
+        `Критическая ошибка: ${error.message}`;
+
+      copyButton.disabled = false;
+
+      restartButton.disabled = false;
+
+      cleanupButton.disabled = false;
+
+    });
+
+  </script>
+
+</body>
+
+</html>
