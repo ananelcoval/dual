@@ -1,50 +1,59 @@
 
 /* ==================================================
-   DUAL. — Ananel Theme
+   DUAL. — Ananel
+   Base Theme: Slytherin Editorial
+   ==================================================
+
+   Default appearance and fallback CSS.
+
+   Custom palettes are generated and applied
+   by core/themes.js.
+
    ================================================== */
 
+:root,
 :root[data-theme="ananel"] {
 
   color-scheme: light;
 
   /* Identity */
 
-  --color-primary: #173C2B;
-  --color-primary-hover: #24543E;
-  --color-primary-active: #102C20;
+  --color-primary: #102E22;
+  --color-primary-hover: #092017;
+  --color-primary-active: #03110B;
   --color-on-primary: #FFFFFF;
 
-  --color-accent: #A80D50;
-  --color-accent-hover: #8D0B43;
+  --color-accent: #94134F;
+  --color-accent-hover: #7D1043;
   --color-on-accent: #FFFFFF;
 
-  --color-secondary: #D86B19;
-  --color-on-secondary: #24180F;
+  --color-secondary: #C57A25;
+  --color-on-secondary: #171717;
 
-  --color-tertiary: #737252;
+  --color-tertiary: #666A43;
 
   /* Backgrounds */
 
-  --color-background: #EFEDE4;
+  --color-background: #F5F0E5;
   --color-surface: #FAF9F6;
-  --color-surface-raised: #FFFFFF;
-  --color-surface-muted: #E7E4DA;
-  --color-surface-hover: #F0EDE5;
-  --color-surface-selected: #F2DCE6;
+  --color-surface-raised: #FAF9F6;
+  --color-surface-muted: #EBE6DB;
+  --color-surface-hover: #F1F1EE;
+  --color-surface-selected: #EEE0E2;
 
   /* Typography */
 
   --color-text: #342720;
   --color-text-secondary: #665C52;
   --color-text-muted: #706B60;
-  --color-heading: #173C2B;
-  --color-link: #A80D50;
+  --color-heading: #102E22;
+  --color-link: #94134F;
 
   /* Borders */
 
-  --color-border: #D8D4CA;
-  --color-border-strong: #B8B4A8;
-  --color-focus: #A80D50;
+  --color-border: #DAD4C9;
+  --color-border-strong: #BBB4AA;
+  --color-focus: #94134F;
 
   /* Semantic colors */
 
@@ -62,76 +71,79 @@
 
   /* Desktop */
 
-  --desktop-background: #EFEDE4;
-  --desktop-pattern-color: rgba(115, 114, 82, .20);
+  --desktop-background: #F5F0E5;
+
+  --desktop-pattern-color:
+    rgba(102, 106, 67, .20);
+
   --desktop-pattern-size: 22px;
 
-  --desktop-heading: #173C2B;
-  --desktop-heading-accent: #A80D50;
-  --desktop-caption: #594036;
+  --desktop-heading: #102E22;
+  --desktop-heading-accent: #94134F;
+  --desktop-caption: #342720;
 
   /* System bar */
 
-  --system-bar-background: #173C2B;
+  --system-bar-background: #102E22;
   --system-bar-text: #FFFFFF;
   --system-bar-muted: #D5DFD7;
-  --system-bar-accent: #EF79AE;
+  --system-bar-accent: #DDA6BD;
 
   /* Dock */
 
-  --dock-background: #173C2B;
+  --dock-background: #102E22;
   --dock-text: #FFFFFF;
-  --dock-icon-background: #737252;
-  --dock-icon-active: #A80D50;
-  --dock-indicator: #F2A15E;
+  --dock-icon-background: #666A43;
+  --dock-icon-active: #94134F;
+  --dock-indicator: #C57A25;
 
   /* Windows */
 
   --window-background: #FAF9F6;
-  --window-header-background: #F0EDE5;
-  --window-header-text: #173C2B;
-  --window-border: #D8D4CA;
-  --window-active-border: #A80D50;
+  --window-header-background: #F1F1EE;
+  --window-header-text: #102E22;
+  --window-border: #DAD4C9;
+  --window-active-border: #94134F;
 
-  --window-close: #A80D50;
-  --window-minimize: #D86B19;
-  --window-maximize: #737252;
+  --window-close: #94134F;
+  --window-minimize: #C57A25;
+  --window-maximize: #666A43;
 
   /* Widgets */
 
   --widget-background: #FAF9F6;
-  --widget-heading: #173C2B;
+  --widget-heading: #102E22;
   --widget-text: #342720;
 
-  --note-pink: #E8A4BE;
-  --note-pink-text: #76203F;
+  --note-pink: #DDA6BD;
+  --note-pink-text: #171717;
 
-  --note-orange: #F2D4AD;
-  --note-orange-text: #65350F;
+  --note-orange: #EBD0B3;
+  --note-orange-text: #171717;
 
-  --note-green: #D6DFCA;
-  --note-green-text: #173C2B;
+  --note-green: #DDDED6;
+  --note-green-text: #171717;
 
-  --note-neutral: #E5E0D3;
+  --note-neutral: #EBE6DB;
   --note-neutral-text: #342720;
 
   /* Shadows */
 
   --shadow-sm:
-    0 2px 5px rgba(23, 60, 43, .07);
+    0 2px 5px rgba(16, 46, 34, .07);
 
   --shadow-md:
-    0 5px 16px rgba(23, 60, 43, .10);
+    0 5px 16px rgba(16, 46, 34, .10);
 
   --shadow-lg:
-    0 12px 36px rgba(23, 60, 43, .16);
+    0 12px 36px rgba(16, 46, 34, .16);
 
   --shadow-window:
-    0 18px 55px rgba(23, 60, 43, .20);
+    0 18px 55px rgba(16, 46, 34, .20);
 
   /* Selection */
 
-  --selection-background: #E8A4BE;
-  --selection-text: #342720;
+  --selection-background: #DDA6BD;
+  --selection-text: #171717;
 
 }
