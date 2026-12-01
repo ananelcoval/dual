@@ -1,0 +1,137 @@
+
+/* ==================================================
+   DUAL. — Ananel Theme
+   ================================================== */
+
+:root[data-theme="ananel"] {
+
+  color-scheme: light;
+
+  /* Identity */
+
+  --color-primary: #173C2B;
+  --color-primary-hover: #24543E;
+  --color-primary-active: #102C20;
+  --color-on-primary: #FFFFFF;
+
+  --color-accent: #A80D50;
+  --color-accent-hover: #8D0B43;
+  --color-on-accent: #FFFFFF;
+
+  --color-secondary: #D86B19;
+  --color-on-secondary: #24180F;
+
+  --color-tertiary: #737252;
+
+  /* Backgrounds */
+
+  --color-background: #EFEDE4;
+  --color-surface: #FAF9F6;
+  --color-surface-raised: #FFFFFF;
+  --color-surface-muted: #E7E4DA;
+  --color-surface-hover: #F0EDE5;
+  --color-surface-selected: #F2DCE6;
+
+  /* Typography */
+
+  --color-text: #342720;
+  --color-text-secondary: #665C52;
+  --color-text-muted: #706B60;
+  --color-heading: #173C2B;
+  --color-link: #A80D50;
+
+  /* Borders */
+
+  --color-border: #D8D4CA;
+  --color-border-strong: #B8B4A8;
+  --color-focus: #A80D50;
+
+  /* Semantic colors */
+
+  --color-success: #286344;
+  --color-success-soft: #DCE9DF;
+
+  --color-warning: #8C470E;
+  --color-warning-soft: #F8E3C8;
+
+  --color-error: #A12640;
+  --color-error-soft: #F4DCE2;
+
+  --color-info: #365E79;
+  --color-info-soft: #E0EBF2;
+
+  /* Desktop */
+
+  --desktop-background: #EFEDE4;
+  --desktop-pattern-color: rgba(115, 114, 82, .20);
+  --desktop-pattern-size: 22px;
+
+  --desktop-heading: #173C2B;
+  --desktop-heading-accent: #A80D50;
+  --desktop-caption: #594036;
+
+  /* System bar */
+
+  --system-bar-background: #173C2B;
+  --system-bar-text: #FFFFFF;
+  --system-bar-muted: #D5DFD7;
+  --system-bar-accent: #EF79AE;
+
+  /* Dock */
+
+  --dock-background: #173C2B;
+  --dock-text: #FFFFFF;
+  --dock-icon-background: #737252;
+  --dock-icon-active: #A80D50;
+  --dock-indicator: #F2A15E;
+
+  /* Windows */
+
+  --window-background: #FAF9F6;
+  --window-header-background: #F0EDE5;
+  --window-header-text: #173C2B;
+  --window-border: #D8D4CA;
+  --window-active-border: #A80D50;
+
+  --window-close: #A80D50;
+  --window-minimize: #D86B19;
+  --window-maximize: #737252;
+
+  /* Widgets */
+
+  --widget-background: #FAF9F6;
+  --widget-heading: #173C2B;
+  --widget-text: #342720;
+
+  --note-pink: #E8A4BE;
+  --note-pink-text: #76203F;
+
+  --note-orange: #F2D4AD;
+  --note-orange-text: #65350F;
+
+  --note-green: #D6DFCA;
+  --note-green-text: #173C2B;
+
+  --note-neutral: #E5E0D3;
+  --note-neutral-text: #342720;
+
+  /* Shadows */
+
+  --shadow-sm:
+    0 2px 5px rgba(23, 60, 43, .07);
+
+  --shadow-md:
+    0 5px 16px rgba(23, 60, 43, .10);
+
+  --shadow-lg:
+    0 12px 36px rgba(23, 60, 43, .16);
+
+  --shadow-window:
+    0 18px 55px rgba(23, 60, 43, .20);
+
+  /* Selection */
+
+  --selection-background: #E8A4BE;
+  --selection-text: #342720;
+
+}
