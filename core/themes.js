@@ -27,19 +27,16 @@ import {
 // --------------------------------------------------
 
 const STORAGE_KEY = "appearance/themes";
-
 const SCHEMA_VERSION = 1;
-
 const DEFAULT_ID = "default";
 
-const PATTERNS = [
+const PATTERNS = Object.freeze([
   "dots",
   "grid",
   "plain"
-];
+]);
 
 export const COLOR_FIELDS = Object.freeze([
-
   "primary",
   "accent",
   "secondary",
@@ -48,7 +45,6 @@ export const COLOR_FIELDS = Object.freeze([
   "surface",
   "text",
   "note"
-
 ]);
 
 // --------------------------------------------------
@@ -60,17 +56,12 @@ export const DEFAULT_THEMES = Object.freeze({
   ananel: Object.freeze({
 
     id: DEFAULT_ID,
-
     name: "Slytherin Editorial",
-
     profileId: "ananel",
-
     builtin: true,
-
     pattern: "dots",
 
     colors: Object.freeze({
-
       primary: "#102E22",
       accent: "#94134F",
       secondary: "#C57A25",
@@ -79,7 +70,6 @@ export const DEFAULT_THEMES = Object.freeze({
       surface: "#FAF9F6",
       text: "#342720",
       note: "#DDA6BD"
-
     })
 
   }),
@@ -87,17 +77,12 @@ export const DEFAULT_THEMES = Object.freeze({
   milena: Object.freeze({
 
     id: DEFAULT_ID,
-
     name: "Dark Cherry",
-
     profileId: "milena",
-
     builtin: true,
-
     pattern: "dots",
 
     colors: Object.freeze({
-
       primary: "#390B17",
       accent: "#990C30",
       secondary: "#CE795D",
@@ -106,7 +91,6 @@ export const DEFAULT_THEMES = Object.freeze({
       surface: "#FFFFFF",
       text: "#424246",
       note: "#F2DCE1"
-
     })
 
   })
@@ -118,15 +102,11 @@ export const DEFAULT_THEMES = Object.freeze({
 // --------------------------------------------------
 
 const libraries = new Map();
-
 const queues = new Map();
-
 const appliedVariables = new Set();
 
 let previewProfileId = null;
-
 let initialized = false;
-
 let initializationPromise = null;
 
 // --------------------------------------------------
@@ -140,7 +120,6 @@ export class ThemeError extends Error {
     super(message);
 
     this.name = "ThemeError";
-
     this.code = code;
 
   }
@@ -244,15 +223,10 @@ function normalizeCustomTheme(theme, profileId) {
   return {
 
     id: theme.id,
-
     name: normalizeName(theme.name),
-
     profileId,
-
     builtin: false,
-
     pattern: normalizePattern(theme.pattern),
-
     colors: normalizeColors(theme.colors),
 
     createdAt:
@@ -274,9 +248,7 @@ function createDefaultLibrary() {
   return {
 
     schemaVersion: SCHEMA_VERSION,
-
     activeThemeId: DEFAULT_ID,
-
     customThemes: []
 
   };
@@ -328,19 +300,15 @@ function normalizeLibrary(value, profileId) {
   const activeThemeId =
 
     value.activeThemeId === DEFAULT_ID ||
-
     ids.has(value.activeThemeId)
 
       ? value.activeThemeId
-
       : DEFAULT_ID;
 
   return {
 
     schemaVersion: SCHEMA_VERSION,
-
     activeThemeId,
-
     customThemes
 
   };
@@ -356,15 +324,12 @@ async function loadLibrary(profileId) {
   validateProfile(profileId);
 
   const saved = await storage.read(
-
     STORAGE_KEY,
-
     {
       provider: "local",
       scope: profileId,
       fallback: null
     }
-
   );
 
   const library = normalizeLibrary(
@@ -405,27 +370,21 @@ async function saveLibrary(profileId, library) {
   );
 
   await storage.write(
-
     STORAGE_KEY,
-
     normalized,
-
     {
       provider: "local",
       scope: profileId,
       schemaVersion: SCHEMA_VERSION
     }
-
   );
 
   libraries.set(profileId, normalized);
 
-  emit("dual:theme-library-changed", {
+  emit(EVENTS.THEME_LIBRARY_CHANGED, {
 
     profileId,
-
-    activeThemeId:
-      normalized.activeThemeId
+    activeThemeId: normalized.activeThemeId
 
   });
 
@@ -433,7 +392,9 @@ async function saveLibrary(profileId, library) {
 
 }
 
-// Serialize writes independently for each profile.
+// --------------------------------------------------
+// Serialize writes per profile
+// --------------------------------------------------
 
 function enqueue(profileId, operation) {
 
@@ -503,9 +464,7 @@ export function getTheme(
   const library = requireLibrary(profileId);
 
   const theme = library.customThemes.find(
-
     item => item.id === themeId
-
   );
 
   return theme ? clone(theme) : null;
@@ -655,6 +614,21 @@ export function validateThemeColors(colors) {
 
   }
 
+  if (
+    getContrastRatio(c.primary, c.background) < 4.5
+  ) {
+
+    warnings.push({
+
+      field: "primary",
+
+      message:
+        "Заголовок рабочего стола может плохо читаться."
+
+    });
+
+  }
+
   return {
 
     colors: c,
@@ -662,6 +636,62 @@ export function validateThemeColors(colors) {
     warnings,
 
     valid: warnings.length === 0
+
+  };
+
+}
+
+// --------------------------------------------------
+// Paper palette
+// --------------------------------------------------
+
+function buildPaperPalette(theme, colors) {
+
+  const defaults =
+    DEFAULT_THEMES[theme.profileId]?.colors;
+
+  const ivory = "#FAF7EF";
+
+  let pink;
+
+  if (
+    theme.profileId === "ananel" &&
+    colors.note === defaults?.note
+  ) {
+
+    pink = "#E7C6D4";
+
+  } else if (
+    theme.profileId === "milena" &&
+    colors.note === defaults?.note
+  ) {
+
+    pink = "#EAD0D5";
+
+  } else {
+
+    pink = mixColors(
+      colors.note,
+      ivory,
+      30
+    );
+
+  }
+
+  return {
+
+    ivory,
+    pink,
+
+    ivoryText: readableForeground(
+      ivory,
+      colors.text
+    ),
+
+    pinkText: readableForeground(
+      pink,
+      colors.text
+    )
 
   };
 
@@ -676,9 +706,7 @@ export function buildThemeVariables(theme) {
   const c = normalizeColors(theme.colors);
 
   const primaryHover = darken(c.primary, 5);
-
   const primaryActive = darken(c.primary, 10);
-
   const accentHover = darken(c.accent, 5);
 
   const surfaceMuted =
@@ -713,39 +741,76 @@ export function buildThemeVariables(theme) {
   );
 
   const mutedText = readableForeground(
-
     c.surface,
-
     mixColors(text, c.surface, 30)
-
   );
 
   const primaryText = readableAcross(
-
     [
       c.primary,
       primaryHover,
       primaryActive
     ],
-
     "#FFFFFF"
-
   );
 
   const accentText = readableAcross(
-
     [
       c.accent,
       accentHover
     ],
-
     "#FFFFFF"
+  );
 
+  // Approved accent-colored system bar.
+
+  const systemBarBackground = c.accent;
+
+  const systemBarText =
+    getReadableTextColor(systemBarBackground);
+
+  const systemBarMuted = readableForeground(
+
+    systemBarBackground,
+
+    mixColors(
+      systemBarText,
+      systemBarBackground,
+      20
+    )
+
+  );
+
+  const systemBarAccent = readableForeground(
+    systemBarBackground,
+    c.note
+  );
+
+  // Approved light Dock.
+
+  const dockBackground = c.surface;
+
+  const dockText = readableForeground(
+    dockBackground,
+    c.primary
+  );
+
+  // Approved alternating paper colors.
+
+  const paper = buildPaperPalette(theme, c);
+
+  // Ticket colors.
+
+  const ticketStubText = readableForeground(
+    c.secondary,
+    c.text
   );
 
   return {
 
+    // ----------------------------------------------
     // Identity
+    // ----------------------------------------------
 
     "--color-primary": c.primary,
 
@@ -768,7 +833,12 @@ export function buildThemeVariables(theme) {
 
     "--color-tertiary": c.tertiary,
 
+    "--color-on-tertiary":
+      getReadableTextColor(c.tertiary),
+
+    // ----------------------------------------------
     // Backgrounds
+    // ----------------------------------------------
 
     "--color-background": c.background,
 
@@ -782,7 +852,9 @@ export function buildThemeVariables(theme) {
 
     "--color-surface-selected": surfaceSelected,
 
+    // ----------------------------------------------
     // Typography
+    // ----------------------------------------------
 
     "--color-text": text,
 
@@ -797,20 +869,25 @@ export function buildThemeVariables(theme) {
       c.accent
     ),
 
+    // ----------------------------------------------
     // Borders
+    // ----------------------------------------------
 
     "--color-border": border,
 
     "--color-border-strong": borderStrong,
 
     "--color-focus":
+
       getContrastRatio(c.accent, c.surface) >= 3
 
         ? c.accent
 
         : getReadableTextColor(c.surface),
 
+    // ----------------------------------------------
     // Desktop
+    // ----------------------------------------------
 
     "--desktop-background": c.background,
 
@@ -836,96 +913,319 @@ export function buildThemeVariables(theme) {
         c.text
       ),
 
-    // System bar
+    "--desktop-handwritten":
+      readableForeground(
+        c.background,
+        c.accent
+      ),
 
-    "--system-bar-background": c.primary,
+    // ----------------------------------------------
+    // System bar
+    // ----------------------------------------------
+
+    "--system-bar-background":
+      systemBarBackground,
 
     "--system-bar-text":
-      getReadableTextColor(c.primary),
+      systemBarText,
 
     "--system-bar-muted":
-      readableForeground(
-
-        c.primary,
-
-        mixColors(
-          getReadableTextColor(c.primary),
-          c.primary,
-          20
-        )
-
-      ),
+      systemBarMuted,
 
     "--system-bar-accent":
+      systemBarAccent,
+
+    "--system-bar-divider":
+      toRgba(systemBarText, 0.24),
+
+    "--system-bar-date-background":
+      c.surface,
+
+    "--system-bar-date-text":
       readableForeground(
-        c.primary,
-        c.note
+        c.surface,
+        c.accent
       ),
 
-    // Dock
+    // ----------------------------------------------
+    // Workspace selector
+    // ----------------------------------------------
 
-    "--dock-background": c.primary,
+    "--workspace-menu-background":
+      c.surface,
+
+    "--workspace-menu-text":
+      text,
+
+    "--workspace-menu-active":
+      readableForeground(
+        c.surface,
+        c.accent
+      ),
+
+    "--workspace-menu-border":
+      border,
+
+    // ----------------------------------------------
+    // Dock
+    // ----------------------------------------------
+
+    "--dock-background":
+      dockBackground,
 
     "--dock-text":
-      getReadableTextColor(c.primary),
+      dockText,
 
-    "--dock-icon-background": c.tertiary,
+    "--dock-border":
+      border,
 
-    "--dock-icon-active": c.accent,
+    "--dock-divider":
+      borderStrong,
 
-    "--dock-indicator": c.secondary,
+    "--dock-icon-background":
+      c.tertiary,
 
-    // Windows
+    "--dock-icon-text":
+      getReadableTextColor(c.tertiary),
 
-    "--window-background": c.surface,
+    "--dock-icon-active":
+      c.accent,
 
-    "--window-header-background": surfaceHover,
+    "--dock-icon-active-text":
+      getReadableTextColor(c.accent),
 
-    "--window-header-text":
+    "--dock-system-hover":
+      surfaceHover,
+
+    "--dock-indicator":
+      c.secondary,
+
+    // ----------------------------------------------
+    // Application groups
+    // ----------------------------------------------
+
+    "--app-group-background":
+      c.surface,
+
+    "--app-group-border":
+      border,
+
+    "--app-group-heading":
+      mutedText,
+
+    "--app-group-edit":
       readableForeground(
-        surfaceHover,
-        c.primary
+        c.surface,
+        c.accent
       ),
 
-    "--window-border": border,
+    // ----------------------------------------------
+    // Windows
+    // ----------------------------------------------
 
-    "--window-active-border": c.accent,
+    "--window-background":
+      c.surface,
 
-    "--window-close": c.accent,
+    // Default fallback.
+    // Individual applications override header colors.
 
-    "--window-minimize": c.secondary,
+    "--window-header-background":
+      c.primary,
 
-    "--window-maximize": c.tertiary,
+    "--window-header-text":
+      getReadableTextColor(c.primary),
 
-    // Widgets
+    "--window-border":
+      border,
 
-    "--widget-background": c.surface,
+    "--window-active-border":
+      c.accent,
 
-    "--widget-heading": heading,
+    "--window-close":
+      c.accent,
 
-    "--widget-text": text,
+    "--window-minimize":
+      c.secondary,
 
-    "--note-pink": c.note,
+    "--window-maximize":
+      c.tertiary,
+
+    // ----------------------------------------------
+    // General widgets
+    // ----------------------------------------------
+
+    "--widget-background":
+      c.surface,
+
+    "--widget-heading":
+      heading,
+
+    "--widget-text":
+      text,
+
+    "--widget-border":
+      border,
+
+    // ----------------------------------------------
+    // Calendar
+    // ----------------------------------------------
+
+    "--calendar-background":
+      c.surface,
+
+    "--calendar-heading":
+      heading,
+
+    "--calendar-text":
+      text,
+
+    "--calendar-muted":
+      mutedText,
+
+    "--calendar-weekend":
+      readableForeground(
+        c.surface,
+        c.accent
+      ),
+
+    "--calendar-today-background":
+      c.primary,
+
+    "--calendar-today-text":
+      getReadableTextColor(c.primary),
+
+    "--calendar-selected-background":
+      surfaceSelected,
+
+    "--calendar-selected-text":
+      readableForeground(
+        surfaceSelected,
+        c.accent
+      ),
+
+    "--calendar-event-primary":
+      c.primary,
+
+    "--calendar-event-accent":
+      c.accent,
+
+    "--calendar-event-secondary":
+      c.secondary,
+
+    // ----------------------------------------------
+    // Upcoming event ticket
+    // ----------------------------------------------
+
+    "--ticket-background":
+      c.surface,
+
+    "--ticket-border":
+      border,
+
+    "--ticket-stub-background":
+      c.secondary,
+
+    "--ticket-stub-text":
+      ticketStubText,
+
+    "--ticket-perforation":
+      toRgba(ticketStubText, 0.40),
+
+    "--ticket-heading":
+      heading,
+
+    "--ticket-text":
+      text,
+
+    "--ticket-countdown":
+      readableForeground(
+        c.surface,
+        c.accent
+      ),
+
+    "--ticket-cutout":
+      c.background,
+
+    // ----------------------------------------------
+    // Notes — approved paper stack
+    // ----------------------------------------------
+
+    "--paper-ivory":
+      paper.ivory,
+
+    "--paper-ivory-text":
+      paper.ivoryText,
+
+    "--paper-pink":
+      paper.pink,
+
+    "--paper-pink-text":
+      paper.pinkText,
+
+    "--paper-border":
+      toRgba(c.text, 0.12),
+
+    "--paper-shadow":
+      `1px 3px 8px ${toRgba(c.text, 0.12)}`,
+
+    "--note-priority-low":
+      "#89977C",
+
+    "--note-priority-normal":
+      "#A18B58",
+
+    "--note-priority-high":
+      c.accent,
+
+    "--note-priority-inactive":
+      toRgba(c.text, 0.16),
+
+    // Existing note colors.
+    // Retained for compatibility.
+
+    "--note-pink":
+      c.note,
 
     "--note-pink-text":
       getReadableTextColor(c.note),
 
-    "--note-orange": noteSecondary,
+    "--note-orange":
+      noteSecondary,
 
     "--note-orange-text":
       getReadableTextColor(noteSecondary),
 
-    "--note-green": noteTertiary,
+    "--note-green":
+      noteTertiary,
 
     "--note-green-text":
       getReadableTextColor(noteTertiary),
 
-    "--note-neutral": surfaceMuted,
+    "--note-neutral":
+      surfaceMuted,
 
     "--note-neutral-text":
       getReadableTextColor(surfaceMuted),
 
+    // ----------------------------------------------
+    // Polaroid
+    // ----------------------------------------------
+
+    "--polaroid-frame":
+      "#FFFFFF",
+
+    "--polaroid-caption":
+      readableForeground(
+        "#FFFFFF",
+        c.text
+      ),
+
+    "--polaroid-shadow":
+      `3px 5px 12px ${toRgba(c.text, 0.18)}`,
+
+    // ----------------------------------------------
     // Shadows
+    // ----------------------------------------------
 
     "--shadow-sm":
       `0 2px 5px ${toRgba(c.primary, 0.07)}`,
@@ -939,12 +1239,113 @@ export function buildThemeVariables(theme) {
     "--shadow-window":
       `0 18px 55px ${toRgba(c.primary, 0.20)}`,
 
+    // ----------------------------------------------
     // Selection
+    // ----------------------------------------------
 
-    "--selection-background": c.note,
+    "--selection-background":
+      c.note,
 
     "--selection-text":
       getReadableTextColor(c.note)
+
+  };
+
+}
+
+// --------------------------------------------------
+// Application-specific colors
+// --------------------------------------------------
+
+export function buildApplicationVariables(
+
+  color,
+
+  profileId = getActiveProfileId()
+
+) {
+
+  const theme = getActiveTheme(profileId);
+
+  const c = theme.colors;
+
+  const semanticColors = {
+
+    primary: c.primary,
+    accent: c.accent,
+    secondary: c.secondary,
+    tertiary: c.tertiary
+
+  };
+
+  const background = normalizeHex(
+
+    color == null
+
+      ? c.primary
+
+      : Object.hasOwn(semanticColors, color)
+
+        ? semanticColors[color]
+
+        : color
+
+  );
+
+  const foreground =
+    getReadableTextColor(background);
+
+  const hover = darken(background, 5);
+
+  const soft = mixColors(
+    c.surface,
+    background,
+    10
+  );
+
+  return {
+
+    "--app-color":
+      background,
+
+    "--app-color-text":
+      foreground,
+
+    "--app-color-hover":
+      hover,
+
+    "--app-color-hover-text":
+      getReadableTextColor(hover),
+
+    "--app-color-soft":
+      soft,
+
+    "--app-color-soft-text":
+      readableForeground(
+        soft,
+        background
+      ),
+
+    "--app-icon-background":
+      background,
+
+    "--app-icon-text":
+      foreground,
+
+    "--window-header-background":
+      background,
+
+    "--window-header-text":
+      foreground,
+
+    "--app-navigation-active-background":
+      soft,
+
+    "--app-navigation-active-text":
+      readableForeground(
+        soft,
+        background
+      )
 
   };
 
@@ -990,12 +1391,10 @@ function applyVisualTheme(
 
   root.dataset.themePreview = String(preview);
 
-  emit("dual:theme-applied", {
+  emit(EVENTS.THEME_APPLIED, {
 
     profileId: theme.profileId,
-
     themeId: theme.id,
-
     preview
 
   });
@@ -1047,9 +1446,11 @@ export async function initializeThemes() {
 
       }
 
+      const theme = applyActiveTheme();
+
       initialized = true;
 
-      return applyActiveTheme();
+      return theme;
 
     })().finally(() => {
 
@@ -1060,6 +1461,43 @@ export async function initializeThemes() {
   }
 
   return initializationPromise;
+
+}
+
+// --------------------------------------------------
+// Reload local theme library
+// --------------------------------------------------
+
+// Used after validated cloud data has been
+// downloaded into local storage.
+//
+// Does not upload or download data itself.
+
+export function reloadThemeLibrary(
+  profileId = getActiveProfileId()
+) {
+
+  return enqueue(profileId, async () => {
+
+    const library = await loadLibrary(profileId);
+
+    if (profileId === getActiveProfileId()) {
+
+      applyActiveTheme(profileId);
+
+    }
+
+    emit(EVENTS.THEME_LIBRARY_CHANGED, {
+
+      profileId,
+
+      activeThemeId: library.activeThemeId
+
+    });
+
+    return getActiveTheme(profileId);
+
+  });
 
 }
 
@@ -1173,10 +1611,9 @@ export function setActiveTheme(
 
     }
 
-    emit("dual:theme-changed", {
+    emit(EVENTS.THEME_CHANGED, {
 
       profileId,
-
       themeId
 
     });
@@ -1255,6 +1692,17 @@ export function createTheme(
 
     }
 
+    if (activate) {
+
+      emit(EVENTS.THEME_CHANGED, {
+
+        profileId,
+        themeId: theme.id
+
+      });
+
+    }
+
     return clone(theme);
 
   });
@@ -1291,9 +1739,7 @@ export function updateTheme(
     );
 
     const index = library.customThemes.findIndex(
-
       theme => theme.id === themeId
-
     );
 
     if (index < 0) {
@@ -1333,14 +1779,22 @@ export function updateTheme(
     await saveLibrary(profileId, library);
 
     if (
-
       profileId === getActiveProfileId() &&
-
       library.activeThemeId === themeId
-
     ) {
 
       applyActiveTheme(profileId);
+
+    }
+
+    if (library.activeThemeId === themeId) {
+
+      emit(EVENTS.THEME_CHANGED, {
+
+        profileId,
+        themeId
+
+      });
 
     }
 
@@ -1437,9 +1891,7 @@ export function deleteTheme(
 
     library.customThemes =
       library.customThemes.filter(
-
         theme => theme.id !== themeId
-
       );
 
     if (
@@ -1467,6 +1919,17 @@ export function deleteTheme(
     ) {
 
       applyActiveTheme(profileId);
+
+    }
+
+    if (wasActive) {
+
+      emit(EVENTS.THEME_CHANGED, {
+
+        profileId,
+        themeId: DEFAULT_ID
+
+      });
 
     }
 
@@ -1555,11 +2018,8 @@ export function importTheme(
     : value;
 
   if (
-
     data?.format !== "dual-theme" ||
-
     data.version !== 1
-
   ) {
 
     throw new ThemeError(
@@ -1607,6 +2067,8 @@ export const themeManager = Object.freeze({
 
   initialize: initializeThemes,
 
+  reload: reloadThemeLibrary,
+
   getDefault: getDefaultTheme,
 
   getAll: getThemes,
@@ -1633,11 +2095,13 @@ export const themeManager = Object.freeze({
 
   cancelPreview: cancelThemePreview,
 
-  isPreviewActive,
+  isPreviewActive: isPreviewActive,
 
   validateColors: validateThemeColors,
 
   buildVariables: buildThemeVariables,
+
+  buildApplicationVariables,
 
   export: exportTheme,
 
