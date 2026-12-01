@@ -27,6 +27,30 @@ export const EVENTS = Object.freeze({
   WINDOW_MINIMIZED: "dual:window-minimized",
   WINDOW_RESTORED: "dual:window-restored",
   WINDOW_FOCUSED: "dual:window-focused",
+  WINDOWS_CHANGED: "dual:windows-changed",
+
+  // Viewport
+  VIEWPORT_CHANGED: "dual:viewport-changed",
+  DEVICE_MODE_CHANGED: "dual:device-mode-changed",
+
+  // Desktop
+  DESKTOP_CHANGED: "dual:desktop-changed",
+  DESKTOP_EDIT_STARTED: "dual:desktop-edit-started",
+  DESKTOP_EDIT_SAVED: "dual:desktop-edit-saved",
+  DESKTOP_EDIT_CANCELLED: "dual:desktop-edit-cancelled",
+
+  // Dock
+  DOCK_CHANGED: "dual:dock-changed",
+
+  // System menus
+  APP_LIBRARY_OPENED: "dual:app-library-opened",
+  APP_LIBRARY_CLOSED: "dual:app-library-closed",
+
+  COMMAND_CENTER_OPENED: "dual:command-center-opened",
+  COMMAND_CENTER_CLOSED: "dual:command-center-closed",
+
+  MOBILE_MENU_OPENED: "dual:mobile-menu-opened",
+  MOBILE_MENU_CLOSED: "dual:mobile-menu-closed",
 
   // Storage
   DATA_CHANGED: "dual:data-changed",
@@ -37,8 +61,26 @@ export const EVENTS = Object.freeze({
   // Connections
   CONNECTION_CHANGED: "dual:connection-changed",
 
+  // Cloud synchronization
+  SYNC_STARTED: "dual:sync-started",
+  SYNC_COMPLETED: "dual:sync-completed",
+  SYNC_FAILED: "dual:sync-failed",
+
   // Settings
   SETTINGS_CHANGED: "dual:settings-changed",
+
+  // Themes
+  THEME_CHANGED: "dual:theme-changed",
+  THEME_APPLIED: "dual:theme-applied",
+  THEME_LIBRARY_CHANGED: "dual:theme-library-changed",
+
+  // Typography
+  TYPOGRAPHY_CHANGED: "dual:typography-changed",
+  TYPOGRAPHY_APPLIED: "dual:typography-applied",
+
+  // Polaroid
+  POLAROID_CHANGED: "dual:polaroid-changed",
+  POLAROID_PROFILE_CHANGED: "dual:polaroid-profile-changed",
 
   // Notifications
   NOTIFICATION_ADDED: "dual:notification-added",
@@ -48,10 +90,28 @@ export const EVENTS = Object.freeze({
   WIDGET_UPDATED: "dual:widget-updated",
 
   // Commands
+  COMMAND_REGISTERED: "dual:command-registered",
+  COMMAND_UNREGISTERED: "dual:command-unregistered",
+  COMMAND_STARTED: "dual:command-started",
   COMMAND_EXECUTED: "dual:command-executed",
+  COMMAND_FAILED: "dual:command-failed",
 
   // Calendar
   CALENDAR_CHANGED: "dual:calendar-changed",
+  CALENDAR_MONTH_CHANGED: "dual:calendar-month-changed",
+  CALENDAR_DATE_SELECTED: "dual:calendar-date-selected",
+  CALENDAR_EVENT_SELECTED: "dual:calendar-event-selected",
+
+  // Upcoming events
+  UPCOMING_EVENT_CHANGED: "dual:upcoming-event-changed",
+
+  // Notes
+  NOTES_CHANGED: "dual:notes-changed",
+  NOTE_SELECTED: "dual:note-selected",
+  NOTE_COMPLETED: "dual:note-completed",
+  NOTE_RESTORED: "dual:note-restored",
+  NOTE_DELETED: "dual:note-deleted",
+  NOTE_QUEUE_CHANGED: "dual:note-queue-changed",
 
   // Tasks
   TASKS_CHANGED: "dual:tasks-changed",
@@ -74,9 +134,11 @@ function validateEventName(eventName) {
     !eventName.startsWith("dual:") ||
     eventName.length <= 5
   ) {
+
     throw new Error(
       `Invalid DUAL event name: ${eventName}`
     );
+
   }
 
 }
@@ -96,6 +158,7 @@ export function emit(eventName, detail = {}) {
   window.dispatchEvent(event);
 
   return event;
+
 }
 
 // --------------------------------------------------
@@ -111,13 +174,17 @@ export function on(
   validateEventName(eventName);
 
   if (typeof handler !== "function") {
+
     throw new TypeError(
       "Event handler must be a function."
     );
+
   }
 
   const listener = event => {
+
     handler(event.detail, event);
+
   };
 
   window.addEventListener(
@@ -126,7 +193,6 @@ export function on(
     { signal }
   );
 
-  // Return unsubscribe function
   return () => {
 
     window.removeEventListener(
@@ -135,6 +201,7 @@ export function on(
     );
 
   };
+
 }
 
 // --------------------------------------------------
@@ -150,13 +217,17 @@ export function once(
   validateEventName(eventName);
 
   if (typeof handler !== "function") {
+
     throw new TypeError(
       "Event handler must be a function."
     );
+
   }
 
   const listener = event => {
+
     handler(event.detail, event);
+
   };
 
   window.addEventListener(
@@ -176,6 +247,7 @@ export function once(
     );
 
   };
+
 }
 
 // --------------------------------------------------
@@ -221,8 +293,11 @@ export function createEventScope() {
 export const eventBus = Object.freeze({
 
   emit,
+
   on,
+
   once,
+
   createScope: createEventScope
 
 });
