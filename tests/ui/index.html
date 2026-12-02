@@ -1,0 +1,2964 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  >
+
+  <title>DUAL. — UI Diagnostics</title>
+
+  <style>
+
+    :root {
+      color-scheme: light;
+
+      --background: #F5F0E5;
+      --surface: #FAF9F6;
+      --primary: #102E22;
+      --accent: #94134F;
+      --text: #342720;
+      --muted: #817970;
+      --border: #DAD4C9;
+      --success: #397450;
+      --danger: #A12640;
+      --warning: #A57926;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 32px;
+
+      background: var(--background);
+      color: var(--text);
+
+      font-family: system-ui, sans-serif;
+      font-size: 14px;
+    }
+
+    main {
+      max-width: 1100px;
+      margin: auto;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+
+      color: var(--primary);
+
+      font-size: 34px;
+      font-weight: 400;
+      letter-spacing: -0.04em;
+    }
+
+    h2 {
+      margin: 0 0 14px;
+
+      color: var(--primary);
+
+      font-size: 18px;
+      font-weight: 500;
+    }
+
+    p {
+      line-height: 1.6;
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .card {
+      margin-top: 20px;
+      padding: 20px;
+
+      border: 1px solid var(--border);
+      border-radius: 16px;
+
+      background: var(--surface);
+    }
+
+    .metrics {
+      display: grid;
+
+      grid-template-columns:
+        repeat(4, minmax(0, 1fr));
+
+      gap: 12px;
+    }
+
+    .metric {
+      padding: 16px;
+
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .metric-label {
+      display: block;
+
+      margin-bottom: 6px;
+
+      color: var(--muted);
+
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .metric-value {
+      font-size: 30px;
+      font-weight: 400;
+    }
+
+    .success {
+      color: var(--success);
+    }
+
+    .danger {
+      color: var(--danger);
+    }
+
+    .warning {
+      color: var(--warning);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+
+      gap: 8px;
+
+      margin-top: 16px;
+    }
+
+    button,
+    .button {
+      display: inline-flex;
+
+      align-items: center;
+      justify-content: center;
+
+      min-height: 38px;
+
+      padding: 9px 14px;
+
+      border: 1px solid var(--border);
+      border-radius: 8px;
+
+      background: var(--surface);
+      color: var(--text);
+
+      font: inherit;
+      font-size: 12px;
+
+      text-decoration: none;
+
+      cursor: pointer;
+    }
+
+    button.primary {
+      border-color: var(--primary);
+
+      background: var(--primary);
+      color: white;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    button:hover:not(:disabled),
+    .button:hover {
+      filter: brightness(0.96);
+    }
+
+    .progress {
+      height: 6px;
+
+      margin-top: 18px;
+
+      border-radius: 999px;
+
+      background: var(--border);
+
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      width: 0;
+      height: 100%;
+
+      background: var(--primary);
+
+      transition: width 150ms ease;
+    }
+
+    #status {
+      margin: 12px 0 0;
+
+      font-size: 12px;
+    }
+
+    .test-group {
+      margin-top: 22px;
+    }
+
+    .test-group-title {
+      margin-bottom: 8px;
+
+      color: var(--muted);
+
+      font-size: 11px;
+      font-weight: 600;
+
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .test-row {
+      display: grid;
+
+      grid-template-columns:
+        28px minmax(0, 1fr) auto;
+
+      align-items: start;
+
+      gap: 10px;
+
+      padding: 12px 4px;
+
+      border-bottom: 1px solid var(--border);
+    }
+
+    .test-number {
+      color: var(--muted);
+
+      font-size: 11px;
+    }
+
+    .test-title {
+      font-size: 13px;
+    }
+
+    .test-file {
+      display: block;
+
+      margin-top: 4px;
+
+      color: var(--muted);
+
+      font-family: monospace;
+      font-size: 10px;
+
+      overflow-wrap: anywhere;
+    }
+
+    .test-status {
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    .test-details {
+      grid-column: 2 / -1;
+
+      margin: 0;
+      padding: 10px;
+
+      border-radius: 6px;
+
+      background: #F0E9E0;
+
+      font-family: monospace;
+      font-size: 11px;
+
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    #preview {
+      display: block;
+
+      width: 100%;
+      height: 720px;
+
+      border: 1px solid var(--border);
+      border-radius: 10px;
+
+      background: white;
+    }
+
+    #report {
+      width: 100%;
+      min-height: 240px;
+
+      padding: 12px;
+
+      border: 1px solid var(--border);
+      border-radius: 8px;
+
+      background: #FFFFFF;
+      color: var(--text);
+
+      font-family: monospace;
+      font-size: 11px;
+
+      resize: vertical;
+    }
+
+    .diagnostic-links {
+      display: flex;
+      flex-wrap: wrap;
+
+      gap: 8px;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    @media (max-width: 600px) {
+
+      body {
+        padding: 12px;
+      }
+
+      .card {
+        padding: 14px;
+      }
+
+      .metrics {
+        grid-template-columns:
+          repeat(2, minmax(0, 1fr));
+      }
+
+      #preview {
+        height: 650px;
+      }
+
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+<main>
+
+  <h1>DUAL<span style="color:#94134F">.</span> Diagnostics</h1>
+
+  <p class="muted">
+    Диагностика реального пользовательского интерфейса
+  </p>
+
+  <section class="card">
+
+    <div class="metrics">
+
+      <div class="metric">
+        <span class="metric-label">Успешно</span>
+        <span id="passed" class="metric-value success">0</span>
+      </div>
+
+      <div class="metric">
+        <span class="metric-label">Ошибки</span>
+        <span id="failed" class="metric-value danger">0</span>
+      </div>
+
+      <div class="metric">
+        <span class="metric-label">Пропущено</span>
+        <span id="skipped" class="metric-value warning">0</span>
+      </div>
+
+      <div class="metric">
+        <span class="metric-label">Всего</span>
+        <span id="total" class="metric-value">0</span>
+      </div>
+
+    </div>
+
+    <div class="actions">
+
+      <button id="run" class="primary">
+        Запустить все проверки
+      </button>
+
+      <button id="run-profiles">
+        Проверить переключатель
+      </button>
+
+      <button id="copy">
+        Скопировать отчёт
+      </button>
+
+      <a class="button" href="../../index.html">
+        Открыть DUAL
+      </a>
+
+    </div>
+
+    <div class="progress">
+      <div id="progress" class="progress-fill"></div>
+    </div>
+
+    <p id="status">
+      Готово к запуску.
+    </p>
+
+    <p class="muted">
+      Проверка использует настоящий интерфейс DUAL.
+      Она временно переключает активный профиль,
+      но не создаёт и не удаляет пользовательские
+      записки, события или фотографии.
+      Перед запуском сохраните незавершённые изменения.
+    </p>
+
+  </section>
+
+  <section class="card">
+
+    <h2>Результаты проверок</h2>
+
+    <div id="results"></div>
+
+  </section>
+
+  <section class="card">
+
+    <h2>Рабочий стол</h2>
+
+    <div class="actions">
+
+      <button data-width="100%">
+        Автоматически
+      </button>
+
+      <button data-width="1024px">
+        Планшет
+      </button>
+
+      <button data-width="390px">
+        Телефон
+      </button>
+
+    </div>
+
+    <div style="overflow:auto;margin-top:16px">
+
+      <iframe
+        id="preview"
+        title="Диагностический экземпляр DUAL"
+        src="about:blank"
+      ></iframe>
+
+    </div>
+
+  </section>
+
+  <section class="card">
+
+    <h2>Диагностический отчёт</h2>
+
+    <textarea
+      id="report"
+      readonly
+      placeholder="Отчёт появится после проверки."
+    ></textarea>
+
+  </section>
+
+  <section class="card">
+
+    <h2>Диагностика ядра</h2>
+
+    <div class="diagnostic-links">
+
+      <a class="button" href="../core/index.html">
+        Ядро
+      </a>
+
+      <a class="button" href="../themes/index.html">
+        Темы
+      </a>
+
+      <a class="button" href="../appearance/index.html">
+        Персонализация
+      </a>
+
+      <a class="button" href="../desktop/index.html">
+        Рабочий стол
+      </a>
+
+      <a class="button" href="../time/index.html">
+        Время
+      </a>
+
+      <a class="button" href="../calendar/index.html">
+        Календарь
+      </a>
+
+      <a class="button" href="../notes/index.html">
+        Записки
+      </a>
+
+      <a class="button" href="../integration/index.html">
+        Интеграция
+      </a>
+
+    </div>
+
+  </section>
+
+</main>
+
+<script>
+
+"use strict";
+
+// ==================================================
+// DUAL. — UI Diagnostics Runner
+// ==================================================
+
+const $ = selector =>
+  document.querySelector(selector);
+
+const frame = $("#preview");
+
+const resultsContainer = $("#results");
+
+const reportField = $("#report");
+
+const tests = [];
+
+let results = [];
+
+let capturedErrors = [];
+
+let running = false;
+
+let context = null;
+
+let initialProfile = null;
+
+let profileModule = null;
+
+let detachFrameListeners = null;
+
+let startedAt = null;
+
+let finishedAt = null;
+
+let profileDetails = [];
+
+let finalApplicationErrors = [];
+
+// --------------------------------------------------
+// Utilities
+// --------------------------------------------------
+
+function sleep(ms = 100) {
+
+  return new Promise(resolve =>
+    setTimeout(resolve, ms)
+  );
+
+}
+
+function assert(condition, message) {
+
+  if (!condition) {
+
+    throw new Error(
+      message || "Проверка не пройдена."
+    );
+
+  }
+
+}
+
+function equal(actual, expected, message) {
+
+  if (actual !== expected) {
+
+    throw new Error(
+
+      `${message || "Значения не совпадают"}\n` +
+
+      `Ожидалось: ${JSON.stringify(expected)}\n` +
+
+      `Получено: ${JSON.stringify(actual)}`
+
+    );
+
+  }
+
+}
+
+function skip(reason) {
+
+  const error = new Error(reason);
+
+  error.name = "SkippedTest";
+
+  throw error;
+
+}
+
+function redact(value) {
+
+  return String(value ?? "")
+
+    .replace(
+      /github_pat_[a-zA-Z0-9_]+/g,
+      "[REDACTED_TOKEN]"
+    )
+
+    .replace(
+      /gh[pousr]_[a-zA-Z0-9_]+/g,
+      "[REDACTED_TOKEN]"
+    )
+
+    .replace(
+      /Bearer\s+[^\s]+/gi,
+      "Bearer [REDACTED]"
+    )
+
+    .slice(0, 12000);
+
+}
+
+async function waitFor(
+
+  predicate,
+
+  timeout = 5000
+
+) {
+
+  const started = performance.now();
+
+  while (performance.now() - started < timeout) {
+
+    if (predicate()) return true;
+
+    await sleep(50);
+
+  }
+
+  return false;
+
+}
+
+// --------------------------------------------------
+// Frame access
+// --------------------------------------------------
+
+function getWindow() {
+
+  return frame.contentWindow;
+
+}
+
+function getDocument() {
+
+  return frame.contentDocument;
+
+}
+
+function find(selector) {
+
+  return getDocument()?.querySelector(selector);
+
+}
+
+function requireNode(selector) {
+
+  const node = find(selector);
+
+  assert(
+
+    node,
+
+    `Элемент не найден: ${selector}`
+
+  );
+
+  return node;
+
+}
+
+function isVisible(node) {
+
+  if (!node || !node.isConnected) {
+
+    return false;
+
+  }
+
+  const win = getWindow();
+
+  let current = node;
+
+  while (current) {
+
+    const style = win.getComputedStyle(current);
+
+    if (
+
+      current.hidden ||
+
+      style.display === "none" ||
+
+      style.visibility === "hidden" ||
+
+      Number(style.opacity) === 0
+
+    ) {
+
+      return false;
+
+    }
+
+    current = current.parentElement;
+
+  }
+
+  const rect = node.getBoundingClientRect();
+
+  return rect.width > 0 && rect.height > 0;
+
+}
+
+function getProfile() {
+
+  return getDocument()
+
+    ?.documentElement
+
+    ?.dataset.profile || null;
+
+}
+
+// --------------------------------------------------
+// Error capture
+// --------------------------------------------------
+
+function installFrameListeners() {
+
+  detachFrameListeners?.();
+
+  const win = getWindow();
+
+  const handleError = event => {
+
+    capturedErrors.push({
+
+      type: "error",
+
+      message: redact(event.message),
+
+      filename: redact(event.filename),
+
+      line: event.lineno,
+
+      column: event.colno,
+
+      stack: redact(event.error?.stack)
+
+    });
+
+  };
+
+  const handleRejection = event => {
+
+    capturedErrors.push({
+
+      type: "unhandledrejection",
+
+      message: redact(
+
+        event.reason?.message ||
+
+        event.reason
+
+      ),
+
+      stack: redact(event.reason?.stack)
+
+    });
+
+  };
+
+  win.addEventListener(
+
+    "error",
+
+    handleError
+
+  );
+
+  win.addEventListener(
+
+    "unhandledrejection",
+
+    handleRejection
+
+  );
+
+  detachFrameListeners = () => {
+
+    win.removeEventListener(
+
+      "error",
+
+      handleError
+
+    );
+
+    win.removeEventListener(
+
+      "unhandledrejection",
+
+      handleRejection
+
+    );
+
+  };
+
+}
+
+// --------------------------------------------------
+// Startup
+// --------------------------------------------------
+
+async function loadApplication() {
+
+  detachFrameListeners?.();
+
+  frame.style.width = "100%";
+
+  const url = new URL(
+
+    "../../index.html",
+
+    location.href
+
+  );
+
+  url.searchParams.set(
+
+    "ui-diagnostics",
+
+    String(Date.now())
+
+  );
+
+  frame.src = url.href;
+
+  const loaded = await waitFor(() => {
+
+    const win = getWindow();
+
+    try {
+
+      if (win.location.href !== url.href) {
+
+        return false;
+
+      }
+
+      return Boolean(
+
+        win.DUAL_STARTUP
+
+      );
+
+    } catch {
+
+      return false;
+
+    }
+
+  }, 15000);
+
+  assert(
+
+    loaded,
+
+    "Страница DUAL не загрузилась."
+
+  );
+
+  installFrameListeners();
+
+  const settled = await waitFor(() => {
+
+    const win = getWindow();
+
+    const state = win.DUAL_STARTUP?.getState();
+
+    return state === "ready" ||
+
+      state === "error";
+
+  }, 20000);
+
+  assert(
+
+    settled,
+
+    "Превышено время ожидания запуска DUAL."
+
+  );
+
+  const win = getWindow();
+
+  if (
+
+    win.DUAL_STARTUP.getState() === "error"
+
+  ) {
+
+    throw new Error(
+
+      find("#dual-startup-error-details")
+
+        ?.textContent ||
+
+      "DUAL завершил запуск с ошибкой."
+
+    );
+
+  }
+
+  assert(
+
+    win.DUAL?.isReady(),
+
+    "Главный контроллер не готов."
+
+  );
+
+  context = win;
+
+  initialProfile = getProfile();
+
+  // Import into the iframe's own module realm.
+  // This accesses the existing profile manager,
+  // not a second copy in the diagnostic page.
+
+  try {
+
+    profileModule = await win.Function(
+
+      'return import("./core/profiles.js")'
+
+    )();
+
+  } catch (error) {
+
+    profileDetails.push({
+
+      stage: "profile-module-import",
+
+      error: redact(error.message)
+
+    });
+
+  }
+
+}
+
+// --------------------------------------------------
+// Workspace diagnostics
+// --------------------------------------------------
+
+function inspectWorkspace(label) {
+
+  const win = getWindow();
+
+  const button = find(".workspace-switcher");
+
+  const menu = find(".workspace-menu");
+
+  const rect = menu?.getBoundingClientRect();
+
+  const buttonRect =
+
+    button?.getBoundingClientRect();
+
+  const menuStyle = menu
+
+    ? win.getComputedStyle(menu)
+
+    : null;
+
+  const ancestors = [];
+
+  let parent = menu?.parentElement;
+
+  while (parent) {
+
+    const style = win.getComputedStyle(parent);
+
+    ancestors.push({
+
+      tag: parent.tagName,
+
+      className: parent.className,
+
+      overflow: style.overflow,
+
+      overflowX: style.overflowX,
+
+      overflowY: style.overflowY,
+
+      position: style.position,
+
+      zIndex: style.zIndex,
+
+      transform: style.transform,
+
+      isolation: style.isolation
+
+    });
+
+    parent = parent.parentElement;
+
+  }
+
+  let topElement = null;
+
+  if (rect?.width && rect?.height) {
+
+    const x = rect.left + rect.width / 2;
+
+    const y = rect.top + rect.height / 2;
+
+    if (
+
+      x >= 0 &&
+
+      y >= 0 &&
+
+      x < win.innerWidth &&
+
+      y < win.innerHeight
+
+    ) {
+
+      const top = getDocument()
+
+        .elementFromPoint(x, y);
+
+      topElement = {
+
+        tag: top?.tagName,
+
+        className: top?.className,
+
+        insideMenu: Boolean(
+
+          top && menu.contains(top)
+
+        )
+
+      };
+
+    }
+
+  }
+
+  const state = {
+
+    label,
+
+    profile: getProfile(),
+
+    buttonExists: Boolean(button),
+
+    buttonText: button?.textContent,
+
+    buttonDisabled: button?.disabled,
+
+    expanded:
+
+      button?.getAttribute("aria-expanded"),
+
+    menuExists: Boolean(menu),
+
+    hidden: menu?.hidden,
+
+    visible: isVisible(menu),
+
+    display: menuStyle?.display,
+
+    visibility: menuStyle?.visibility,
+
+    opacity: menuStyle?.opacity,
+
+    position: menuStyle?.position,
+
+    zIndex: menuStyle?.zIndex,
+
+    menuRect: rect?.toJSON(),
+
+    buttonRect: buttonRect?.toJSON(),
+
+    viewport: {
+
+      width: win.innerWidth,
+
+      height: win.innerHeight
+
+    },
+
+    items: Array.from(
+
+      menu?.querySelectorAll(
+
+        ".workspace-menu-item"
+
+      ) || []
+
+    ).map(item => ({
+
+      text: item.textContent,
+
+      profileId: item.dataset.profileId,
+
+      current: item.getAttribute(
+
+        "aria-current"
+
+      )
+
+    })),
+
+    topElement,
+
+    ancestors,
+
+    applicationErrors:
+
+      win.DUAL?.diagnostics?.getErrors() || []
+
+  };
+
+  profileDetails.push(state);
+
+  return state;
+
+}
+
+async function openWorkspaceMenu() {
+
+  const button = requireNode(
+
+    ".workspace-switcher"
+
+  );
+
+  if (
+
+    button.getAttribute("aria-expanded") ===
+
+    "true"
+
+  ) {
+
+    button.click();
+
+    await sleep();
+
+  }
+
+  inspectWorkspace("before-click");
+
+  button.click();
+
+  await sleep(200);
+
+  return inspectWorkspace("after-click");
+
+}
+
+function closeWorkspaceMenu() {
+
+  const button = find(
+
+    ".workspace-switcher"
+
+  );
+
+  if (
+
+    button?.getAttribute("aria-expanded") ===
+
+    "true"
+
+  ) {
+
+    button.click();
+
+  }
+
+}
+
+// --------------------------------------------------
+// Restore profile
+// --------------------------------------------------
+
+async function restoreProfile() {
+
+  if (!initialProfile || !context) return;
+
+  if (getProfile() === initialProfile) return;
+
+  try {
+
+    if (
+
+      typeof profileModule?.setActiveProfile ===
+
+      "function"
+
+    ) {
+
+      await profileModule.setActiveProfile(
+
+        initialProfile
+
+      );
+
+    } else if (
+
+      typeof profileModule?.default?.setActive ===
+
+      "function"
+
+    ) {
+
+      await profileModule.default.setActive(
+
+        initialProfile
+
+      );
+
+    } else {
+
+      await openWorkspaceMenu();
+
+      const item = Array.from(
+
+        getDocument().querySelectorAll(
+
+          ".workspace-menu-item"
+
+        )
+
+      ).find(node =>
+
+        node.dataset.profileId === initialProfile
+
+      );
+
+      item?.click();
+
+    }
+
+    await sleep(150);
+
+    assert(
+
+      getProfile() === initialProfile,
+
+      "Не удалось восстановить исходный профиль."
+
+    );
+
+  } catch (error) {
+
+    capturedErrors.push({
+
+      type: "profile-restore",
+
+      message: redact(error.message)
+
+    });
+
+  }
+
+}
+
+// --------------------------------------------------
+// Test registration
+// --------------------------------------------------
+
+function test(group, title, file, run) {
+
+  tests.push({
+
+    id: tests.length + 1,
+
+    group,
+
+    title,
+
+    file,
+
+    run
+
+  });
+
+}
+
+// ==================================================
+// 01–05. Startup
+// ==================================================
+
+test(
+
+  "Загрузка системы",
+
+  "Главная страница успешно загружается",
+
+  "index.html / main.js",
+
+  () => {
+
+    assert(context?.DUAL?.isReady());
+
+  }
+
+);
+
+test(
+
+  "Загрузка системы",
+
+  "Аварийный экран скрыт",
+
+  "index.html",
+
+  () => {
+
+    assert(
+
+      requireNode("#dual-startup").hidden
+
+    );
+
+  }
+
+);
+
+test(
+
+  "Загрузка системы",
+
+  "Основной интерфейс видим",
+
+  "main.js",
+
+  () => {
+
+    assert(
+
+      isVisible(requireNode("#dual-root"))
+
+    );
+
+  }
+
+);
+
+test(
+
+  "Загрузка системы",
+
+  "Диагностический API доступен",
+
+  "main.js",
+
+  () => {
+
+    equal(
+
+      typeof context.DUAL.diagnostics.getErrors,
+
+      "function"
+
+    );
+
+  }
+
+);
+
+test(
+
+  "Загрузка системы",
+
+  "Активный профиль определён",
+
+  "core/profiles.js",
+
+  () => {
+
+    assert(
+
+      ["ananel", "milena"].includes(getProfile()),
+
+      `Неизвестный профиль: ${getProfile()}`
+
+    );
+
+  }
+
+);
+
+// ==================================================
+// 06–08. System bar
+// ==================================================
+
+test(
+
+  "Системная панель",
+
+  "Верхняя панель отображается",
+
+  "ui/system-bar.js / styles/desktop.css",
+
+  () => {
+
+    assert(
+
+      isVisible(requireNode(".system-bar"))
+
+    );
+
+  }
+
+);
+
+test(
+
+  "Системная панель",
+
+  "Дата отображается",
+
+  "ui/system-bar.js",
+
+  () => {
+
+    assert(
+
+      Number(
+
+        requireNode(".system-date-day")
+
+          .textContent
+
+      ) >= 1
+
+    );
+
+    assert(
+
+      requireNode(".system-date-month")
+
+        .textContent.trim()
+
+    );
+
+  }
+
+);
+
+test(
+
+  "Системная панель",
+
+  "Название пространства соответствует профилю",
+
+  "ui/system-bar.js",
+
+  () => {
+
+    equal(
+
+      requireNode(".workspace-switcher-name")
+
+        .textContent.trim(),
+
+      `${getProfile()}.`
+
+    );
+
+  }
+
+);
+
+// ==================================================
+// 09–16. Profile switcher
+// ==================================================
+
+test(
+
+  "Переключение профилей",
+
+  "Кнопка переключателя доступна",
+
+  "ui/system-bar.js",
+
+  () => {
+
+    const button = requireNode(
+
+      ".workspace-switcher"
+
+    );
+
+    assert(isVisible(button));
+
+    assert(!button.disabled);
+
+  }
+
+);
+
+test(
+
+  "Переключение профилей",
+
+  "Нажатие открывает состояние меню",
+
+  "ui/system-bar.js",
+
+  async () => {
+
+    const state = await openWorkspaceMenu();
+
+    equal(
+
+      state.expanded,
+
+      "true",
+
+      "aria-expanded не изменился"
+
+    );
+
+  }
+
+);
+
+test(
+
+  "Переключение профилей",
+
+  "С меню снимается атрибут hidden",
+
+  "ui/system-bar.js / ui/dom.js",
+
+  () => {
+
+    equal(
+
+      requireNode(".workspace-menu").hidden,
+
+      false
+
+    );
+
+  }
+
+);
+
+test(
+
+  "Переключение профилей",
+
+  "Меню действительно отображается",
+
+  "styles/desktop.css",
+
+  () => {
+
+    const state = inspectWorkspace(
+
+      "visibility-check"
+
+    );
+
+    assert(
+
+      state.visible,
+
+      JSON.stringify(state, null, 2)
+
+    );
+
+  }
+
+);
+
+test(
+
+  "Переключение профилей",
+
+  "Меню содержит оба пространства",
+
+  "ui/system-bar.js / core/profiles.js",
+
+  () => {
+
+    const items = Array.from(
+
+      getDocument().querySelectorAll(
+
+        ".workspace-menu-item"
+
+      )
+
+    );
+
+    const ids = items.map(
+
+      item => item.dataset.profileId
+
+    );
+
+    assert(
+
+      ids.includes("ananel") &&
+
+      ids.includes("milena"),
+
+      `Найденные профили: ${ids.join(", ")}`
+
+    );
+
+  }
+
+);
+
+test(
+
+  "Переключение профилей",
+
+  "Меню не перекрыто другими слоями",
+
+  "styles/desktop.css",
+
+  () => {
+
+    const state = inspectWorkspace(
+
+      "hit-testing"
+
+    );
+
+    assert(
+
+      state.topElement?.insideMenu,
+
+      JSON.stringify(state, null, 2)
+
+    );
+
+  }
+
+);
+
+test(
+
+  "Переключение профилей",
+
+  "Выбор другого пространства меняет профиль",
+
+  "ui/system-bar.js / core/profiles.js",
+
+  async () => {
+
+    const before = getProfile();
+
+    const target = before === "ananel"
+
+      ? "milena"
+
+      : "ananel";
+
+    const item = Array.from(
+
+      getDocument().querySelectorAll(
+
+        ".workspace-menu-item"
+
+      )
+
+    ).find(node =>
+
+      node.dataset.profileId === target
+
+    );
+
+    assert(
+
+      item,
+
+      `Пункт ${target} не найден.`
+
+    );
+
+    item.click();
+
+    await sleep(250);
+
+    inspectWorkspace("after-profile-selection");
+
+    equal(
+
+      getProfile(),
+
+      target,
+
+      "Профиль не переключился"
+
+    );
+
+  }
+
+);
+
+test(
+
+  "Переключение профилей",
+
+  "После переключения обновляется название",
+
+  "ui/system-bar.js",
+
+  () => {
+
+    assert(
+
+      getProfile() !== initialProfile,
+
+      "Предыдущая проверка не сменила профиль."
+
+    );
+
+    equal(
+
+      requireNode(".workspace-switcher-name")
+
+        .textContent.trim(),
+
+      `${getProfile()}.`
+
+    );
+
+  }
+
+);
+
+// ==================================================
+// 17–22. Widgets
+// ==================================================
+
+test(
+
+  "Виджеты",
+
+  "Календарь отображается",
+
+  "ui/widgets/calendar.js",
+
+  () => {
+
+    assert(
+
+      isVisible(requireNode(".calendar-widget"))
+
+    );
+
+  }
+
+);
+
+test(
+
+  "Виджеты",
+
+  "Календарь содержит 42 дня",
+
+  "ui/widgets/calendar.js / core/calendar.js",
+
+  () => {
+
+    equal(
+
+      getDocument().querySelectorAll(
+
+        ".calendar-day"
+
+      ).length,
+
+      42
+
+    );
+
+  }
+
+);
+
+test(
+
+  "Виджеты",
+
+  "Переключение месяца работает",
+
+  "ui/widgets/calendar.js",
+
+  async () => {
+
+    const label = requireNode(
+
+      ".calendar-month-name"
+
+    );
+
+    const before = label.textContent;
+
+    const next = requireNode(
+
+      '.calendar-month-navigation ' +
+
+      'button[aria-label="Следующий месяц"]'
+
+    );
+
+    const previous = requireNode(
+
+      '.calendar-month-navigation ' +
+
+      'button[aria-label="Предыдущий месяц"]'
+
+    );
+
+    try {
+
+      next.click();
+
+      await sleep();
+
+      assert(
+
+        label.textContent !== before,
+
+        "Месяц не изменился."
+
+      );
+
+    } finally {
+
+      if (label.textContent !== before) {
+
+        previous.click();
+
+        await sleep();
+
+      }
+
+    }
+
+    equal(label.textContent, before);
+
+  }
+
+);
+
+test(
+
+  "Виджеты",
+
+  "Записки отображаются",
+
+  "ui/widgets/notes.js",
+
+  () => {
+
+    assert(
+
+      isVisible(requireNode(".notes-widget"))
+
+    );
+
+    assert(
+
+      find(".notes-paper.is-current")
+
+    );
+
+  }
+
+);
+
+test(
+
+  "Виджеты",
+
+  "Билет события отображается",
+
+  "ui/widgets/ticket.js",
+
+  () => {
+
+    assert(
+
+      isVisible(requireNode(".ticket-widget"))
+
+    );
+
+  }
+
+);
+
+test(
+
+  "Виджеты",
+
+  "Полароид корректно скрыт или содержит фото",
+
+  "ui/widgets/polaroid.js / core/media.js",
+
+  () => {
+
+    const widget = requireNode(
+
+      ".polaroid-widget"
+
+    );
+
+    const container = requireNode(
+
+      "#dual-polaroid-widget"
+
+    );
+
+    if (widget.hidden) {
+
+      assert(
+
+        container.hidden,
+
+        "Пустой контейнер полароида не скрыт."
+
+      );
+
+      return;
+
+    }
+
+    const image = requireNode(
+
+      ".polaroid-image"
+
+    );
+
+    assert(
+
+      image.complete &&
+
+      image.naturalWidth > 0,
+
+      "Фотография не загрузилась."
+
+    );
+
+  }
+
+);
+
+// ==================================================
+// 23–28. Dock and overlays
+// ==================================================
+
+test(
+
+  "Системные меню",
+
+  "Dock отображается",
+
+  "ui/dock.js / styles/desktop.css",
+
+  () => {
+
+    if (context.innerWidth <= 600) {
+
+      skip("Мобильная ширина: Dock скрывается.");
+
+    }
+
+    assert(
+
+      isVisible(requireNode(".desktop-dock"))
+
+    );
+
+  }
+
+);
+
+test(
+
+  "Системные меню",
+
+  "Три постоянные кнопки Dock существуют",
+
+  "ui/dock.js",
+
+  () => {
+
+    equal(
+
+      getDocument().querySelectorAll(
+
+        ".dock-system-apps button"
+
+      ).length,
+
+      3
+
+    );
+
+  }
+
+);
+
+test(
+
+  "Системные меню",
+
+  "Библиотека приложений открывается",
+
+  "ui/app-library.js / main.js",
+
+  async () => {
+
+    context.DUAL.openLibrary();
+
+    await sleep();
+
+    assert(
+
+      isVisible(requireNode("#dual-app-library"))
+
+    );
+
+  }
+
+);
+
+test(
+
+  "Системные меню",
+
+  "Центр команд открывается",
+
+  "ui/command-center.js / main.js",
+
+  async () => {
+
+    context.DUAL.openCommandCenter();
+
+    await sleep();
+
+    assert(
+
+      isVisible(
+
+        requireNode("#dual-command-center")
+
+      )
+
+    );
+
+    assert(
+
+      requireNode("#dual-app-library").hidden,
+
+      "Предыдущий системный слой не закрыт."
+
+    );
+
+  }
+
+);
+
+test(
+
+  "Системные меню",
+
+  "Центр уведомлений открывается",
+
+  "ui/notifications.js / main.js",
+
+  async () => {
+
+    context.DUAL.openNotifications();
+
+    await sleep();
+
+    assert(
+
+      isVisible(
+
+        requireNode(".notification-overlay")
+
+      )
+
+    );
+
+    assert(
+
+      requireNode("#dual-command-center").hidden
+
+    );
+
+  }
+
+);
+
+test(
+
+  "Системные меню",
+
+  "Центр уведомлений закрывается",
+
+  "ui/notifications.js",
+
+  async () => {
+
+    const button = requireNode(
+
+      '.notification-header ' +
+
+      'button[aria-label="Закрыть уведомления"]'
+
+    );
+
+    button.click();
+
+    await sleep();
+
+    assert(
+
+      requireNode(".notification-overlay").hidden
+
+    );
+
+  }
+
+);
+
+// ==================================================
+// 29–30. Desktop and runtime
+// ==================================================
+
+test(
+
+  "Рабочий стол",
+
+  "Режим редактирования включается и отменяется",
+
+  "ui/desktop.js / core/desktop.js",
+
+  async () => {
+
+    const desktop = requireNode(
+
+      ".dual-desktop"
+
+    );
+
+    if (desktop.classList.contains("is-editing")) {
+
+      skip(
+
+        "Уже существует черновик рабочего стола."
+
+      );
+
+    }
+
+    const edit = requireNode(
+
+      'button[aria-label="Редактировать рабочий стол"]'
+
+    );
+
+    try {
+
+      edit.click();
+
+      await sleep();
+
+      assert(
+
+        desktop.classList.contains("is-editing"),
+
+        "Режим редактирования не включился."
+
+      );
+
+    } finally {
+
+      if (desktop.classList.contains("is-editing")) {
+
+        const cancel = find(
+
+          '.desktop-groups-toolbar ' +
+
+          'button[aria-label="Отмена"]'
+
+        );
+
+        cancel?.click();
+
+        await sleep();
+
+      }
+
+    }
+
+    assert(
+
+      !desktop.classList.contains("is-editing"),
+
+      "Не удалось отменить редактирование."
+
+    );
+
+  }
+
+);
+
+test(
+
+  "Рабочий стол",
+
+  "Нет новых необработанных ошибок JavaScript",
+
+  "main.js / UI modules",
+
+  () => {
+
+    assert(
+
+      capturedErrors.length === 0,
+
+      JSON.stringify(capturedErrors, null, 2)
+
+    );
+
+  }
+
+);
+
+// --------------------------------------------------
+// Results rendering
+// --------------------------------------------------
+
+function createNode(tag, className, text) {
+
+  const node = document.createElement(tag);
+
+  if (className) {
+
+    node.className = className;
+
+  }
+
+  if (text !== undefined) {
+
+    node.textContent = text;
+
+  }
+
+  return node;
+
+}
+
+function renderResults(selectedTests) {
+
+  resultsContainer.replaceChildren();
+
+  let currentGroup = null;
+
+  let groupNode = null;
+
+  for (const test of selectedTests) {
+
+    if (test.group !== currentGroup) {
+
+      currentGroup = test.group;
+
+      groupNode = createNode(
+
+        "section",
+
+        "test-group"
+
+      );
+
+      groupNode.append(
+
+        createNode(
+
+          "div",
+
+          "test-group-title",
+
+          currentGroup
+
+        )
+
+      );
+
+      resultsContainer.append(groupNode);
+
+    }
+
+    const result = results.find(
+
+      item => item.id === test.id
+
+    );
+
+    const row = createNode(
+
+      "div",
+
+      "test-row"
+
+    );
+
+    const title = createNode(
+
+      "div",
+
+      "test-title",
+
+      test.title
+
+    );
+
+    title.append(
+
+      createNode(
+
+        "span",
+
+        "test-file",
+
+        test.file
+
+      )
+
+    );
+
+    const labels = {
+
+      passed: "Пройдено",
+
+      failed: "Ошибка",
+
+      skipped: "Пропущено"
+
+    };
+
+    const colors = {
+
+      passed: "success",
+
+      failed: "danger",
+
+      skipped: "warning"
+
+    };
+
+    row.append(
+
+      createNode(
+
+        "span",
+
+        "test-number",
+
+        String(test.id).padStart(2, "0")
+
+      ),
+
+      title,
+
+      createNode(
+
+        "span",
+
+        `test-status ${colors[result?.status] || ""}`,
+
+        labels[result?.status] || "Ожидает"
+
+      )
+
+    );
+
+    if (result?.details) {
+
+      row.append(
+
+        createNode(
+
+          "pre",
+
+          "test-details",
+
+          result.details
+
+        )
+
+      );
+
+    }
+
+    groupNode.append(row);
+
+  }
+
+}
+
+// --------------------------------------------------
+// Statistics
+// --------------------------------------------------
+
+function getStatistics() {
+
+  return {
+
+    passed: results.filter(
+
+      item => item.status === "passed"
+
+    ).length,
+
+    failed: results.filter(
+
+      item => item.status === "failed"
+
+    ).length,
+
+    skipped: results.filter(
+
+      item => item.status === "skipped"
+
+    ).length
+
+  };
+
+}
+
+function updateStatistics(total) {
+
+  const stats = getStatistics();
+
+  $("#passed").textContent = stats.passed;
+
+  $("#failed").textContent = stats.failed;
+
+  $("#skipped").textContent = stats.skipped;
+
+  $("#total").textContent = total;
+
+  $("#progress").style.width =
+
+    `${total ? results.length / total * 100 : 0}%`;
+
+}
+
+// --------------------------------------------------
+// Diagnostic report
+// --------------------------------------------------
+
+function buildReport() {
+
+  return JSON.stringify({
+
+    application: "DUAL.",
+
+    suite: "ui-diagnostics",
+
+    startedAt,
+
+    finishedAt,
+
+    version: context?.DUAL?.version || null,
+
+    browser: navigator.userAgent,
+
+    initialProfile,
+
+    finalProfile: getProfile(),
+
+    viewport: {
+
+      width: context?.innerWidth || null,
+
+      height: context?.innerHeight || null
+
+    },
+
+    statistics: getStatistics(),
+
+    results,
+
+    workspaceDiagnostics: profileDetails,
+
+    capturedErrors,
+
+    applicationErrors: finalApplicationErrors
+
+  }, null, 2);
+
+}
+
+function updateReport() {
+
+  reportField.value = redactReport(
+
+    buildReport()
+
+  );
+
+}
+
+function redactReport(report) {
+
+  return report
+
+    .replace(
+
+      /github_pat_[a-zA-Z0-9_]+/g,
+
+      "[REDACTED_TOKEN]"
+
+    )
+
+    .replace(
+
+      /gh[pousr]_[a-zA-Z0-9_]+/g,
+
+      "[REDACTED_TOKEN]"
+
+    )
+
+    .replace(
+
+      /Bearer\s+[^\s"]+/gi,
+
+      "Bearer [REDACTED]"
+
+    );
+
+}
+
+// --------------------------------------------------
+// Run diagnostics
+// --------------------------------------------------
+
+async function runDiagnostics(mode = "all") {
+
+  if (running) return;
+
+  running = true;
+
+  results = [];
+
+  capturedErrors = [];
+
+  profileDetails = [];
+
+  finalApplicationErrors = [];
+
+  context = null;
+
+  initialProfile = null;
+
+  profileModule = null;
+
+  startedAt = new Date().toISOString();
+
+  finishedAt = null;
+
+  reportField.value = "";
+
+  const selectedTests = mode === "profiles"
+
+    ? tests.filter(test =>
+
+        test.group === "Загрузка системы" ||
+
+        test.group === "Переключение профилей"
+
+      )
+
+    : tests;
+
+  $("#run").disabled = true;
+
+  $("#run-profiles").disabled = true;
+
+  $("#copy").disabled = true;
+
+  renderResults(selectedTests);
+
+  updateStatistics(selectedTests.length);
+
+  try {
+
+    $("#status").textContent =
+
+      "Загрузка диагностического экземпляра DUAL…";
+
+    await loadApplication();
+
+    // Profile and desktop tests require desktop width.
+
+    frame.style.width = "1280px";
+
+    await sleep(200);
+
+    for (const test of selectedTests) {
+
+      $("#status").textContent =
+
+        `Проверка ${test.id}: ${test.title}`;
+
+      const started = performance.now();
+
+      const errorCountBefore =
+
+        capturedErrors.length;
+
+      try {
+
+        await test.run();
+
+        await sleep(50);
+
+        const newErrors = capturedErrors.slice(
+
+          errorCountBefore
+
+        );
+
+        assert(
+
+          newErrors.length === 0,
+
+          JSON.stringify(newErrors, null, 2)
+
+        );
+
+        results.push({
+
+          id: test.id,
+
+          group: test.group,
+
+          title: test.title,
+
+          file: test.file,
+
+          status: "passed",
+
+          durationMs: Math.round(
+
+            performance.now() - started
+
+          )
+
+        });
+
+      } catch (error) {
+
+        results.push({
+
+          id: test.id,
+
+          group: test.group,
+
+          title: test.title,
+
+          file: test.file,
+
+          status: error.name === "SkippedTest"
+
+            ? "skipped"
+
+            : "failed",
+
+          details: redact(error.message),
+
+          stack: redact(error.stack),
+
+          durationMs: Math.round(
+
+            performance.now() - started
+
+          )
+
+        });
+
+      }
+
+      renderResults(selectedTests);
+
+      updateStatistics(selectedTests.length);
+
+      updateReport();
+
+    }
+
+  } catch (error) {
+
+    capturedErrors.push({
+
+      type: "startup",
+
+      message: redact(error.message),
+
+      stack: redact(error.stack)
+
+    });
+
+    for (const test of selectedTests) {
+
+      if (results.some(item => item.id === test.id)) {
+
+        continue;
+
+      }
+
+      results.push({
+
+        id: test.id,
+
+        group: test.group,
+
+        title: test.title,
+
+        file: test.file,
+
+        status: test.id === 1
+
+          ? "failed"
+
+          : "skipped",
+
+        details: test.id === 1
+
+          ? redact(error.message)
+
+          : "Запуск DUAL не завершён."
+
+      });
+
+    }
+
+  } finally {
+
+    try {
+
+      if (context) {
+
+        closeWorkspaceMenu();
+
+        await restoreProfile();
+
+        finalApplicationErrors =
+
+          context.DUAL?.diagnostics?.getErrors() ||
+
+          [];
+
+      }
+
+    } catch (error) {
+
+      capturedErrors.push({
+
+        type: "cleanup",
+
+        message: redact(error.message)
+
+      });
+
+    }
+
+    finishedAt = new Date().toISOString();
+
+    running = false;
+
+    $("#run").disabled = false;
+
+    $("#run-profiles").disabled = false;
+
+    $("#copy").disabled = false;
+
+    renderResults(selectedTests);
+
+    updateStatistics(selectedTests.length);
+
+    updateReport();
+
+    const stats = getStatistics();
+
+    $("#status").textContent =
+
+      `Завершено: ${stats.passed} успешно, ` +
+
+      `${stats.failed} ошибок, ` +
+
+      `${stats.skipped} пропущено.`;
+
+    if (
+
+      initialProfile &&
+
+      getProfile() !== initialProfile
+
+    ) {
+
+      $("#status").textContent +=
+
+        " Внимание: исходный профиль не восстановлен.";
+
+    }
+
+    if (capturedErrors.length) {
+
+      $("#status").textContent +=
+
+        ` Ошибок исполнения: ${capturedErrors.length}.`;
+
+    }
+
+  }
+
+}
+
+// --------------------------------------------------
+// Controls
+// --------------------------------------------------
+
+$("#run").addEventListener(
+
+  "click",
+
+  () => runDiagnostics("all")
+
+);
+
+$("#run-profiles").addEventListener(
+
+  "click",
+
+  () => runDiagnostics("profiles")
+
+);
+
+$("#copy").addEventListener(
+
+  "click",
+
+  async () => {
+
+    if (!reportField.value) return;
+
+    try {
+
+      await navigator.clipboard.writeText(
+
+        reportField.value
+
+      );
+
+      $("#copy").textContent = "Скопировано";
+
+    } catch {
+
+      reportField.focus();
+
+      reportField.select();
+
+      $("#copy").textContent =
+
+        "Отчёт выделен — Cmd+C";
+
+    }
+
+    setTimeout(() => {
+
+      $("#copy").textContent =
+
+        "Скопировать отчёт";
+
+    }, 2000);
+
+  }
+
+);
+
+for (const button of document.querySelectorAll(
+
+  "[data-width]"
+
+)) {
+
+  button.addEventListener("click", () => {
+
+    if (running) return;
+
+    frame.style.width = button.dataset.width;
+
+  });
+
+}
+
+// --------------------------------------------------
+// Initial state
+// --------------------------------------------------
+
+renderResults(tests);
+
+updateStatistics(tests.length);
+
+</script>
+
+</body>
+
+</html>
