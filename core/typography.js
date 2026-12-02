@@ -1020,7 +1020,43 @@ export function resetTypography(
 
     }
 
-    return saved;
+        return saved;
+
+  });
+
+}
+
+// --------------------------------------------------
+// Cloud synchronization preparation
+// --------------------------------------------------
+
+export function reloadTypography(
+
+  profileId = getActiveProfileId()
+
+) {
+
+  return enqueue(profileId, async () => {
+
+    const value = await loadSettings(profileId);
+
+    if (profileId === getActiveProfileId()) {
+
+      applyTypography(profileId);
+
+    }
+
+    emit(EVENTS.TYPOGRAPHY_CHANGED, {
+
+      profileId,
+
+      settings: clone(value),
+
+      reason: "settings-reloaded"
+
+    });
+
+    return clone(value);
 
   });
 
@@ -1049,6 +1085,8 @@ on(EVENTS.PROFILE_CHANGED, () => {
 export const typographyManager = Object.freeze({
 
   initialize: initializeTypography,
+
+  reload: reloadTypography,
 
   getFonts,
 
