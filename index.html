@@ -1,0 +1,724 @@
+
+<!DOCTYPE html>
+<html lang="ru" data-profile="ananel">
+
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, viewport-fit=cover"
+  >
+
+  <meta
+    name="description"
+    content="DUAL. — Two worlds. One space."
+  >
+
+  <meta name="color-scheme" content="light">
+
+  <meta name="theme-color" content="#94134F">
+
+  <meta name="application-name" content="DUAL.">
+
+  <meta name="apple-mobile-web-app-title" content="DUAL.">
+
+  <title>DUAL. — Two worlds. One space.</title>
+
+  <!-- Typography -->
+
+  <link rel="stylesheet" href="./styles/fonts.css">
+
+  <!-- System foundation -->
+
+  <link rel="stylesheet" href="./styles/base.css">
+
+  <!-- Profile palettes -->
+
+  <link rel="stylesheet" href="./styles/ananel.css">
+  <link rel="stylesheet" href="./styles/milena.css">
+
+  <!-- Shared components -->
+
+  <link rel="stylesheet" href="./styles/components.css">
+
+  <!-- Desktop interface -->
+
+  <link rel="stylesheet" href="./styles/desktop.css">
+  <link rel="stylesheet" href="./styles/windows.css">
+  <link rel="stylesheet" href="./styles/widgets.css">
+  <link rel="stylesheet" href="./styles/system.css">
+
+  <!-- Independent startup interface -->
+
+  <style>
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+    }
+
+    #dual-root[hidden],
+    #dual-startup[hidden],
+    #dual-startup [hidden] {
+      display: none !important;
+    }
+
+    #dual-startup {
+      position: fixed;
+      inset: 0;
+
+      z-index: 20000;
+
+      display: flex;
+      flex-direction: column;
+
+      align-items: center;
+      justify-content: center;
+
+      gap: 20px;
+
+      padding: 24px;
+
+      background: var(
+        --color-background,
+        #F5F0E5
+      );
+
+      color: var(
+        --color-text,
+        #342720
+      );
+
+      font-family: var(
+        --font-body,
+        Arial,
+        sans-serif
+      );
+
+      text-align: center;
+
+      overflow-y: auto;
+
+      box-sizing: border-box;
+    }
+
+    .startup-brand {
+      margin: 0;
+
+      color: var(
+        --color-primary,
+        #102E22
+      );
+
+      font-family: var(
+        --font-display,
+        Arial,
+        sans-serif
+      );
+
+      font-size: clamp(48px, 10vw, 76px);
+      font-weight: 400;
+
+      letter-spacing: -0.07em;
+      line-height: 1;
+    }
+
+    .startup-brand-dot {
+      color: var(
+        --color-accent,
+        #94134F
+      );
+    }
+
+    .startup-tagline {
+      margin: 0;
+
+      font-size: 12px;
+      letter-spacing: 0.08em;
+
+      opacity: 0.65;
+    }
+
+    .startup-loader {
+      width: 150px;
+      height: 3px;
+
+      border-radius: 999px;
+
+      background: rgb(0 0 0 / 8%);
+
+      overflow: hidden;
+    }
+
+    .startup-loader::after {
+      content: "";
+
+      display: block;
+
+      width: 40%;
+      height: 100%;
+
+      border-radius: inherit;
+
+      background: var(
+        --color-accent,
+        #94134F
+      );
+
+      animation: startup-loading 1.2s
+        ease-in-out infinite;
+    }
+
+    @keyframes startup-loading {
+
+      from {
+        transform: translateX(-100%);
+      }
+
+      to {
+        transform: translateX(350%);
+      }
+
+    }
+
+    .startup-status {
+      max-width: 480px;
+
+      margin: 0;
+
+      font-size: 12px;
+      line-height: 1.6;
+
+      opacity: 0.75;
+    }
+
+    .startup-error {
+      width: min(100%, 540px);
+
+      padding: 20px;
+
+      border: 1px solid rgb(0 0 0 / 12%);
+      border-radius: 14px;
+
+      background: var(
+        --color-surface,
+        #FAF9F6
+      );
+
+      text-align: left;
+
+      box-sizing: border-box;
+    }
+
+    .startup-error-title {
+      margin: 0 0 12px;
+
+      color: #A12640;
+
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .startup-error-details {
+      max-height: 220px;
+
+      margin: 0;
+
+      padding: 12px;
+
+      border-radius: 6px;
+
+      background: rgb(0 0 0 / 4%);
+
+      font-family: monospace;
+      font-size: 11px;
+
+      line-height: 1.6;
+
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      overflow-y: auto;
+
+      user-select: text;
+    }
+
+    .startup-actions {
+      display: flex;
+      flex-wrap: wrap;
+
+      gap: 8px;
+
+      margin-top: 16px;
+    }
+
+    .startup-action {
+      display: inline-flex;
+
+      align-items: center;
+      justify-content: center;
+
+      min-height: 36px;
+
+      padding: 8px 12px;
+
+      border: 1px solid rgb(0 0 0 / 12%);
+      border-radius: 8px;
+
+      background: transparent;
+
+      color: inherit;
+
+      font-family: inherit;
+      font-size: 12px;
+
+      text-decoration: none;
+
+      cursor: pointer;
+
+      box-sizing: border-box;
+    }
+
+    .startup-action:hover {
+      background: rgb(0 0 0 / 5%);
+    }
+
+    .startup-action-primary {
+      border-color: transparent;
+
+      background: var(
+        --color-primary,
+        #102E22
+      );
+
+      color: #FFFFFF;
+    }
+
+    .startup-action-primary:hover {
+      background: var(
+        --color-primary,
+        #102E22
+      );
+
+      opacity: 0.9;
+    }
+
+    .startup-diagnostics {
+      margin-top: 16px;
+
+      font-size: 11px;
+    }
+
+    .startup-diagnostics summary {
+      cursor: pointer;
+    }
+
+    .startup-diagnostics-links {
+      display: grid;
+
+      grid-template-columns:
+        repeat(2, minmax(0, 1fr));
+
+      gap: 8px;
+
+      margin-top: 12px;
+    }
+
+    .startup-diagnostics-links a {
+      color: var(
+        --color-primary,
+        #102E22
+      );
+
+      overflow-wrap: anywhere;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+
+      .startup-loader::after {
+        animation: none;
+      }
+
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+  <!-- Independent startup screen -->
+
+  <section
+    id="dual-startup"
+    aria-label="Загрузка DUAL"
+  >
+
+    <h1 class="startup-brand">
+      DUAL<span class="startup-brand-dot">.</span>
+    </h1>
+
+    <p class="startup-tagline">
+      Two worlds. One space.
+    </p>
+
+    <div
+      id="dual-startup-loader"
+      class="startup-loader"
+      aria-hidden="true"
+    ></div>
+
+    <p
+      id="dual-startup-status"
+      class="startup-status"
+      role="status"
+      aria-live="polite"
+    >
+      Подготовка рабочего пространства…
+    </p>
+
+    <!-- Startup error -->
+
+    <section
+      id="dual-startup-error"
+      class="startup-error"
+      role="alert"
+      hidden
+    >
+
+      <h2 class="startup-error-title">
+        Не удалось запустить DUAL.
+      </h2>
+
+      <pre
+        id="dual-startup-error-details"
+        class="startup-error-details"
+      ></pre>
+
+      <div class="startup-actions">
+
+        <button
+          id="dual-startup-retry"
+          class="startup-action startup-action-primary"
+          type="button"
+        >
+          Повторить запуск
+        </button>
+
+        <button
+          id="dual-startup-copy"
+          class="startup-action"
+          type="button"
+        >
+          Скопировать ошибку
+        </button>
+
+        <a
+          class="startup-action"
+          href="https://github.com/ananelcoval/dual"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Репозиторий
+        </a>
+
+      </div>
+
+      <details class="startup-diagnostics">
+
+        <summary>
+          Открыть диагностику
+        </summary>
+
+        <div class="startup-diagnostics-links">
+
+          <a href="./tests/core/index.html"
+             target="_blank"
+             rel="noopener noreferrer">
+            Ядро
+          </a>
+
+          <a href="./tests/themes/index.html"
+             target="_blank"
+             rel="noopener noreferrer">
+            Темы
+          </a>
+
+          <a href="./tests/appearance/index.html"
+             target="_blank"
+             rel="noopener noreferrer">
+            Персонализация
+          </a>
+
+          <a href="./tests/desktop/index.html"
+             target="_blank"
+             rel="noopener noreferrer">
+            Рабочий стол
+          </a>
+
+          <a href="./tests/time/index.html"
+             target="_blank"
+             rel="noopener noreferrer">
+            Время
+          </a>
+
+          <a href="./tests/calendar/index.html"
+             target="_blank"
+             rel="noopener noreferrer">
+            Календарь
+          </a>
+
+          <a href="./tests/notes/index.html"
+             target="_blank"
+             rel="noopener noreferrer">
+            Записки
+          </a>
+
+          <a href="./tests/integration/index.html"
+             target="_blank"
+             rel="noopener noreferrer">
+            Интеграция
+          </a>
+
+        </div>
+
+      </details>
+
+    </section>
+
+    <noscript>
+
+      <p>
+        Для работы DUAL необходимо включить JavaScript.
+      </p>
+
+    </noscript>
+
+  </section>
+
+  <!-- Application root -->
+
+  <div id="dual-root" hidden></div>
+
+  <!-- Independent startup controller -->
+
+  <script>
+
+    (() => {
+
+      "use strict";
+
+      const startup =
+        document.getElementById("dual-startup");
+
+      const root =
+        document.getElementById("dual-root");
+
+      const loader =
+        document.getElementById("dual-startup-loader");
+
+      const status =
+        document.getElementById("dual-startup-status");
+
+      const errorPanel =
+        document.getElementById("dual-startup-error");
+
+      const errorDetails =
+        document.getElementById("dual-startup-error-details");
+
+      const retry =
+        document.getElementById("dual-startup-retry");
+
+      const copy =
+        document.getElementById("dual-startup-copy");
+
+      let state = "loading";
+
+      let report = "";
+
+      let stage = "Подготовка системы";
+
+      // --------------------------------------------
+      // Startup status
+      // --------------------------------------------
+
+      function setStatus(message) {
+
+        if (state !== "loading") return;
+
+        stage = String(message);
+
+        status.textContent = stage;
+
+      }
+
+      // --------------------------------------------
+      // Successful startup
+      // --------------------------------------------
+
+      function ready() {
+
+        if (state !== "loading") return false;
+
+        state = "ready";
+
+        root.hidden = false;
+
+        startup.hidden = true;
+
+        return true;
+
+      }
+
+      // --------------------------------------------
+      // Startup error
+      // --------------------------------------------
+
+      function fail(error) {
+
+        if (state !== "loading") return;
+
+        state = "error";
+
+        const message = error?.message ||
+          String(error || "Неизвестная ошибка");
+
+        const stack = error?.stack || "";
+
+        report = [
+
+          "DUAL. — Startup Error",
+
+          `Дата: ${new Date().toISOString()}`,
+
+          `Этап: ${stage}`,
+
+          `Ошибка: ${message}`,
+
+          stack ? `\nStack trace:\n${stack}` : ""
+
+        ].filter(Boolean).join("\n");
+
+        root.hidden = true;
+
+        startup.hidden = false;
+
+        loader.hidden = true;
+
+        status.textContent =
+          "Запуск остановлен. Доступна диагностика.";
+
+        errorDetails.textContent = report;
+
+        errorPanel.hidden = false;
+
+        console.error("DUAL startup error:", error);
+
+      }
+
+      // --------------------------------------------
+      // Retry
+      // --------------------------------------------
+
+      retry.addEventListener("click", () => {
+
+        window.location.reload();
+
+      });
+
+      // --------------------------------------------
+      // Copy error report
+      // --------------------------------------------
+
+      copy.addEventListener("click", async () => {
+
+        try {
+
+          await navigator.clipboard.writeText(report);
+
+          copy.textContent = "Скопировано";
+
+        } catch {
+
+          const selection = window.getSelection();
+
+          const range = document.createRange();
+
+          range.selectNodeContents(errorDetails);
+
+          selection.removeAllRanges();
+
+          selection.addRange(range);
+
+          copy.textContent = "Текст выделен";
+
+        }
+
+      });
+
+      // --------------------------------------------
+      // Catch startup failures
+      // --------------------------------------------
+
+      window.addEventListener("error", event => {
+
+        if (state !== "loading") return;
+
+        fail(
+
+          event.error ||
+
+          new Error(
+
+            event.message ||
+
+            "Ошибка выполнения JavaScript"
+
+          )
+
+        );
+
+      });
+
+      window.addEventListener(
+        "unhandledrejection",
+        event => {
+
+          if (state !== "loading") return;
+
+          fail(event.reason);
+
+        }
+      );
+
+      // --------------------------------------------
+      // Public startup interface
+      // --------------------------------------------
+
+      window.DUAL_STARTUP = Object.freeze({
+
+        setStatus,
+
+        ready,
+
+        fail,
+
+        getState: () => state
+
+      });
+
+      // --------------------------------------------
+      // Load application
+      // --------------------------------------------
+
+      import("./main.js").catch(fail);
+
+    })();
+
+  </script>
+
+</body>
+
+</html>
