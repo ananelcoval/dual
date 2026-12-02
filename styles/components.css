@@ -1387,8 +1387,16 @@
 
 .app-nav-item.is-active,
 .app-nav-item[aria-current="page"] {
-  background: var(--color-surface-selected);
-  color: var(--color-primary);
+  background: var(
+    --app-navigation-active-background,
+    var(--color-surface-selected)
+  );
+
+  color: var(
+    --app-navigation-active-text,
+    var(--color-primary)
+  );
+
   font-weight: var(--font-weight-semibold);
 }
 
