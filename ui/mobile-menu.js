@@ -3,7 +3,9 @@
 // DUAL. — Mobile Navigation
 // ==================================================
 
-import profiles from "../core/profiles.js";
+import profiles, {
+  getProfiles
+} from "../core/profiles.js";
 import desktop from "../core/desktop.js";
 import registry from "../core/registry.js";
 import notifications from "../core/notifications.js";
@@ -405,7 +407,7 @@ export function createMobileMenu({
 
     const current = activeProfile();
 
-    const available = profiles.getProfiles()
+    const available = getProfiles()
 
       .filter(profile => profile.enabled !== false);
 
