@@ -5,6 +5,8 @@
 
 import {
   getActiveProfileId,
+  getProfileRecord,
+  getProfileIds,
   isValidProfile
 } from "./profiles.js";
 
@@ -102,11 +104,14 @@ export const DEFAULT_THEMES = Object.freeze({
 // --------------------------------------------------
 
 const libraries = new Map();
+const revisions = new Map();
 const queues = new Map();
 const appliedVariables = new Set();
 
 let previewProfileId = null;
 let previewThemeState = null;
+let previewBaseRevision = null;
+
 let initialized = false;
 let initializationPromise = null;
 
@@ -139,10 +144,7 @@ function clone(value) {
 
 function validateProfile(profileId) {
 
-  if (
-    !isValidProfile(profileId) ||
-    !DEFAULT_THEMES[profileId]
-  ) {
+  if (!isValidProfile(profileId)) {
 
     throw new ThemeError(
       `Invalid theme profile: ${profileId}`,
@@ -152,6 +154,22 @@ function validateProfile(profileId) {
   }
 
   return profileId;
+
+}
+
+function getBaseThemeId(profileId) {
+
+  validateProfile(profileId);
+
+  const profile = getProfileRecord(profileId);
+
+  const baseId = profile?.theme ?? profileId;
+
+  return Object.hasOwn(DEFAULT_THEMES, baseId)
+
+    ? baseId
+
+    : "ananel";
 
 }
 
@@ -205,6 +223,35 @@ function normalizeColors(colors) {
 
 }
 
+function preserveColors(colors) {
+
+  return {
+    ...clone(colors),
+    ...normalizeColors(colors)
+  };
+
+}
+
+function normalizeTimestamp(value, fallback) {
+
+  const timestamp = value ?? fallback;
+
+  if (
+    typeof timestamp !== "string" ||
+    !Number.isFinite(Date.parse(timestamp))
+  ) {
+
+    throw new ThemeError(
+      "Invalid theme timestamp.",
+      "INVALID_TIMESTAMP"
+    );
+
+  }
+
+  return new Date(timestamp).toISOString();
+
+}
+
 function normalizeCustomTheme(theme, profileId) {
 
   validateProfile(profileId);
@@ -221,20 +268,30 @@ function normalizeCustomTheme(theme, profileId) {
 
   }
 
+  const now = new Date().toISOString();
+
+  const createdAt = normalizeTimestamp(
+    theme.createdAt,
+    now
+  );
+
   return {
+
+    ...clone(theme),
 
     id: theme.id,
     name: normalizeName(theme.name),
     profileId,
     builtin: false,
     pattern: normalizePattern(theme.pattern),
-    colors: normalizeColors(theme.colors),
+    colors: preserveColors(theme.colors),
 
-    createdAt:
-      theme.createdAt || new Date().toISOString(),
+    createdAt,
 
-    updatedAt:
-      theme.updatedAt || new Date().toISOString()
+    updatedAt: normalizeTimestamp(
+      theme.updatedAt,
+      createdAt
+    )
 
   };
 
@@ -304,9 +361,12 @@ function normalizeLibrary(value, profileId) {
     ids.has(value.activeThemeId)
 
       ? value.activeThemeId
+
       : DEFAULT_ID;
 
   return {
+
+    ...clone(value),
 
     schemaVersion: SCHEMA_VERSION,
     activeThemeId,
@@ -324,21 +384,31 @@ async function loadLibrary(profileId) {
 
   validateProfile(profileId);
 
-  const saved = await storage.read(
+  const record = await storage.readRecord(
+
     STORAGE_KEY,
+
     {
       provider: "local",
-      scope: profileId,
-      fallback: null
+      scope: profileId
     }
+
   );
 
   const library = normalizeLibrary(
-    saved,
+
+    record?.data ?? null,
+
     profileId
+
   );
 
   libraries.set(profileId, library);
+
+  revisions.set(
+    profileId,
+    record?.revision ?? 0
+  );
 
   return library;
 
@@ -370,22 +440,34 @@ async function saveLibrary(profileId, library) {
     profileId
   );
 
-  await storage.write(
+  const saved = await storage.write(
+
     STORAGE_KEY,
+
     normalized,
+
     {
       provider: "local",
       scope: profileId,
-      schemaVersion: SCHEMA_VERSION
+      schemaVersion: SCHEMA_VERSION,
+      expectedRevision:
+        revisions.get(profileId) ?? 0
     }
+
   );
 
   libraries.set(profileId, normalized);
 
+  revisions.set(
+    profileId,
+    saved.revision
+  );
+
   emit(EVENTS.THEME_LIBRARY_CHANGED, {
 
     profileId,
-    activeThemeId: normalized.activeThemeId
+    activeThemeId: normalized.activeThemeId,
+    revision: saved.revision
 
   });
 
@@ -407,6 +489,12 @@ function enqueue(profileId, operation) {
   const result = previous.then(async () => {
 
     await initializeThemes();
+
+    if (!libraries.has(profileId)) {
+
+      await loadLibrary(profileId);
+
+    }
 
     return operation();
 
@@ -431,7 +519,17 @@ export function getDefaultTheme(
 
   validateProfile(profileId);
 
-  return clone(DEFAULT_THEMES[profileId]);
+  const base = DEFAULT_THEMES[
+    getBaseThemeId(profileId)
+  ];
+
+  return {
+
+    ...clone(base),
+
+    profileId
+
+  };
 
 }
 
@@ -648,22 +746,26 @@ export function validateThemeColors(colors) {
 
 function buildPaperPalette(theme, colors) {
 
+  const baseId = getBaseThemeId(
+    theme.profileId
+  );
+
   const defaults =
-    DEFAULT_THEMES[theme.profileId]?.colors;
+    DEFAULT_THEMES[baseId]?.colors;
 
   const ivory = "#FAF7EF";
 
   let pink;
 
   if (
-    theme.profileId === "ananel" &&
+    baseId === "ananel" &&
     colors.note === defaults?.note
   ) {
 
     pink = "#E7C6D4";
 
   } else if (
-    theme.profileId === "milena" &&
+    baseId === "milena" &&
     colors.note === defaults?.note
   ) {
 
@@ -763,8 +865,6 @@ export function buildThemeVariables(theme) {
     "#FFFFFF"
   );
 
-  // Approved accent-colored system bar.
-
   const systemBarBackground = c.accent;
 
   const systemBarText =
@@ -787,8 +887,6 @@ export function buildThemeVariables(theme) {
     c.note
   );
 
-  // Approved light Dock.
-
   const dockBackground = c.surface;
 
   const dockText = readableForeground(
@@ -796,11 +894,7 @@ export function buildThemeVariables(theme) {
     c.primary
   );
 
-  // Approved alternating paper colors.
-
   const paper = buildPaperPalette(theme, c);
-
-  // Ticket colors.
 
   const ticketStubText = readableForeground(
     c.secondary,
@@ -809,22 +903,15 @@ export function buildThemeVariables(theme) {
 
   return {
 
-    // ----------------------------------------------
     // Identity
-    // ----------------------------------------------
 
     "--color-primary": c.primary,
-
     "--color-primary-hover": primaryHover,
-
     "--color-primary-active": primaryActive,
-
     "--color-on-primary": primaryText,
 
     "--color-accent": c.accent,
-
     "--color-accent-hover": accentHover,
-
     "--color-on-accent": accentText,
 
     "--color-secondary": c.secondary,
@@ -837,32 +924,20 @@ export function buildThemeVariables(theme) {
     "--color-on-tertiary":
       getReadableTextColor(c.tertiary),
 
-    // ----------------------------------------------
     // Backgrounds
-    // ----------------------------------------------
 
     "--color-background": c.background,
-
     "--color-surface": c.surface,
-
     "--color-surface-raised": c.surface,
-
     "--color-surface-muted": surfaceMuted,
-
     "--color-surface-hover": surfaceHover,
-
     "--color-surface-selected": surfaceSelected,
 
-    // ----------------------------------------------
     // Typography
-    // ----------------------------------------------
 
     "--color-text": text,
-
     "--color-text-secondary": mutedText,
-
     "--color-text-muted": mutedText,
-
     "--color-heading": heading,
 
     "--color-link": readableForeground(
@@ -870,12 +945,9 @@ export function buildThemeVariables(theme) {
       c.accent
     ),
 
-    // ----------------------------------------------
     // Borders
-    // ----------------------------------------------
 
     "--color-border": border,
-
     "--color-border-strong": borderStrong,
 
     "--color-focus":
@@ -886,9 +958,7 @@ export function buildThemeVariables(theme) {
 
         : getReadableTextColor(c.surface),
 
-    // ----------------------------------------------
     // Desktop
-    // ----------------------------------------------
 
     "--desktop-background": c.background,
 
@@ -920,9 +990,7 @@ export function buildThemeVariables(theme) {
         c.accent
       ),
 
-    // ----------------------------------------------
     // System bar
-    // ----------------------------------------------
 
     "--system-bar-background":
       systemBarBackground,
@@ -948,9 +1016,7 @@ export function buildThemeVariables(theme) {
         c.accent
       ),
 
-    // ----------------------------------------------
     // Workspace selector
-    // ----------------------------------------------
 
     "--workspace-menu-background":
       c.surface,
@@ -967,9 +1033,7 @@ export function buildThemeVariables(theme) {
     "--workspace-menu-border":
       border,
 
-    // ----------------------------------------------
     // Dock
-    // ----------------------------------------------
 
     "--dock-background":
       dockBackground,
@@ -1001,9 +1065,7 @@ export function buildThemeVariables(theme) {
     "--dock-indicator":
       c.secondary,
 
-    // ----------------------------------------------
     // Application groups
-    // ----------------------------------------------
 
     "--app-group-background":
       c.surface,
@@ -1020,15 +1082,10 @@ export function buildThemeVariables(theme) {
         c.accent
       ),
 
-    // ----------------------------------------------
     // Windows
-    // ----------------------------------------------
 
     "--window-background":
       c.surface,
-
-    // Default fallback.
-    // Individual applications override header colors.
 
     "--window-header-background":
       c.primary,
@@ -1051,9 +1108,7 @@ export function buildThemeVariables(theme) {
     "--window-maximize":
       c.tertiary,
 
-    // ----------------------------------------------
     // General widgets
-    // ----------------------------------------------
 
     "--widget-background":
       c.surface,
@@ -1067,9 +1122,7 @@ export function buildThemeVariables(theme) {
     "--widget-border":
       border,
 
-    // ----------------------------------------------
     // Calendar
-    // ----------------------------------------------
 
     "--calendar-background":
       c.surface,
@@ -1113,9 +1166,7 @@ export function buildThemeVariables(theme) {
     "--calendar-event-secondary":
       c.secondary,
 
-    // ----------------------------------------------
     // Upcoming event ticket
-    // ----------------------------------------------
 
     "--ticket-background":
       c.surface,
@@ -1147,9 +1198,7 @@ export function buildThemeVariables(theme) {
     "--ticket-cutout":
       c.background,
 
-    // ----------------------------------------------
-    // Notes — approved paper stack
-    // ----------------------------------------------
+    // Notes — paper stack
 
     "--paper-ivory":
       paper.ivory,
@@ -1181,8 +1230,7 @@ export function buildThemeVariables(theme) {
     "--note-priority-inactive":
       toRgba(c.text, 0.16),
 
-    // Existing note colors.
-    // Retained for compatibility.
+    // Legacy note colors
 
     "--note-pink":
       c.note,
@@ -1208,9 +1256,7 @@ export function buildThemeVariables(theme) {
     "--note-neutral-text":
       getReadableTextColor(surfaceMuted),
 
-    // ----------------------------------------------
     // Polaroid
-    // ----------------------------------------------
 
     "--polaroid-frame":
       "#FFFFFF",
@@ -1224,9 +1270,7 @@ export function buildThemeVariables(theme) {
     "--polaroid-shadow":
       `3px 5px 12px ${toRgba(c.text, 0.18)}`,
 
-    // ----------------------------------------------
     // Shadows
-    // ----------------------------------------------
 
     "--shadow-sm":
       `0 2px 5px ${toRgba(c.primary, 0.07)}`,
@@ -1240,9 +1284,7 @@ export function buildThemeVariables(theme) {
     "--shadow-window":
       `0 18px 55px ${toRgba(c.primary, 0.20)}`,
 
-    // ----------------------------------------------
     // Selection
-    // ----------------------------------------------
 
     "--selection-background":
       c.note,
@@ -1268,12 +1310,12 @@ export function buildApplicationVariables(
 
   const theme =
 
-  previewProfileId === profileId &&
-  previewThemeState !== null
+    previewProfileId === profileId &&
+    previewThemeState !== null
 
-    ? previewThemeState
+      ? previewThemeState
 
-    : getActiveTheme(profileId);
+      : getActiveTheme(profileId);
 
   const c = theme.colors;
 
@@ -1360,6 +1402,66 @@ export function buildApplicationVariables(
 }
 
 // --------------------------------------------------
+// Preview state
+// --------------------------------------------------
+
+function clearPreviewState() {
+
+  previewProfileId = null;
+  previewThemeState = null;
+  previewBaseRevision = null;
+
+}
+
+export function getThemePreviewState() {
+
+  if (previewProfileId === null) {
+
+    return null;
+
+  }
+
+  const currentRevision =
+    revisions.get(previewProfileId) ?? 0;
+
+  return {
+
+    profileId: previewProfileId,
+
+    theme: clone(previewThemeState),
+
+    baseRevision: previewBaseRevision,
+
+    currentRevision,
+
+    stale:
+      currentRevision !== previewBaseRevision
+
+  };
+
+}
+
+function assertPreviewCurrent(profileId) {
+
+  if (
+    previewProfileId === profileId &&
+    previewBaseRevision !==
+      (revisions.get(profileId) ?? 0)
+  ) {
+
+    throw new ThemeError(
+
+      "Saved themes changed during preview. Cancel or restart preview before saving.",
+
+      "PREVIEW_CONFLICT"
+
+    );
+
+  }
+
+}
+
+// --------------------------------------------------
 // Apply visual theme
 // --------------------------------------------------
 
@@ -1370,11 +1472,17 @@ function applyVisualTheme(
 
   const root = document.documentElement;
 
-const variables = buildThemeVariables(theme);
+  const variables = buildThemeVariables(theme);
 
-previewThemeState = preview
-  ? clone(theme)
-  : null;
+  if (preview) {
+
+    previewThemeState = clone(theme);
+
+  } else {
+
+    clearPreviewState();
+
+  }
 
   for (const name of appliedVariables) {
 
@@ -1395,7 +1503,11 @@ previewThemeState = preview
 
   }
 
-  root.dataset.theme = theme.profileId;
+  // Workspace identity and base theme family
+  // are independent.
+
+  root.dataset.theme =
+    getBaseThemeId(theme.profileId);
 
   root.dataset.themeId = theme.id;
 
@@ -1425,8 +1537,7 @@ export function applyActiveTheme(
 
   }
 
-  previewProfileId = null;
-  previewThemeState = null;
+  clearPreviewState();
 
   return applyVisualTheme(
     getActiveTheme(profileId)
@@ -1442,7 +1553,15 @@ export async function initializeThemes() {
 
   if (initialized) {
 
-    return getActiveTheme();
+    const profileId = getActiveProfileId();
+
+    if (!libraries.has(profileId)) {
+
+      await loadLibrary(profileId);
+
+    }
+
+    return getActiveTheme(profileId);
 
   }
 
@@ -1451,8 +1570,9 @@ export async function initializeThemes() {
     initializationPromise = (async () => {
 
       for (
-        const profileId of
-        Object.keys(DEFAULT_THEMES)
+        const profileId of getProfileIds({
+          includeHidden: true
+        })
       ) {
 
         await loadLibrary(profileId);
@@ -1481,11 +1601,6 @@ export async function initializeThemes() {
 // Reload local theme library
 // --------------------------------------------------
 
-// Used after validated cloud data has been
-// downloaded into local storage.
-//
-// Does not upload or download data itself.
-
 export function reloadThemeLibrary(
   profileId = getActiveProfileId()
 ) {
@@ -1494,7 +1609,16 @@ export function reloadThemeLibrary(
 
     const library = await loadLibrary(profileId);
 
-    if (profileId === getActiveProfileId()) {
+    const preservePreview =
+
+      previewProfileId === profileId &&
+
+      previewThemeState !== null;
+
+    if (
+      profileId === getActiveProfileId() &&
+      !preservePreview
+    ) {
 
       applyActiveTheme(profileId);
 
@@ -1504,7 +1628,18 @@ export function reloadThemeLibrary(
 
       profileId,
 
-      activeThemeId: library.activeThemeId
+      activeThemeId: library.activeThemeId,
+
+      revision: revisions.get(profileId),
+
+      reason: "library-reloaded",
+
+      previewPreserved: preservePreview,
+
+      previewStale:
+        preservePreview &&
+        previewBaseRevision !==
+          revisions.get(profileId)
 
     });
 
@@ -1549,7 +1684,7 @@ export function previewTheme(
       changes.pattern ?? base.pattern
     ),
 
-    colors: normalizeColors({
+    colors: preserveColors({
 
       ...base.colors,
 
@@ -1558,6 +1693,13 @@ export function previewTheme(
     })
 
   };
+
+  if (previewProfileId !== profileId) {
+
+    previewBaseRevision =
+      revisions.get(profileId) ?? 0;
+
+  }
 
   previewProfileId = profileId;
 
@@ -1570,7 +1712,7 @@ export function previewTheme(
 
 export function cancelThemePreview() {
 
-  previewProfileId = null;
+  clearPreviewState();
 
   return applyActiveTheme();
 
@@ -1656,6 +1798,8 @@ export function createTheme(
 
   return enqueue(profileId, async () => {
 
+    assertPreviewCurrent(profileId);
+
     const library = clone(
       requireLibrary(profileId)
     );
@@ -1737,6 +1881,8 @@ export function updateTheme(
 ) {
 
   return enqueue(profileId, async () => {
+
+    assertPreviewCurrent(profileId);
 
     if (themeId === DEFAULT_ID) {
 
@@ -1833,6 +1979,12 @@ export async function duplicateTheme(
 
   await initializeThemes();
 
+  if (!libraries.has(profileId)) {
+
+    await loadLibrary(profileId);
+
+  }
+
   const source = getTheme(
     themeId,
     profileId
@@ -1877,6 +2029,8 @@ export function deleteTheme(
 ) {
 
   return enqueue(profileId, async () => {
+
+    assertPreviewCurrent(profileId);
 
     if (themeId === DEFAULT_ID) {
 
@@ -2046,7 +2200,7 @@ export function importTheme(
 
     name: normalizeName(data.name),
 
-    colors: normalizeColors(data.colors),
+    colors: preserveColors(data.colors),
 
     pattern: normalizePattern(data.pattern),
 
@@ -2057,18 +2211,95 @@ export function importTheme(
 }
 
 // --------------------------------------------------
+// Diagnostics
+// --------------------------------------------------
+
+export function getThemeDiagnostics(
+
+  profileId = getActiveProfileId()
+
+) {
+
+  const library = requireLibrary(profileId);
+
+  const theme = getActiveTheme(profileId);
+
+  return {
+
+    profileId,
+
+    baseThemeId: getBaseThemeId(profileId),
+
+    schemaVersion: SCHEMA_VERSION,
+
+    revision: revisions.get(profileId) ?? 0,
+
+    activeThemeId: library.activeThemeId,
+
+    customThemeCount:
+      library.customThemes.length,
+
+    variableCount:
+      Object.keys(
+        buildThemeVariables(theme)
+      ).length,
+
+    previewActive:
+      previewProfileId === profileId,
+
+    previewStale:
+      previewProfileId === profileId &&
+      previewBaseRevision !==
+        revisions.get(profileId),
+
+    warnings:
+      validateThemeColors(theme.colors)
+        .warnings
+
+  };
+
+}
+
+// --------------------------------------------------
 // Profile integration
 // --------------------------------------------------
 
 on(EVENTS.PROFILE_CHANGED, () => {
 
-  if (initialized) {
+  if (!initialized) {
 
-    previewProfileId = null;
-
-    applyActiveTheme();
+    return;
 
   }
+
+  clearPreviewState();
+
+  const profileId = getActiveProfileId();
+
+  if (libraries.has(profileId)) {
+
+    applyActiveTheme(profileId);
+
+    return;
+
+  }
+
+  // Additional workspaces may require
+  // asynchronous library initialization.
+
+  applyVisualTheme(
+    getDefaultTheme(profileId)
+  );
+
+  return enqueue(profileId, async () => {
+
+    if (profileId === getActiveProfileId()) {
+
+      applyActiveTheme(profileId);
+
+    }
+
+  });
 
 });
 
@@ -2118,7 +2349,11 @@ export const themeManager = Object.freeze({
 
   export: exportTheme,
 
-  import: importTheme
+  import: importTheme,
+
+  getPreviewState: getThemePreviewState,
+
+  getDiagnostics: getThemeDiagnostics
 
 });
 
