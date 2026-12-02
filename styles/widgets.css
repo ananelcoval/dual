@@ -1,0 +1,1326 @@
+
+/* ==================================================
+   DUAL. — Desktop Widgets
+   ================================================== */
+
+/* --------------------------------------------------
+   Widget configuration
+   -------------------------------------------------- */
+
+:root {
+  --widget-padding: 18px;
+  --widget-radius: var(--radius-xl, 20px);
+  --widget-control-size: 28px;
+
+  --calendar-cell-size: 34px;
+
+  --notes-stack-offset: 12px;
+  --notes-min-height: 220px;
+
+  --ticket-stub-width: 76px;
+  --ticket-min-height: 112px;
+  --ticket-cutout-size: 12px;
+
+  --polaroid-padding: 10px;
+  --polaroid-rotation: -3deg;
+}
+
+/* --------------------------------------------------
+   Common widget controls
+   -------------------------------------------------- */
+
+.widget-icon-button {
+  display: inline-grid;
+  place-items: center;
+
+  flex-shrink: 0;
+
+  width: var(--widget-control-size);
+  height: var(--widget-control-size);
+
+  padding: 0;
+  border: 0;
+
+  border-radius: var(--radius-sm, 6px);
+
+  background: transparent;
+  color: inherit;
+
+  cursor: pointer;
+}
+
+.widget-icon-button svg {
+  width: 15px;
+  height: 15px;
+}
+
+.widget-icon-button:hover {
+  background: color-mix(
+    in srgb,
+    currentColor 8%,
+    transparent
+  );
+}
+
+.widget-icon-button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.widget-icon-button:disabled:hover {
+  background: transparent;
+}
+
+.widget-icon-button.is-danger:hover {
+  color: var(--color-danger, #A12640);
+}
+
+.widget-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 4px;
+}
+
+.widget-counter {
+  min-width: 30px;
+
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* --------------------------------------------------
+   Calendar widget
+   -------------------------------------------------- */
+
+.calendar-widget {
+  position: relative;
+
+  width: 100%;
+  min-width: 0;
+
+  padding: var(--widget-padding);
+
+  border: 1px solid var(--color-border);
+  border-radius: var(--widget-radius);
+
+  background: var(
+    --calendar-background,
+    var(--color-surface)
+  );
+
+  color: var(
+    --calendar-text,
+    var(--color-text)
+  );
+
+  box-sizing: border-box;
+}
+
+.calendar-widget-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 6px;
+
+  margin-bottom: 14px;
+}
+
+.calendar-month-button {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+
+  gap: 5px;
+
+  min-width: 0;
+
+  padding: 0;
+  border: 0;
+
+  background: transparent;
+  color: var(--color-primary);
+
+  cursor: pointer;
+  text-align: left;
+}
+
+.calendar-month-name {
+  font-family: var(--font-editorial, Georgia);
+  font-size: var(--font-size-calendar-month, 22px);
+  font-weight: 400;
+
+  line-height: 1.2;
+  text-transform: capitalize;
+}
+
+.calendar-year {
+  color: var(
+    --color-text-muted,
+    var(--color-text)
+  );
+
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.calendar-month-navigation {
+  display: flex;
+  align-items: center;
+
+  flex-shrink: 0;
+
+  gap: 2px;
+}
+
+/* --------------------------------------------------
+   Calendar grid
+   -------------------------------------------------- */
+
+.calendar-weekdays,
+.calendar-days {
+  display: grid;
+
+  grid-template-columns:
+    repeat(7, minmax(0, 1fr));
+
+  gap: 2px;
+}
+
+.calendar-weekdays {
+  margin-bottom: 5px;
+}
+
+.calendar-weekday {
+  display: grid;
+  place-items: center;
+
+  min-height: 20px;
+
+  color: var(
+    --color-text-muted,
+    var(--color-text)
+  );
+
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.calendar-weekday.is-weekend {
+  color: var(--color-accent);
+}
+
+.calendar-day {
+  position: relative;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 100%;
+  min-width: 0;
+  min-height: var(--calendar-cell-size);
+
+  padding: 0;
+  border: 0;
+
+  border-radius: var(--radius-sm, 6px);
+
+  background: transparent;
+  color: inherit;
+
+  cursor: pointer;
+
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar-day:hover {
+  background: var(--color-surface-hover);
+}
+
+.calendar-day-number {
+  position: relative;
+
+  display: grid;
+  place-items: center;
+
+  width: 27px;
+  height: 27px;
+
+  border-radius: 50%;
+
+  line-height: 1;
+}
+
+.calendar-day.is-weekend {
+  color: var(--color-accent);
+}
+
+.calendar-day.is-outside-month {
+  opacity: 0.38;
+}
+
+.calendar-day.is-today
+.calendar-day-number {
+  background: var(
+    --calendar-today-background,
+    var(--color-primary)
+  );
+
+  color: var(
+    --calendar-today-text,
+    #FFFFFF
+  );
+}
+
+.calendar-day.is-selected
+.calendar-day-number {
+  outline: 1px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* --------------------------------------------------
+   Calendar event indicators
+   -------------------------------------------------- */
+
+.calendar-event-dots {
+  position: absolute;
+
+  bottom: 1px;
+  left: 50%;
+
+  transform: translateX(-50%);
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 2px;
+
+  pointer-events: none;
+}
+
+.calendar-event-dot {
+  width: 4px;
+  height: 4px;
+
+  flex-shrink: 0;
+
+  border-radius: 50%;
+
+  background: var(
+    --event-color,
+    var(--color-accent)
+  );
+}
+
+.calendar-event-overflow {
+  font-size: 8px;
+  line-height: 1;
+}
+
+/* --------------------------------------------------
+   Calendar footer
+   -------------------------------------------------- */
+
+.calendar-widget-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  margin-top: 12px;
+  padding-top: 10px;
+
+  border-top: 1px solid var(--color-border);
+}
+
+.calendar-open-button {
+  padding: 4px 8px;
+  border: 0;
+
+  background: transparent;
+  color: var(--color-primary);
+
+  font-family: var(--font-body);
+  font-size: 11px;
+
+  cursor: pointer;
+}
+
+.calendar-open-button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* --------------------------------------------------
+   Calendar event tooltip
+
+   Position is calculated by the UI module.
+   -------------------------------------------------- */
+
+.calendar-event-tooltip {
+  position: fixed;
+
+  z-index: var(--z-tooltip, 10600);
+
+  width: max-content;
+  max-width: min(280px, calc(100vw - 24px));
+
+  padding: 12px;
+
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md, 10px);
+
+  background: var(--color-surface);
+  color: var(--color-text);
+
+  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+
+  font-size: 11px;
+
+  pointer-events: none;
+}
+
+.calendar-tooltip-date {
+  margin-bottom: 8px;
+
+  font-weight: 600;
+}
+
+.calendar-tooltip-event {
+  display: flex;
+  align-items: flex-start;
+
+  gap: 6px;
+
+  margin-top: 6px;
+
+  overflow-wrap: anywhere;
+}
+
+.calendar-tooltip-event-dot {
+  width: 6px;
+  height: 6px;
+
+  flex-shrink: 0;
+
+  margin-top: 4px;
+
+  border-radius: 50%;
+
+  background: var(
+    --event-color,
+    var(--color-accent)
+  );
+}
+
+.calendar-tooltip-time {
+  color: var(
+    --color-text-muted,
+    var(--color-text)
+  );
+
+  font-size: 10px;
+}
+
+/* --------------------------------------------------
+   Notes widget — paper stack
+   -------------------------------------------------- */
+
+.notes-widget {
+  position: relative;
+
+  width: 100%;
+  min-width: 0;
+
+  padding: var(--notes-stack-offset);
+
+  box-sizing: border-box;
+}
+
+.notes-stack {
+  position: relative;
+
+  width: 100%;
+
+  min-height: var(--notes-min-height);
+
+  isolation: isolate;
+}
+
+/* Each sheet receives its own color and transform
+   from the notes UI module. */
+
+.notes-paper {
+  position: relative;
+
+  border: 1px solid var(
+    --paper-border,
+    var(--color-border)
+  );
+
+  border-radius: 3px;
+
+  background: var(
+    --paper-background,
+    var(--color-surface)
+  );
+
+  color: var(
+    --paper-text,
+    var(--color-text)
+  );
+
+  box-shadow: var(
+    --paper-shadow,
+    0 3px 8px rgb(0 0 0 / 7%)
+  );
+
+  box-sizing: border-box;
+}
+
+.notes-paper.is-behind {
+  position: absolute;
+
+  inset: 0;
+
+  z-index: var(--paper-layer, -1);
+
+  transform:
+    translate(
+      var(--paper-offset-x, 0px),
+      var(--paper-offset-y, 0px)
+    )
+    rotate(var(--paper-rotation, 0deg));
+
+  pointer-events: none;
+}
+
+.notes-paper.is-current {
+  display: flex;
+  flex-direction: column;
+
+  min-height: var(--notes-min-height);
+
+  padding: 16px;
+
+  z-index: 1;
+}
+
+/* --------------------------------------------------
+   Notes header and priority
+   -------------------------------------------------- */
+
+.notes-paper-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 8px;
+
+  min-height: 22px;
+
+  margin-bottom: 10px;
+}
+
+.note-priority {
+  display: inline-flex;
+  align-items: flex-end;
+
+  gap: 3px;
+
+  height: 18px;
+
+  color: var(
+    --priority-color,
+    var(--color-secondary)
+  );
+}
+
+.note-priority-bar {
+  width: 3px;
+
+  border-radius: 1px;
+
+  background: currentColor;
+}
+
+.note-priority-bar:nth-child(1) {
+  height: 8px;
+}
+
+.note-priority-bar:nth-child(2) {
+  height: 12px;
+}
+
+.note-priority-bar:nth-child(3) {
+  height: 16px;
+}
+
+.note-due-date {
+  font-size: 10px;
+  line-height: 1.3;
+
+  text-align: right;
+}
+
+.note-due-date.is-overdue {
+  color: var(--color-danger, #A12640);
+  font-weight: 600;
+}
+
+.note-due-date.is-today {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+/* --------------------------------------------------
+   Notes content
+   -------------------------------------------------- */
+
+.note-content {
+  display: block;
+
+  flex: 1;
+
+  width: 100%;
+  min-width: 0;
+
+  padding: 0;
+  border: 0;
+
+  background: transparent;
+  color: inherit;
+
+  text-align: left;
+
+  cursor: pointer;
+}
+
+.note-title {
+  display: -webkit-box;
+
+  margin: 0 0 8px;
+
+  font-family: var(--font-heading);
+  font-size: 15px;
+  font-weight: 600;
+
+  line-height: 1.35;
+
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.note-text {
+  display: -webkit-box;
+
+  margin: 0;
+
+  font-family: var(--font-body);
+  font-size: 12px;
+
+  line-height: 1.6;
+
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+
+  overflow: hidden;
+}
+
+.note-shared-label {
+  display: inline-flex;
+  align-items: center;
+
+  gap: 4px;
+
+  margin-top: 8px;
+
+  font-size: 10px;
+  opacity: 0.7;
+}
+
+/* --------------------------------------------------
+   Notes footer
+   -------------------------------------------------- */
+
+.notes-paper-footer {
+  display: grid;
+
+  grid-template-columns:
+    minmax(0, 1fr)
+    auto
+    minmax(0, 1fr);
+
+  align-items: center;
+
+  gap: 4px;
+
+  margin-top: 16px;
+  padding-top: 8px;
+
+  border-top: 1px solid color-mix(
+    in srgb,
+    currentColor 15%,
+    transparent
+  );
+}
+
+.notes-paper-actions {
+  display: flex;
+  align-items: center;
+
+  gap: 2px;
+}
+
+.notes-paper-add {
+  justify-self: end;
+}
+
+.notes-delete-confirmation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+
+  gap: 8px;
+
+  margin-top: 10px;
+  padding: 8px;
+
+  border: 1px solid color-mix(
+    in srgb,
+    currentColor 20%,
+    transparent
+  );
+
+  border-radius: var(--radius-sm, 6px);
+
+  font-size: 11px;
+}
+
+.notes-confirmation-actions {
+  display: flex;
+  align-items: center;
+
+  gap: 6px;
+}
+
+.notes-empty-content {
+  display: flex;
+  flex-direction: column;
+
+  align-items: center;
+  justify-content: center;
+
+  flex: 1;
+  gap: 10px;
+
+  padding-block: 20px;
+
+  text-align: center;
+}
+
+.notes-empty-title {
+  margin: 0;
+
+  font-family: var(--font-editorial, Georgia);
+  font-size: 18px;
+  font-weight: 400;
+}
+
+.notes-empty-description {
+  margin: 0;
+
+  font-size: 11px;
+  line-height: 1.5;
+
+  opacity: 0.7;
+}
+
+/* --------------------------------------------------
+   Upcoming event — ticket
+   -------------------------------------------------- */
+
+.ticket-widget {
+  position: relative;
+
+  display: grid;
+
+  grid-template-columns:
+    var(--ticket-stub-width)
+    minmax(0, 1fr);
+
+  width: 100%;
+  min-width: 0;
+  min-height: var(--ticket-min-height);
+
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg, 14px);
+
+  background: var(
+    --ticket-background,
+    var(--color-surface)
+  );
+
+  color: var(
+    --ticket-text,
+    var(--color-text)
+  );
+
+  box-sizing: border-box;
+}
+
+/* --------------------------------------------------
+   Ticket stub
+   -------------------------------------------------- */
+
+.ticket-stub {
+  position: relative;
+
+  display: flex;
+  flex-direction: column;
+
+  align-items: center;
+  justify-content: center;
+
+  gap: 3px;
+
+  min-width: 0;
+
+  padding: 12px 4px;
+
+  border-radius:
+    var(--radius-lg, 14px)
+    0
+    0
+    var(--radius-lg, 14px);
+
+  background: var(
+    --ticket-stub-background,
+    var(--color-secondary)
+  );
+
+  color: var(
+    --ticket-stub-text,
+    #FFFFFF
+  );
+
+  text-align: center;
+}
+
+.ticket-day {
+  font-family: var(--font-editorial, Georgia);
+  font-size: var(--font-size-ticket-day, 34px);
+  font-weight: 400;
+
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.ticket-month {
+  font-size: 8px;
+  font-weight: 600;
+
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ticket-year {
+  font-size: 9px;
+  opacity: 0.75;
+}
+
+/* --------------------------------------------------
+   Ticket perforation and cutouts
+   -------------------------------------------------- */
+
+.ticket-stub::after {
+  content: "";
+
+  position: absolute;
+
+  top: 8px;
+  right: 0;
+  bottom: 8px;
+
+  border-right: 1px dashed color-mix(
+    in srgb,
+    var(--color-text) 25%,
+    transparent
+  );
+}
+
+.ticket-cutout {
+  position: absolute;
+
+  z-index: 2;
+
+  left: var(--ticket-stub-width);
+
+  width: var(--ticket-cutout-size);
+  height: var(--ticket-cutout-size);
+
+  transform: translateX(-50%);
+
+  border-radius: 50%;
+
+  background: var(--color-background);
+
+  pointer-events: none;
+}
+
+.ticket-cutout-top {
+  top: calc(var(--ticket-cutout-size) / -2);
+}
+
+.ticket-cutout-bottom {
+  bottom: calc(var(--ticket-cutout-size) / -2);
+}
+
+/* --------------------------------------------------
+   Ticket content
+   -------------------------------------------------- */
+
+.ticket-body {
+  display: flex;
+  flex-direction: column;
+
+  min-width: 0;
+
+  padding: 12px 12px 8px;
+}
+
+.ticket-open-button {
+  display: block;
+
+  flex: 1;
+
+  min-width: 0;
+  width: 100%;
+
+  padding: 0;
+  border: 0;
+
+  background: transparent;
+  color: inherit;
+
+  text-align: left;
+  cursor: pointer;
+}
+
+.ticket-title {
+  display: -webkit-box;
+
+  margin: 0 0 5px;
+
+  font-family: var(--font-editorial, Georgia);
+  font-size: var(--font-size-ticket-title, 18px);
+  font-weight: 400;
+
+  line-height: 1.2;
+
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.ticket-countdown {
+  font-family: var(--font-body);
+  font-size: 11px;
+
+  color: var(
+    --color-text-muted,
+    var(--color-text)
+  );
+}
+
+.ticket-countdown.is-today {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.ticket-time {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+
+  gap: 5px;
+
+  margin-top: 5px;
+
+  font-size: 11px;
+}
+
+.ticket-time-primary {
+  font-weight: 600;
+}
+
+.ticket-time-secondary {
+  font-size: 9px;
+  opacity: 0.65;
+}
+
+.ticket-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+
+  margin-top: 4px;
+}
+
+.ticket-footer .widget-icon-button {
+  width: 23px;
+  height: 23px;
+}
+
+.ticket-widget.is-empty {
+  grid-template-columns: minmax(0, 1fr);
+
+  min-height: 80px;
+}
+
+.ticket-empty-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 10px;
+
+  padding: 14px;
+
+  font-size: 12px;
+}
+
+/* --------------------------------------------------
+   Polaroid widget
+   -------------------------------------------------- */
+
+.polaroid-widget {
+  position: relative;
+
+  width: 100%;
+  min-width: 0;
+
+  padding: 10px;
+
+  box-sizing: border-box;
+}
+
+.polaroid-frame {
+  position: relative;
+
+  width: 100%;
+
+  padding:
+    var(--polaroid-padding)
+    var(--polaroid-padding)
+    0;
+
+  border: 1px solid #E4E1DC;
+  border-radius: 2px;
+
+  background: #FFFFFF;
+  color: #342720;
+
+  box-shadow:
+    0 4px 8px rgb(0 0 0 / 8%),
+    0 12px 24px rgb(0 0 0 / 5%);
+
+  transform: rotate(var(--polaroid-rotation));
+
+  box-sizing: border-box;
+
+  transition: transform 180ms ease;
+}
+
+.polaroid-frame:hover {
+  transform: rotate(-1deg);
+}
+
+.polaroid-image-button {
+  display: block;
+
+  width: 100%;
+
+  padding: 0;
+  border: 0;
+
+  background: transparent;
+
+  cursor: pointer;
+}
+
+.polaroid-image {
+  display: block;
+
+  width: 100%;
+
+  aspect-ratio: 1 / 1;
+
+  object-fit: cover;
+  object-position: center;
+
+  background: #F2F0EC;
+}
+
+.polaroid-caption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  min-height: 42px;
+
+  padding: 5px 4px 8px;
+
+  font-family: var(--font-handwritten);
+  font-size: var(--font-size-polaroid-caption, 24px);
+  font-weight: 400;
+
+  line-height: 1.2;
+
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.polaroid-widget.is-empty,
+.polaroid-widget[hidden] {
+  display: none !important;
+}
+
+/* --------------------------------------------------
+   Polaroid edit controls
+   -------------------------------------------------- */
+
+.polaroid-edit-button {
+  position: absolute;
+
+  top: 15px;
+  right: 15px;
+
+  z-index: 2;
+
+  display: grid;
+  place-items: center;
+
+  width: 28px;
+  height: 28px;
+
+  padding: 0;
+  border: 0;
+
+  border-radius: 50%;
+
+  background: rgb(255 255 255 / 90%);
+  color: #342720;
+
+  opacity: 0;
+
+  cursor: pointer;
+
+  transition: opacity 150ms ease;
+}
+
+.polaroid-widget:hover .polaroid-edit-button,
+.polaroid-widget:focus-within .polaroid-edit-button,
+.polaroid-edit-button:focus-visible {
+  opacity: 1;
+}
+
+/* --------------------------------------------------
+   Compact desktop
+   -------------------------------------------------- */
+
+@media (min-width: 1025px) and (max-height: 760px) {
+
+  :root {
+    --widget-padding: 12px;
+    --calendar-cell-size: 28px;
+    --notes-min-height: 185px;
+    --ticket-min-height: 96px;
+  }
+
+  .calendar-widget-header {
+    margin-bottom: 8px;
+  }
+
+  .calendar-widget-footer {
+    margin-top: 8px;
+    padding-top: 6px;
+  }
+
+  .calendar-day-number {
+    width: 23px;
+    height: 23px;
+  }
+
+  .notes-paper.is-current {
+    padding: 12px;
+  }
+
+  .note-text {
+    -webkit-line-clamp: 4;
+  }
+
+  .polaroid-caption {
+    min-height: 34px;
+  }
+
+}
+
+/* --------------------------------------------------
+   Tablet
+   -------------------------------------------------- */
+
+@media (min-width: 601px) and (max-width: 1024px) {
+
+  :root {
+    --widget-padding: 14px;
+    --calendar-cell-size: 32px;
+    --ticket-stub-width: 66px;
+  }
+
+  .polaroid-widget {
+    max-width: 300px;
+    margin-inline: auto;
+  }
+
+}
+
+/* --------------------------------------------------
+   Mobile
+   -------------------------------------------------- */
+
+@media (max-width: 600px) {
+
+  :root {
+    --widget-padding: 16px;
+    --widget-control-size: 36px;
+    --calendar-cell-size: 40px;
+    --notes-min-height: 210px;
+    --ticket-stub-width: 80px;
+    --polaroid-padding: 6px;
+    --polaroid-rotation: -4deg;
+  }
+
+  .calendar-day-number {
+    width: 31px;
+    height: 31px;
+  }
+
+  .calendar-day {
+    font-size: 13px;
+  }
+
+  .calendar-weekday {
+    font-size: 11px;
+  }
+
+  .calendar-event-dot {
+    width: 5px;
+    height: 5px;
+  }
+
+  .calendar-open-button {
+    min-height: 36px;
+    font-size: 12px;
+  }
+
+  .notes-paper.is-current {
+    padding: 16px;
+  }
+
+  .note-title {
+    font-size: 16px;
+  }
+
+  .note-text {
+    font-size: 13px;
+  }
+
+  .notes-paper-footer {
+    margin-top: 12px;
+  }
+
+  .ticket-body {
+    padding: 14px 14px 8px;
+  }
+
+  .ticket-footer .widget-icon-button {
+    width: 32px;
+    height: 32px;
+  }
+
+  .polaroid-widget {
+    padding: 5px;
+  }
+
+  .polaroid-caption {
+    min-height: 25px;
+
+    padding: 3px 2px 5px;
+
+    font-size: clamp(13px, 4vw, 19px);
+  }
+
+  .polaroid-edit-button {
+    top: 8px;
+    right: 8px;
+
+    width: 24px;
+    height: 24px;
+  }
+
+}
+
+/* --------------------------------------------------
+   Touch devices
+   -------------------------------------------------- */
+
+@media (hover: none) {
+
+  .polaroid-edit-button {
+    opacity: 1;
+  }
+
+  .polaroid-frame:hover {
+    transform: rotate(var(--polaroid-rotation));
+  }
+
+}
+
+/* --------------------------------------------------
+   Accessibility
+   -------------------------------------------------- */
+
+.calendar-widget [hidden],
+.notes-widget [hidden],
+.ticket-widget [hidden],
+.polaroid-widget [hidden] {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .polaroid-frame,
+  .polaroid-edit-button {
+    transition: none;
+  }
+
+}
