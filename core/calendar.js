@@ -1574,7 +1574,7 @@ export function getMonthGrid(
   {
     profileId = getActiveProfileId(),
     includeShared = true,
-    displayTimeZone = getEffectiveTimeZone(profileId)
+    displayTimeZone = getEffectiveTimeZone(profileId),
     today = getToday(
       new Date(),
       displayTimeZone
@@ -1959,7 +1959,7 @@ function getNextOccurrence(
 export function getUpcomingEvents({
   profileId = getActiveProfileId(),
   includeShared = true,
-  displayTimeZone = getEffectiveTimeZone(profileId)
+  displayTimeZone = getEffectiveTimeZone(profileId),
   now = new Date(),
   from = getToday(now, displayTimeZone),
   includeOngoing = true,
@@ -2687,7 +2687,7 @@ export function selectCalendarEvent(
 export function getUpcomingTicket(
   profileId = getActiveProfileId(),
   {
-    displayTimeZone = getEffectiveTimeZone(profileId)
+    displayTimeZone = getEffectiveTimeZone(profileId),
     now = new Date(),
     from = getToday(now, displayTimeZone)
   } = {}
