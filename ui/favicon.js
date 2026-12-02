@@ -6,8 +6,8 @@ import profiles from "../core/profiles.js";
 import { EVENTS, on } from "../core/events.js";
 
 const FAVICONS = Object.freeze({
-  ananel: "favicon-ananel.svg",
-  milena: "favicon-milena.svg"
+  ananel: "favicon-ananel.png",
+  milena: "favicon-milena.png"
 });
 
 export function updateFavicon() {
@@ -26,6 +26,8 @@ export function updateFavicon() {
     `../assets/icons/${filename}`,
     import.meta.url
   ).href;
+
+  favicon.type = "image/png";
 
   if (favicon.href !== url) {
     favicon.href = url;
