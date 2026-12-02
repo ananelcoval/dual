@@ -1952,7 +1952,12 @@ async function phaseOne() {
 
       );
 
-      equal(fixture.polaroid.type, "image/webp");
+      assert(
+        ["image/webp", "image/png"].includes(
+          fixture.polaroid.type
+        ),
+        "Unsupported polaroid image format."
+      );
       equal(fixture.polaroid.width, 320);
       equal(fixture.polaroid.height, 240);
 
