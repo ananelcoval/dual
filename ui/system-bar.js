@@ -273,6 +273,30 @@ const dateDayContainer = createElement(
 
   notificationButton.append(notificationCount);
 
+  const mobileNotificationCount = createElement(
+    "span",
+    {
+      className: "system-notification-count",
+      hidden: true,
+      attributes: {
+        "aria-hidden": "true"
+      }
+    }
+  );
+
+  const mobileNotificationIndicator = createElement(
+    "span",
+    {
+      className: "system-mobile-notifications",
+      attributes: {
+        role: "img",
+        "aria-label": "Уведомления"
+      }
+    },
+    createIcon("bell", { size: 18 }),
+    mobileNotificationCount
+  );
+  
   // ------------------------------------------------
   // Workspace switcher
   // ------------------------------------------------
@@ -446,11 +470,13 @@ const dateDayContainer = createElement(
       className: "system-bar-actions"
     },
 
-    notificationButton,
+        notificationButton,
 
     divider,
 
     workspaceButton,
+
+    mobileNotificationIndicator,
 
     mobileMenuButton
 
@@ -518,45 +544,38 @@ const dateDayContainer = createElement(
   // Notifications rendering
   // ------------------------------------------------
 
-  function renderNotifications() {
+    function renderNotifications() {
 
     const count = notifications.getUnreadCount({
-
       scope: profiles.getActiveId()
-
     });
 
-    notificationCount.textContent =
+    const label = count > 99
+      ? "99+"
+      : String(count);
 
-      count > 99 ? "99+" : String(count);
+    const description = count > 0
+      ? `Уведомления: ${count} непрочитанных`
+      : "Уведомления";
 
-    setVisible(
+    notificationCount.textContent = label;
+    mobileNotificationCount.textContent = label;
 
-      notificationCount,
-
-      count > 0
-
-    );
+    setVisible(notificationCount, count > 0);
+    setVisible(mobileNotificationCount, count > 0);
 
     notificationButton.setAttribute(
-
       "aria-label",
-
-      count > 0
-
-        ? `Уведомления: ${count} непрочитанных`
-
-        : "Уведомления"
-
+      description
     );
 
-    notificationButton.title =
+    mobileNotificationIndicator.setAttribute(
+      "aria-label",
+      description
+    );
 
-      count > 0
-
-        ? `Непрочитанных: ${count}`
-
-        : "Уведомления";
+    notificationButton.title = description;
+    mobileNotificationIndicator.title = description;
 
     return count;
 
