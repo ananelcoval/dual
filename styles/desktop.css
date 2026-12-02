@@ -175,7 +175,7 @@
   align-items: baseline;
   justify-self: start;
 
-  font-family: var(--font-display);
+  font-family: "Montserrat", sans-serif;
   font-size: 22px;
   font-weight: 400;
   letter-spacing: -0.06em;
@@ -186,6 +186,10 @@
 }
 
 .system-bar-brand-dot {
+  margin-left: 1.5px;
+  font-size: 1.2em;
+  line-height: 0;
+
   color: color-mix(
     in srgb,
     currentColor 65%,
@@ -193,22 +197,46 @@
   );
 }
 
+/* Editorial system date */
+
 .system-bar-date {
+  --date-tile-size: 36px;
+  --date-number-size: 42px;
+  --date-horizontal-padding: 8px;
+
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 9px;
+}
+
+.system-date-day-container {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+
+  flex: 0 0 var(--date-tile-size);
+
+  width: var(--date-tile-size);
+  height: var(--date-tile-size);
+
+  overflow: visible;
 }
 
 .system-date-day {
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 
-  min-width: 30px;
-  min-height: 30px;
+  flex-shrink: 0;
 
-  padding-inline: 5px;
+  width: max-content;
+  min-width: var(--date-tile-size);
+  height: var(--date-tile-size);
 
+  padding: 0 var(--date-horizontal-padding);
+
+  box-sizing: border-box;
   border-radius: var(--radius-sm, 6px);
 
   background: color-mix(
@@ -219,26 +247,53 @@
 
   color: var(--system-bar-background);
 
-  font-family: var(--font-editorial, Georgia);
-  font-size: var(--font-size-system-date, 22px);
+  font-family: "Times New Roman", Times, serif;
+  font-size: var(--date-number-size);
+  font-weight: 400;
+  font-style: normal;
+  font-variant-numeric: lining-nums tabular-nums;
+
+  letter-spacing: 0;
   line-height: 1;
+  white-space: nowrap;
 }
 
 .system-date-description {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  justify-content: center;
+
+  width: 104px;
+  gap: 3px;
+
+  white-space: nowrap;
 }
 
 .system-date-month {
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
+  padding-bottom: 3px;
+
+  border-bottom: 1px solid
+    color-mix(
+      in srgb,
+      currentColor 32%,
+      transparent
+    );
+
+  font-family: "Montserrat", sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+
+  letter-spacing: 0.1em;
+  line-height: 1.1;
   text-transform: uppercase;
 }
 
 .system-date-weekday {
+  font-family: var(--font-body);
   font-size: 11px;
+  font-weight: 400;
+
+  line-height: 1.1;
   text-transform: lowercase;
 }
 
@@ -1020,18 +1075,51 @@
     display: none;
   }
 
-  .system-date-day {
-    min-width: 25px;
-    min-height: 25px;
-    font-size: 18px;
+    .system-bar-date {
+    --date-tile-size: 30px;
+    --date-number-size: 34px;
+    --date-horizontal-padding: 6px;
+
+    gap: 6px;
+  }
+
+  .system-date-description {
+    width: 82px;
+    gap: 2px;
   }
 
   .system-date-month {
-    font-size: 8px;
+    font-size: 9px;
+    letter-spacing: 0.06em;
+    padding-bottom: 2px;
   }
 
   .system-date-weekday {
     font-size: 10px;
+    font-weight: 400;
+  }
+
+  @media (max-width: 360px) {
+    .system-bar {
+      grid-template-columns: auto 1fr auto;
+      column-gap: 4px;
+    }
+
+    .system-bar-date {
+      --date-tile-size: 27px;
+      --date-number-size: 30px;
+      --date-horizontal-padding: 4px;
+
+      justify-self: end;
+    }
+
+    .system-date-description {
+      width: 74px;
+    }
+
+    .system-date-month {
+      font-size: 8px;
+    }
   }
 
   .mobile-menu-toggle {
