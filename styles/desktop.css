@@ -1548,3 +1548,56 @@
   }
 
 }
+/* --------------------------------------------------
+   Mobile notification indicator
+   -------------------------------------------------- */
+
+.system-mobile-notifications {
+  display: none;
+}
+
+.system-notification-count[hidden] {
+  display: none !important;
+}
+
+@media (max-width: 600px) {
+
+  .system-bar-actions > .system-notifications {
+    display: none;
+  }
+
+  .system-mobile-notifications {
+    position: relative;
+
+    display: inline-grid;
+    place-items: center;
+
+    flex-shrink: 0;
+
+    width: 28px;
+    height: 32px;
+
+    color: inherit;
+    cursor: default;
+  }
+
+  .system-mobile-notifications
+  .system-notification-count {
+    top: -1px;
+    right: -2px;
+  }
+
+  .system-bar-actions {
+    gap: 4px;
+  }
+
+  .system-bar {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 4px;
+  }
+
+  .system-bar-date {
+    justify-self: center;
+  }
+
+}
