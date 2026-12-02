@@ -1,0 +1,3054 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DUAL. — Integration Diagnostics</title>
+
+<link rel="stylesheet" href="../../styles/themes/ananel.css">
+<link rel="stylesheet" href="../../styles/themes/milena.css">
+<link rel="stylesheet" href="../../styles/fonts.css">
+<link rel="stylesheet" href="../../styles/base.css">
+<link rel="stylesheet" href="../../styles/components.css">
+
+<style>
+body {
+  background: #F5F0E5;
+  color: #342720;
+  font-family: Arial, sans-serif;
+  padding: 24px;
+}
+
+.diagnostics {
+  max-width: 1000px;
+  margin: 0 auto;
+}
+
+.brand {
+  color: #102E22;
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: -2px;
+}
+
+.brand span {
+  color: #94134F;
+}
+
+.subtitle {
+  margin: 8px 0 24px;
+  color: #706B60;
+  font-size: 14px;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.metric {
+  padding: 18px;
+  background: #FAF9F6;
+  border: 1px solid #DAD4C9;
+  border-radius: 12px;
+}
+
+.metric-label {
+  font-size: 12px;
+  color: #706B60;
+}
+
+.metric-value {
+  margin-top: 8px;
+  font-size: 30px;
+  font-weight: 700;
+}
+
+#passed { color: #286344; }
+#failed { color: #A12640; }
+
+.track {
+  height: 8px;
+  background: #DAD4C9;
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+#progress {
+  height: 100%;
+  width: 0;
+  background: #286344;
+  transition: width .2s;
+}
+
+#status {
+  margin: 16px 0;
+  padding: 14px;
+  background: #FAF9F6;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.actions button {
+  padding: 10px 16px;
+  border: 1px solid #DAD4C9;
+  border-radius: 8px;
+  background: #FAF9F6;
+  color: #102E22;
+  cursor: pointer;
+}
+
+.actions button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+.result {
+  padding: 14px;
+  margin-bottom: 7px;
+  background: #FAF9F6;
+  border: 1px solid #DAD4C9;
+  border-left: 4px solid #286344;
+  border-radius: 8px;
+}
+
+.result.fail {
+  border-left-color: #A12640;
+}
+
+.result-title {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.result-description {
+  margin-top: 5px;
+  font-size: 12px;
+  color: #706B60;
+  overflow-wrap: anywhere;
+}
+
+.pass-label { color: #286344; }
+.fail-label { color: #A12640; }
+
+@media (max-width: 600px) {
+  body { padding: 12px; }
+  .metric { padding: 12px; }
+  .metric-value { font-size: 24px; }
+}
+</style>
+</head>
+
+<body>
+
+<main class="diagnostics">
+
+  <div class="brand">DUAL<span>.</span></div>
+
+  <div class="subtitle">
+    Integration Diagnostics · System compatibility
+  </div>
+
+  <div class="metrics">
+    <div class="metric">
+      <div class="metric-label">Пройдено</div>
+      <div class="metric-value" id="passed">0</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Ошибки</div>
+      <div class="metric-value" id="failed">0</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Всего</div>
+      <div class="metric-value" id="total">50</div>
+    </div>
+  </div>
+
+  <div class="track">
+    <div id="progress"></div>
+  </div>
+
+  <div id="status">Подготовка диагностики…</div>
+
+  <div class="actions">
+    <button id="copy">Копировать отчёт</button>
+    <button id="restart" disabled>Запустить заново</button>
+    <button id="cleanup" disabled>Очистить тестовые данные</button>
+  </div>
+
+  <div id="results"></div>
+
+</main>
+
+<script type="module">
+
+// ==================================================
+// DUAL. — Integration Diagnostics
+// ==================================================
+
+const TOTAL = 50;
+const PHASE_ONE_TOTAL = 44;
+
+const SESSION_KEY =
+  "dual-integration-diagnostics-session";
+
+const ANANEL = "ananel";
+const MILENA = "milena";
+const SHARED = "shared";
+
+const GENEVA = "Europe/Zurich";
+const MOSCOW = "Europe/Moscow";
+
+const $ = id => document.getElementById(id);
+
+const root = document.documentElement;
+
+let session;
+let running = true;
+
+let profiles;
+let registry;
+let storage;
+let events;
+let themes;
+let typography;
+let windows;
+let desktop;
+let media;
+let notifications;
+let commands;
+let time;
+let calendar;
+let notes;
+let colors;
+
+let EVENTS;
+let TIME_EVENTS;
+
+const fixture = {};
+
+const runtimeErrors = [];
+
+window.addEventListener("error", event => {
+  runtimeErrors.push(
+    event.error?.message || event.message
+  );
+});
+
+window.addEventListener(
+  "unhandledrejection",
+  event => {
+    runtimeErrors.push(
+      event.reason?.message ||
+      String(event.reason)
+    );
+  }
+);
+
+// --------------------------------------------------
+// Session
+// --------------------------------------------------
+
+function newSession() {
+
+  return {
+    namespace:
+      `dual-test-integration-${crypto.randomUUID()}`,
+    phase: 1,
+    results: [],
+    expected: {},
+    startedAt: new Date().toISOString()
+  };
+
+}
+
+function saveSession() {
+
+  sessionStorage.setItem(
+    SESSION_KEY,
+    JSON.stringify(session)
+  );
+
+}
+
+function loadSession() {
+
+  try {
+
+    const saved = JSON.parse(
+      sessionStorage.getItem(SESSION_KEY)
+    );
+
+    if (
+      saved &&
+      typeof saved.namespace === "string" &&
+      /^dual-test-integration-[a-z0-9-]+$/
+        .test(saved.namespace) &&
+      [1, 2, 3].includes(saved.phase) &&
+      Array.isArray(saved.results)
+    ) {
+
+      return saved;
+
+    }
+
+  } catch {}
+
+  return newSession();
+
+}
+
+session = loadSession();
+
+saveSession();
+
+// --------------------------------------------------
+// Assertions
+// --------------------------------------------------
+
+function assert(value, message = "Assertion failed.") {
+
+  if (!value) {
+    throw new Error(message);
+  }
+
+}
+
+function equal(actual, expected, message = "") {
+
+  if (
+    JSON.stringify(actual) !==
+    JSON.stringify(expected)
+  ) {
+
+    throw new Error(
+      `${message ? message + " — " : ""}` +
+      `Expected ${JSON.stringify(expected)}, ` +
+      `received ${JSON.stringify(actual)}.`
+    );
+
+  }
+
+}
+
+async function rejects(operation, code = null) {
+
+  let error = null;
+
+  try {
+
+    await operation();
+
+  } catch (caught) {
+
+    error = caught;
+
+  }
+
+  assert(error, "Expected operation to reject.");
+
+  if (code) {
+    equal(error.code, code);
+  }
+
+  return error;
+
+}
+
+function css(name, element = root) {
+
+  return getComputedStyle(element)
+    .getPropertyValue(name)
+    .trim();
+
+}
+
+function hex(value) {
+
+  return colors.normalizeHex(value);
+
+}
+
+function snapshot(value) {
+
+  return structuredClone(value);
+
+}
+
+// --------------------------------------------------
+// Rendering
+// --------------------------------------------------
+
+function render() {
+
+  const passed = session.results.filter(
+    item => item.passed
+  ).length;
+
+  const failed = session.results.filter(
+    item => !item.passed
+  ).length;
+
+  $("passed").textContent = passed;
+  $("failed").textContent = failed;
+  $("total").textContent = TOTAL;
+
+  $("progress").style.width =
+    `${session.results.length / TOTAL * 100}%`;
+
+  $("results").replaceChildren();
+
+  for (const item of session.results) {
+
+    const row = document.createElement("div");
+
+    row.className =
+      `result ${item.passed ? "pass" : "fail"}`;
+
+    const title = document.createElement("div");
+    title.className = "result-title";
+
+    const label = document.createElement("span");
+
+    label.className = item.passed
+      ? "pass-label"
+      : "fail-label";
+
+    label.textContent =
+      `${item.passed ? "PASS" : "FAIL"} `;
+
+    title.append(label);
+
+    title.append(
+      `${String(item.number).padStart(2, "0")}. ` +
+      item.title
+    );
+
+    const description =
+      document.createElement("div");
+
+    description.className =
+      "result-description";
+
+    description.textContent =
+      item.description;
+
+    row.append(title, description);
+
+    $("results").append(row);
+
+  }
+
+}
+
+function setStatus(message) {
+
+  $("status").textContent = message;
+
+}
+
+function finish() {
+
+  running = false;
+
+  time?.stopMonitoring();
+
+  session.phase = 3;
+
+  saveSession();
+
+  render();
+
+  const passed = session.results.filter(
+    item => item.passed
+  ).length;
+
+  const failed = session.results.filter(
+    item => !item.passed
+  ).length;
+
+  setStatus(
+    `Общий результат: ${passed}/${TOTAL}. ` +
+    `Ошибок: ${failed}. ` +
+    (
+      passed === TOTAL
+        ? "Комплексная диагностика завершена."
+        : "Необходима проверка ошибок."
+    )
+  );
+
+  $("restart").disabled = false;
+  $("cleanup").disabled = false;
+
+}
+
+async function test(
+  number,
+  title,
+  description,
+  operation
+) {
+
+  setStatus(
+    `Выполняется тест ${number}/${TOTAL}: ${title}`
+  );
+
+  let passed = true;
+  let result = description;
+
+  try {
+
+    await operation();
+
+  } catch (error) {
+
+    passed = false;
+
+    result = error?.message || String(error);
+
+  }
+
+  session.results = session.results.filter(
+    item => item.number !== number
+  );
+
+  session.results.push({
+    number,
+    title,
+    description: result,
+    passed
+  });
+
+  session.results.sort(
+    (a, b) => a.number - b.number
+  );
+
+  saveSession();
+
+  render();
+
+}
+
+// --------------------------------------------------
+// Report
+// --------------------------------------------------
+
+function getReport() {
+
+  const passed = session.results.filter(
+    item => item.passed
+  ).length;
+
+  const failed = session.results.filter(
+    item => !item.passed
+  ).length;
+
+  return [
+    "DUAL. — Integration Diagnostics",
+    new Date().toISOString(),
+    "",
+    ...session.results.map(item =>
+
+      `${item.passed ? "PASS" : "FAIL"} ` +
+      `${String(item.number).padStart(2, "0")}. ` +
+      `${item.title} — ${item.description}`
+
+    ),
+    "",
+    `Общий результат: ${passed}/${TOTAL}. ` +
+    `Ошибок: ${failed}.`,
+    $("status").textContent
+  ].join("\n");
+
+}
+
+$("copy").onclick = async () => {
+
+  const report = getReport();
+
+  try {
+
+    await navigator.clipboard.writeText(report);
+
+  } catch {
+
+    const textarea =
+      document.createElement("textarea");
+
+    textarea.value = report;
+
+    document.body.append(textarea);
+
+    textarea.select();
+
+    document.execCommand("copy");
+
+    textarea.remove();
+
+  }
+
+};
+
+// --------------------------------------------------
+// Isolated cleanup
+// --------------------------------------------------
+
+function clearLocalTestData(namespace) {
+
+  assert(
+    /^dual-test-integration-[a-z0-9-]+$/
+      .test(namespace),
+    "Unsafe cleanup namespace."
+  );
+
+  const keys = [];
+
+  for (let index = 0;
+       index < localStorage.length;
+       index++) {
+
+    const key = localStorage.key(index);
+
+    if (
+      key?.startsWith(`${namespace}:`) ||
+      key?.startsWith(`${namespace}.`)
+    ) {
+
+      keys.push(key);
+
+    }
+
+  }
+
+  for (const key of keys) {
+
+    localStorage.removeItem(key);
+
+  }
+
+}
+
+async function clearMediaTestData() {
+
+  if (!media) return;
+
+  for (const profileId of [ANANEL, MILENA]) {
+
+    await media.remove({
+      profileId,
+      confirmed: true
+    });
+
+  }
+
+}
+
+async function cleanup() {
+
+  time?.stopMonitoring();
+
+  await clearMediaTestData();
+
+  clearLocalTestData(session.namespace);
+
+  sessionStorage.removeItem(SESSION_KEY);
+
+}
+
+$("restart").onclick = async () => {
+
+  if (running) return;
+
+  try {
+
+    await cleanup();
+
+    location.reload();
+
+  } catch (error) {
+
+    setStatus(`Ошибка очистки: ${error.message}`);
+
+  }
+
+};
+
+$("cleanup").onclick = async () => {
+
+  if (running) return;
+
+  try {
+
+    await cleanup();
+
+    setStatus(
+      "Тестовые записи очищены. " +
+      "Рабочие данные DUAL не затронуты."
+    );
+
+    $("cleanup").disabled = true;
+
+  } catch (error) {
+
+    setStatus(`Ошибка очистки: ${error.message}`);
+
+  }
+
+};
+
+// --------------------------------------------------
+// Module initialization
+// --------------------------------------------------
+
+async function initialize() {
+
+  const configModule =
+    await import("../../core/config.js");
+
+  // Must happen before importing any other module.
+
+  configModule.CONFIG.storage.local.namespace =
+    session.namespace;
+
+  profiles =
+    (await import("../../core/profiles.js")).default;
+
+  events =
+    await import("../../core/events.js");
+
+  EVENTS = events.EVENTS;
+
+  storage =
+    (await import("../../core/storage.js")).default;
+
+  colors =
+    (await import("../../core/colors.js")).default;
+
+  registry =
+    (await import("../../core/registry.js")).default;
+
+  themes =
+    (await import("../../core/themes.js")).default;
+
+  typography =
+    (await import("../../core/typography.js")).default;
+
+  windows =
+    (await import("../../core/windows.js")).default;
+
+  desktop =
+    (await import("../../core/desktop.js")).default;
+
+  media =
+    (await import("../../core/media.js")).default;
+
+  notifications =
+    (await import("../../core/notifications.js")).default;
+
+  commands =
+    (await import("../../core/commands.js")).default;
+
+  const timeModule =
+    await import("../../core/time.js");
+
+  time = timeModule.default;
+
+  TIME_EVENTS = timeModule.TIME_EVENTS;
+
+  calendar =
+    (await import("../../core/calendar.js")).default;
+
+  notes =
+    (await import("../../core/notes.js")).default;
+
+  profiles.initialize();
+
+  registerTestApplications();
+
+  await themes.initialize();
+  await typography.initialize();
+
+  windows.initialize();
+
+  await desktop.initialize();
+  await media.initialize();
+  await notifications.initialize();
+
+  await time.initialize({ monitor: false });
+
+  await calendar.initialize();
+  await notes.initialize();
+
+}
+
+// --------------------------------------------------
+// Test application registry
+// --------------------------------------------------
+
+function registerTestApplications() {
+
+  const base = {
+    status: "available",
+    desktop: {
+      visible: true,
+      pinned: true
+    },
+    dock: {
+      pinned: true
+    }
+  };
+
+  registry.registerApps([
+
+    {
+      ...base,
+      id: "test-sole",
+      name: "SÓLE",
+      profiles: [ANANEL],
+      category: "business",
+      color: "#5B1F1D",
+      entry: "apps/test-sole/index.js"
+    },
+
+    {
+      ...base,
+      id: "test-extra",
+      name: "EXTRA",
+      profiles: [ANANEL],
+      category: "business",
+      color: "#634C58",
+      entry: "apps/test-extra/index.js"
+    },
+
+    {
+      ...base,
+      id: "test-calendar",
+      name: "Календарь",
+      profiles: ["*"],
+      category: "productivity",
+      color: "primary",
+      entry: "apps/test-calendar/index.js"
+    },
+
+    {
+      ...base,
+      id: "test-notes",
+      name: "Записки",
+      profiles: ["*"],
+      category: "productivity",
+      color: "accent",
+      entry: "apps/test-notes/index.js"
+    },
+
+    {
+      ...base,
+      id: "test-study",
+      name: "Учёба",
+      profiles: [MILENA],
+      category: "personal",
+      color: "secondary",
+      entry: "apps/test-study/index.js"
+    },
+
+    {
+      ...base,
+      id: "settings",
+      name: "Настройки",
+      profiles: ["*"],
+      category: "system",
+      entry: "apps/settings/index.js"
+    },
+
+    {
+      id: "test-planned",
+      name: "Будущее приложение",
+      profiles: ["*"],
+      status: "planned"
+    }
+
+  ]);
+
+}
+
+// --------------------------------------------------
+// Viewport simulation
+// --------------------------------------------------
+
+const originalWidthDescriptor =
+  Object.getOwnPropertyDescriptor(
+    window, "innerWidth"
+  );
+
+const originalHeightDescriptor =
+  Object.getOwnPropertyDescriptor(
+    window, "innerHeight"
+  );
+
+function simulateViewport(width, height) {
+
+  Object.defineProperty(window, "innerWidth", {
+    configurable: true,
+    value: width
+  });
+
+  Object.defineProperty(window, "innerHeight", {
+    configurable: true,
+    value: height
+  });
+
+  return windows.refreshViewport();
+
+}
+
+function restoreViewport() {
+
+  if (originalWidthDescriptor) {
+
+    Object.defineProperty(
+      window,
+      "innerWidth",
+      originalWidthDescriptor
+    );
+
+  } else {
+
+    delete window.innerWidth;
+
+  }
+
+  if (originalHeightDescriptor) {
+
+    Object.defineProperty(
+      window,
+      "innerHeight",
+      originalHeightDescriptor
+    );
+
+  } else {
+
+    delete window.innerHeight;
+
+  }
+
+  windows.refreshViewport();
+
+}
+
+// --------------------------------------------------
+// Generated test image
+// --------------------------------------------------
+
+async function createImage(color) {
+
+  const canvas = document.createElement("canvas");
+
+  canvas.width = 320;
+  canvas.height = 240;
+
+  const context = canvas.getContext("2d");
+
+  assert(context, "Canvas unavailable.");
+
+  context.fillStyle = color;
+
+  context.fillRect(0, 0, 320, 240);
+
+  context.clearRect(0, 0, 30, 30);
+
+  return new Promise((resolve, reject) => {
+
+    canvas.toBlob(blob => {
+
+      if (blob) resolve(blob);
+
+      else reject(
+        new Error("Cannot create test image.")
+      );
+
+    }, "image/png");
+
+  });
+
+}
+
+// ==================================================
+// Phase I — Integration
+// ==================================================
+
+async function phaseOne() {
+
+  await test(
+    1,
+    "Complete system initialization",
+    "Все системные модули инициализированы совместно.",
+    () => {
+
+      assert(profiles.getActive());
+      assert(storage.hasAdapter("local"));
+      assert(themes.getActive());
+      assert(typography.get());
+      assert(desktop.get());
+      assert(time.getSettings());
+      assert(Array.isArray(calendar.getEvents()));
+      assert(Array.isArray(notes.getNotes()));
+
+    }
+  );
+
+  await test(
+    2,
+    "Isolated storage namespace",
+    "Записи создаются только в тестовом пространстве.",
+    async () => {
+
+      await storage.write(
+        "diagnostics/isolation",
+        { test: true },
+        { scope: "system" }
+      );
+
+      assert(
+        localStorage.getItem(
+          `${session.namespace}:system/diagnostics/isolation`
+        )
+      );
+
+    }
+  );
+
+  await test(
+    3,
+    "Profile identity and CSS",
+    "Профиль, тема и типографика переключаются совместно.",
+    () => {
+
+      profiles.setActive(ANANEL);
+
+      equal(root.dataset.profile, ANANEL);
+      equal(root.dataset.theme, ANANEL);
+
+      equal(
+        hex(css("--color-primary")),
+        "#102E22"
+      );
+
+      profiles.setActive(MILENA);
+
+      equal(root.dataset.profile, MILENA);
+      equal(root.dataset.theme, MILENA);
+
+      equal(
+        hex(css("--color-primary")),
+        "#390B17"
+      );
+
+      assert(
+        css("--font-handwritten")
+          .includes("Marck Script")
+      );
+
+      profiles.setActive(ANANEL);
+
+    }
+  );
+
+  await test(
+    4,
+    "Theme and CSS variable coverage",
+    "Переменные динамических тем присутствуют в обеих CSS-палитрах.",
+    async () => {
+
+      const paths = {
+        ananel: "../../styles/themes/ananel.css",
+        milena: "../../styles/themes/milena.css"
+      };
+
+      for (const profileId of [ANANEL, MILENA]) {
+
+        const response = await fetch(
+          paths[profileId],
+          { cache: "no-store" }
+        );
+
+        assert(response.ok);
+
+        const source = await response.text();
+
+        const variables = themes.buildVariables(
+          themes.getDefault(profileId)
+        );
+
+        for (const name of Object.keys(variables)) {
+
+          assert(
+            source.includes(`${name}:`),
+            `${profileId}: missing ${name}`
+          );
+
+        }
+
+      }
+
+    }
+  );
+
+  await test(
+    5,
+    "Semantic widget colors",
+    "Панель, Dock, календарь и билет используют согласованные цвета.",
+    () => {
+
+      const theme = themes.getActive();
+
+      const variables =
+        themes.buildVariables(theme);
+
+      equal(
+        variables["--system-bar-background"],
+        theme.colors.accent
+      );
+
+      equal(
+        variables["--dock-background"],
+        theme.colors.surface
+      );
+
+      equal(
+        variables["--ticket-stub-background"],
+        theme.colors.secondary
+      );
+
+      equal(
+        variables["--calendar-today-background"],
+        theme.colors.primary
+      );
+
+    }
+  );
+
+  await test(
+    6,
+    "Application identity",
+    "Фиксированные цвета магазинов и семантические цвета приложений различаются.",
+    () => {
+
+      for (const id of [
+        "test-sole",
+        "test-extra",
+        "test-calendar",
+        "test-notes"
+      ]) {
+
+        const app = registry.getApp(id);
+
+        const variables =
+          themes.buildApplicationVariables(app.color);
+
+        const expected =
+
+          app.color.startsWith("#")
+
+            ? app.color
+
+            : themes.getActive().colors[app.color];
+
+        equal(
+          variables["--app-icon-background"],
+          expected
+        );
+
+        equal(
+          variables["--window-header-background"],
+          expected
+        );
+
+        assert(
+
+          colors.getContrastRatio(
+
+            variables["--app-color"],
+
+            variables["--app-color-text"]
+
+          ) >= 4.5
+
+        );
+
+      }
+
+    }
+  );
+
+  await test(
+    7,
+    "Application theme preview",
+    "Семантические цвета приложений следуют за предварительным просмотром.",
+    () => {
+
+      profiles.setActive(ANANEL);
+
+      const saved = themes.getActive();
+
+      try {
+
+        themes.preview({
+          colors: {
+            primary: "#284B63"
+          }
+        });
+
+        equal(
+          hex(css("--color-primary")),
+          "#284B63"
+        );
+
+        equal(
+          themes.getActive().id,
+          saved.id
+        );
+
+        equal(
+
+          themes.buildApplicationVariables(
+            "primary"
+          )["--app-color"],
+
+          "#284B63",
+
+          "Application preview color"
+
+        );
+
+      } finally {
+
+        themes.cancelPreview();
+
+      }
+
+    }
+  );
+
+  await test(
+    8,
+    "Application navigation styling",
+    "Активная навигация использует индивидуальный цвет приложения.",
+    () => {
+
+      const container =
+        document.createElement("div");
+
+      const item =
+        document.createElement("button");
+
+      container.className = "app-layout";
+
+      item.className =
+        "app-nav-item is-active";
+
+      const variables =
+        themes.buildApplicationVariables(
+          "#5B1F1D"
+        );
+
+      for (const [name, value]
+           of Object.entries(variables)) {
+
+        container.style.setProperty(name, value);
+
+      }
+
+      container.append(item);
+
+      document.body.append(container);
+
+      const reference =
+        document.createElement("div");
+
+      reference.style.backgroundColor =
+        variables[
+          "--app-navigation-active-background"
+        ];
+
+      container.append(reference);
+
+      try {
+
+        equal(
+
+          getComputedStyle(item).backgroundColor,
+
+          getComputedStyle(reference).backgroundColor,
+
+          "Active navigation background"
+
+        );
+
+      } finally {
+
+        container.remove();
+
+      }
+
+    }
+  );
+
+  await test(
+    9,
+    "Independent saved themes",
+    "Пользовательская палитра сохраняется только в своём профиле.",
+    async () => {
+
+      profiles.setActive(ANANEL);
+
+      fixture.theme = await themes.create({
+        name: "Integration palette",
+        colors: {
+          primary: "#284B63",
+          accent: "#803A60",
+          note: "#D8B6CA"
+        },
+        pattern: "grid"
+      }, ANANEL);
+
+      equal(
+        themes.getActive(ANANEL).id,
+        fixture.theme.id
+      );
+
+      equal(
+        themes.getActive(MILENA).id,
+        "default"
+      );
+
+      equal(
+        root.dataset.desktopPattern,
+        "grid"
+      );
+
+    }
+  );
+
+  await test(
+    10,
+    "Theme and notes paper compatibility",
+    "Записки используют доступные и контрастные цвета бумаги.",
+    () => {
+
+      for (const color of ["ivory", "pink"]) {
+
+        const paper = notes.getPaperStyle(color);
+
+        const background =
+          hex(css(paper.backgroundVariable));
+
+        const foreground =
+          hex(css(paper.textVariable));
+
+        assert(
+          colors.getContrastRatio(
+            background,
+            foreground
+          ) >= 4.5
+        );
+
+        assert(css(paper.borderVariable));
+        assert(css(paper.shadowVariable));
+
+      }
+
+    }
+  );
+
+  await test(
+    11,
+    "Typography and CSS roles",
+    "Все пять ролей шрифтов применяются через CSS-переменные.",
+    async () => {
+
+      profiles.setActive(ANANEL);
+
+      await typography.updateRole(
+        "body",
+        { font: "onest", size: 16 },
+        ANANEL
+      );
+
+      const settings = typography.get(ANANEL);
+
+      const variables =
+        typography.buildVariables(settings);
+
+      for (const [name, value]
+           of Object.entries(variables)) {
+
+        equal(css(name), value);
+
+      }
+
+      equal(
+        typography.get(MILENA).body.size,
+        14
+      );
+
+    }
+  );
+
+  await test(
+    12,
+    "Editorial typography",
+    "Редакционные роли и адаптивные размеры определены.",
+    () => {
+
+      for (const name of [
+        "--font-editorial",
+        "--font-weight-hero",
+        "--font-size-hero",
+        "--font-size-workspace",
+        "--font-size-system-date",
+        "--font-size-calendar-month",
+        "--font-size-ticket-day",
+        "--font-size-ticket-title",
+        "--font-size-polaroid-caption"
+      ]) {
+
+        assert(css(name), `Missing ${name}`);
+
+      }
+
+      equal(css("--font-weight-hero"), "300");
+
+    }
+  );
+
+  await test(
+    13,
+    "Typography preview isolation",
+    "Предпросмотр шрифта не изменяет сохранённые настройки.",
+    () => {
+
+      const saved = typography.get();
+
+      try {
+
+        typography.preview({
+          body: { size: 19 }
+        });
+
+        equal(css("--font-size-body"), "19px");
+
+        equal(typography.get(), saved);
+
+        profiles.setActive(MILENA);
+
+        assert(!typography.isPreviewActive());
+
+        equal(css("--font-size-body"), "14px");
+
+      } finally {
+
+        profiles.setActive(ANANEL);
+
+        typography.cancelPreview();
+
+      }
+
+      equal(css("--font-size-body"), "16px");
+
+    }
+  );
+
+  await test(
+    14,
+    "Typography cloud reload interface",
+    "Типографика может перечитать обновлённые локальные данные после синхронизации.",
+    () => {
+
+      assert(
+
+        typeof typography.reload === "function",
+
+        "Missing typography.reload(profileId)."
+
+      );
+
+    }
+  );
+
+  await test(
+    15,
+    "Registry and profile permissions",
+    "Реестр исключает чужие и недоступные приложения.",
+    () => {
+
+      assert(
+        registry.canOpenApp("test-sole", ANANEL)
+      );
+
+      assert(
+        !registry.canOpenApp("test-sole", MILENA)
+      );
+
+      assert(
+        !registry.canOpenApp("test-planned", ANANEL)
+      );
+
+      assert(
+        registry.canOpenApp("test-notes", MILENA)
+      );
+
+    }
+  );
+
+  await test(
+    16,
+    "Desktop and registry integration",
+    "Рабочий стол разрешает только доступные приложения.",
+    () => {
+
+      const apps =
+        desktop.getResolvedGroups(ANANEL)
+          .flatMap(group => group.apps);
+
+      assert(
+        apps.some(app => app.id === "test-sole")
+      );
+
+      assert(
+        !apps.some(app => app.id === "test-study")
+      );
+
+      assert(
+        !apps.some(app => app.id === "settings")
+      );
+
+      assert(
+        !desktop.getDock(ANANEL)
+          .includes("settings")
+      );
+
+    }
+  );
+
+  await test(
+    17,
+    "Desktop draft isolation",
+    "Черновик рабочего стола не переносится в другой профиль.",
+    () => {
+
+      profiles.setActive(ANANEL);
+
+      const before = desktop.getSaved(ANANEL);
+
+      desktop.beginEdit();
+
+      fixture.group =
+        desktop.createGroup("Integration");
+
+      desktop.pinApp(
+        "test-sole",
+        fixture.group.id
+      );
+
+      profiles.setActive(MILENA);
+
+      assert(!desktop.isEditing());
+
+      assert(desktop.isEditing(ANANEL));
+
+      equal(desktop.getSaved(ANANEL), before);
+
+      profiles.setActive(ANANEL);
+
+      assert(desktop.isEditing());
+
+      equal(
+
+        desktop.getAppGroup("test-sole").id,
+
+        fixture.group.id
+
+      );
+
+    }
+  );
+
+  await test(
+    18,
+    "Desktop and Dock persistence",
+    "Группы и Dock сохраняются вместе без дублирования.",
+    async () => {
+
+      profiles.setActive(ANANEL);
+
+      desktop.pinDockApp(
+        "test-extra",
+        { index: 0 }
+      );
+
+      await desktop.saveEdit();
+
+      equal(
+        desktop.getDock()[0],
+        "test-extra"
+      );
+
+      const saved = await storage.read(
+        "desktop/configuration",
+        { scope: ANANEL }
+      );
+
+      equal(saved, desktop.getSaved());
+
+      const ids =
+        saved.groups.flatMap(
+          group => group.appIds
+        );
+
+      equal(
+        new Set(ids).size,
+        ids.length
+      );
+
+    }
+  );
+
+  await test(
+    19,
+    "Desktop application windows",
+    "Открытие приложения связано с реестром и текущим профилем.",
+    () => {
+
+      profiles.setActive(ANANEL);
+
+      simulateViewport(1440, 900);
+
+      fixture.soleWindow =
+        windows.open("test-sole", {
+          width: 800,
+          height: 500
+        });
+
+      equal(
+        fixture.soleWindow.profileId,
+        ANANEL
+      );
+
+      equal(
+        fixture.soleWindow.mode,
+        "normal"
+      );
+
+      equal(
+        windows.open("test-sole").id,
+        fixture.soleWindow.id
+      );
+
+    }
+  );
+
+  await test(
+    20,
+    "Window profile isolation",
+    "Окна разных профилей не смешиваются.",
+    async () => {
+
+      profiles.setActive(MILENA);
+
+      fixture.studyWindow =
+        windows.open("test-study");
+
+      assert(
+
+        windows.getVisibleWindows().every(
+
+          item => item.profileId === MILENA
+
+        )
+
+      );
+
+      await rejects(
+        () => windows.open("test-sole"),
+        "APP_UNAVAILABLE"
+      );
+
+      await rejects(
+
+        () => windows.close(
+          fixture.soleWindow.id
+        ),
+
+        "PROFILE_MISMATCH"
+
+      );
+
+      profiles.setActive(ANANEL);
+
+      equal(
+        windows.getActiveWindowId(),
+        fixture.soleWindow.id
+      );
+
+    }
+  );
+
+  await test(
+    21,
+    "Desktop window bounds",
+    "Размеры окна ограничены рабочей областью.",
+    () => {
+
+      const id = fixture.soleWindow.id;
+
+      const area = windows.getWorkspaceBounds();
+
+      const result = windows.setBounds(id, {
+        x: -100,
+        y: -100,
+        width: 5000,
+        height: 5000
+      });
+
+      assert(result.bounds.x >= area.x);
+      assert(result.bounds.y >= area.y);
+
+      assert(result.bounds.width <= area.width);
+      assert(result.bounds.height <= area.height);
+
+      windows.setBounds(id, {
+        x: 100,
+        y: 100,
+        width: 800,
+        height: 500
+      });
+
+      fixture.desktopBounds =
+        windows.getWindow(id).desktopBounds;
+
+    }
+  );
+
+  await test(
+    22,
+    "Tablet transition",
+    "Планшетный режим ограничивает окно без потери исходных размеров.",
+    () => {
+
+      simulateViewport(820, 900);
+
+      equal(windows.getDeviceMode(), "tablet");
+
+      const item =
+        windows.getWindow(fixture.soleWindow.id);
+
+      equal(
+        item.desktopBounds,
+        fixture.desktopBounds
+      );
+
+      assert(
+        item.bounds.width <=
+        windows.getWorkspaceBounds().width
+      );
+
+    }
+  );
+
+  await test(
+    23,
+    "Mobile fullscreen transition",
+    "На мобильном экране активно только одно полноэкранное приложение.",
+    () => {
+
+      simulateViewport(390, 844);
+
+      equal(windows.getDeviceMode(), "mobile");
+
+      const item =
+        windows.getWindow(fixture.soleWindow.id);
+
+      equal(item.mode, "fullscreen");
+
+      equal(item.bounds, {
+        x: 0,
+        y: 0,
+        width: 390,
+        height: 844
+      });
+
+      assert(!item.draggable);
+      assert(!item.resizable);
+      assert(!item.minimizable);
+      assert(!item.maximizable);
+
+    }
+  );
+
+  await test(
+    24,
+    "Mobile application switching",
+    "Открытие другого приложения скрывает предыдущее окно.",
+    () => {
+
+      fixture.mobileNotes =
+        windows.open("test-notes");
+
+      equal(
+        fixture.mobileNotes.mode,
+        "fullscreen"
+      );
+
+      equal(
+        windows.getVisibleWindows().length,
+        1
+      );
+
+      equal(
+
+        windows.getWindow(
+          fixture.soleWindow.id
+        ).mode,
+
+        "minimized"
+
+      );
+
+      windows.focus(fixture.soleWindow.id);
+
+      equal(
+        windows.getActiveWindowId(),
+        fixture.soleWindow.id
+      );
+
+    }
+  );
+
+  await test(
+    25,
+    "Desktop state restoration",
+    "Возврат из мобильного режима восстанавливает исходные размеры.",
+    () => {
+
+      simulateViewport(1440, 900);
+
+      const item =
+        windows.getWindow(fixture.soleWindow.id);
+
+      equal(item.mode, "normal");
+
+      equal(
+        item.desktopBounds,
+        fixture.desktopBounds
+      );
+
+      equal(
+        item.bounds,
+        fixture.desktopBounds
+      );
+
+    }
+  );
+
+  await test(
+    26,
+    "Maximized window restoration",
+    "Развёрнутое окно сохраняет исходный режим при изменении устройства.",
+    () => {
+
+      const id = fixture.soleWindow.id;
+
+      windows.maximize(id);
+
+      simulateViewport(390, 844);
+
+      equal(
+        windows.getWindow(id).mode,
+        "fullscreen"
+      );
+
+      equal(
+        windows.getWindow(id).desktopMode,
+        "maximized"
+      );
+
+      simulateViewport(1440, 900);
+
+      equal(
+        windows.getWindow(id).mode,
+        "maximized"
+      );
+
+      windows.restore(id);
+
+      equal(
+        windows.getWindow(id).bounds,
+        fixture.desktopBounds
+      );
+
+    }
+  );
+
+  await test(
+    27,
+    "Command and application integration",
+    "Команды открывают приложения только в доступном профиле.",
+    async () => {
+
+      commands.register({
+        id: "test.open-sole",
+        title: "Открыть SÓLE",
+        appId: "test-sole",
+        profiles: [ANANEL],
+        aliases: ["обувь"],
+        execute: () =>
+          windows.open("test-sole")
+      });
+
+      profiles.setActive(ANANEL);
+
+      equal(
+        commands.search("обувь")[0].id,
+        "test.open-sole"
+      );
+
+      const result = await commands.execute(
+        "test.open-sole"
+      );
+
+      equal(result.id, fixture.soleWindow.id);
+
+      profiles.setActive(MILENA);
+
+      assert(
+        !commands.canExecute("test.open-sole")
+      );
+
+      profiles.setActive(ANANEL);
+
+    }
+  );
+
+  await test(
+    28,
+    "Polaroid image persistence",
+    "Изображение оптимизируется и сохраняется в отдельной IndexedDB.",
+    async () => {
+
+      fixture.polaroid = await media.set(
+
+        await createImage("#102E22"),
+
+        { profileId: ANANEL }
+
+      );
+
+      equal(fixture.polaroid.type, "image/webp");
+      equal(fixture.polaroid.width, 320);
+      equal(fixture.polaroid.height, 240);
+
+      assert(await media.exists(ANANEL));
+
+      assert(!await media.exists(MILENA));
+
+      const exported = await media.export(ANANEL);
+
+      assert(exported.blob instanceof Blob);
+
+      equal(
+        exported.metadata.imageId,
+        fixture.polaroid.imageId
+      );
+
+    }
+  );
+
+  await test(
+    29,
+    "Automatic monthly caption",
+    "Автоматическая подпись меняется при смене месяца.",
+    () => {
+
+      const record = {
+        captionMode: "auto",
+        customCaption: "Personal caption"
+      };
+
+      equal(
+
+        media.resolveCaption(
+          record,
+          new Date(2026, 11, 15)
+        ),
+
+        "december."
+
+      );
+
+      equal(
+
+        media.resolveCaption(
+          record,
+          new Date(2027, 0, 15)
+        ),
+
+        "january."
+
+      );
+
+    }
+  );
+
+  await test(
+    30,
+    "Custom and automatic caption modes",
+    "Режимы подписи переключаются без потери пользовательского текста.",
+    async () => {
+
+      await media.updateCaption(
+        "winter stories.",
+        ANANEL
+      );
+
+      equal(
+
+        (await media.getCaptionSettings(ANANEL))
+          .mode,
+
+        "custom"
+
+      );
+
+      await media.resetCaption(ANANEL);
+
+      const automatic =
+        await media.getCaptionSettings(ANANEL);
+
+      equal(automatic.mode, "auto");
+
+      equal(
+        automatic.customCaption,
+        "winter stories."
+      );
+
+      await media.setCaptionMode(
+        "custom",
+        ANANEL
+      );
+
+      equal(
+
+        (await media.getCaptionSettings(ANANEL))
+          .caption,
+
+        "winter stories."
+
+      );
+
+    }
+  );
+
+  await test(
+    31,
+    "Independent profile polaroids",
+    "Фотографии и подписи профилей независимы.",
+    async () => {
+
+      fixture.milenaPolaroid = await media.set(
+
+        await createImage("#390B17"),
+
+        {
+          profileId: MILENA,
+          caption: ""
+        }
+
+      );
+
+      equal(
+
+        (await media.getCaptionSettings(MILENA))
+          .caption,
+
+        ""
+
+      );
+
+      equal(
+
+        (await media.getCaptionSettings(ANANEL))
+          .caption,
+
+        "winter stories."
+
+      );
+
+      assert(
+
+        fixture.milenaPolaroid.imageId !==
+        fixture.polaroid.imageId
+
+      );
+
+    }
+  );
+
+  await test(
+    32,
+    "Media profile events",
+    "Переключение профиля сообщает интерфейсу о смене полароида.",
+    () => {
+
+      profiles.setActive(ANANEL);
+
+      let received = null;
+
+      const off = events.on(
+
+        EVENTS.POLAROID_PROFILE_CHANGED,
+
+        detail => {
+          received = detail.profileId;
+        }
+
+      );
+
+      try {
+
+        profiles.setActive(MILENA);
+
+        equal(received, MILENA);
+
+      } finally {
+
+        off();
+
+        profiles.setActive(ANANEL);
+
+      }
+
+    }
+  );
+
+  await test(
+    33,
+    "Notification storage and deduplication",
+    "Повторные непрочитанные уведомления не дублируются.",
+    async () => {
+
+      fixture.notification =
+        await notifications.notify({
+          title: "Integration notification",
+          profileId: ANANEL,
+          source: "diagnostics",
+          dedupeKey: "integration"
+        });
+
+      const duplicate =
+        await notifications.notify({
+          title: "Duplicate",
+          profileId: ANANEL,
+          source: "diagnostics",
+          dedupeKey: "integration"
+        });
+
+      equal(
+        duplicate.id,
+        fixture.notification.id
+      );
+
+      const stored = await storage.read(
+        "notifications/items",
+        { scope: "system" }
+      );
+
+      assert(
+        stored.some(
+          item => item.id === fixture.notification.id
+        )
+      );
+
+    }
+  );
+
+  await test(
+    34,
+    "Notification profile filtering",
+    "Личные уведомления разделены, общие доступны обоим профилям.",
+    async () => {
+
+      await notifications.notify({
+        title: "Milena notification",
+        profileId: MILENA
+      });
+
+      await notifications.notify({
+        title: "Shared notification",
+        profileId: SHARED
+      });
+
+      profiles.setActive(ANANEL);
+
+      assert(
+
+        notifications.getNotifications()
+          .every(item => item.profileId !== MILENA)
+
+      );
+
+      profiles.setActive(MILENA);
+
+      assert(
+
+        notifications.getNotifications()
+          .every(item => item.profileId !== ANANEL)
+
+      );
+
+      assert(
+
+        notifications.getNotifications()
+          .some(item => item.profileId === SHARED)
+
+      );
+
+      profiles.setActive(ANANEL);
+
+    }
+  );
+
+  await test(
+    35,
+    "Hidden profile notification presentation",
+    "Скрытые уведомления другого профиля не показываются и не звучат.",
+    async () => {
+
+      profiles.setActive(ANANEL);
+
+      await notifications.updateSettings({
+        enabled: true,
+        sound: true,
+        doNotDisturb: false,
+        showOtherProfiles: false
+      });
+
+      let presentation;
+
+      const off = events.on(
+
+        EVENTS.NOTIFICATION_ADDED,
+
+        detail => {
+          presentation = detail.presentation;
+        }
+
+      );
+
+      try {
+
+        await notifications.notify({
+          title: "Hidden profile notification",
+          profileId: MILENA
+        });
+
+        assert(presentation);
+
+        equal(presentation.toast, false);
+
+        equal(
+          presentation.sound,
+          false,
+          "Hidden profile sound"
+        );
+
+      } finally {
+
+        off();
+
+      }
+
+    }
+  );
+
+  await test(
+    36,
+    "Notification read state",
+    "Прочтение сохраняется и изменяет счётчик непрочитанных.",
+    async () => {
+
+      const before =
+        notifications.getUnreadCount({
+          scope: ANANEL
+        });
+
+      await notifications.markAsRead(
+        fixture.notification.id
+      );
+
+      equal(
+
+        notifications.getUnreadCount({
+          scope: ANANEL
+        }),
+
+        before - 1
+
+      );
+
+      assert(
+
+        notifications.getNotification(
+          fixture.notification.id
+        ).readAt
+
+      );
+
+    }
+  );
+
+  await test(
+    37,
+    "Calendar and profile timezone defaults",
+    "Новые события получают часовой пояс соответствующего профиля.",
+    async () => {
+
+      profiles.setActive(ANANEL);
+
+      await time.setManualTimeZone(
+        GENEVA,
+        ANANEL
+      );
+
+      await time.setManualTimeZone(
+        MOSCOW,
+        MILENA
+      );
+
+      fixture.event = await calendar.create({
+
+        title: "Рождественская ярмарка",
+
+        startDate: "2026-12-14",
+
+        allDay: false,
+
+        startTime: "19:30"
+
+      }, {
+        profileId: ANANEL
+      });
+
+      equal(
+        fixture.event.timeZone,
+        time.normalizeTimeZone(MOSCOW)
+      );
+
+      const display = calendar.getEventDisplay(
+        fixture.event
+      );
+
+      equal(display.primaryTime, "17:30");
+
+      equal(display.secondaryTime, "19:30");
+
+    }
+  );
+
+  await test(
+    38,
+    "Inactive profile calendar timezone",
+    "Календарь явно указанного профиля использует его собственный часовой пояс.",
+    async () => {
+
+      profiles.setActive(ANANEL);
+
+      fixture.sharedEvent =
+        await calendar.create({
+
+          title: "Shared timezone event",
+
+          startDate: "2026-12-14",
+
+          allDay: false,
+
+          startTime: "00:30",
+
+          timeZone: MOSCOW
+
+        }, {
+          profileId: SHARED
+        });
+
+      const grid = calendar.getMonthGrid(
+
+        2026,
+
+        12,
+
+        { profileId: MILENA }
+
+      );
+
+      equal(
+
+        grid.displayTimeZone,
+
+        time.getEffectiveTimeZone(MILENA),
+
+        "Inactive profile calendar timezone"
+
+      );
+
+    }
+  );
+
+  await test(
+    39,
+    "Calendar and notes date consistency",
+    "Срок записки и календарная дата рассчитываются согласованно.",
+    async () => {
+
+      profiles.setActive(ANANEL);
+
+      fixture.note = await notes.create({
+
+        title: "Подготовить ярмарку",
+
+        dueDate: "2026-12-10",
+
+        priority: "high"
+
+      }, {
+        profileId: ANANEL
+      });
+
+      const today = time.getLocalDate(ANANEL);
+
+      equal(
+        calendar.getToday(),
+        today
+      );
+
+      equal(
+
+        notes.getDueInfo(
+          fixture.note.dueDate
+        ).days,
+
+        calendar.daysBetween(
+          today,
+          fixture.note.dueDate
+        )
+
+      );
+
+    }
+  );
+
+  await test(
+    40,
+    "Calendar selection timezone isolation",
+    "Переключение профиля не изменяет выбранную дату другого профиля.",
+    () => {
+
+      profiles.setActive(ANANEL);
+
+      calendar.selectEvent(
+
+        fixture.sharedEvent.id,
+
+        {
+          profileId: ANANEL,
+          eventScope: SHARED
+        }
+
+      );
+
+      const before =
+        calendar.getSelection(ANANEL);
+
+      equal(before.date, "2026-12-13");
+
+      profiles.setActive(MILENA);
+
+      try {
+
+        equal(
+
+          calendar.getSelection(ANANEL),
+
+          before,
+
+          "Inactive profile selection changed"
+
+        );
+
+      } finally {
+
+        profiles.setActive(ANANEL);
+
+      }
+
+    }
+  );
+
+  await test(
+    41,
+    "Calendar date change integration",
+    "Календарь реагирует на системное событие наступления нового дня.",
+    () => {
+
+      let received = 0;
+
+      const off = events.on(
+
+        EVENTS.CALENDAR_CHANGED,
+
+        () => received++
+
+      );
+
+      try {
+
+        events.emit(TIME_EVENTS.DATE_CHANGED, {
+
+          profileId: ANANEL,
+
+          reason: "diagnostics",
+
+          date: time.getLocalDate(ANANEL)
+
+        });
+
+        assert(
+
+          received > 0,
+
+          "Calendar does not react to DATE_CHANGED."
+
+        );
+
+      } finally {
+
+        off();
+
+      }
+
+    }
+  );
+
+  await test(
+    42,
+    "Notes profile and timezone integration",
+    "Смена профиля сохраняет выбранный лист и независимую очередь.",
+    async () => {
+
+      profiles.setActive(ANANEL);
+
+      await notes.create({
+        title: "Second integration note",
+        priority: "low"
+      });
+
+      await notes.create({
+
+        title: "Personal study note"
+
+      }, {
+        profileId: MILENA
+      });
+
+      notes.resetWidget();
+
+      notes.next();
+
+      const before = notes.getWidget().note.key;
+
+      profiles.setActive(MILENA);
+
+      profiles.setActive(ANANEL);
+
+      equal(
+        notes.getWidget().note.key,
+        before
+      );
+
+    }
+  );
+
+  await test(
+    43,
+    "Storage revision protection",
+    "Устаревшая ревизия не перезаписывает более новую запись.",
+    async () => {
+
+      const options = { scope: "system" };
+
+      const first = await storage.write(
+
+        "diagnostics/revision",
+
+        { value: 1 },
+
+        options
+
+      );
+
+      await storage.write(
+
+        "diagnostics/revision",
+
+        { value: 2 },
+
+        {
+          ...options,
+          expectedRevision: first.revision
+        }
+
+      );
+
+      await rejects(
+
+        () => storage.write(
+
+          "diagnostics/revision",
+
+          { value: 3 },
+
+          {
+            ...options,
+            expectedRevision: first.revision
+          }
+
+        ),
+
+        "REVISION_CONFLICT"
+
+      );
+
+      equal(
+
+        await storage.read(
+          "diagnostics/revision",
+          options
+        ),
+
+        { value: 2 }
+
+      );
+
+    }
+  );
+
+  await test(
+    44,
+    "Prepare complete system reload",
+    "Состояние всех сохраняемых модулей подготовлено для перезагрузки.",
+    async () => {
+
+      profiles.setActive(MILENA);
+
+      session.expected = {
+
+        activeProfile: MILENA,
+
+        themes: {
+          ananel: themes.getActive(ANANEL),
+          milena: themes.getActive(MILENA)
+        },
+
+        typography: {
+          ananel: typography.get(ANANEL),
+          milena: typography.get(MILENA)
+        },
+
+        desktop: {
+          ananel: desktop.getSaved(ANANEL),
+          milena: desktop.getSaved(MILENA)
+        },
+
+        media: {
+          ananel: await media.getMetadata(ANANEL),
+          milena: await media.getMetadata(MILENA)
+        },
+
+        notifications:
+          notifications.getNotifications({
+            scope: "all"
+          }),
+
+        notificationSettings:
+          notifications.getSettings(),
+
+        time: {
+          ananel: time.getSettings(ANANEL),
+          milena: time.getSettings(MILENA)
+        },
+
+        calendar: calendar.getEvents({
+          profileId: "all"
+        }),
+
+        notes: notes.getNotes({
+          profileId: "all",
+          status: "all"
+        })
+
+      };
+
+      assert(session.expected.media.ananel);
+
+      assert(session.expected.media.milena);
+
+      assert(session.expected.calendar.length);
+
+      assert(session.expected.notes.length);
+
+      saveSession();
+
+    }
+  );
+
+  restoreViewport();
+
+  time.stopMonitoring();
+
+  // Continue to reload tests even if independent
+  // integration checks failed.
+  // Only require a successful persistence snapshot.
+
+  const prepared = session.results.find(
+    item => item.number === PHASE_ONE_TOTAL
+  );
+
+  if (prepared?.passed) {
+
+    session.phase = 2;
+
+    saveSession();
+
+    setStatus(
+      "Перезагрузка для проверки сохранения данных…"
+    );
+
+    location.reload();
+
+  } else {
+
+    finish();
+
+  }
+
+}
+
+// ==================================================
+// Phase II — Real page reload
+// ==================================================
+
+async function phaseTwo() {
+
+  const expected = session.expected;
+
+  await test(
+    45,
+    "Profile and appearance reload",
+    "Активный профиль, палитры и типографика восстановлены.",
+    () => {
+
+      equal(
+        profiles.getActiveId(),
+        expected.activeProfile
+      );
+
+      for (const profileId of [ANANEL, MILENA]) {
+
+        equal(
+
+          themes.getActive(profileId),
+
+          expected.themes[profileId]
+
+        );
+
+        equal(
+
+          typography.get(profileId),
+
+          expected.typography[profileId]
+
+        );
+
+      }
+
+      equal(
+        root.dataset.profile,
+        expected.activeProfile
+      );
+
+    }
+  );
+
+  await test(
+    46,
+    "Desktop and Dock reload",
+    "Группы и закреплённые приложения восстановлены.",
+    () => {
+
+      for (const profileId of [ANANEL, MILENA]) {
+
+        equal(
+
+          desktop.getSaved(profileId),
+
+          expected.desktop[profileId]
+
+        );
+
+      }
+
+      equal(
+        windows.getAllWindows().length,
+        0
+      );
+
+    }
+  );
+
+  await test(
+    47,
+    "IndexedDB media reload",
+    "Обе фотографии и настройки подписей восстановлены.",
+    async () => {
+
+      for (const profileId of [ANANEL, MILENA]) {
+
+        const actual =
+          await media.getMetadata(profileId);
+
+        const saved =
+          expected.media[profileId];
+
+        assert(actual);
+
+        equal(actual.imageId, saved.imageId);
+
+        equal(
+          actual.captionMode,
+          saved.captionMode
+        );
+
+        equal(
+          actual.customCaption,
+          saved.customCaption
+        );
+
+        equal(actual.width, saved.width);
+
+        equal(actual.height, saved.height);
+
+        const image = await media.get(profileId);
+
+        assert(image.blob instanceof Blob);
+
+        assert(image.blob.size > 0);
+
+      }
+
+    }
+  );
+
+  await test(
+    48,
+    "Notification reload",
+    "Уведомления, настройки и статус прочтения сохранены.",
+    () => {
+
+      equal(
+
+        notifications.getNotifications({
+          scope: "all"
+        }),
+
+        expected.notifications
+
+      );
+
+      equal(
+
+        notifications.getSettings(),
+
+        expected.notificationSettings
+
+      );
+
+    }
+  );
+
+  await test(
+    49,
+    "Time, calendar and notes reload",
+    "Часовые пояса, события и записки восстановлены без изменений.",
+    () => {
+
+      for (const profileId of [ANANEL, MILENA]) {
+
+        equal(
+
+          time.getSettings(profileId),
+
+          expected.time[profileId]
+
+        );
+
+      }
+
+      equal(
+
+        calendar.getEvents({
+          profileId: "all"
+        }),
+
+        expected.calendar
+
+      );
+
+      equal(
+
+        notes.getNotes({
+          profileId: "all",
+          status: "all"
+        }),
+
+        expected.notes
+
+      );
+
+    }
+  );
+
+  await test(
+    50,
+    "Final system consistency",
+    "После перезагрузки модули переключаются без ошибок и потери данных.",
+    () => {
+
+      for (const profileId of [
+        ANANEL,
+        MILENA,
+        ANANEL
+      ]) {
+
+        profiles.setActive(profileId);
+
+        equal(
+          root.dataset.profile,
+          profileId
+        );
+
+        equal(
+
+          hex(css("--color-primary")),
+
+          themes.getActive(profileId)
+            .colors.primary
+
+        );
+
+        assert(desktop.get(profileId));
+
+        assert(notes.getWidget(profileId));
+
+        assert(calendar.getWidgetGrid(profileId));
+
+      }
+
+      assert(
+
+        runtimeErrors.length === 0,
+
+        runtimeErrors.join(" | ")
+
+      );
+
+    }
+  );
+
+  finish();
+
+}
+
+// ==================================================
+// Start
+// ==================================================
+
+async function run() {
+
+  render();
+
+  try {
+
+    await initialize();
+
+    if (session.phase === 3) {
+
+      finish();
+
+      return;
+
+    }
+
+    if (session.phase === 2) {
+
+      await phaseTwo();
+
+      return;
+
+    }
+
+    session.results = [];
+
+    saveSession();
+
+    await phaseOne();
+
+  } catch (error) {
+
+    time?.stopMonitoring();
+
+    try {
+
+      if (windows) restoreViewport();
+
+    } catch {}
+
+    running = false;
+
+    setStatus(
+      `Критическая ошибка: ${error.message}`
+    );
+
+    $("restart").disabled = false;
+
+    $("cleanup").disabled = false;
+
+    console.error(error);
+
+  }
+
+}
+
+run();
+
+</script>
+
+</body>
+</html>
