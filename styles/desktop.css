@@ -1720,3 +1720,99 @@
   }
 
 }
+
+/* ==================================================
+   DUAL. — Editorial Hero Composition
+   ================================================== */
+
+.desktop-hero {
+  padding: 24px 0 12px 24px;
+}
+
+.desktop-hero-title {
+  font-size: var(--font-size-hero, 58px);
+  font-weight: 300;
+  letter-spacing: -0.045em;
+  line-height: 1.08;
+}
+
+.desktop-hero-caption {
+  width: max-content;
+  max-width: 100%;
+
+  margin-top: -12px;
+  margin-left: auto;
+  margin-right: 8px;
+
+  padding-right: 0;
+
+  font-size: 64px;
+  font-weight: 400;
+  line-height: 1;
+
+  transform: rotate(-16deg);
+  transform-origin: right center;
+}
+
+.desktop-column-left > .desktop-groups {
+  margin-top: 20px;
+}
+
+.desktop-groups {
+  gap: 4px;
+}
+
+.desktop-groups-toolbar {
+  min-height: 28px;
+}
+
+/* Desktop */
+
+@media (min-width: 1025px) {
+
+  .desktop-hero-title {
+    font-size: min(
+      calc(var(--font-size-hero, 46px) * 1.26),
+      4.5vw
+    );
+  }
+
+}
+
+/* Tablet */
+
+@media (min-width: 601px) and (max-width: 1024px) {
+
+  .desktop-hero-title {
+    font-size: clamp(36px, 5vw, 58px);
+  }
+
+  .desktop-hero-caption {
+    font-size: 52px;
+  }
+
+}
+
+/* Mobile */
+
+@media (max-width: 600px) {
+
+  .desktop-hero {
+    padding: 12px 0 8px 8px;
+  }
+
+  .desktop-hero-title {
+    font-size: clamp(26px, 7vw, 38px);
+  }
+
+  .desktop-hero-caption {
+    font-size: 36px;
+    margin-top: -4px;
+    margin-right: 4px;
+  }
+
+  .desktop-column-left > .desktop-groups {
+    margin-top: 8px;
+  }
+
+}
