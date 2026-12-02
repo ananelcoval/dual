@@ -1467,19 +1467,65 @@ async function phaseOne() {
     }
   );
 
-  await test(
+   await test(
     14,
     "Typography cloud reload interface",
-    "Типографика может перечитать обновлённые локальные данные после синхронизации.",
-    () => {
+    "Типографика перечитывает данные из хранилища без изменения другого профиля.",
+    async () => {
 
-      assert(
+      profiles.setActive(ANANEL);
 
-        typeof typography.reload === "function",
+      const saved = typography.get(MILENA);
+      const active = typography.get(ANANEL);
 
-        "Missing typography.reload(profileId)."
+      const updated = {
+        ...saved,
+        body: {
+          ...saved.body,
+          size: 15
+        }
+      };
 
-      );
+      try {
+
+        await storage.write(
+          "appearance/typography",
+          {
+            schemaVersion: 1,
+            settings: updated
+          },
+          { scope: MILENA }
+        );
+
+        await typography.reload(MILENA);
+
+        equal(typography.get(MILENA), updated);
+        equal(typography.get(ANANEL), active);
+        equal(css("--font-size-body"), "16px");
+
+        profiles.setActive(MILENA);
+
+        equal(css("--font-size-body"), "15px");
+
+      } finally {
+
+        await storage.write(
+          "appearance/typography",
+          {
+            schemaVersion: 1,
+            settings: saved
+          },
+          { scope: MILENA }
+        );
+
+        await typography.reload(MILENA);
+
+        profiles.setActive(ANANEL);
+
+      }
+
+      equal(typography.get(MILENA), saved);
+      equal(css("--font-size-body"), "16px");
 
     }
   );
