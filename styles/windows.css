@@ -1,0 +1,914 @@
+
+/* ==================================================
+   DUAL. — Window Interface
+   ================================================== */
+
+/* --------------------------------------------------
+   Window configuration
+   -------------------------------------------------- */
+
+:root {
+  --window-radius: var(--radius-lg, 14px);
+
+  --window-shadow:
+    0 12px 40px rgb(0 0 0 / 12%),
+    0 2px 8px rgb(0 0 0 / 5%);
+
+  --window-active-shadow:
+    0 20px 64px rgb(0 0 0 / 18%),
+    0 4px 12px rgb(0 0 0 / 8%);
+
+  --window-resize-size: 8px;
+  --window-control-size: 30px;
+  --window-content-min-width: 0px;
+}
+
+/* --------------------------------------------------
+   Window layer
+   -------------------------------------------------- */
+
+.window-layer {
+  position: fixed;
+  inset: 0;
+
+  z-index: var(--z-windows, 100);
+
+  pointer-events: none;
+}
+
+.window-layer[hidden] {
+  display: none !important;
+}
+
+/* --------------------------------------------------
+   Window container
+   -------------------------------------------------- */
+
+.dual-window {
+  position: absolute;
+
+  display: flex;
+  flex-direction: column;
+
+  min-width: 0;
+  min-height: 0;
+
+  overflow: hidden;
+
+  border: 1px solid var(--color-border);
+  border-radius: var(--window-radius);
+
+  background: var(--color-surface);
+  color: var(--color-text);
+
+  box-shadow: var(--window-shadow);
+
+  pointer-events: auto;
+  box-sizing: border-box;
+
+  isolation: isolate;
+}
+
+.dual-window.is-active {
+  box-shadow: var(--window-active-shadow);
+}
+
+.dual-window.is-minimized,
+.dual-window[data-mode="minimized"],
+.dual-window[hidden] {
+  display: none !important;
+}
+
+/* --------------------------------------------------
+   Window header
+   -------------------------------------------------- */
+
+.window-header {
+  position: relative;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  flex-shrink: 0;
+  gap: 12px;
+
+  min-height: var(--window-header-height, 44px);
+
+  padding: 6px 10px 6px 14px;
+
+  background: var(
+    --window-header-background,
+    var(--color-primary)
+  );
+
+  color: var(
+    --window-header-text,
+    #FFFFFF
+  );
+
+  box-sizing: border-box;
+
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.dual-window[data-draggable="true"] .window-header {
+  cursor: grab;
+  touch-action: none;
+}
+
+.dual-window.is-dragging .window-header {
+  cursor: grabbing;
+}
+
+.window-header-identity {
+  display: flex;
+  align-items: center;
+
+  flex: 1;
+  gap: 9px;
+
+  min-width: 0;
+
+  pointer-events: none;
+}
+
+.window-app-icon {
+  display: grid;
+  place-items: center;
+
+  flex-shrink: 0;
+
+  width: 26px;
+  height: 26px;
+
+  border-radius: var(--radius-sm, 6px);
+
+  background: color-mix(
+    in srgb,
+    currentColor 15%,
+    transparent
+  );
+
+  color: inherit;
+
+  font-size: 14px;
+}
+
+.window-app-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.window-title {
+  min-width: 0;
+  margin: 0;
+
+  font-family: var(--font-heading);
+  font-size: 13px;
+  font-weight: 600;
+
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* --------------------------------------------------
+   Window controls
+   -------------------------------------------------- */
+
+.window-controls {
+  display: flex;
+  align-items: center;
+
+  flex-shrink: 0;
+  gap: 3px;
+}
+
+.window-control {
+  display: grid;
+  place-items: center;
+
+  flex-shrink: 0;
+
+  width: var(--window-control-size);
+  height: var(--window-control-size);
+
+  padding: 0;
+
+  border: 0;
+  border-radius: var(--radius-sm, 6px);
+
+  background: transparent;
+  color: inherit;
+
+  cursor: pointer;
+
+  touch-action: manipulation;
+
+  transition: background 120ms ease;
+}
+
+.window-control svg {
+  width: 15px;
+  height: 15px;
+}
+
+.window-control:hover {
+  background: color-mix(
+    in srgb,
+    currentColor 15%,
+    transparent
+  );
+}
+
+.window-control-close:hover {
+  background: #A12640;
+  color: #FFFFFF;
+}
+
+.window-control:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+.window-control:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.window-control:disabled:hover {
+  background: transparent;
+}
+
+.dual-window[data-minimizable="false"]
+.window-control-minimize,
+
+.dual-window[data-maximizable="false"]
+.window-control-maximize {
+  display: none;
+}
+
+/* --------------------------------------------------
+   Window content
+   -------------------------------------------------- */
+
+.window-body {
+  position: relative;
+
+  display: flex;
+  flex-direction: column;
+
+  flex: 1;
+
+  min-width: var(--window-content-min-width);
+  min-height: 0;
+
+  overflow: hidden;
+
+  background: var(--color-surface);
+  color: var(--color-text);
+
+  user-select: text;
+}
+
+.window-content {
+  position: relative;
+
+  flex: 1;
+
+  min-width: 0;
+  min-height: 0;
+
+  overflow: auto;
+  overscroll-behavior: contain;
+
+  scrollbar-width: thin;
+
+  scrollbar-color:
+    var(--color-border)
+    transparent;
+}
+
+.window-content > .app-layout {
+  min-height: 100%;
+}
+
+.window-content.is-app-shell {
+  display: flex;
+  flex-direction: column;
+
+  overflow: hidden;
+}
+
+.window-content.is-app-shell > .app-layout {
+  flex: 1;
+
+  min-width: 0;
+  min-height: 0;
+
+  overflow: hidden;
+}
+
+/* --------------------------------------------------
+   Application layout integration
+   -------------------------------------------------- */
+
+.dual-window .app-layout {
+  min-width: 0;
+  min-height: 0;
+}
+
+.dual-window .app-sidebar {
+  flex-shrink: 0;
+
+  min-height: 0;
+
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.dual-window .app-content {
+  flex: 1;
+
+  min-width: 0;
+  min-height: 0;
+
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.dual-window .app-toolbar {
+  flex-shrink: 0;
+}
+
+.dual-window .app-nav-item.is-active,
+.dual-window .app-nav-item[aria-current="page"] {
+  background: var(
+    --app-navigation-active-background,
+    var(--color-surface-selected)
+  );
+
+  color: var(
+    --app-navigation-active-text,
+    var(--color-primary)
+  );
+}
+
+/* --------------------------------------------------
+   Optional window footer
+   -------------------------------------------------- */
+
+.window-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  flex-shrink: 0;
+  gap: 12px;
+
+  min-height: 30px;
+
+  padding: 6px 14px;
+
+  border-top: 1px solid var(--color-border);
+
+  background: var(--color-surface);
+  color: var(
+    --color-text-muted,
+    var(--color-text)
+  );
+
+  font-size: 11px;
+}
+
+.window-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  min-width: 0;
+}
+
+.window-status-dot {
+  flex-shrink: 0;
+
+  width: 6px;
+  height: 6px;
+
+  border-radius: 50%;
+
+  background: var(--color-secondary);
+}
+
+.window-status-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --------------------------------------------------
+   Loading and error states
+   -------------------------------------------------- */
+
+.window-state {
+  display: flex;
+  flex-direction: column;
+
+  align-items: center;
+  justify-content: center;
+
+  flex: 1;
+  gap: 12px;
+
+  min-height: 160px;
+  padding: 24px;
+
+  text-align: center;
+}
+
+.window-state-icon {
+  display: grid;
+  place-items: center;
+
+  width: 48px;
+  height: 48px;
+
+  border-radius: var(--radius-lg, 14px);
+
+  background: var(
+    --app-color-soft,
+    var(--color-surface-selected)
+  );
+
+  color: var(
+    --app-color-soft-text,
+    var(--color-primary)
+  );
+}
+
+.window-state-icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.window-state-title {
+  margin: 0;
+
+  font-family: var(--font-heading);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.window-state-description {
+  max-width: 360px;
+  margin: 0;
+
+  color: var(
+    --color-text-muted,
+    var(--color-text)
+  );
+
+  font-size: 12px;
+  line-height: 1.6;
+
+  overflow-wrap: anywhere;
+}
+
+.window-loading-spinner {
+  width: 24px;
+  height: 24px;
+
+  border: 2px solid var(--color-border);
+
+  border-top-color: var(
+    --app-color,
+    var(--color-primary)
+  );
+
+  border-radius: 50%;
+
+  animation: window-spinner 700ms linear infinite;
+}
+
+@keyframes window-spinner {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* --------------------------------------------------
+   Resize handles
+   -------------------------------------------------- */
+
+.window-resize-handle {
+  position: absolute;
+
+  z-index: 5;
+
+  touch-action: none;
+  user-select: none;
+}
+
+.window-resize-n {
+  top: 0;
+  left: 12px;
+  right: 12px;
+
+  height: var(--window-resize-size);
+
+  cursor: ns-resize;
+}
+
+.window-resize-s {
+  bottom: 0;
+  left: 12px;
+  right: 12px;
+
+  height: var(--window-resize-size);
+
+  cursor: ns-resize;
+}
+
+.window-resize-e {
+  top: 12px;
+  bottom: 12px;
+  right: 0;
+
+  width: var(--window-resize-size);
+
+  cursor: ew-resize;
+}
+
+.window-resize-w {
+  top: 12px;
+  bottom: 12px;
+  left: 0;
+
+  width: var(--window-resize-size);
+
+  cursor: ew-resize;
+}
+
+.window-resize-ne,
+.window-resize-nw,
+.window-resize-se,
+.window-resize-sw {
+  width: 14px;
+  height: 14px;
+}
+
+.window-resize-ne {
+  top: 0;
+  right: 0;
+
+  cursor: nesw-resize;
+}
+
+.window-resize-nw {
+  top: 0;
+  left: 0;
+
+  cursor: nwse-resize;
+}
+
+.window-resize-se {
+  bottom: 0;
+  right: 0;
+
+  cursor: nwse-resize;
+}
+
+.window-resize-sw {
+  bottom: 0;
+  left: 0;
+
+  cursor: nesw-resize;
+}
+
+.window-resize-se::after {
+  content: "";
+
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+
+  width: 8px;
+  height: 8px;
+
+  background: repeating-linear-gradient(
+    135deg,
+    transparent 0 2px,
+    var(--color-border) 2px 3px
+  );
+
+  clip-path: polygon(
+    100% 0,
+    100% 100%,
+    0 100%
+  );
+
+  pointer-events: none;
+}
+
+.dual-window[data-resizable="false"]
+.window-resize-handle,
+
+.dual-window[data-mode="maximized"]
+.window-resize-handle,
+
+.dual-window[data-mode="fullscreen"]
+.window-resize-handle {
+  display: none;
+}
+
+/* --------------------------------------------------
+   Dragging and resizing states
+   -------------------------------------------------- */
+
+.dual-window.is-dragging,
+.dual-window.is-resizing {
+  transition: none !important;
+
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.dual-window.is-dragging .window-body,
+.dual-window.is-resizing .window-body {
+  pointer-events: none;
+}
+
+body.is-window-interacting {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* --------------------------------------------------
+   Maximized mode
+
+   Bounds are provided by core/windows.js.
+   CSS does not calculate or override them.
+   -------------------------------------------------- */
+
+.dual-window[data-mode="maximized"] {
+  border-radius: var(--radius-md, 10px);
+
+  box-shadow: none;
+}
+
+.dual-window[data-mode="maximized"]
+.window-header {
+  cursor: default;
+  touch-action: auto;
+}
+
+/* --------------------------------------------------
+   Fullscreen mode
+   -------------------------------------------------- */
+
+.dual-window[data-mode="fullscreen"] {
+  border: 0;
+  border-radius: 0;
+
+  box-shadow: none;
+}
+
+.dual-window[data-mode="fullscreen"]
+.window-header {
+  cursor: default;
+  touch-action: auto;
+}
+
+.dual-window[data-mode="fullscreen"]
+.window-control-minimize,
+
+.dual-window[data-mode="fullscreen"]
+.window-control-maximize {
+  display: none;
+}
+
+/* --------------------------------------------------
+   Mobile application navigation
+   -------------------------------------------------- */
+
+.window-navigation-toggle {
+  display: none;
+}
+
+.window-navigation-backdrop {
+  display: none;
+}
+
+/* --------------------------------------------------
+   Tablet
+   -------------------------------------------------- */
+
+@media (min-width: 601px) and (max-width: 1024px) {
+
+  :root {
+    --window-control-size: 34px;
+    --window-resize-size: 10px;
+  }
+
+  .window-header {
+    padding-inline: 12px 8px;
+  }
+
+  .window-control svg {
+    width: 17px;
+    height: 17px;
+  }
+
+}
+
+/* --------------------------------------------------
+   Mobile
+   -------------------------------------------------- */
+
+@media (max-width: 600px) {
+
+  :root {
+    --window-control-size: 38px;
+  }
+
+  .window-layer.has-fullscreen-window {
+    z-index: calc(
+      var(--z-dock, 10100) + 10
+    );
+  }
+
+  .dual-window[data-mode="fullscreen"] {
+    border: 0;
+    border-radius: 0;
+  }
+
+  .dual-window[data-mode="fullscreen"]
+  .window-header {
+    min-height: 48px;
+
+    padding-top: max(
+      6px,
+      env(safe-area-inset-top)
+    );
+
+    padding-right: max(
+      8px,
+      env(safe-area-inset-right)
+    );
+
+    padding-left: max(
+      10px,
+      env(safe-area-inset-left)
+    );
+  }
+
+  .window-header-identity {
+    gap: 8px;
+  }
+
+  .window-title {
+    font-size: 14px;
+  }
+
+  .window-app-icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .window-control svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .window-resize-handle {
+    display: none !important;
+  }
+
+  .window-body {
+    padding-bottom: env(
+      safe-area-inset-bottom
+    );
+  }
+
+  .window-navigation-toggle {
+    display: grid;
+    place-items: center;
+  }
+
+  .dual-window .app-layout {
+    position: relative;
+
+    display: flex;
+    flex-direction: column;
+
+    min-height: 0;
+  }
+
+  .dual-window .app-content {
+    flex: 1;
+
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .dual-window .app-sidebar {
+    display: none;
+  }
+
+  .dual-window.is-navigation-open
+  .app-sidebar {
+    display: flex;
+    flex-direction: column;
+
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+
+    z-index: 12;
+
+    width: min(280px, 82%);
+    max-width: 82%;
+    max-height: none;
+
+    border-right: 1px solid var(--color-border);
+
+    background: var(--color-surface);
+
+    overflow-y: auto;
+    overscroll-behavior: contain;
+
+    box-shadow: 8px 0 24px rgb(0 0 0 / 10%);
+  }
+
+  .dual-window.is-navigation-open
+  .window-navigation-backdrop {
+    display: block;
+
+    position: absolute;
+    inset: 0;
+
+    z-index: 11;
+
+    padding: 0;
+    border: 0;
+
+    background: rgb(0 0 0 / 25%);
+
+    cursor: pointer;
+  }
+
+  .window-footer {
+    flex-wrap: wrap;
+
+    padding: 8px 12px;
+  }
+
+}
+
+/* --------------------------------------------------
+   Accessibility
+   -------------------------------------------------- */
+
+.dual-window [hidden] {
+  display: none !important;
+}
+
+.dual-window button:focus-visible,
+.dual-window a:focus-visible {
+  outline: 2px solid var(
+    --app-color,
+    var(--color-accent)
+  );
+
+  outline-offset: 2px;
+}
+
+.dual-window .window-header
+button:focus-visible {
+  outline-color: currentColor;
+  outline-offset: -3px;
+}
+
+/* --------------------------------------------------
+   Reduced motion
+   -------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .dual-window *,
+  .dual-window *::before,
+  .dual-window *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .window-loading-spinner {
+    animation: none;
+  }
+
+}
