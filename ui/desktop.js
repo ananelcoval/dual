@@ -115,7 +115,7 @@ export function createDesktop({
 
   const groupList = createElement("div", {
 
-    className: "desktop-groups"
+    className: "desktop-group-list"
 
   });
 
@@ -169,30 +169,51 @@ export function createDesktop({
 
   });
 
-  const content = createElement(
-
-    "main",
-
+  const leftColumn = createElement(
+    "div",
     {
+      className: "desktop-column desktop-column-left"
+    },
+    hero,
+    groups
+  );
 
+  const centerColumn = createElement(
+    "div",
+    {
+      className: "desktop-column desktop-column-center"
+    },
+    ticket,
+    polaroid
+  );
+
+  const rightColumn = createElement(
+    "div",
+    {
+      className: "desktop-column desktop-column-right"
+    },
+    calendar,
+    notes
+  );
+
+  const primaryColumns = createElement(
+    "div",
+    {
+      className: "desktop-primary-columns"
+    },
+    leftColumn,
+    centerColumn
+  );
+
+  const content = createElement(
+    "main",
+    {
       className: "desktop-content",
       id: "dual-desktop-content"
-
     },
-
-    hero,
-
-    groups,
-
-    ticket,
-
-    polaroid,
-
-    calendar,
-
-    notes
-
-  );
+    primaryColumns,
+    rightColumn
+  ); 
 
   const element = createElement(
 
