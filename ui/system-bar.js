@@ -35,20 +35,18 @@ import {
 // --------------------------------------------------
 
 const MONTHS = Object.freeze([
-
-  "январь",
-  "февраль",
-  "март",
-  "апрель",
-  "май",
-  "июнь",
-  "июль",
-  "август",
-  "сентябрь",
-  "октябрь",
-  "ноябрь",
-  "декабрь"
-
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December"
 ]);
 
 const WEEKDAYS = Object.freeze([
@@ -182,10 +180,16 @@ export function createSystemBar({
   // ------------------------------------------------
 
   const dateDay = createElement("span", {
+  className: "system-date-day"
+});
 
-    className: "system-date-day"
-
-  });
+const dateDayContainer = createElement(
+  "span",
+  {
+    className: "system-date-day-container"
+  },
+  dateDay
+);
 
   const dateMonth = createElement("span", {
 
@@ -214,18 +218,13 @@ export function createSystemBar({
   );
 
   const dateContainer = createElement(
-
-    "div",
-
-    {
-      className: "system-bar-date"
-    },
-
-    dateDay,
-
-    dateDescription
-
-  );
+  "div",
+  {
+    className: "system-bar-date"
+  },
+  dateDayContainer,
+  dateDescription
+);
 
   // ------------------------------------------------
   // Notifications
