@@ -5,7 +5,8 @@
 
 import {
   getActiveProfileId,
-  isValidProfile
+  isValidProfile,
+  getProfileIds
 } from "./profiles.js";
 
 import {
@@ -47,6 +48,8 @@ export const DESKTOP_CONFIG = Object.freeze({
 // --------------------------------------------------
 
 const configurations = new Map();
+
+const configurationRevisions = new Map();
 
 const drafts = new Map();
 
@@ -392,6 +395,8 @@ function normalizeGroup(group) {
 
   return {
 
+    ...clone(group),
+
     id: validateGroupId(group?.id),
 
     name: normalizeName(group?.name),
@@ -500,7 +505,9 @@ function normalizeConfiguration(value) {
 
   }
 
-  return {
+    return {
+
+    ...clone(value),
 
     schemaVersion: SCHEMA_VERSION,
 
@@ -520,7 +527,7 @@ async function loadConfiguration(profileId) {
 
   validateProfile(profileId);
 
-  const saved = await storage.read(
+  const record = await storage.readRecord(
 
     STORAGE_KEY,
 
@@ -528,9 +535,7 @@ async function loadConfiguration(profileId) {
 
       provider: "local",
 
-      scope: profileId,
-
-      fallback: null
+      scope: profileId
 
     }
 
@@ -538,15 +543,26 @@ async function loadConfiguration(profileId) {
 
   const configuration =
 
-    saved == null
+    record == null
 
       ? getDefaultDesktop(profileId)
 
-      : normalizeConfiguration(saved);
+      : normalizeConfiguration(record.data);
 
   configurations.set(
+
     profileId,
+
     configuration
+
+  );
+
+  configurationRevisions.set(
+
+    profileId,
+
+    record?.revision ?? 0
+
   );
 
   return clone(configuration);
@@ -574,14 +590,22 @@ function requireConfiguration(profileId) {
 }
 
 async function saveConfiguration(
+
   profileId,
+
   configuration
+
 ) {
 
   const normalized =
+
     normalizeConfiguration(configuration);
 
-  await storage.write(
+  const expectedRevision =
+
+    configurationRevisions.get(profileId) ?? 0;
+
+  const saved = await storage.write(
 
     STORAGE_KEY,
 
@@ -593,15 +617,28 @@ async function saveConfiguration(
 
       scope: profileId,
 
-      schemaVersion: SCHEMA_VERSION
+      schemaVersion: SCHEMA_VERSION,
+
+      expectedRevision
 
     }
 
   );
 
   configurations.set(
+
     profileId,
+
     normalized
+
+  );
+
+  configurationRevisions.set(
+
+    profileId,
+
+    saved.revision
+
   );
 
   return clone(normalized);
@@ -658,13 +695,13 @@ export async function initializeDesktop() {
 
     initializationPromise = (async () => {
 
-      for (const profileId of [
+      const profileIds = getProfileIds({
 
-        "ananel",
+        includeHidden: true
 
-        "milena"
+      });
 
-      ]) {
+      for (const profileId of profileIds) {
 
         await loadConfiguration(profileId);
 
