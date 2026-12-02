@@ -1493,7 +1493,12 @@ export function getEventsInRange(
   from,
   to,
   {
-    displayTimeZone = getEffectiveTimeZone(),
+    profileId = getActiveProfileId(),
+    displayTimeZone = getEffectiveTimeZone(
+      isValidProfile(profileId)
+        ? profileId
+        : getActiveProfileId()
+    ),
     ...options
   } = {}
 ) {
@@ -1508,7 +1513,10 @@ export function getEventsInRange(
     );
   }
 
-  return getEvents(options)
+  return getEvents({
+    ...options,
+    profileId
+  })
 
     .flatMap(event =>
       getOccurrencesInRange(
@@ -1566,7 +1574,7 @@ export function getMonthGrid(
   {
     profileId = getActiveProfileId(),
     includeShared = true,
-    displayTimeZone = getEffectiveTimeZone(),
+    displayTimeZone = getEffectiveTimeZone(profileId)
     today = getToday(
       new Date(),
       displayTimeZone
@@ -1951,7 +1959,7 @@ function getNextOccurrence(
 export function getUpcomingEvents({
   profileId = getActiveProfileId(),
   includeShared = true,
-  displayTimeZone = getEffectiveTimeZone(),
+  displayTimeZone = getEffectiveTimeZone(profileId)
   now = new Date(),
   from = getToday(now, displayTimeZone),
   includeOngoing = true,
@@ -2407,7 +2415,10 @@ export function getWidgetMonth(
   return {
     ...(
       widgetMonths.get(profileId) ||
-      getCurrentMonth()
+      getCurrentMonth(
+  new Date(),
+  getEffectiveTimeZone(profileId)
+)
     )
   };
 
@@ -2465,7 +2476,10 @@ export function resetWidgetMonth(
   profileId = getActiveProfileId()
 ) {
 
-  const current = getCurrentMonth();
+  const current = getCurrentMonth(
+  new Date(),
+  getEffectiveTimeZone(profileId)
+);
 
   widgetMonths.delete(profileId);
 
@@ -2510,7 +2524,10 @@ export function getCalendarSelection(
 
   return clone(
     selections.get(profileId) || {
-      date: getToday(),
+      date: getToday(
+        new Date(),
+        getEffectiveTimeZone(profileId)
+),
       eventId: null,
       eventScope: null,
       occurrenceDate: null
@@ -2562,7 +2579,7 @@ export function selectCalendarEvent(
     eventScope = null,
     occurrenceDate = null,
     source = "calendar",
-    displayTimeZone = getEffectiveTimeZone()
+    displayTimeZone = getEffectiveTimeZone(profileId)
   } = {}
 ) {
 
@@ -2670,7 +2687,7 @@ export function selectCalendarEvent(
 export function getUpcomingTicket(
   profileId = getActiveProfileId(),
   {
-    displayTimeZone = getEffectiveTimeZone(),
+    displayTimeZone = getEffectiveTimeZone(profileId)
     now = new Date(),
     from = getToday(now, displayTimeZone)
   } = {}
@@ -3060,7 +3077,7 @@ export function refreshCalendarTimeZone() {
   const displayTimeZone =
     getEffectiveTimeZone();
 
-  upcomingSelections.clear();
+  upcomingSelections.delete(profileId);
 
   // Update selected event dates without
   // modifying the stored event records.
@@ -3097,7 +3114,7 @@ export function refreshCalendarTimeZone() {
       event,
       startDate,
       endDate,
-      displayTimeZone
+      getEffectiveTimeZone(profile)
     );
 
     selections.set(profile, {
@@ -3159,9 +3176,23 @@ on(EVENTS.PROFILE_CHANGED, () => {
 // Time module integration.
 // The event is emitted by core/time.js.
 
-on("dual:timezone-changed", () => {
+on("dual:timezone-changed", detail => {
+
+  if (detail?.reason === "profile-changed") {
+    return;
+  }
 
   refreshCalendarTimeZone();
+
+});
+
+on("dual:date-changed", detail => {
+
+  if (detail?.reason === "profile-changed") {
+    return;
+  }
+
+  refreshCalendarDate();
 
 });
 
