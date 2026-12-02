@@ -5,6 +5,7 @@
 
 import {
   getActiveProfileId,
+  hasProfile,
   isValidProfile,
   isAvailableForProfile
 } from "./profiles.js";
@@ -25,14 +26,15 @@ import {
 
 const commands = new Map();
 
-const runningCommands = new Set();
+const runningCommands = new Map();
+
+const activeExecutions = new Map();
 
 // --------------------------------------------------
 // Command categories
 // --------------------------------------------------
 
 export const COMMAND_CATEGORY = Object.freeze({
-
   SYSTEM: "system",
   NAVIGATION: "navigation",
   APPLICATION: "application",
@@ -40,7 +42,24 @@ export const COMMAND_CATEGORY = Object.freeze({
   SEARCH: "search",
   AUTOMATION: "automation",
   UTILITY: "utility"
+});
 
+// --------------------------------------------------
+// Execution modes
+// --------------------------------------------------
+
+export const COMMAND_CONCURRENCY = Object.freeze({
+  GLOBAL: "global",
+  PROFILE: "profile",
+  CONCURRENT: "concurrent"
+});
+
+export const COMMAND_EFFECT = Object.freeze({
+  READ: "read",
+  WRITE: "write",
+  DESTRUCTIVE: "destructive",
+  NAVIGATION: "navigation",
+  UNKNOWN: "unknown"
 });
 
 // --------------------------------------------------
@@ -59,6 +78,38 @@ export class CommandError extends Error {
   }
 
 }
+
+// --------------------------------------------------
+// Event compatibility
+// --------------------------------------------------
+
+const COMMAND_EVENTS = Object.freeze({
+
+  REGISTERED:
+    EVENTS.COMMAND_REGISTERED ||
+    "dual:command-registered",
+
+  UNREGISTERED:
+    EVENTS.COMMAND_UNREGISTERED ||
+    "dual:command-unregistered",
+
+  STARTED:
+    EVENTS.COMMAND_STARTED ||
+    "dual:command-started",
+
+  EXECUTED:
+    EVENTS.COMMAND_EXECUTED ||
+    "dual:command-executed",
+
+  FAILED:
+    EVENTS.COMMAND_FAILED ||
+    "dual:command-failed",
+
+  FINISHED:
+    EVENTS.COMMAND_FINISHED ||
+    "dual:command-finished"
+
+});
 
 // --------------------------------------------------
 // Validation
@@ -100,7 +151,7 @@ function normalizeProfiles(profiles) {
 
     if (
       profile !== "*" &&
-      !isValidProfile(profile)
+      !hasProfile(profile)
     ) {
 
       throw new CommandError(
@@ -122,9 +173,7 @@ function normalizeStringList(value, field) {
 
   if (
     !Array.isArray(value) ||
-    value.some(
-      item => typeof item !== "string"
-    )
+    value.some(item => typeof item !== "string")
   ) {
 
     throw new CommandError(
@@ -143,6 +192,131 @@ function normalizeStringList(value, field) {
 
 }
 
+function normalizeConcurrency(definition) {
+
+  const value = definition.concurrency ??
+
+    (
+      definition.allowConcurrent === true
+        ? COMMAND_CONCURRENCY.CONCURRENT
+        : COMMAND_CONCURRENCY.GLOBAL
+    );
+
+  if (
+    !Object.values(COMMAND_CONCURRENCY)
+      .includes(value)
+  ) {
+
+    throw new CommandError(
+      "Invalid command concurrency mode.",
+      "INVALID_CONCURRENCY"
+    );
+
+  }
+
+  return value;
+
+}
+
+function normalizeEffect(value) {
+
+  const effect = value ?? COMMAND_EFFECT.UNKNOWN;
+
+  if (
+    !Object.values(COMMAND_EFFECT)
+      .includes(effect)
+  ) {
+
+    throw new CommandError(
+      "Invalid command effect.",
+      "INVALID_EFFECT"
+    );
+
+  }
+
+  return effect;
+
+}
+
+function validateOptionalHandler(value, field) {
+
+  if (
+    value !== undefined &&
+    typeof value !== "function"
+  ) {
+
+    throw new CommandError(
+      `${field} must be a function.`,
+      "INVALID_HANDLER"
+    );
+
+  }
+
+}
+
+function normalizeContext(value = {}) {
+
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value)
+  ) {
+
+    throw new CommandError(
+      "Invalid command context.",
+      "INVALID_CONTEXT"
+    );
+
+  }
+
+  try {
+
+    return structuredClone(value);
+
+  } catch {
+
+    throw new CommandError(
+      "Command context must be cloneable.",
+      "INVALID_CONTEXT"
+    );
+
+  }
+
+}
+
+function normalizeSource(value) {
+
+  if (
+    typeof value !== "string" ||
+    !value.trim() ||
+    value.length > 100
+  ) {
+
+    throw new CommandError(
+      "Invalid command source.",
+      "INVALID_SOURCE"
+    );
+
+  }
+
+  return value.trim();
+
+}
+
+function normalizeErrorCode(error) {
+
+  const code = error?.code;
+
+  return (
+    typeof code === "string" &&
+    /^[A-Z0-9_-]{1,100}$/.test(code)
+  )
+
+    ? code
+    : "EXECUTION_FAILED";
+
+}
+
 // --------------------------------------------------
 // Normalize command
 // --------------------------------------------------
@@ -151,7 +325,8 @@ function normalizeCommand(definition) {
 
   if (
     !definition ||
-    typeof definition !== "object"
+    typeof definition !== "object" ||
+    Array.isArray(definition)
   ) {
 
     throw new CommandError(
@@ -184,17 +359,15 @@ function normalizeCommand(definition) {
 
   }
 
-  if (
-    definition.isEnabled !== undefined &&
-    typeof definition.isEnabled !== "function"
-  ) {
+  validateOptionalHandler(
+    definition.isEnabled,
+    "isEnabled"
+  );
 
-    throw new CommandError(
-      "isEnabled must be a function.",
-      "INVALID_HANDLER"
-    );
-
-  }
+  validateOptionalHandler(
+    definition.validateArgs,
+    "validateArgs"
+  );
 
   const appId = definition.appId || null;
 
@@ -206,6 +379,12 @@ function normalizeCommand(definition) {
     );
 
   }
+
+  const concurrency =
+    normalizeConcurrency(definition);
+
+  const effect =
+    normalizeEffect(definition.effect);
 
   return Object.freeze({
 
@@ -251,11 +430,29 @@ function normalizeCommand(definition) {
     visible:
       definition.visible !== false,
 
+    // Existing concurrency contract.
+
     allowConcurrent:
-      definition.allowConcurrent === true,
+      concurrency === COMMAND_CONCURRENCY.CONCURRENT,
+
+    concurrency,
+
+    effect,
+
+    // Automation requires explicit opt-in.
+    // Existing commands remain manual by default.
+
+    allowAutomation:
+      definition.allowAutomation === true,
+
+    allowInactiveProfile:
+      definition.allowInactiveProfile === true,
 
     requiresConfirmation:
-      definition.requiresConfirmation === true,
+
+      definition.requiresConfirmation === true ||
+
+      effect === COMMAND_EFFECT.DESTRUCTIVE,
 
     confirmationMessage:
       definition.confirmationMessage ||
@@ -264,7 +461,11 @@ function normalizeCommand(definition) {
     isEnabled:
       definition.isEnabled || (() => true),
 
-    execute: definition.execute
+    validateArgs:
+      definition.validateArgs || null,
+
+    execute:
+      definition.execute
 
   });
 
@@ -276,26 +477,7 @@ function normalizeCommand(definition) {
 
 export function registerCommand(definition) {
 
-  const command = normalizeCommand(definition);
-
-  if (commands.has(command.id)) {
-
-    throw new CommandError(
-      `Command already registered: ${command.id}`,
-      "DUPLICATE_COMMAND"
-    );
-
-  }
-
-  commands.set(command.id, command);
-
-  emit("dual:command-registered", {
-
-    commandId: command.id
-
-  });
-
-  return command;
+  return registerCommands([definition])[0];
 
 }
 
@@ -345,7 +527,7 @@ export function registerCommands(definitions) {
 
   for (const command of normalized) {
 
-    emit("dual:command-registered", {
+    emit(COMMAND_EVENTS.REGISTERED, {
 
       commandId: command.id
 
@@ -363,7 +545,7 @@ export function registerCommands(definitions) {
 
 export function unregisterCommand(commandId) {
 
-  if (runningCommands.has(commandId)) {
+  if (isCommandRunning(commandId)) {
 
     throw new CommandError(
       "Cannot unregister a running command.",
@@ -376,7 +558,7 @@ export function unregisterCommand(commandId) {
 
   if (removed) {
 
-    emit("dual:command-unregistered", {
+    emit(COMMAND_EVENTS.UNREGISTERED, {
 
       commandId
 
@@ -404,9 +586,177 @@ export function getAllCommands() {
 
 }
 
-export function isCommandRunning(commandId) {
+// --------------------------------------------------
+// Execution tracking
+// --------------------------------------------------
 
-  return runningCommands.has(commandId);
+function getRunningSet(commandId) {
+
+  return runningCommands.get(commandId) || null;
+
+}
+
+export function getRunningCount(
+  commandId,
+  { profileId = null } = {}
+) {
+
+  const executions = getRunningSet(commandId);
+
+  if (!executions) {
+
+    return 0;
+
+  }
+
+  if (profileId === null) {
+
+    return executions.size;
+
+  }
+
+  let count = 0;
+
+  for (const executionId of executions) {
+
+    if (
+      activeExecutions.get(executionId)
+        ?.profileId === profileId
+    ) {
+
+      count++;
+
+    }
+
+  }
+
+  return count;
+
+}
+
+export function isCommandRunning(
+  commandId,
+  options = {}
+) {
+
+  return getRunningCount(
+    commandId,
+    options
+  ) > 0;
+
+}
+
+function hasConcurrencyConflict(command, profileId) {
+
+  switch (command.concurrency) {
+
+    case COMMAND_CONCURRENCY.CONCURRENT:
+
+      return false;
+
+    case COMMAND_CONCURRENCY.PROFILE:
+
+      return isCommandRunning(
+        command.id,
+        { profileId }
+      );
+
+    default:
+
+      return isCommandRunning(command.id);
+
+  }
+
+}
+
+function beginExecution(
+  command,
+  profileId,
+  source
+) {
+
+  const execution = Object.freeze({
+
+    executionId: crypto.randomUUID(),
+
+    commandId: command.id,
+
+    profileId,
+
+    source,
+
+    startedAt: new Date().toISOString()
+
+  });
+
+  if (!runningCommands.has(command.id)) {
+
+    runningCommands.set(
+      command.id,
+      new Set()
+    );
+
+  }
+
+  runningCommands.get(command.id)
+    .add(execution.executionId);
+
+  activeExecutions.set(
+    execution.executionId,
+    execution
+  );
+
+  return execution;
+
+}
+
+function finishExecution(execution) {
+
+  const running =
+    runningCommands.get(execution.commandId);
+
+  if (running) {
+
+    running.delete(execution.executionId);
+
+    if (running.size === 0) {
+
+      runningCommands.delete(
+        execution.commandId
+      );
+
+    }
+
+  }
+
+  activeExecutions.delete(
+    execution.executionId
+  );
+
+}
+
+export function getActiveExecutions({
+  profileId = null,
+  commandId = null
+} = {}) {
+
+  return [...activeExecutions.values()]
+
+    .filter(execution =>
+
+      (
+        profileId === null ||
+        execution.profileId === profileId
+      ) &&
+
+      (
+        commandId === null ||
+        execution.commandId === commandId
+      )
+
+    )
+
+    .map(execution => ({ ...execution }));
 
 }
 
@@ -414,18 +764,37 @@ export function isCommandRunning(commandId) {
 // Command availability
 // --------------------------------------------------
 
-export function canExecuteCommand(
+export function getCommandAvailability(
   commandId,
   {
-    profileId = getActiveProfileId()
+    profileId = getActiveProfileId(),
+    context = {},
+    automated = false
   } = {}
 ) {
 
   const command = getCommand(commandId);
 
+  function unavailable(reason) {
+
+    return {
+      commandId,
+      profileId,
+      available: false,
+      reason
+    };
+
+  }
+
   if (!command) {
 
-    return false;
+    return unavailable("COMMAND_NOT_FOUND");
+
+  }
+
+  if (!isValidProfile(profileId)) {
+
+    return unavailable("PROFILE_UNAVAILABLE");
 
   }
 
@@ -436,7 +805,7 @@ export function canExecuteCommand(
     )
   ) {
 
-    return false;
+    return unavailable("PROFILE_NOT_ALLOWED");
 
   }
 
@@ -445,34 +814,79 @@ export function canExecuteCommand(
     !canOpenApp(command.appId, profileId)
   ) {
 
-    return false;
+    return unavailable("APP_UNAVAILABLE");
 
   }
 
   if (
-    !command.allowConcurrent &&
-    runningCommands.has(commandId)
+    automated &&
+    !command.allowAutomation
   ) {
 
-    return false;
+    return unavailable("AUTOMATION_NOT_ALLOWED");
+
+  }
+
+  if (
+    hasConcurrencyConflict(
+      command,
+      profileId
+    )
+  ) {
+
+    return unavailable("COMMAND_RUNNING");
 
   }
 
   try {
 
-    return command.isEnabled({
+    const enabled = command.isEnabled({
 
       profileId,
 
-      commandId
+      commandId,
 
-    }) === true;
+      context: normalizeContext(context),
+
+      automated
+
+    });
+
+    if (enabled !== true) {
+
+      return unavailable("COMMAND_DISABLED");
+
+    }
 
   } catch {
 
-    return false;
+    return unavailable("ENABLE_CHECK_FAILED");
 
   }
+
+  return {
+
+    commandId,
+
+    profileId,
+
+    available: true,
+
+    reason: null
+
+  };
+
+}
+
+export function canExecuteCommand(
+  commandId,
+  options = {}
+) {
+
+  return getCommandAvailability(
+    commandId,
+    options
+  ).available;
 
 }
 
@@ -484,7 +898,8 @@ export function getCommandsForProfile(
   profileId = getActiveProfileId(),
   {
     includeHidden = false,
-    includeUnavailable = false
+    includeUnavailable = false,
+    context = {}
   } = {}
 ) {
 
@@ -515,7 +930,8 @@ export function getCommandsForProfile(
       if (
         !includeUnavailable &&
         !canExecuteCommand(command.id, {
-          profileId
+          profileId,
+          context
         })
       ) {
 
@@ -530,7 +946,6 @@ export function getCommandsForProfile(
     .sort((a, b) =>
 
       a.priority - b.priority ||
-
       a.title.localeCompare(b.title, "ru")
 
     );
@@ -656,6 +1071,8 @@ export function searchCommands(
   {
     profileId = getActiveProfileId(),
     includeUnavailable = false,
+    includeHidden = false,
+    context = {},
     limit = 30
   } = {}
 ) {
@@ -667,7 +1084,11 @@ export function searchCommands(
 
     profileId,
 
-    { includeUnavailable }
+    {
+      includeUnavailable,
+      includeHidden,
+      context
+    }
 
   );
 
@@ -702,13 +1123,58 @@ export function searchCommands(
       b.score - a.score ||
 
       a.command.priority -
-        b.command.priority
+        b.command.priority ||
+
+      a.command.title.localeCompare(
+        b.command.title,
+        "ru"
+      )
 
     )
 
     .slice(0, safeLimit)
 
     .map(item => item.command);
+
+}
+
+// --------------------------------------------------
+// Command argument validation
+// --------------------------------------------------
+
+function validateCommandArgs(
+  command,
+  args,
+  executionContext
+) {
+
+  if (!command.validateArgs) {
+
+    return args;
+
+  }
+
+  const valid = command.validateArgs({
+
+    args,
+
+    ...executionContext
+
+  });
+
+  if (valid !== true) {
+
+    throw new CommandError(
+
+      "Command arguments are invalid.",
+
+      "INVALID_ARGUMENTS"
+
+    );
+
+  }
+
+  return args;
 
 }
 
@@ -721,11 +1187,12 @@ export async function executeCommand(
   {
     args = {},
     confirmed = false,
-    source = "command-center"
+    source = "command-center",
+    profileId = getActiveProfileId(),
+    context = {},
+    automated = false
   } = {}
 ) {
-
-  const profileId = getActiveProfileId();
 
   const command = getCommand(commandId);
 
@@ -738,11 +1205,40 @@ export async function executeCommand(
 
   }
 
-  if (!canExecuteCommand(commandId, {
+  const normalizedSource =
+    normalizeSource(source);
 
-    profileId
+  const normalizedContext =
+    normalizeContext(context);
 
-  })) {
+  const isAutomated =
+    automated === true;
+
+  if (
+    profileId !== getActiveProfileId() &&
+    !command.allowInactiveProfile
+  ) {
+
+    throw new CommandError(
+      "Command requires the active profile.",
+      "PROFILE_MISMATCH"
+    );
+
+  }
+
+  const availability = getCommandAvailability(
+
+    commandId,
+
+    {
+      profileId,
+      context: normalizedContext,
+      automated: isAutomated
+    }
+
+  );
+
+  if (!availability.available) {
 
     throw new CommandError(
       `Command unavailable: ${commandId}`,
@@ -763,50 +1259,115 @@ export async function executeCommand(
 
   }
 
-  if (!command.allowConcurrent) {
-
-    runningCommands.add(commandId);
-
-  }
-
-  const startedAt = performance.now();
-
-  emit("dual:command-started", {
-
-    commandId,
+  const executionContext = {
 
     profileId,
 
-    source
+    commandId,
 
-  });
+    source: normalizedSource,
+
+    context: normalizedContext,
+
+    automated: isAutomated
+
+  };
+
+  const validatedArgs = validateCommandArgs(
+
+    command,
+
+    args,
+
+    executionContext
+
+  );
+
+  // Recheck after custom argument validation.
+
+  if (
+    commands.get(commandId) !== command ||
+    !canExecuteCommand(commandId, {
+      profileId,
+      context: normalizedContext,
+      automated: isAutomated
+    }) ||
+    (
+      profileId !== getActiveProfileId() &&
+      !command.allowInactiveProfile
+    )
+  ) {
+
+    throw new CommandError(
+      "Command is no longer available.",
+      "COMMAND_UNAVAILABLE"
+    );
+
+  }
+
+  // Track every execution, including concurrent ones.
+
+  const execution = beginExecution(
+
+    command,
+
+    profileId,
+
+    normalizedSource
+
+  );
+
+  const startedAt = performance.now();
+
+  let outcome = "failed";
 
   try {
 
-    const result = await command.execute({
-
-      args,
-
-      profileId,
+    emit(COMMAND_EVENTS.STARTED, {
 
       commandId,
 
-      source
+      profileId,
+
+      source: normalizedSource,
+
+      executionId: execution.executionId,
+
+      automated: isAutomated
 
     });
 
-    emit(EVENTS.COMMAND_EXECUTED, {
+    const result = await command.execute({
+
+      args: validatedArgs,
+
+      ...executionContext,
+
+      executionId: execution.executionId,
+
+      confirmed: confirmed === true
+
+    });
+
+    outcome = "completed";
+
+    emit(COMMAND_EVENTS.EXECUTED, {
 
       commandId,
 
       profileId,
 
-      source,
+      source: normalizedSource,
 
-      duration:
-        Math.round(
-          performance.now() - startedAt
-        )
+      executionId: execution.executionId,
+
+      automated: isAutomated,
+
+      duration: Math.round(
+
+        performance.now() - startedAt
+
+      )
 
     });
 
@@ -814,16 +1375,19 @@ export async function executeCommand(
 
   } catch (error) {
 
-    emit("dual:command-failed", {
+    emit(COMMAND_EVENTS.FAILED, {
 
       commandId,
 
       profileId,
 
-      source,
+      source: normalizedSource,
 
-      code:
-        error?.code || "EXECUTION_FAILED"
+      executionId: execution.executionId,
+
+      automated: isAutomated,
+
+      code: normalizeErrorCode(error)
 
     });
 
@@ -831,9 +1395,136 @@ export async function executeCommand(
 
   } finally {
 
-    runningCommands.delete(commandId);
+    finishExecution(execution);
+
+    emit(COMMAND_EVENTS.FINISHED, {
+
+      commandId,
+
+      profileId,
+
+      source: normalizedSource,
+
+      executionId: execution.executionId,
+
+      outcome,
+
+      duration: Math.round(
+
+        performance.now() - startedAt
+
+      ),
+
+      runningCount: getRunningCount(commandId)
+
+    });
 
   }
+
+}
+
+// --------------------------------------------------
+// Command metadata
+// --------------------------------------------------
+
+export function getCommandMetadata(commandId) {
+
+  const command = getCommand(commandId);
+
+  if (!command) {
+
+    return null;
+
+  }
+
+  // Exclude executable handlers from metadata.
+
+  return {
+
+    id: command.id,
+
+    title: command.title,
+
+    description: command.description,
+
+    category: command.category,
+
+    icon: command.icon,
+
+    appId: command.appId,
+
+    profiles: [...command.profiles],
+
+    keywords: [...command.keywords],
+
+    aliases: [...command.aliases],
+
+    shortcut: command.shortcut,
+
+    priority: command.priority,
+
+    visible: command.visible,
+
+    concurrency: command.concurrency,
+
+    effect: command.effect,
+
+    allowAutomation: command.allowAutomation,
+
+    allowInactiveProfile:
+      command.allowInactiveProfile,
+
+    requiresConfirmation:
+      command.requiresConfirmation,
+
+    validatesArguments:
+      command.validateArgs !== null
+
+  };
+
+}
+
+// --------------------------------------------------
+// Diagnostics
+// --------------------------------------------------
+
+export function getCommandDiagnostics(
+  profileId = getActiveProfileId()
+) {
+
+  const all = getAllCommands();
+
+  const available = getCommandsForProfile(
+    profileId
+  );
+
+  return {
+
+    profileId,
+
+    registered: all.length,
+
+    available: available.length,
+
+    runningCommands: runningCommands.size,
+
+    activeExecutions: activeExecutions.size,
+
+    automationEnabled: all.filter(
+
+      command => command.allowAutomation
+
+    ).length,
+
+    commands: all.map(command =>
+
+      getCommandMetadata(command.id)
+
+    ),
+
+    executions: getActiveExecutions()
+
+  };
 
 }
 
@@ -842,6 +1533,8 @@ export async function executeCommand(
 // --------------------------------------------------
 
 export const commandCenter = Object.freeze({
+
+  // Existing API
 
   register: registerCommand,
 
@@ -861,7 +1554,23 @@ export const commandCenter = Object.freeze({
 
   isRunning: isCommandRunning,
 
-  execute: executeCommand
+  execute: executeCommand,
+
+  // Extended availability
+
+  getAvailability: getCommandAvailability,
+
+  getMetadata: getCommandMetadata,
+
+  // Execution tracking
+
+  getRunningCount,
+
+  getActiveExecutions,
+
+  // Diagnostics
+
+  getDiagnostics: getCommandDiagnostics
 
 });
 
