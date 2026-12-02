@@ -961,11 +961,15 @@ async function loadApplication() {
 
   try {
 
-    profileModule = await win.Function(
+    const profileModuleUrl = new URL(
+  "../../core/profiles.js",
+  location.href
+).href;
 
-      'return import("./core/profiles.js")'
-
-    )();
+profileModule = await win.Function(
+  "url",
+  "return import(url)"
+)(profileModuleUrl);
 
   } catch (error) {
 
