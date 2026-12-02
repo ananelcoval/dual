@@ -3,7 +3,9 @@
 // DUAL. — System Bar
 // ==================================================
 
-import profiles from "../core/profiles.js";
+import profiles, {
+  getProfiles
+} from "../core/profiles.js";
 
 import notifications from "../core/notifications.js";
 
@@ -614,7 +616,7 @@ export function createSystemBar({
 
     const activeId = profiles.getActiveId();
 
-    const available = profiles.getProfiles()
+    const available = getProfiles()
 
       .filter(profile => profile.enabled !== false);
 
