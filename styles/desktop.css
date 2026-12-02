@@ -215,12 +215,11 @@
   align-items: center;
   justify-content: flex-end;
 
-  flex: 0 0 var(--date-tile-size);
+  flex: 0 0 auto;
 
-  width: var(--date-tile-size);
+  width: max-content;
+  min-width: var(--date-tile-size);
   height: var(--date-tile-size);
-
-  overflow: visible;
 }
 
 .system-date-day {
@@ -263,7 +262,7 @@
   flex-direction: column;
   justify-content: center;
 
-  width: 104px;
+  width: max-content;
   gap: 3px;
 
   white-space: nowrap;
@@ -1054,7 +1053,7 @@
   }
 
   .system-bar {
-    top: max(10px, env(safe-area-inset-top));
+    top: 10px;
 
     left: var(--desktop-padding, 16px);
     right: var(--desktop-padding, 16px);
@@ -1085,7 +1084,7 @@
   }
 
   .system-date-description {
-    width: 82px;
+    width: max-content;
     gap: 2px;
   }
 
@@ -1111,11 +1110,11 @@
       --date-number-size: 30px;
       --date-horizontal-padding: 4px;
 
-      justify-self: end;
+      justify-self: center;
     }
 
     .system-date-description {
-      width: 74px;
+      width: max-content
     }
 
     .system-date-month {
