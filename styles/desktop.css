@@ -270,7 +270,8 @@
 }
 
 .system-date-month {
-  padding-bottom: 3px;
+   align-self: flex-start;
+   padding-bottom: 3px;
 
   border-bottom: 1px solid
     color-mix(
