@@ -106,6 +106,7 @@ const queues = new Map();
 const appliedVariables = new Set();
 
 let previewProfileId = null;
+let previewThemeState = null;
 let initialized = false;
 let initializationPromise = null;
 
@@ -1265,7 +1266,14 @@ export function buildApplicationVariables(
 
 ) {
 
-  const theme = getActiveTheme(profileId);
+  const theme =
+
+  previewProfileId === profileId &&
+  previewThemeState !== null
+
+    ? previewThemeState
+
+    : getActiveTheme(profileId);
 
   const c = theme.colors;
 
@@ -1362,7 +1370,11 @@ function applyVisualTheme(
 
   const root = document.documentElement;
 
-  const variables = buildThemeVariables(theme);
+const variables = buildThemeVariables(theme);
+
+previewThemeState = preview
+  ? clone(theme)
+  : null;
 
   for (const name of appliedVariables) {
 
@@ -1414,6 +1426,7 @@ export function applyActiveTheme(
   }
 
   previewProfileId = null;
+  previewThemeState = null;
 
   return applyVisualTheme(
     getActiveTheme(profileId)
