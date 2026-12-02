@@ -5,6 +5,8 @@
 
 import {
   getActiveProfileId,
+  getProfileRecord,
+  getProfileIds,
   isValidProfile
 } from "./profiles.js";
 
@@ -23,6 +25,18 @@ import {
 const STORAGE_KEY = "appearance/typography";
 
 const SCHEMA_VERSION = 1;
+
+const TYPOGRAPHY_EVENTS = Object.freeze({
+
+  CHANGED:
+    EVENTS.TYPOGRAPHY_CHANGED ||
+    "dual:typography-changed",
+
+  APPLIED:
+    EVENTS.TYPOGRAPHY_APPLIED ||
+    "dual:typography-applied"
+
+});
 
 // --------------------------------------------------
 // Font library
@@ -113,6 +127,20 @@ export const FONT_LIBRARY = Object.freeze([
     category: "monospace" }
 
 ].map(font => Object.freeze(font)));
+
+const SYSTEM_FONT_IDS = Object.freeze([
+
+  "arial",
+
+  "georgia",
+
+  "verdana",
+
+  "times-new-roman",
+
+  "courier-new"
+
+]);
 
 // --------------------------------------------------
 // Typography roles
@@ -286,6 +314,10 @@ export const DEFAULT_TYPOGRAPHY = Object.freeze({
 
 const settings = new Map();
 
+const revisions = new Map();
+
+const storagePayloads = new Map();
+
 const queues = new Map();
 
 let initialized = false;
@@ -294,6 +326,10 @@ let initializationPromise = null;
 
 let previewProfileId = null;
 
+let previewSettings = null;
+
+let previewBaseRevision = null;
+
 // --------------------------------------------------
 // Errors
 // --------------------------------------------------
@@ -301,8 +337,11 @@ let previewProfileId = null;
 export class TypographyError extends Error {
 
   constructor(
+
     message,
+
     code = "TYPOGRAPHY_ERROR"
+
   ) {
 
     super(message);
@@ -327,13 +366,7 @@ function clone(value) {
 
 function validateProfile(profileId) {
 
-  if (
-
-    !isValidProfile(profileId) ||
-
-    !DEFAULT_TYPOGRAPHY[profileId]
-
-  ) {
+  if (!isValidProfile(profileId)) {
 
     throw new TypographyError(
 
@@ -354,8 +387,11 @@ function validateRole(role) {
   if (
 
     !Object.prototype.hasOwnProperty.call(
+
       FONT_ROLES,
+
       role
+
     )
 
   ) {
@@ -371,6 +407,64 @@ function validateRole(role) {
   }
 
   return role;
+
+}
+
+function getBaseTypographyId(profileId) {
+
+  validateProfile(profileId);
+
+  const profile = getProfileRecord(profileId);
+
+  const baseId = profile?.theme ?? profileId;
+
+  return Object.hasOwn(
+
+    DEFAULT_TYPOGRAPHY,
+
+    baseId
+
+  )
+
+    ? baseId
+
+    : "ananel";
+
+}
+
+function validateObject(value, field) {
+
+  if (
+
+    !value ||
+
+    typeof value !== "object" ||
+
+    Array.isArray(value) ||
+
+    (
+
+      Object.getPrototypeOf(value) !==
+
+        Object.prototype &&
+
+      Object.getPrototypeOf(value) !== null
+
+    )
+
+  ) {
+
+    throw new TypographyError(
+
+      `Invalid typography object: ${field}`,
+
+      "INVALID_SETTINGS"
+
+    );
+
+  }
+
+  return value;
 
 }
 
@@ -427,6 +521,153 @@ export function getFontFamily(fontId) {
 }
 
 // --------------------------------------------------
+// Font source metadata
+// --------------------------------------------------
+
+export function getFontSource(fontId) {
+
+  const font = getFont(fontId);
+
+  if (!font) {
+
+    throw new TypographyError(
+
+      `Unknown font: ${fontId}`,
+
+      "INVALID_FONT"
+
+    );
+
+  }
+
+  return {
+
+    fontId,
+
+    family: font.name,
+
+    category: font.category,
+
+    source: SYSTEM_FONT_IDS.includes(fontId)
+
+      ? "system"
+
+      : "web",
+
+    fallback: font.category
+
+  };
+
+}
+
+// --------------------------------------------------
+// Font availability inspection
+// --------------------------------------------------
+
+// Browser font status is informational.
+// It does not prove offline availability.
+
+export function getFontAvailability(fontId) {
+
+  const source = getFontSource(fontId);
+
+  const fontSet = document.fonts;
+
+  if (!fontSet) {
+
+    return {
+
+      ...source,
+
+      status: "unknown",
+
+      registeredFaces: 0,
+
+      loadedFaces: 0,
+
+      offlineVerified: false
+
+    };
+
+  }
+
+  const normalizeFamily = value =>
+
+    String(value)
+
+      .replace(/["']/g, "")
+
+      .trim()
+
+      .toLowerCase();
+
+  const faces = [...fontSet].filter(face =>
+
+    normalizeFamily(face.family) ===
+
+    normalizeFamily(source.family)
+
+  );
+
+  const loadedFaces = faces.filter(
+
+    face => face.status === "loaded"
+
+  ).length;
+
+  let status = "unknown";
+
+  if (faces.length > 0) {
+
+    if (loadedFaces === faces.length) {
+
+      status = "loaded";
+
+    } else if (loadedFaces > 0) {
+
+      status = "partially-loaded";
+
+    } else if (
+
+      faces.some(face => face.status === "loading")
+
+    ) {
+
+      status = "loading";
+
+    } else if (
+
+      faces.every(face => face.status === "error")
+
+    ) {
+
+      status = "error";
+
+    } else {
+
+      status = "not-loaded";
+
+    }
+
+  }
+
+  return {
+
+    ...source,
+
+    status,
+
+    registeredFaces: faces.length,
+
+    loadedFaces,
+
+    offlineVerified: false
+
+  };
+
+}
+
+// --------------------------------------------------
 // Validation
 // --------------------------------------------------
 
@@ -434,7 +675,9 @@ function normalizeRoleSettings(role, value) {
 
   validateRole(role);
 
-  const font = getFont(value?.font);
+  validateObject(value, role);
+
+  const font = getFont(value.font);
 
   if (!font) {
 
@@ -448,7 +691,7 @@ function normalizeRoleSettings(role, value) {
 
   }
 
-  const size = value?.size;
+  const size = value.size;
 
   const { minSize, maxSize } = FONT_ROLES[role];
 
@@ -476,6 +719,8 @@ function normalizeRoleSettings(role, value) {
 
   return {
 
+    ...clone(value),
+
     font: font.id,
 
     size
@@ -486,7 +731,9 @@ function normalizeRoleSettings(role, value) {
 
 function normalizeSettings(value) {
 
-  const result = {};
+  validateObject(value, "settings");
+
+  const result = clone(value);
 
   for (const role of Object.keys(FONT_ROLES)) {
 
@@ -494,7 +741,7 @@ function normalizeSettings(value) {
 
       role,
 
-      value?.[role]
+      value[role]
 
     );
 
@@ -518,7 +765,11 @@ export function getDefaultTypography(
 
   return clone(
 
-    DEFAULT_TYPOGRAPHY[profileId]
+    DEFAULT_TYPOGRAPHY[
+
+      getBaseTypographyId(profileId)
+
+    ]
 
   );
 
@@ -532,7 +783,7 @@ async function loadSettings(profileId) {
 
   validateProfile(profileId);
 
-  const saved = await storage.read(
+  const record = await storage.readRecord(
 
     STORAGE_KEY,
 
@@ -540,13 +791,13 @@ async function loadSettings(profileId) {
 
       provider: "local",
 
-      scope: profileId,
-
-      fallback: null
+      scope: profileId
 
     }
 
   );
+
+  const saved = record?.data ?? null;
 
   let value;
 
@@ -574,6 +825,26 @@ async function loadSettings(profileId) {
 
   settings.set(profileId, value);
 
+  revisions.set(
+
+    profileId,
+
+    record?.revision ?? 0
+
+  );
+
+  storagePayloads.set(
+
+    profileId,
+
+    saved === null
+
+      ? {}
+
+      : clone(saved)
+
+  );
+
   return clone(value);
 
 }
@@ -582,17 +853,25 @@ async function saveSettings(profileId, value) {
 
   const normalized = normalizeSettings(value);
 
-  await storage.write(
+  const payload = {
+
+    ...clone(
+
+      storagePayloads.get(profileId) ?? {}
+
+    ),
+
+    schemaVersion: SCHEMA_VERSION,
+
+    settings: normalized
+
+  };
+
+  const saved = await storage.write(
 
     STORAGE_KEY,
 
-    {
-
-      schemaVersion: SCHEMA_VERSION,
-
-      settings: normalized
-
-    },
+    payload,
 
     {
 
@@ -600,7 +879,11 @@ async function saveSettings(profileId, value) {
 
       scope: profileId,
 
-      schemaVersion: SCHEMA_VERSION
+      schemaVersion: SCHEMA_VERSION,
+
+      expectedRevision:
+
+        revisions.get(profileId) ?? 0
 
     }
 
@@ -608,11 +891,29 @@ async function saveSettings(profileId, value) {
 
   settings.set(profileId, normalized);
 
-  emit("dual:typography-changed", {
+  storagePayloads.set(
 
     profileId,
 
-    settings: clone(normalized)
+    clone(payload)
+
+  );
+
+  revisions.set(
+
+    profileId,
+
+    saved.revision
+
+  );
+
+  emit(TYPOGRAPHY_EVENTS.CHANGED, {
+
+    profileId,
+
+    settings: clone(normalized),
+
+    revision: saved.revision
 
   });
 
@@ -635,6 +936,12 @@ function enqueue(profileId, operation) {
   const result = previous.then(async () => {
 
     await initializeTypography();
+
+    if (!settings.has(profileId)) {
+
+      await loadSettings(profileId);
+
+    }
 
     return operation();
 
@@ -680,6 +987,18 @@ export function getTypography(
 
 }
 
+export function getTypographyRevision(
+
+  profileId = getActiveProfileId()
+
+) {
+
+  validateProfile(profileId);
+
+  return revisions.get(profileId) ?? 0;
+
+}
+
 // --------------------------------------------------
 // Generate CSS variables
 // --------------------------------------------------
@@ -705,6 +1024,74 @@ export function buildTypographyVariables(value) {
   }
 
   return variables;
+
+}
+
+// --------------------------------------------------
+// Preview state
+// --------------------------------------------------
+
+function clearPreviewState() {
+
+  previewProfileId = null;
+
+  previewSettings = null;
+
+  previewBaseRevision = null;
+
+}
+
+export function getTypographyPreviewState() {
+
+  if (previewProfileId === null) {
+
+    return null;
+
+  }
+
+  const currentRevision =
+
+    revisions.get(previewProfileId) ?? 0;
+
+  return {
+
+    profileId: previewProfileId,
+
+    settings: clone(previewSettings),
+
+    baseRevision: previewBaseRevision,
+
+    currentRevision,
+
+    stale:
+
+      currentRevision !== previewBaseRevision
+
+  };
+
+}
+
+function assertPreviewCurrent(profileId) {
+
+  if (
+
+    previewProfileId === profileId &&
+
+    previewBaseRevision !==
+
+      (revisions.get(profileId) ?? 0)
+
+  ) {
+
+    throw new TypographyError(
+
+      "Typography changed during preview. Cancel or restart preview before saving.",
+
+      "PREVIEW_CONFLICT"
+
+    );
+
+  }
 
 }
 
@@ -748,7 +1135,7 @@ function applyVisualTypography(
 
     String(preview);
 
-  emit("dual:typography-applied", {
+  emit(TYPOGRAPHY_EVENTS.APPLIED, {
 
     profileId,
 
@@ -774,7 +1161,7 @@ export function applyTypography(
 
   }
 
-  previewProfileId = null;
+  clearPreviewState();
 
   return applyVisualTypography(value, {
 
@@ -792,7 +1179,15 @@ export async function initializeTypography() {
 
   if (initialized) {
 
-    return getTypography();
+    const profileId = getActiveProfileId();
+
+    if (!settings.has(profileId)) {
+
+      await loadSettings(profileId);
+
+    }
+
+    return getTypography(profileId);
 
   }
 
@@ -804,7 +1199,11 @@ export async function initializeTypography() {
 
         const profileId of
 
-        Object.keys(DEFAULT_TYPOGRAPHY)
+        getProfileIds({
+
+          includeHidden: true
+
+        })
 
       ) {
 
@@ -812,9 +1211,21 @@ export async function initializeTypography() {
 
       }
 
+      const activeProfileId =
+
+        getActiveProfileId();
+
+      if (!settings.has(activeProfileId)) {
+
+        await loadSettings(activeProfileId);
+
+      }
+
+      const value = applyTypography();
+
       initialized = true;
 
-      return applyTypography();
+      return value;
 
     })().finally(() => {
 
@@ -834,6 +1245,8 @@ export async function initializeTypography() {
 
 function mergeSettings(current, changes) {
 
+  validateObject(changes, "changes");
+
   const result = clone(current);
 
   for (
@@ -846,11 +1259,13 @@ function mergeSettings(current, changes) {
 
     validateRole(role);
 
+    validateObject(value, role);
+
     result[role] = {
 
       ...result[role],
 
-      ...value
+      ...clone(value)
 
     };
 
@@ -872,7 +1287,11 @@ export function updateTypography(
 
 ) {
 
+  const requestedChanges = clone(changes);
+
   return enqueue(profileId, async () => {
+
+    assertPreviewCurrent(profileId);
 
     const current = getTypography(profileId);
 
@@ -880,7 +1299,7 @@ export function updateTypography(
 
       current,
 
-      changes
+      requestedChanges
 
     );
 
@@ -954,6 +1373,8 @@ export function previewTypography(
 
   }
 
+  assertPreviewCurrent(profileId);
+
   const current = getTypography(profileId);
 
   const preview = mergeSettings(
@@ -964,7 +1385,17 @@ export function previewTypography(
 
   );
 
+  if (previewProfileId !== profileId) {
+
+    previewBaseRevision =
+
+      revisions.get(profileId) ?? 0;
+
+  }
+
   previewProfileId = profileId;
+
+  previewSettings = clone(preview);
 
   return applyVisualTypography(preview, {
 
@@ -978,7 +1409,7 @@ export function previewTypography(
 
 export function cancelTypographyPreview() {
 
-  previewProfileId = null;
+  clearPreviewState();
 
   return applyTypography();
 
@@ -1002,15 +1433,34 @@ export function resetTypography(
 
   return enqueue(profileId, async () => {
 
+    const current = getTypography(profileId);
+
     const defaults =
 
       getDefaultTypography(profileId);
+
+    // Reset known visual fields without deleting
+    // additional stored metadata.
+
+    const next = clone(current);
+
+    for (const role of Object.keys(FONT_ROLES)) {
+
+      next[role] = {
+
+        ...next[role],
+
+        ...defaults[role]
+
+      };
+
+    }
 
     const saved = await saveSettings(
 
       profileId,
 
-      defaults
+      next
 
     );
 
@@ -1020,7 +1470,7 @@ export function resetTypography(
 
     }
 
-        return saved;
+    return saved;
 
   });
 
@@ -1040,19 +1490,43 @@ export function reloadTypography(
 
     const value = await loadSettings(profileId);
 
-    if (profileId === getActiveProfileId()) {
+    const preservePreview =
+
+      previewProfileId === profileId &&
+
+      previewSettings !== null;
+
+    if (
+
+      profileId === getActiveProfileId() &&
+
+      !preservePreview
+
+    ) {
 
       applyTypography(profileId);
 
     }
 
-    emit(EVENTS.TYPOGRAPHY_CHANGED, {
+    emit(TYPOGRAPHY_EVENTS.CHANGED, {
 
       profileId,
 
       settings: clone(value),
 
-      reason: "settings-reloaded"
+      reason: "settings-reloaded",
+
+      revision: revisions.get(profileId),
+
+      previewPreserved: preservePreview,
+
+      previewStale:
+
+        preservePreview &&
+
+        previewBaseRevision !==
+
+          revisions.get(profileId)
 
     });
 
@@ -1063,18 +1537,273 @@ export function reloadTypography(
 }
 
 // --------------------------------------------------
+// Export typography settings
+// --------------------------------------------------
+
+export function exportTypography(
+
+  profileId = getActiveProfileId()
+
+) {
+
+  return {
+
+    format: "dual-typography",
+
+    version: 1,
+
+    schemaVersion: SCHEMA_VERSION,
+
+    profileId,
+
+    exportedAt: new Date().toISOString(),
+
+    settings: getTypography(profileId)
+
+  };
+
+}
+
+// --------------------------------------------------
+// Import typography settings
+// --------------------------------------------------
+
+export function importTypography(
+
+  value,
+
+  {
+
+    profileId = getActiveProfileId(),
+
+    confirmed = false
+
+  } = {}
+
+) {
+
+  if (confirmed !== true) {
+
+    throw new TypographyError(
+
+      "Import requires confirmation.",
+
+      "CONFIRMATION_REQUIRED"
+
+    );
+
+  }
+
+  let data;
+
+  try {
+
+    data = typeof value === "string"
+
+      ? JSON.parse(value)
+
+      : clone(value);
+
+  } catch {
+
+    throw new TypographyError(
+
+      "Invalid typography import.",
+
+      "INVALID_IMPORT"
+
+    );
+
+  }
+
+  if (
+
+    data?.format !== "dual-typography" ||
+
+    data.version !== 1 ||
+
+    data.schemaVersion !== SCHEMA_VERSION
+
+  ) {
+
+    throw new TypographyError(
+
+      "Unsupported typography import format.",
+
+      "INVALID_IMPORT"
+
+    );
+
+  }
+
+  const imported = normalizeSettings(
+
+    data.settings
+
+  );
+
+  return enqueue(profileId, async () => {
+
+    assertPreviewCurrent(profileId);
+
+    const current = getTypography(profileId);
+
+    const next = {
+
+      ...current,
+
+      ...imported
+
+    };
+
+    for (const role of Object.keys(FONT_ROLES)) {
+
+      next[role] = {
+
+        ...current[role],
+
+        ...imported[role]
+
+      };
+
+    }
+
+    const saved = await saveSettings(
+
+      profileId,
+
+      next
+
+    );
+
+    if (profileId === getActiveProfileId()) {
+
+      applyTypography(profileId);
+
+    }
+
+    return saved;
+
+  });
+
+}
+
+// --------------------------------------------------
+// Diagnostics
+// --------------------------------------------------
+
+export function getTypographyDiagnostics(
+
+  profileId = getActiveProfileId()
+
+) {
+
+  const value = getTypography(profileId);
+
+  const fontIds = [...new Set(
+
+    Object.keys(FONT_ROLES).map(
+
+      role => value[role].font
+
+    )
+
+  )];
+
+  const preview = getTypographyPreviewState();
+
+  return {
+
+    initialized,
+
+    profileId,
+
+    baseTypographyId:
+
+      getBaseTypographyId(profileId),
+
+    schemaVersion: SCHEMA_VERSION,
+
+    revision: getTypographyRevision(profileId),
+
+    fontCount: FONT_LIBRARY.length,
+
+    roleCount: Object.keys(FONT_ROLES).length,
+
+    variableCount:
+
+      Object.keys(
+
+        buildTypographyVariables(value)
+
+      ).length,
+
+    settings: value,
+
+    previewActive:
+
+      previewProfileId === profileId,
+
+    previewStale:
+
+      preview?.profileId === profileId &&
+
+      preview.stale === true,
+
+    selectedFonts:
+
+      fontIds.map(getFontAvailability),
+
+    offlineAvailabilityVerified: false
+
+  };
+
+}
+
+// --------------------------------------------------
 // Profile integration
 // --------------------------------------------------
 
 on(EVENTS.PROFILE_CHANGED, () => {
 
-  if (initialized) {
+  if (!initialized) {
 
-    previewProfileId = null;
-
-    applyTypography();
+    return;
 
   }
+
+  clearPreviewState();
+
+  const profileId = getActiveProfileId();
+
+  if (settings.has(profileId)) {
+
+    applyTypography(profileId);
+
+    return;
+
+  }
+
+  // Apply the base typography immediately while
+  // an additional workspace is being initialized.
+
+  applyVisualTypography(
+
+    getDefaultTypography(profileId),
+
+    { profileId }
+
+  );
+
+  return enqueue(profileId, async () => {
+
+    if (profileId === getActiveProfileId()) {
+
+      applyTypography(profileId);
+
+    }
+
+  });
 
 });
 
@@ -1083,6 +1812,8 @@ on(EVENTS.PROFILE_CHANGED, () => {
 // --------------------------------------------------
 
 export const typographyManager = Object.freeze({
+
+  // Existing API
 
   initialize: initializeTypography,
 
@@ -1112,7 +1843,29 @@ export const typographyManager = Object.freeze({
 
   reset: resetTypography,
 
-  buildVariables: buildTypographyVariables
+  buildVariables: buildTypographyVariables,
+
+  // Extended storage and preview state
+
+  getRevision: getTypographyRevision,
+
+  getPreviewState: getTypographyPreviewState,
+
+  // Font diagnostics
+
+  getFontSource,
+
+  getFontAvailability,
+
+  // Portability
+
+  export: exportTypography,
+
+  import: importTypography,
+
+  // Diagnostics
+
+  getDiagnostics: getTypographyDiagnostics
 
 });
 
