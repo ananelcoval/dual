@@ -850,17 +850,19 @@ export async function optimizeImage(file) {
 
     );
 
-    if (blob.type !== MEDIA_CONFIG.outputType) {
+    if (
+  !["image/webp", "image/png"].includes(blob.type)
+) {
 
-      throw new MediaError(
+  throw new MediaError(
 
-        "WebP encoding is unavailable.",
+    "Supported image encoding is unavailable.",
 
-        "ENCODING_UNSUPPORTED"
+    "ENCODING_UNSUPPORTED"
 
-      );
+  );
 
-    }
+}
 
     return {
 
