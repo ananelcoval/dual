@@ -1601,3 +1601,122 @@
   }
 
 }
+/* ==================================================
+   DUAL. — Independent Desktop Columns
+   ================================================== */
+
+.desktop-primary-columns {
+  display: contents;
+}
+
+.desktop-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--desktop-widget-gap);
+  min-width: 0;
+}
+
+.desktop-group-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--desktop-group-gap);
+  min-width: 0;
+}
+
+/* --------------------------------------------------
+   Desktop — three independent columns
+   -------------------------------------------------- */
+
+@media (min-width: 1025px) {
+
+  .desktop-content {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+    grid-template-areas:
+      "left center right";
+
+    grid-template-rows: minmax(min-content, 1fr);
+
+    align-items: stretch;
+  }
+
+  .desktop-column-left {
+    grid-area: left;
+  }
+
+  .desktop-column-center {
+    grid-area: center;
+  }
+
+  .desktop-column-right {
+    grid-area: right;
+  }
+
+  .desktop-column-center > .desktop-polaroid,
+  .desktop-column-right > .desktop-notes {
+    margin-top: auto;
+    align-self: stretch;
+  }
+
+}
+
+/* --------------------------------------------------
+   Tablet — two independent columns
+   -------------------------------------------------- */
+
+@media (min-width: 601px) and (max-width: 1024px) {
+
+  .desktop-content {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    grid-template-areas:
+      "primary right";
+
+    grid-template-rows: auto;
+
+    align-items: start;
+  }
+
+  .desktop-primary-columns {
+    display: flex;
+    flex-direction: column;
+    gap: var(--desktop-widget-gap);
+
+    grid-area: primary;
+
+    min-width: 0;
+  }
+
+  .desktop-column-right {
+    grid-area: right;
+  }
+
+  .desktop-column-center > .desktop-polaroid {
+    margin-top: 0;
+    align-self: center;
+  }
+
+  .desktop-column-right > .desktop-notes {
+    margin-top: 0;
+    align-self: stretch;
+  }
+
+}
+
+/* --------------------------------------------------
+   Mobile — preserve existing widget order
+   -------------------------------------------------- */
+
+@media (max-width: 600px) {
+
+  .desktop-primary-columns,
+  .desktop-column {
+    display: contents;
+  }
+
+  .desktop-polaroid,
+  .desktop-notes {
+    margin-top: 0;
+  }
+
+}
