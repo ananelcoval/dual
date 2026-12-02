@@ -407,9 +407,15 @@ export function notify({
           ),
 
         sound:
-          settings.enabled &&
-          settings.sound &&
-          !settings.doNotDisturb
+        settings.enabled &&
+        settings.sound &&
+        !settings.doNotDisturb &&
+          (
+            settings.showOtherProfiles ||
+            profileId === getActiveProfileId() ||
+            profileId === "shared" ||
+            profileId === "system"
+          )
 
       }
 
