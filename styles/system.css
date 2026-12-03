@@ -1795,3 +1795,98 @@
   }
 
 }
+/* ==================================================
+   DUAL. — Responsive System Panels
+   ================================================== */
+
+.command-center-panel,
+.notification-panel,
+.app-library-panel {
+  max-width: 100%;
+  min-height: 0;
+}
+
+.notification-filter {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.notification-confirmation-actions,
+.notification-item-actions,
+.app-library-footer {
+  flex-wrap: wrap;
+}
+
+.notification-confirmation {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.notification-item-meta {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+
+  .command-center-overlay,
+  .notification-overlay,
+  .app-library-overlay {
+
+    padding-top: max(
+      12px,
+      env(safe-area-inset-top, 0px)
+    );
+
+    padding-bottom: max(
+      12px,
+      env(safe-area-inset-bottom, 0px)
+    );
+
+    padding-left: max(
+      12px,
+      env(safe-area-inset-left, 0px)
+    );
+
+    padding-right: max(
+      12px,
+      env(safe-area-inset-right, 0px)
+    );
+
+  }
+
+  .command-center-panel,
+  .notification-panel,
+  .app-library-panel {
+    max-height: 100%;
+  }
+
+}
+
+@media (max-height: 500px) {
+
+  .command-center-overlay,
+  .notification-overlay,
+  .app-library-overlay {
+    align-items: flex-start;
+    padding-block: 12px;
+    overflow-y: auto;
+  }
+
+  .command-center-panel,
+  .notification-panel,
+  .app-library-panel {
+    max-height: none;
+  }
+
+  .command-center-results,
+  .notification-list,
+  .app-library-grid {
+    max-height: 50dvh;
+  }
+
+  .notification-filters,
+  .app-library-categories {
+    margin-bottom: 8px;
+  }
+
+}
