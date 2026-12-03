@@ -1086,6 +1086,24 @@ function normalizeManifest(manifest) {
 
       ),
 
+      kind: normalizeEnum(
+
+        manifest.desktop?.kind,
+
+        {
+
+          APPLICATION: "application",
+
+          TOOL: "tool"
+
+        },
+
+        "application",
+
+        "desktop.kind"
+
+      ),
+
       visible:
 
         manifest.desktop?.visible !== false,
