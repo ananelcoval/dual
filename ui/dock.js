@@ -4,7 +4,9 @@
 // ==================================================
 
 import profiles from "../core/profiles.js";
-import desktop from "../core/desktop.js";
+import desktop, {
+  DESKTOP_CONFIG
+} from "../core/desktop.js";
 import registry from "../core/registry.js";
 import windows from "../core/windows.js";
 
@@ -23,8 +25,14 @@ import {
 } from "./dom.js";
 
 // --------------------------------------------------
-// Permanent system applications
+// Configuration
 // --------------------------------------------------
+
+const DOCK_UI_CONFIG = Object.freeze({
+  touchDragThreshold: 8,
+  scrollEdge: 44,
+  scrollSpeed: 12
+});
 
 const SYSTEM_ACTIONS = Object.freeze([
 
@@ -48,9 +56,17 @@ const SYSTEM_ACTIONS = Object.freeze([
 
 ]);
 
-// --------------------------------------------------
+const SYSTEM_IDS = new Set([
+  "settings",
+  "launcher",
+  "command-center",
+  "app-library",
+  "quick-search"
+]);
+
+// ==================================================
 // Dock controller
-// --------------------------------------------------
+// ==================================================
 
 export function createDock({
 
@@ -69,6 +85,14 @@ export function createDock({
   const cleanup = createCleanupGroup();
 
   let dragging = null;
+  let touchInteraction = null;
+  let scrollFrame = null;
+
+  let destroyed = false;
+
+  let renderedProfileId = null;
+
+  const profileScrollPositions = new Map();
 
   // ------------------------------------------------
   // Root elements
@@ -79,9 +103,7 @@ export function createDock({
     className: "dock-pinned-apps",
 
     attributes: {
-
       "aria-label": "Приложения"
-
     }
 
   });
@@ -91,16 +113,18 @@ export function createDock({
     className: "dock-divider",
 
     attributes: {
-
       "aria-hidden": "true"
-
     }
 
   });
 
   const systemContainer = createElement("div", {
 
-    className: "dock-system-apps"
+    className: "dock-system-apps",
+
+    attributes: {
+      "aria-label": "Системные приложения"
+    }
 
   });
 
@@ -115,9 +139,7 @@ export function createDock({
       id: "dual-dock",
 
       attributes: {
-
         "aria-label": "Панель приложений DUAL"
-
       }
 
     },
@@ -142,11 +164,33 @@ export function createDock({
 
   function isEditing() {
 
-    return desktop.isEditing(activeProfile());
+    return desktop.isEditing(
+      activeProfile()
+    );
+
+  }
+
+  function canEdit(
+
+    profileId = activeProfile()
+
+  ) {
+
+    return (
+
+      !destroyed &&
+
+      profileId === activeProfile() &&
+
+      desktop.isEditing(profileId)
+
+    );
 
   }
 
   function perform(operation) {
+
+    if (destroyed) return null;
 
     try {
 
@@ -159,6 +203,58 @@ export function createDock({
       return null;
 
     }
+
+  }
+
+  function runAsync(operation) {
+
+    if (destroyed) return;
+
+    try {
+
+      Promise.resolve(
+        operation()
+      ).catch(onError);
+
+    } catch (error) {
+
+      onError(error);
+
+    }
+
+  }
+
+  function isDockFull(
+
+    profileId = activeProfile()
+
+  ) {
+
+    return (
+
+      desktop.getDock(profileId).length >=
+
+      DESKTOP_CONFIG.maxDockApps
+
+    );
+
+  }
+
+  function isPinned(
+
+    appId,
+
+    profileId = activeProfile()
+
+  ) {
+
+    return desktop.isAppInDock(
+
+      appId,
+
+      profileId
+
+    );
 
   }
 
@@ -220,7 +316,9 @@ export function createDock({
 
   function activateApplication(appId) {
 
-    perform(() => {
+    if (destroyed) return;
+
+    return perform(() => {
 
       if (!registry.canOpenApp(
 
@@ -238,7 +336,11 @@ export function createDock({
 
       if (!state.running) {
 
-        onOpenApplication(appId);
+        runAsync(() =>
+
+          onOpenApplication(appId)
+
+        );
 
         return;
 
@@ -249,6 +351,8 @@ export function createDock({
         (a, b) => b.zIndex - a.zIndex
 
       )[0];
+
+      if (!target) return;
 
       if (target.mode === "minimized") {
 
@@ -266,9 +370,6 @@ export function createDock({
 
   // ------------------------------------------------
   // Resolve Dock applications
-  //
-  // Pinned applications are followed by temporary
-  // entries for currently running applications.
   // ------------------------------------------------
 
   function getDockApplications() {
@@ -278,6 +379,10 @@ export function createDock({
     const pinned = desktop.getResolvedDockApps(
 
       profileId
+
+    ).filter(
+
+      app => !SYSTEM_IDS.has(app.id)
 
     );
 
@@ -295,12 +400,6 @@ export function createDock({
 
     );
 
-    const permanent = new Set(
-
-      SYSTEM_ACTIONS.map(item => item.id)
-
-    );
-
     for (const item of windows.getWindowsForProfile(
 
       profileId
@@ -311,7 +410,7 @@ export function createDock({
 
         included.has(item.appId) ||
 
-        permanent.has(item.appId)
+        SYSTEM_IDS.has(item.appId)
 
       ) {
 
@@ -325,7 +424,13 @@ export function createDock({
 
         !app ||
 
-        !registry.canOpenApp(app.id, profileId)
+        !registry.canOpenApp(
+
+          app.id,
+
+          profileId
+
+        )
 
       ) {
 
@@ -350,28 +455,92 @@ export function createDock({
   }
 
   // ------------------------------------------------
-  // Drag state
+  // Focus helpers
   // ------------------------------------------------
 
-  function clearDragging() {
+  function focusApplication(appId) {
 
-    dragging = null;
+    const button = Array.from(
 
-    for (const item of element.querySelectorAll(
+      pinnedContainer.querySelectorAll(
 
-      ".is-dragging, .is-drop-target"
+        ".dock-app[data-app-id]"
 
-    )) {
+      )
 
-      item.classList.remove(
+    ).find(
 
-        "is-dragging",
+      item => item.dataset.appId === appId
 
-        "is-drop-target"
+    );
 
-      );
+    if (!button) return;
+
+    button.focus({
+
+      preventScroll: true
+
+    });
+
+    ensureApplicationVisible(button);
+
+  }
+
+  function ensureApplicationVisible(button) {
+
+    const viewport =
+
+      pinnedContainer.getBoundingClientRect();
+
+    const rect = button.getBoundingClientRect();
+
+    const padding = 8;
+
+    if (rect.left < viewport.left + padding) {
+
+      pinnedContainer.scrollLeft -=
+
+        viewport.left + padding - rect.left;
+
+    } else if (
+
+      rect.right > viewport.right - padding
+
+    ) {
+
+      pinnedContainer.scrollLeft +=
+
+        rect.right - viewport.right + padding;
 
     }
+
+  }
+
+  // =================================================
+  // Drag state
+  // =================================================
+
+  function createDragState(appId, profileId) {
+
+    if (
+
+      !canEdit(profileId) ||
+
+      !isPinned(appId, profileId)
+
+    ) {
+
+      return null;
+
+    }
+
+    return {
+
+      appId,
+
+      profileId
+
+    };
 
   }
 
@@ -381,45 +550,1023 @@ export function createDock({
 
       dragging &&
 
-      isEditing() &&
+      canEdit(dragging.profileId) &&
 
-      dragging.profileId === activeProfile()
+      isPinned(
+
+        dragging.appId,
+
+        dragging.profileId
+
+      )
 
     );
 
   }
 
-  function moveDraggedApplication(index) {
+  function clearDropTargets() {
 
-    if (!canDrop()) return;
+    for (const node of element.querySelectorAll(
 
-    const state = dragging;
+      ".is-drop-target"
 
-    clearDragging();
+    )) {
 
-    perform(() => {
+      node.classList.remove(
 
-      desktop.moveDockApp(
-
-        state.appId,
-
-        index,
-
-        state.profileId
+        "is-drop-target"
 
       );
 
-      render();
+    }
 
-    });
+  }
+
+  function markDropTarget(node) {
+
+    clearDropTargets();
+
+    node?.classList.add(
+
+      "is-drop-target"
+
+    );
+
+  }
+
+  function clearDragging() {
+
+    const interaction = touchInteraction;
+
+    touchInteraction = null;
+
+    dragging = null;
+
+    if (scrollFrame !== null) {
+
+      cancelAnimationFrame(scrollFrame);
+
+      scrollFrame = null;
+
+    }
+
+    if (interaction) {
+
+      try {
+
+        if (
+
+          interaction.button.hasPointerCapture(
+
+            interaction.pointerId
+
+          )
+
+        ) {
+
+          interaction.button.releasePointerCapture(
+
+            interaction.pointerId
+
+          );
+
+        }
+
+      } catch {}
+
+    }
+
+    for (const node of element.querySelectorAll(
+
+      ".is-dragging, .is-drop-target"
+
+    )) {
+
+      node.classList.remove(
+
+        "is-dragging",
+
+        "is-drop-target"
+
+      );
+
+    }
+
+    element.classList.remove(
+
+      "is-dragging"
+
+    );
 
   }
 
   // ------------------------------------------------
-  // Dock editing
+  // Position calculation
+  //
+  // The core removes the application before
+  // inserting it into the destination position.
   // ------------------------------------------------
 
-  function addEditingControls(wrapper, app, pinned) {
+  function getRelativePosition(
+
+    appId,
+
+    targetAppId,
+
+    after,
+
+    profileId
+
+  ) {
+
+    const remaining = desktop.getDock(
+
+      profileId
+
+    ).filter(
+
+      id => id !== appId
+
+    );
+
+    const index = remaining.indexOf(
+
+      targetAppId
+
+    );
+
+    if (index < 0) return null;
+
+    return index + (after ? 1 : 0);
+
+  }
+
+  function moveApplication(
+
+    appId,
+
+    index,
+
+    profileId
+
+  ) {
+
+    if (
+
+      !canEdit(profileId) ||
+
+      !isPinned(appId, profileId)
+
+    ) {
+
+      return false;
+
+    }
+
+    if (!Number.isInteger(index)) {
+
+      return false;
+
+    }
+
+    const items = desktop.getDock(
+
+      profileId
+
+    );
+
+    const current = items.indexOf(appId);
+
+    if (current < 0) return false;
+
+    const position = Math.max(
+
+      0,
+
+      Math.min(
+
+        index,
+
+        items.length - 1
+
+      )
+
+    );
+
+    if (current === position) {
+
+      return false;
+
+    }
+
+    const result = perform(() =>
+
+      desktop.moveDockApp(
+
+        appId,
+
+        position,
+
+        profileId
+
+      )
+
+    );
+
+    if (!result) return false;
+
+    render();
+
+    return true;
+
+  }
+
+  function moveRelative(
+
+    state,
+
+    targetAppId,
+
+    after = false
+
+  ) {
+
+    if (
+
+      !state ||
+
+      state.appId === targetAppId
+
+    ) {
+
+      return false;
+
+    }
+
+    const index = getRelativePosition(
+
+      state.appId,
+
+      targetAppId,
+
+      after,
+
+      state.profileId
+
+    );
+
+    if (index === null) return false;
+
+    return moveApplication(
+
+      state.appId,
+
+      index,
+
+      state.profileId
+
+    );
+
+  }
+
+  // ------------------------------------------------
+  // Drop target resolution
+  // ------------------------------------------------
+
+  function getPinnedWrappers() {
+
+    return Array.from(
+
+      pinnedContainer.querySelectorAll(
+
+        ".dock-app-wrapper"
+
+      )
+
+    ).filter(
+
+      node => node.dataset.pinned === "true"
+
+    );
+
+  }
+
+  function resolveDropTarget(node, x, y) {
+
+    if (!canDrop() || !node) {
+
+      return null;
+
+    }
+
+    if (!pinnedContainer.contains(node)) {
+
+      return null;
+
+    }
+
+    const wrapper = node.closest(
+
+      ".dock-app-wrapper"
+
+    );
+
+    if (wrapper) {
+
+      if (
+
+        wrapper.dataset.pinned !== "true" ||
+
+        wrapper.dataset.appId === dragging.appId
+
+      ) {
+
+        return null;
+
+      }
+
+      const targetAppId = wrapper.dataset.appId;
+
+      if (!isPinned(
+
+        targetAppId,
+
+        dragging.profileId
+
+      )) {
+
+        return null;
+
+      }
+
+      const rect = wrapper.getBoundingClientRect();
+
+      return {
+
+        appId: targetAppId,
+
+        after: x >= rect.left + rect.width / 2,
+
+        element: wrapper
+
+      };
+
+    }
+
+    // Empty spaces are resolved against the
+    // nearest visible pinned shortcut.
+
+    const wrappers = getPinnedWrappers().filter(
+
+      item =>
+
+        item.dataset.appId !== dragging.appId
+
+    );
+
+    if (!wrappers.length) return null;
+
+    for (const item of wrappers) {
+
+      const rect = item.getBoundingClientRect();
+
+      if (x < rect.left + rect.width / 2) {
+
+        return {
+
+          appId: item.dataset.appId,
+
+          after: false,
+
+          element: item
+
+        };
+
+      }
+
+    }
+
+    const last = wrappers.at(-1);
+
+    return {
+
+      appId: last.dataset.appId,
+
+      after: true,
+
+      element: last
+
+    };
+
+  }
+
+  function applyDropTarget(target) {
+
+    if (!canDrop() || !target) {
+
+      clearDragging();
+
+      return false;
+
+    }
+
+    const state = {
+
+      ...dragging
+
+    };
+
+    clearDragging();
+
+    const moved = moveRelative(
+
+      state,
+
+      target.appId,
+
+      target.after
+
+    );
+
+    if (moved) {
+
+      focusApplication(state.appId);
+
+    }
+
+    return moved;
+
+  }
+
+  // ------------------------------------------------
+  // Native drag and drop
+  // ------------------------------------------------
+
+  function handleNativeDragOver(event) {
+
+    if (!canDrop()) return;
+
+    const target = resolveDropTarget(
+
+      event.target,
+
+      event.clientX,
+
+      event.clientY
+
+    );
+
+    if (!target) {
+
+      clearDropTargets();
+
+      if (event.dataTransfer) {
+
+        event.dataTransfer.dropEffect = "none";
+
+      }
+
+      return;
+
+    }
+
+    event.preventDefault();
+
+    event.stopPropagation();
+
+    if (event.dataTransfer) {
+
+      event.dataTransfer.dropEffect = "move";
+
+    }
+
+    markDropTarget(
+
+      target.element
+
+    );
+
+  }
+
+  function handleNativeDrop(event) {
+
+    if (!canDrop()) return;
+
+    event.preventDefault();
+
+    event.stopPropagation();
+
+    const target = resolveDropTarget(
+
+      event.target,
+
+      event.clientX,
+
+      event.clientY
+
+    );
+
+    applyDropTarget(target);
+
+  }
+
+  function handleNativeDragLeave(event) {
+
+    if (
+
+      !pinnedContainer.contains(
+
+        event.relatedTarget
+
+      )
+
+    ) {
+
+      clearDropTargets();
+
+    }
+
+  }
+
+  // =================================================
+  // Touch interaction
+  // =================================================
+
+  function startTouchInteraction(
+
+    event,
+
+    appId,
+
+    button,
+
+    profileId
+
+  ) {
+
+    if (
+
+      !canEdit(profileId) ||
+
+      event.pointerType !== "touch" ||
+
+      !event.isPrimary ||
+
+      touchInteraction
+
+    ) {
+
+      return;
+
+    }
+
+    clearDragging();
+
+    const state = createDragState(
+
+      appId,
+
+      profileId
+
+    );
+
+    if (!state) return;
+
+    touchInteraction = {
+
+      ...state,
+
+      button,
+
+      pointerId: event.pointerId,
+
+      startX: event.clientX,
+
+      startY: event.clientY,
+
+      x: event.clientX,
+
+      y: event.clientY,
+
+      started: false,
+
+      target: null
+
+    };
+
+    try {
+
+      button.setPointerCapture(
+
+        event.pointerId
+
+      );
+
+    } catch {}
+
+  }
+
+  function updateTouchTarget() {
+
+    const interaction = touchInteraction;
+
+    if (
+
+      !interaction ||
+
+      !interaction.started
+
+    ) {
+
+      return;
+
+    }
+
+    const node = document.elementFromPoint(
+
+      interaction.x,
+
+      interaction.y
+
+    );
+
+    interaction.target = resolveDropTarget(
+
+      node,
+
+      interaction.x,
+
+      interaction.y
+
+    );
+
+    markDropTarget(
+
+      interaction.target?.element || null
+
+    );
+
+  }
+
+  function scrollDuringTouchDrag() {
+
+    scrollFrame = null;
+
+    const interaction = touchInteraction;
+
+    if (
+
+      !interaction ||
+
+      !interaction.started ||
+
+      !canDrop()
+
+    ) {
+
+      return;
+
+    }
+
+    const rect =
+
+      pinnedContainer.getBoundingClientRect();
+
+    const edge = Math.min(
+
+      DOCK_UI_CONFIG.scrollEdge,
+
+      rect.width / 3
+
+    );
+
+    const speed = DOCK_UI_CONFIG.scrollSpeed;
+
+    let delta = 0;
+
+    const withinVerticalBounds =
+
+      interaction.y >= rect.top - 12 &&
+
+      interaction.y <= rect.bottom + 12;
+
+    if (
+
+      withinVerticalBounds &&
+
+      edge > 0
+
+    ) {
+
+      if (
+
+        interaction.x >= rect.left - 12 &&
+
+        interaction.x < rect.left + edge
+
+      ) {
+
+        delta = -speed *
+
+          Math.min(
+
+            1,
+
+            (
+
+              rect.left + edge -
+
+              interaction.x
+
+            ) / edge
+
+          );
+
+      } else if (
+
+        interaction.x <= rect.right + 12 &&
+
+        interaction.x > rect.right - edge
+
+      ) {
+
+        delta = speed *
+
+          Math.min(
+
+            1,
+
+            (
+
+              interaction.x -
+
+              (rect.right - edge)
+
+            ) / edge
+
+          );
+
+      }
+
+    }
+
+    if (delta !== 0) {
+
+      pinnedContainer.scrollLeft += delta;
+
+      updateTouchTarget();
+
+    }
+
+    scrollFrame = requestAnimationFrame(
+
+      scrollDuringTouchDrag
+
+    );
+
+  }
+
+  function handleTouchMove(event) {
+
+    const interaction = touchInteraction;
+
+    if (
+
+      !interaction ||
+
+      event.pointerId !== interaction.pointerId
+
+    ) {
+
+      return;
+
+    }
+
+    if (!canEdit(interaction.profileId)) {
+
+      clearDragging();
+
+      return;
+
+    }
+
+    interaction.x = event.clientX;
+
+    interaction.y = event.clientY;
+
+    if (!interaction.started) {
+
+      const distance = Math.hypot(
+
+        interaction.x - interaction.startX,
+
+        interaction.y - interaction.startY
+
+      );
+
+      if (
+
+        distance <
+
+        DOCK_UI_CONFIG.touchDragThreshold
+
+      ) {
+
+        return;
+
+      }
+
+      interaction.started = true;
+
+      dragging = {
+
+        appId: interaction.appId,
+
+        profileId: interaction.profileId
+
+      };
+
+      interaction.button.classList.add(
+
+        "is-dragging"
+
+      );
+
+      element.classList.add(
+
+        "is-dragging"
+
+      );
+
+      scrollFrame = requestAnimationFrame(
+
+        scrollDuringTouchDrag
+
+      );
+
+    }
+
+    if (event.cancelable) {
+
+      event.preventDefault();
+
+    }
+
+    updateTouchTarget();
+
+  }
+
+  function handleTouchEnd(event) {
+
+    const interaction = touchInteraction;
+
+    if (
+
+      !interaction ||
+
+      event.pointerId !== interaction.pointerId
+
+    ) {
+
+      return;
+
+    }
+
+    if (
+
+      event.type !== "pointerup" ||
+
+      !interaction.started ||
+
+      !canDrop()
+
+    ) {
+
+      clearDragging();
+
+      return;
+
+    }
+
+    interaction.x = event.clientX;
+
+    interaction.y = event.clientY;
+
+    updateTouchTarget();
+
+    const target = interaction.target;
+
+    if (event.cancelable) {
+
+      event.preventDefault();
+
+    }
+
+    applyDropTarget(target);
+
+  }
+
+  // ------------------------------------------------
+  // Keyboard reordering
+  // ------------------------------------------------
+
+  function moveWithKeyboard(
+
+    appId,
+
+    profileId,
+
+    event
+
+  ) {
+
+    if (
+
+      !event.altKey ||
+
+      !canEdit(profileId) ||
+
+      !["ArrowLeft", "ArrowRight"]
+
+        .includes(event.key)
+
+    ) {
+
+      return;
+
+    }
+
+    event.preventDefault();
+
+    const source = createDragState(
+
+      appId,
+
+      profileId
+
+    );
+
+    if (!source) return;
+
+    const items = desktop.getResolvedDockApps(
+
+      profileId
+
+    ).filter(
+
+      app => !SYSTEM_IDS.has(app.id)
+
+    );
+
+    const index = items.findIndex(
+
+      app => app.id === appId
+
+    );
+
+    if (index < 0) return;
+
+    const backwards = event.key === "ArrowLeft";
+
+    const target = items[
+
+      index + (backwards ? -1 : 1)
+
+    ];
+
+    if (!target) return;
+
+    const moved = moveRelative(
+
+      source,
+
+      target.id,
+
+      !backwards
+
+    );
+
+    if (moved) {
+
+      focusApplication(appId);
+
+    }
+
+  }
+
+  // =================================================
+  // Dock editing controls
+  // =================================================
+
+  function addEditingControls(
+
+    wrapper,
+
+    app,
+
+    pinned
+
+  ) {
 
     const profileId = activeProfile();
 
@@ -435,15 +1582,31 @@ export function createDock({
 
           () => {
 
+            if (
+
+              !canEdit(profileId) ||
+
+              isDockFull(profileId)
+
+            ) {
+
+              return;
+
+            }
+
             perform(() => {
 
-              desktop.pinDockApp(app.id, {
+              desktop.pinDockApp(
 
-                profileId
+                app.id,
 
-              });
+                { profileId }
+
+              );
 
               render();
+
+              focusApplication(app.id);
 
             });
 
@@ -451,7 +1614,9 @@ export function createDock({
 
           {
 
-            className: "dock-edit-button"
+            className: "dock-edit-button",
+
+            disabled: isDockFull(profileId)
 
           }
 
@@ -472,6 +1637,8 @@ export function createDock({
         `Открепить ${app.name} из Dock`,
 
         () => {
+
+          if (!canEdit(profileId)) return;
 
           perform(() => {
 
@@ -587,7 +1754,19 @@ export function createDock({
 
           click: () => {
 
-            if (isEditing()) return;
+            if (
+
+              destroyed ||
+
+              isEditing() ||
+
+              activeProfile() !== profileId
+
+            ) {
+
+              return;
+
+            }
 
             activateApplication(app.id);
 
@@ -629,7 +1808,7 @@ export function createDock({
 
           appId: app.id,
 
-          pinned
+          pinned: String(pinned)
 
         }
 
@@ -661,9 +1840,16 @@ export function createDock({
 
     }
 
-    // ----------------------------------------------
-    // Drag and drop
-    // ----------------------------------------------
+    // Touch scrolling is disabled only on
+    // movable shortcuts while editing.
+
+    button.style.touchAction = "none";
+
+    button.style.webkitUserSelect = "none";
+
+    button.style.userSelect = "none";
+
+    // Native drag and drop
 
     button.addEventListener(
 
@@ -671,13 +1857,39 @@ export function createDock({
 
       event => {
 
-        dragging = {
+        if (
 
-          appId: app.id,
+          !canEdit(profileId) ||
+
+          touchInteraction ||
+
+          !event.dataTransfer
+
+        ) {
+
+          event.preventDefault();
+
+          return;
+
+        }
+
+        clearDragging();
+
+        dragging = createDragState(
+
+          app.id,
 
           profileId
 
-        };
+        );
+
+        if (!dragging) {
+
+          event.preventDefault();
+
+          return;
+
+        }
 
         event.dataTransfer.effectAllowed = "move";
 
@@ -689,7 +1901,17 @@ export function createDock({
 
         );
 
-        button.classList.add("is-dragging");
+        button.classList.add(
+
+          "is-dragging"
+
+        );
+
+        element.classList.add(
+
+          "is-dragging"
+
+        );
 
       }
 
@@ -703,65 +1925,53 @@ export function createDock({
 
     );
 
-    wrapper.addEventListener(
+    // Touch drag and drop
 
-      "dragover",
+    button.addEventListener(
 
-      event => {
-
-        if (!canDrop()) return;
-
-        event.preventDefault();
-
-        event.stopPropagation();
-
-        event.dataTransfer.dropEffect = "move";
-
-        wrapper.classList.add("is-drop-target");
-
-      }
-
-    );
-
-    wrapper.addEventListener(
-
-      "dragleave",
-
-      () => {
-
-        wrapper.classList.remove("is-drop-target");
-
-      }
-
-    );
-
-    wrapper.addEventListener(
-
-      "drop",
+      "pointerdown",
 
       event => {
 
-        if (!canDrop()) return;
+        startTouchInteraction(
 
-        event.preventDefault();
+          event,
 
-        event.stopPropagation();
+          app.id,
 
-        const index = desktop.getDock(
+          button,
 
           profileId
 
-        ).indexOf(app.id);
-
-        moveDraggedApplication(index);
+        );
 
       }
 
     );
 
-    // ----------------------------------------------
+    button.addEventListener(
+
+      "contextmenu",
+
+      event => {
+
+        if (
+
+          touchInteraction ||
+
+          dragging
+
+        ) {
+
+          event.preventDefault();
+
+        }
+
+      }
+
+    );
+
     // Keyboard reordering
-    // ----------------------------------------------
 
     button.addEventListener(
 
@@ -769,75 +1979,15 @@ export function createDock({
 
       event => {
 
-        if (
+        moveWithKeyboard(
 
-          !event.altKey ||
+          app.id,
 
-          !["ArrowLeft", "ArrowRight"]
+          profileId,
 
-            .includes(event.key)
-
-        ) {
-
-          return;
-
-        }
-
-        event.preventDefault();
-
-        const items = desktop.getDock(profileId);
-
-        const index = items.indexOf(app.id);
-
-        const direction =
-
-          event.key === "ArrowLeft" ? -1 : 1;
-
-        const target = Math.max(
-
-          0,
-
-          Math.min(
-
-            items.length - 1,
-
-            index + direction
-
-          )
+          event
 
         );
-
-        perform(() => {
-
-          desktop.moveDockApp(
-
-            app.id,
-
-            target,
-
-            profileId
-
-          );
-
-          render();
-
-          const next = Array.from(
-
-            pinnedContainer.querySelectorAll(
-
-              ".dock-app"
-
-            )
-
-          ).find(
-
-            item => item.dataset.appId === app.id
-
-          );
-
-          next?.focus();
-
-        });
 
       }
 
@@ -857,19 +2007,31 @@ export function createDock({
 
       "app-library": () => {
 
-        onOpenLibrary({
+        runAsync(() =>
 
-          mode: "browse",
+          onOpenLibrary({
 
-          profileId: activeProfile()
+            mode: "browse",
 
-        });
+            profileId: activeProfile()
+
+          })
+
+        );
 
       },
 
-      "command-center": onOpenCommandCenter,
+      "command-center": () => {
 
-      settings: onOpenSettings
+        runAsync(onOpenCommandCenter);
+
+      },
+
+      settings: () => {
+
+        runAsync(onOpenSettings);
+
+      }
 
     };
 
@@ -927,27 +2089,53 @@ export function createDock({
 
   function createAddButton() {
 
+    const profileId = activeProfile();
+
+    const full = isDockFull(profileId);
+
     return createIconButton(
 
       "plus",
 
-      "Закрепить приложение в Dock",
+      full
+
+        ? "Dock заполнен"
+
+        : "Закрепить приложение в Dock",
 
       () => {
 
-        onOpenLibrary({
+        if (
 
-          mode: "dock",
+          !canEdit(profileId) ||
 
-          profileId: activeProfile()
+          isDockFull(profileId)
 
-        });
+        ) {
+
+          return;
+
+        }
+
+        runAsync(() =>
+
+          onOpenLibrary({
+
+            mode: "dock",
+
+            profileId
+
+          })
+
+        );
 
       },
 
       {
 
-        className: "dock-app dock-add-button"
+        className: "dock-app dock-add-button",
+
+        disabled: full
 
       }
 
@@ -955,15 +2143,75 @@ export function createDock({
 
   }
 
-  // ------------------------------------------------
+  // =================================================
   // Complete render
-  // ------------------------------------------------
+  // =================================================
 
   function render() {
 
+    if (destroyed) return;
+
+    clearDragging();
+
+    const profileId = activeProfile();
+
     const editing = isEditing();
 
-    const scrollLeft = pinnedContainer.scrollLeft;
+    if (renderedProfileId) {
+
+      profileScrollPositions.set(
+
+        renderedProfileId,
+
+        pinnedContainer.scrollLeft
+
+      );
+
+    }
+
+    const previousScroll =
+
+      profileScrollPositions.get(profileId)
+
+      || 0;
+
+    const focused = document.activeElement;
+
+    const restoreApplicationId =
+
+      renderedProfileId === profileId &&
+
+      pinnedContainer.contains(focused)
+
+        ? focused?.closest(
+
+            ".dock-app-wrapper"
+
+          )?.dataset.appId
+
+        : null;
+
+    const restoreActionId =
+
+      renderedProfileId === profileId &&
+
+      systemContainer.contains(focused)
+
+        ? focused?.dataset.actionId
+
+        : null;
+
+    const restoreAddButton = Boolean(
+
+      renderedProfileId === profileId &&
+
+      focused?.classList.contains(
+
+        "dock-add-button"
+
+      )
+
+    );
 
     const applications = getDockApplications();
 
@@ -975,7 +2223,11 @@ export function createDock({
 
     if (editing) {
 
-      children.push(createAddButton());
+      children.push(
+
+        createAddButton()
+
+      );
 
     }
 
@@ -999,27 +2251,84 @@ export function createDock({
 
     pinnedContainer.hidden = children.length === 0;
 
-    pinnedContainer.scrollLeft = scrollLeft;
+    pinnedContainer.scrollLeft = previousScroll;
+
+    renderedProfileId = profileId;
 
     renderSystemActions();
+
+    // Restore keyboard focus after replacement
+    // without unexpectedly moving the page.
+
+    if (restoreApplicationId) {
+
+      const button = Array.from(
+
+        pinnedContainer.querySelectorAll(
+
+          ".dock-app[data-app-id]"
+
+        )
+
+      ).find(
+
+        item =>
+
+          item.dataset.appId === restoreApplicationId
+
+      );
+
+      button?.focus({
+
+        preventScroll: true
+
+      });
+
+    } else if (restoreActionId) {
+
+      Array.from(
+
+        systemContainer.querySelectorAll(
+
+          "[data-action-id]"
+
+        )
+
+      ).find(
+
+        item => item.dataset.actionId === restoreActionId
+
+      )?.focus({
+
+        preventScroll: true
+
+      });
+
+    } else if (restoreAddButton) {
+
+      pinnedContainer.querySelector(
+
+        ".dock-add-button:not([disabled])"
+
+      )?.focus({
+
+        preventScroll: true
+
+      });
+
+    }
 
   }
 
   // ------------------------------------------------
-  // Drop at the end of the Dock
+  // Drag listeners
   // ------------------------------------------------
 
   pinnedContainer.addEventListener(
 
     "dragover",
 
-    event => {
-
-      if (!canDrop()) return;
-
-      event.preventDefault();
-
-    }
+    handleNativeDragOver
 
   );
 
@@ -1027,29 +2336,211 @@ export function createDock({
 
     "drop",
 
-    event => {
+    handleNativeDrop
 
-      if (!canDrop()) return;
+  );
 
-      event.preventDefault();
+  pinnedContainer.addEventListener(
 
-      moveDraggedApplication(
+    "dragleave",
 
-        desktop.getDock(activeProfile()).length - 1
-
-      );
-
-    }
+    handleNativeDragLeave
 
   );
 
   // ------------------------------------------------
-  // System subscriptions
+  // Pointer listeners
   // ------------------------------------------------
+
+  document.addEventListener(
+
+    "pointermove",
+
+    handleTouchMove,
+
+    { passive: false }
+
+  );
+
+  document.addEventListener(
+
+    "pointerup",
+
+    handleTouchEnd
+
+  );
+
+  document.addEventListener(
+
+    "pointercancel",
+
+    handleTouchEnd
+
+  );
+
+  document.addEventListener(
+
+    "lostpointercapture",
+
+    handleTouchEnd
+
+  );
+
+  // ------------------------------------------------
+  // Interaction cancellation
+  // ------------------------------------------------
+
+  function handleGlobalKeydown(event) {
+
+    if (
+
+      event.key === "Escape" &&
+
+      (dragging || touchInteraction)
+
+    ) {
+
+      event.preventDefault();
+
+      clearDragging();
+
+    }
+
+  }
+
+  function handleVisibilityChange() {
+
+    if (document.hidden) {
+
+      clearDragging();
+
+    }
+
+  }
+
+  document.addEventListener(
+
+    "keydown",
+
+    handleGlobalKeydown
+
+  );
+
+  document.addEventListener(
+
+    "visibilitychange",
+
+    handleVisibilityChange
+
+  );
+
+  window.addEventListener(
+
+    "blur",
+
+    clearDragging
+
+  );
+
+  // ------------------------------------------------
+  // Cleanup
+  // ------------------------------------------------
+
+  cleanup.add(() => {
+
+    pinnedContainer.removeEventListener(
+
+      "dragover",
+
+      handleNativeDragOver
+
+    );
+
+    pinnedContainer.removeEventListener(
+
+      "drop",
+
+      handleNativeDrop
+
+    );
+
+    pinnedContainer.removeEventListener(
+
+      "dragleave",
+
+      handleNativeDragLeave
+
+    );
+
+    document.removeEventListener(
+
+      "pointermove",
+
+      handleTouchMove
+
+    );
+
+    document.removeEventListener(
+
+      "pointerup",
+
+      handleTouchEnd
+
+    );
+
+    document.removeEventListener(
+
+      "pointercancel",
+
+      handleTouchEnd
+
+    );
+
+    document.removeEventListener(
+
+      "lostpointercapture",
+
+      handleTouchEnd
+
+    );
+
+    document.removeEventListener(
+
+      "keydown",
+
+      handleGlobalKeydown
+
+    );
+
+    document.removeEventListener(
+
+      "visibilitychange",
+
+      handleVisibilityChange
+
+    );
+
+    window.removeEventListener(
+
+      "blur",
+
+      clearDragging
+
+    );
+
+  });
+
+  // =================================================
+  // System subscriptions
+  // =================================================
 
   function subscribe(eventName, handler) {
 
-    if (typeof eventName !== "string") return;
+    if (typeof eventName !== "string") {
+
+      return;
+
+    }
 
     const unsubscribe = on(
 
@@ -1059,7 +2550,11 @@ export function createDock({
 
     );
 
-    if (typeof unsubscribe === "function") {
+    if (
+
+      typeof unsubscribe === "function"
+
+    ) {
 
       cleanup.add(unsubscribe);
 
@@ -1068,6 +2563,8 @@ export function createDock({
   }
 
   function renderForProfile(detail) {
+
+    if (destroyed) return;
 
     if (
 
@@ -1163,6 +2660,28 @@ export function createDock({
 
   );
 
+  subscribe(
+
+    EVENTS.APP_REGISTRY_CHANGED,
+
+    render
+
+  );
+
+  subscribe(
+
+    EVENTS.DEVICE_MODE_CHANGED,
+
+    () => {
+
+      clearDragging();
+
+      render();
+
+    }
+
+  );
+
   // ------------------------------------------------
   // Initialization
   // ------------------------------------------------
@@ -1175,9 +2694,15 @@ export function createDock({
 
   function destroy() {
 
+    if (destroyed) return;
+
+    destroyed = true;
+
     clearDragging();
 
     cleanup.clear();
+
+    profileScrollPositions.clear();
 
     element.remove();
 
