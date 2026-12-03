@@ -1,10 +1,12 @@
 
 // ==================================================
 // DUAL. — Desktop Interface Controller
+// Unified Applications Panel
 // ==================================================
 
 import profiles from "../core/profiles.js";
 import desktop from "../core/desktop.js";
+import registry from "../core/registry.js";
 
 import {
   EVENTS,
@@ -19,6 +21,66 @@ import {
   replaceChildren,
   createCleanupGroup
 } from "./dom.js";
+
+// --------------------------------------------------
+// Configuration
+// --------------------------------------------------
+
+const DESKTOP_UI_CONFIG = Object.freeze({
+
+  touchDragThreshold: 8,
+
+  scrollEdge: 64,
+
+  scrollSpeed: 16,
+
+  maxAppsPerGroup: 60
+
+});
+
+// --------------------------------------------------
+// Application classification
+// --------------------------------------------------
+
+function getApplicationKind(app) {
+
+  return app.desktop?.kind === "tool"
+
+    ? "tool"
+
+    : "application";
+
+}
+
+function isToolApplication(app) {
+
+  return getApplicationKind(app) === "tool";
+
+}
+
+function getGroupDisplayName(group) {
+
+  if (
+    group.id === "default-business" &&
+    group.name === "Магазины"
+  ) {
+
+    return "Приложения";
+
+  }
+
+  if (
+    group.id === "default-utilities" &&
+    group.name === "Инструменты"
+  ) {
+
+    return "Основные";
+
+  }
+
+  return group.name;
+
+}
 
 // --------------------------------------------------
 // Editorial hero
@@ -81,9 +143,9 @@ export function createDesktopHero() {
 
 }
 
-// --------------------------------------------------
+// ==================================================
 // Desktop controller
-// --------------------------------------------------
+// ==================================================
 
 export function createDesktop({
 
@@ -98,8 +160,20 @@ export function createDesktop({
   const cleanup = createCleanupGroup();
 
   let dragging = null;
+
+  let touchInteraction = null;
+
+  let touchScrollFrame = null;
+
   let saving = false;
+
+  let destroyed = false;
+
   let groupEditor = null;
+
+  let toolsPickerOpen = false;
+
+  let resetConfirmationOpen = false;
 
   // ------------------------------------------------
   // Root elements
@@ -144,6 +218,22 @@ export function createDesktop({
 
   });
 
+  const toolsControls = createElement("div", {
+
+    className: "desktop-tools-controls",
+
+    hidden: true
+
+  });
+
+  const toolsPicker = createElement("div", {
+
+    className: "desktop-tools-picker",
+
+    hidden: true
+
+  });
+
   const toolsSection = createElement(
 
     "section",
@@ -170,9 +260,21 @@ export function createDesktop({
 
     }),
 
-    toolsList
+    toolsList,
+
+    toolsControls,
+
+    toolsPicker
 
   );
+
+  const resetConfirmation = createElement("div", {
+
+    className: "desktop-reset-confirmation",
+
+    hidden: true
+
+  });
 
   const groups = createElement(
 
@@ -215,6 +317,8 @@ export function createDesktop({
 
     toolbar,
 
+    resetConfirmation,
+
     groupList,
 
     toolsSection
@@ -224,6 +328,7 @@ export function createDesktop({
   const ticket = createElement("section", {
 
     className: "desktop-ticket",
+
     id: "dual-ticket-widget"
 
   });
@@ -231,6 +336,7 @@ export function createDesktop({
   const polaroid = createElement("section", {
 
     className: "desktop-polaroid",
+
     id: "dual-polaroid-widget"
 
   });
@@ -238,6 +344,7 @@ export function createDesktop({
   const calendar = createElement("section", {
 
     className: "desktop-calendar",
+
     id: "dual-calendar-widget"
 
   });
@@ -245,55 +352,95 @@ export function createDesktop({
   const notes = createElement("section", {
 
     className: "desktop-notes",
+
     id: "dual-notes-widget"
 
   });
 
   const leftColumn = createElement(
+
     "div",
+
     {
-      className: "desktop-column desktop-column-left"
+
+      className:
+        "desktop-column desktop-column-left"
+
     },
+
     hero,
+
     groups
+
   );
 
   const centerColumn = createElement(
+
     "div",
+
     {
-      className: "desktop-column desktop-column-center"
+
+      className:
+        "desktop-column desktop-column-center"
+
     },
+
     ticket,
+
     polaroid
+
   );
 
   const rightColumn = createElement(
+
     "div",
+
     {
-      className: "desktop-column desktop-column-right"
+
+      className:
+        "desktop-column desktop-column-right"
+
     },
+
     calendar,
+
     notes
+
   );
 
   const primaryColumns = createElement(
+
     "div",
+
     {
+
       className: "desktop-primary-columns"
+
     },
+
     leftColumn,
+
     centerColumn
+
   );
 
   const content = createElement(
+
     "main",
+
     {
+
       className: "desktop-content",
+
       id: "dual-desktop-content"
+
     },
+
     primaryColumns,
+
     rightColumn
-  ); 
+
+  );
 
   const element = createElement(
 
@@ -302,6 +449,7 @@ export function createDesktop({
     {
 
       className: "dual-desktop",
+
       id: "dual-desktop"
 
     },
@@ -326,7 +474,25 @@ export function createDesktop({
 
   }
 
+  function canEdit(profileId = activeProfile()) {
+
+    return (
+
+      !destroyed &&
+
+      !saving &&
+
+      profileId === activeProfile() &&
+
+      desktop.isEditing(profileId)
+
+    );
+
+  }
+
   function perform(operation) {
+
+    if (destroyed) return null;
 
     try {
 
@@ -342,11 +508,157 @@ export function createDesktop({
 
   }
 
+  function runAsync(operation) {
+
+    if (destroyed) return;
+
+    try {
+
+      Promise.resolve(
+        operation()
+      ).catch(onError);
+
+    } catch (error) {
+
+      onError(error);
+
+    }
+
+  }
+
+  function getResolvedGroups(
+
+    profileId = activeProfile()
+
+  ) {
+
+    return desktop.getResolvedGroups(profileId);
+
+  }
+
+  function findGroup(
+
+    groupId,
+
+    profileId = activeProfile()
+
+  ) {
+
+    return getResolvedGroups(profileId).find(
+
+      group => group.id === groupId
+
+    ) || null;
+
+  }
+
+  function findApplication(
+
+    appId,
+
+    profileId = activeProfile()
+
+  ) {
+
+    for (const group of getResolvedGroups(profileId)) {
+
+      const app = group.apps.find(
+
+        item => item.id === appId
+
+      );
+
+      if (app) {
+
+        return {
+
+          app,
+
+          group,
+
+          kind: getApplicationKind(app)
+
+        };
+
+      }
+
+    }
+
+    return null;
+
+  }
+
+  function getOrderedTools(
+
+    profileId = activeProfile()
+
+  ) {
+
+    return getResolvedGroups(profileId).flatMap(
+
+      group => group.apps
+
+        .filter(isToolApplication)
+
+        .map(app => ({
+
+          app,
+
+          group
+
+        }))
+
+    );
+
+  }
+
+  function focusApplication(appId) {
+
+    const tile = Array.from(
+
+      groups.querySelectorAll(
+
+        "[data-app-id]"
+
+      )
+
+    ).find(
+
+      node => node.dataset.appId === appId
+
+    );
+
+    tile?.querySelector(
+
+      ".desktop-app"
+
+    )?.focus({
+
+      preventScroll: true
+
+    });
+
+  }
+
+  function resetTransientState() {
+
+    groupEditor = null;
+
+    toolsPickerOpen = false;
+
+    resetConfirmationOpen = false;
+
+    clearDragging();
+
+  }
+
   // ------------------------------------------------
   // Edit lifecycle
   // ------------------------------------------------
 
   function beginEdit() {
+
+    if (destroyed || saving) return;
 
     perform(() => {
 
@@ -360,19 +672,25 @@ export function createDesktop({
 
   async function saveEdit() {
 
-    if (saving) return;
+    if (!canEdit()) return;
 
     const profileId = activeProfile();
 
     saving = true;
 
-    renderToolbar();
+    clearDragging();
+
+    render();
 
     try {
 
       await desktop.saveEdit(profileId);
 
-      groupEditor = null;
+      if (activeProfile() === profileId) {
+
+        resetTransientState();
+
+      }
 
     } catch (error) {
 
@@ -382,7 +700,11 @@ export function createDesktop({
 
       saving = false;
 
-      render();
+      if (!destroyed) {
+
+        render();
+
+      }
 
     }
 
@@ -390,15 +712,21 @@ export function createDesktop({
 
   function cancelEdit() {
 
-    if (saving) return;
+    if (!canEdit()) return;
 
     perform(() => {
 
-      groupEditor = null;
+      resetTransientState();
 
       desktop.cancelEdit(activeProfile());
 
       render();
+
+      editButton.focus({
+
+        preventScroll: true
+
+      });
 
     });
 
@@ -428,6 +756,8 @@ export function createDesktop({
 
       editButton.hidden = false;
 
+      resetConfirmation.hidden = true;
+
       return;
 
     }
@@ -443,6 +773,10 @@ export function createDesktop({
       disabled: saving,
 
       onClick: () => {
+
+        if (!canEdit()) return;
+
+        toolsPickerOpen = false;
 
         groupEditor = {
 
@@ -462,6 +796,27 @@ export function createDesktop({
 
     });
 
+    const reset = createButton({
+
+      text: "Сбросить",
+
+      className: "btn btn-ghost btn-sm",
+
+      disabled: saving,
+
+      onClick: () => {
+
+        if (!canEdit()) return;
+
+        resetConfirmationOpen =
+          !resetConfirmationOpen;
+
+        renderResetConfirmation();
+
+      }
+
+    });
+
     const cancel = createButton({
 
       text: "Отмена",
@@ -476,7 +831,11 @@ export function createDesktop({
 
     const save = createButton({
 
-      text: saving ? "Сохранение…" : "Готово",
+      text: saving
+
+        ? "Сохранение…"
+
+        : "Готово",
 
       icon: "check",
 
@@ -504,6 +863,8 @@ export function createDesktop({
 
         },
 
+        reset,
+
         cancel,
 
         save
@@ -515,6 +876,108 @@ export function createDesktop({
     toolbar.hidden = false;
 
     editButton.hidden = true;
+
+    renderResetConfirmation();
+
+  }
+
+  // ------------------------------------------------
+  // Reset confirmation
+  // ------------------------------------------------
+
+  function renderResetConfirmation() {
+
+    if (
+
+      !isEditing() ||
+
+      !resetConfirmationOpen
+
+    ) {
+
+      resetConfirmation.hidden = true;
+
+      replaceChildren(resetConfirmation);
+
+      return;
+
+    }
+
+    replaceChildren(
+
+      resetConfirmation,
+
+      createElement("p", {
+
+        text:
+
+          "Восстановить стандартную компоновку " +
+
+          "рабочего стола и Dock? " +
+
+          "Изменения вступят в силу после сохранения."
+
+      }),
+
+      createElement(
+
+        "div",
+
+        {
+
+          className: "desktop-edit-actions"
+
+        },
+
+        createButton({
+
+          text: "Отмена",
+
+          className: "btn btn-ghost btn-sm",
+
+          disabled: saving,
+
+          onClick: () => {
+
+            resetConfirmationOpen = false;
+
+            renderResetConfirmation();
+
+          }
+
+        }),
+
+        createButton({
+
+          text: "Восстановить",
+
+          className: "btn btn-danger btn-sm",
+
+          disabled: saving,
+
+          onClick: () => {
+
+            if (!canEdit()) return;
+
+            perform(() => {
+
+              resetTransientState();
+
+              desktop.reset(activeProfile());
+
+              render();
+
+            });
+
+          }
+
+        })
+
+      )
+
+    );
+
+    resetConfirmation.hidden = false;
 
   }
 
@@ -574,6 +1037,8 @@ export function createDesktop({
 
     input.value = state.name || "";
 
+    input.disabled = saving;
+
     input.addEventListener("input", () => {
 
       state.name = input.value;
@@ -581,6 +1046,8 @@ export function createDesktop({
     });
 
     function submit() {
+
+      if (!canEdit(state.profileId)) return;
 
       const name = input.value.trim();
 
@@ -593,8 +1060,6 @@ export function createDesktop({
       }
 
       perform(() => {
-
-        groupEditor = null;
 
         if (state.mode === "create") {
 
@@ -618,13 +1083,15 @@ export function createDesktop({
 
         }
 
+        groupEditor = null;
+
         renderGroups();
 
       });
 
     }
 
-    const form = createElement(
+    return createElement(
 
       "form",
 
@@ -654,13 +1121,9 @@ export function createDesktop({
 
         {
 
+          className: "desktop-edit-actions",
+
           style: {
-
-            display: "flex",
-
-            justifyContent: "flex-end",
-
-            gap: "8px",
 
             marginTop: "12px"
 
@@ -673,6 +1136,8 @@ export function createDesktop({
           text: "Отмена",
 
           className: "btn btn-ghost btn-sm",
+
+          disabled: saving,
 
           onClick: () => {
 
@@ -692,7 +1157,9 @@ export function createDesktop({
 
           attributes: {
 
-            type: "submit"
+            type: "submit",
+
+            disabled: saving
 
           }
 
@@ -702,13 +1169,11 @@ export function createDesktop({
 
     );
 
-    return form;
-
   }
 
   // ------------------------------------------------
   // Group deletion
-  // --------------------------------------------------
+  // ------------------------------------------------
 
   function createGroupDeleteConfirmation(group) {
 
@@ -732,9 +1197,11 @@ export function createDesktop({
 
         text:
 
-          `Убрать группу «${group.name}»? ` +
+          `Убрать группу «${getGroupDisplayName(group)}»? ` +
 
-          "Приложения останутся в библиотеке."
+          "Её ярлыки будут удалены с рабочего стола, " +
+
+          "но сами приложения останутся в библиотеке."
 
       }),
 
@@ -744,13 +1211,11 @@ export function createDesktop({
 
         {
 
+          className: "desktop-edit-actions",
+
           style: {
 
-            display: "flex",
-
-            justifyContent: "flex-end",
-
-            gap: "8px"
+            marginTop: "12px"
 
           }
 
@@ -761,6 +1226,8 @@ export function createDesktop({
           text: "Отмена",
 
           className: "btn btn-ghost btn-sm",
+
+          disabled: saving,
 
           onClick: () => {
 
@@ -778,11 +1245,13 @@ export function createDesktop({
 
           className: "btn btn-danger btn-sm",
 
+          disabled: saving,
+
           onClick: () => {
 
-            perform(() => {
+            if (!canEdit()) return;
 
-              groupEditor = null;
+            perform(() => {
 
               desktop.removeGroup(group.id, {
 
@@ -791,6 +1260,8 @@ export function createDesktop({
                 confirmed: true
 
               });
+
+              groupEditor = null;
 
               renderGroups();
 
@@ -806,9 +1277,1188 @@ export function createDesktop({
 
   }
 
+  // =================================================
+  // Application movement
+  // =================================================
+
+  function canDrop(kind = null) {
+
+    return Boolean(
+
+      dragging &&
+
+      canEdit(dragging.profileId) &&
+
+      (
+
+        kind === null ||
+
+        dragging.kind === kind
+
+      )
+
+    );
+
+  }
+
+  function createDragState(appId, profileId) {
+
+    if (!canEdit(profileId)) return null;
+
+    const source = findApplication(
+
+      appId,
+
+      profileId
+
+    );
+
+    if (!source) return null;
+
+    return {
+
+      appId,
+
+      groupId: source.group.id,
+
+      profileId,
+
+      kind: source.kind
+
+    };
+
+  }
+
+  function clearDropTargets() {
+
+    for (const node of element.querySelectorAll(
+
+      ".is-drop-target"
+
+    )) {
+
+      node.classList.remove(
+
+        "is-drop-target"
+
+      );
+
+    }
+
+  }
+
+  function markDropTarget(node) {
+
+    clearDropTargets();
+
+    node?.classList.add("is-drop-target");
+
+  }
+
+  function clearDragging() {
+
+    const interaction = touchInteraction;
+
+    touchInteraction = null;
+
+    dragging = null;
+
+    if (touchScrollFrame !== null) {
+
+      cancelAnimationFrame(touchScrollFrame);
+
+      touchScrollFrame = null;
+
+    }
+
+    if (interaction) {
+
+      try {
+
+        if (
+
+          interaction.button.hasPointerCapture(
+
+            interaction.pointerId
+
+          )
+
+        ) {
+
+          interaction.button.releasePointerCapture(
+
+            interaction.pointerId
+
+          );
+
+        }
+
+      } catch {}
+
+    }
+
+    for (const node of element.querySelectorAll(
+
+      ".is-dragging, .is-drop-target"
+
+    )) {
+
+      node.classList.remove(
+
+        "is-dragging",
+
+        "is-drop-target"
+
+      );
+
+    }
+
+  }
+
   // ------------------------------------------------
-  // Application tile
+  // Insertion position
+  //
+  // Core removes the moving item before inserting it.
+  // Calculate the position in that resulting array.
   // ------------------------------------------------
+
+  function getRelativePosition(
+
+    appId,
+
+    targetGroupId,
+
+    targetAppId,
+
+    after,
+
+    profileId
+
+  ) {
+
+    const targetGroup = findGroup(
+
+      targetGroupId,
+
+      profileId
+
+    );
+
+    if (!targetGroup) return null;
+
+    const ids = targetGroup.appIds.filter(
+
+      id => id !== appId
+
+    );
+
+    const index = ids.indexOf(targetAppId);
+
+    if (index < 0) return null;
+
+    return index + (after ? 1 : 0);
+
+  }
+
+  function moveApplication(
+
+    appId,
+
+    groupId,
+
+    index,
+
+    profileId
+
+  ) {
+
+    if (!canEdit(profileId)) return false;
+
+    const source = findApplication(
+
+      appId,
+
+      profileId
+
+    );
+
+    const target = findGroup(
+
+      groupId,
+
+      profileId
+
+    );
+
+    if (!source || !target) return false;
+
+    const ids = target.appIds.filter(
+
+      id => id !== appId
+
+    );
+
+    if (
+
+      ids.length >=
+
+      DESKTOP_UI_CONFIG.maxAppsPerGroup
+
+    ) {
+
+      onError(new Error(
+
+        "В группе нет свободного места."
+
+      ));
+
+      return false;
+
+    }
+
+    const position = Math.max(
+
+      0,
+
+      Math.min(
+
+        index ?? ids.length,
+
+        ids.length
+
+      )
+
+    );
+
+    if (
+
+      source.group.id === target.id &&
+
+      source.group.appIds.indexOf(appId)
+
+        === position
+
+    ) {
+
+      return false;
+
+    }
+
+    const result = perform(() =>
+
+      desktop.moveApp(
+
+        appId,
+
+        groupId,
+
+        position,
+
+        profileId
+
+      )
+
+    );
+
+    if (!result) return false;
+
+    renderGroups();
+
+    return true;
+
+  }
+
+  function moveRelative(
+
+    source,
+
+    target,
+
+    after = false
+
+  ) {
+
+    if (!source || !target) return false;
+
+    if (
+
+      source.appId === target.app.id ||
+
+      source.kind !== target.kind
+
+    ) {
+
+      return false;
+
+    }
+
+    const index = getRelativePosition(
+
+      source.appId,
+
+      target.group.id,
+
+      target.app.id,
+
+      after,
+
+      source.profileId
+
+    );
+
+    if (index === null) return false;
+
+    return moveApplication(
+
+      source.appId,
+
+      target.group.id,
+
+      index,
+
+      source.profileId
+
+    );
+
+  }
+
+  // ------------------------------------------------
+  // Drop target resolution
+  // ------------------------------------------------
+
+  function resolveDropTarget(node, x, y) {
+
+    if (!canDrop() || !node) return null;
+
+    if (!groups.contains(node)) return null;
+
+    const profileId = dragging.profileId;
+
+    const tile = node.closest("[data-app-id]");
+
+    if (tile) {
+
+      const target = findApplication(
+
+        tile.dataset.appId,
+
+        profileId
+
+      );
+
+      if (
+
+        !target ||
+
+        target.kind !== dragging.kind ||
+
+        target.app.id === dragging.appId
+
+      ) {
+
+        return null;
+
+      }
+
+      const rect = tile.getBoundingClientRect();
+
+      let after;
+
+      if (target.kind === "tool") {
+
+        after =
+
+          x >= rect.left + rect.width / 2;
+
+      } else {
+
+        after =
+
+          x >= rect.left + rect.width / 2;
+
+      }
+
+      return {
+
+        type: "relative",
+
+        target,
+
+        after,
+
+        element: tile
+
+      };
+
+    }
+
+    if (
+
+      dragging.kind === "tool" &&
+
+      toolsSection.contains(node)
+
+    ) {
+
+      const tools = getOrderedTools(profileId)
+
+        .filter(
+
+          item => item.app.id !== dragging.appId
+
+        );
+
+      const last = tools.at(-1);
+
+      if (!last) return null;
+
+      return {
+
+        type: "relative",
+
+        target: {
+
+          ...last,
+
+          kind: "tool"
+
+        },
+
+        after: true,
+
+        element: toolsSection
+
+      };
+
+    }
+
+    const groupNode = node.closest(
+
+      ".desktop-group[data-group-id]"
+
+    );
+
+    if (
+
+      groupNode &&
+
+      dragging.kind === "application"
+
+    ) {
+
+      const group = findGroup(
+
+        groupNode.dataset.groupId,
+
+        profileId
+
+      );
+
+      if (!group) return null;
+
+      return {
+
+        type: "group",
+
+        group,
+
+        element: groupNode
+
+      };
+
+    }
+
+    return null;
+
+  }
+
+  function applyDropTarget(target) {
+
+    if (!canDrop() || !target) {
+
+      clearDragging();
+
+      return false;
+
+    }
+
+    const source = { ...dragging };
+
+    clearDragging();
+
+    if (target.type === "relative") {
+
+      return moveRelative(
+
+        source,
+
+        target.target,
+
+        target.after
+
+      );
+
+    }
+
+    if (
+
+      target.type === "group" &&
+
+      source.kind === "application"
+
+    ) {
+
+      const group = findGroup(
+
+        target.group.id,
+
+        source.profileId
+
+      );
+
+      if (!group) return false;
+
+      return moveApplication(
+
+        source.appId,
+
+        group.id,
+
+        group.appIds.filter(
+
+          id => id !== source.appId
+
+        ).length,
+
+        source.profileId
+
+      );
+
+    }
+
+    return false;
+
+  }
+
+  // ------------------------------------------------
+  // Desktop drag and drop
+  // ------------------------------------------------
+
+  function handleNativeDragOver(event) {
+
+    if (!canDrop()) return;
+
+    const target = resolveDropTarget(
+
+      event.target,
+
+      event.clientX,
+
+      event.clientY
+
+    );
+
+    if (!target) {
+
+      clearDropTargets();
+
+      if (event.dataTransfer) {
+
+        event.dataTransfer.dropEffect = "none";
+
+      }
+
+      return;
+
+    }
+
+    event.preventDefault();
+
+    if (event.dataTransfer) {
+
+      event.dataTransfer.dropEffect = "move";
+
+    }
+
+    markDropTarget(target.element);
+
+  }
+
+  function handleNativeDrop(event) {
+
+    if (!canDrop()) return;
+
+    event.preventDefault();
+
+    const target = resolveDropTarget(
+
+      event.target,
+
+      event.clientX,
+
+      event.clientY
+
+    );
+
+    applyDropTarget(target);
+
+  }
+
+  function handleNativeDragLeave(event) {
+
+    if (!groups.contains(event.relatedTarget)) {
+
+      clearDropTargets();
+
+    }
+
+  }
+
+  // ------------------------------------------------
+  // Touch dragging
+  // ------------------------------------------------
+
+  function startTouchInteraction(
+
+    event,
+
+    app,
+
+    button
+
+  ) {
+
+    if (
+
+      !canEdit() ||
+
+      event.pointerType !== "touch" ||
+
+      !event.isPrimary ||
+
+      touchInteraction
+
+    ) {
+
+      return;
+
+    }
+
+    clearDragging();
+
+    const state = createDragState(
+
+      app.id,
+
+      activeProfile()
+
+    );
+
+    if (!state) return;
+
+    touchInteraction = {
+
+      ...state,
+
+      button,
+
+      pointerId: event.pointerId,
+
+      startX: event.clientX,
+
+      startY: event.clientY,
+
+      x: event.clientX,
+
+      y: event.clientY,
+
+      started: false,
+
+      target: null
+
+    };
+
+    try {
+
+      button.setPointerCapture(
+
+        event.pointerId
+
+      );
+
+    } catch {}
+
+  }
+
+  function updateTouchTarget() {
+
+    const interaction = touchInteraction;
+
+    if (
+
+      !interaction ||
+
+      !interaction.started
+
+    ) {
+
+      return;
+
+    }
+
+    const node = document.elementFromPoint(
+
+      interaction.x,
+
+      interaction.y
+
+    );
+
+    interaction.target = resolveDropTarget(
+
+      node,
+
+      interaction.x,
+
+      interaction.y
+
+    );
+
+    markDropTarget(
+
+      interaction.target?.element || null
+
+    );
+
+  }
+
+  function scrollDuringTouchDrag() {
+
+    touchScrollFrame = null;
+
+    const interaction = touchInteraction;
+
+    if (
+
+      !interaction ||
+
+      !interaction.started ||
+
+      !canDrop()
+
+    ) {
+
+      return;
+
+    }
+
+    const edge = DESKTOP_UI_CONFIG.scrollEdge;
+
+    const speed = DESKTOP_UI_CONFIG.scrollSpeed;
+
+    let delta = 0;
+
+    if (interaction.y < edge) {
+
+      delta = -speed *
+
+        Math.min(
+
+          1,
+
+          (edge - interaction.y) / edge
+
+        );
+
+    } else if (
+
+      interaction.y >
+
+      window.innerHeight - edge
+
+    ) {
+
+      delta = speed *
+
+        Math.min(
+
+          1,
+
+          (
+
+            interaction.y -
+
+            (window.innerHeight - edge)
+
+          ) / edge
+
+        );
+
+    }
+
+    if (delta !== 0) {
+
+      window.scrollBy(0, delta);
+
+      updateTouchTarget();
+
+    }
+
+    touchScrollFrame = requestAnimationFrame(
+
+      scrollDuringTouchDrag
+
+    );
+
+  }
+
+  function handleTouchMove(event) {
+
+    const interaction = touchInteraction;
+
+    if (
+
+      !interaction ||
+
+      event.pointerId !== interaction.pointerId
+
+    ) {
+
+      return;
+
+    }
+
+    if (!canEdit(interaction.profileId)) {
+
+      clearDragging();
+
+      return;
+
+    }
+
+    interaction.x = event.clientX;
+
+    interaction.y = event.clientY;
+
+    if (!interaction.started) {
+
+      const distance = Math.hypot(
+
+        interaction.x - interaction.startX,
+
+        interaction.y - interaction.startY
+
+      );
+
+      if (
+
+        distance <
+
+        DESKTOP_UI_CONFIG.touchDragThreshold
+
+      ) {
+
+        return;
+
+      }
+
+      interaction.started = true;
+
+      dragging = {
+
+        appId: interaction.appId,
+
+        groupId: interaction.groupId,
+
+        profileId: interaction.profileId,
+
+        kind: interaction.kind
+
+      };
+
+      interaction.button.classList.add(
+
+        "is-dragging"
+
+      );
+
+      touchScrollFrame = requestAnimationFrame(
+
+        scrollDuringTouchDrag
+
+      );
+
+    }
+
+    if (event.cancelable) {
+
+      event.preventDefault();
+
+    }
+
+    updateTouchTarget();
+
+  }
+
+  function handleTouchEnd(event) {
+
+    const interaction = touchInteraction;
+
+    if (
+
+      !interaction ||
+
+      event.pointerId !== interaction.pointerId
+
+    ) {
+
+      return;
+
+    }
+
+    if (
+
+      event.type !== "pointerup" ||
+
+      !interaction.started ||
+
+      !canDrop()
+
+    ) {
+
+      clearDragging();
+
+      return;
+
+    }
+
+    interaction.x = event.clientX;
+
+    interaction.y = event.clientY;
+
+    updateTouchTarget();
+
+    const target = interaction.target;
+
+    if (event.cancelable) {
+
+      event.preventDefault();
+
+    }
+
+    applyDropTarget(target);
+
+  }
+
+  // ------------------------------------------------
+  // Keyboard-accessible reordering
+  // ------------------------------------------------
+
+  function moveWithKeyboard(app, event) {
+
+    if (
+
+      !event.altKey ||
+
+      !canEdit()
+
+    ) {
+
+      return;
+
+    }
+
+    const directions = [
+
+      "ArrowLeft",
+
+      "ArrowRight",
+
+      "ArrowUp",
+
+      "ArrowDown"
+
+    ];
+
+    if (!directions.includes(event.key)) return;
+
+    event.preventDefault();
+
+    const profileId = activeProfile();
+
+    const source = createDragState(
+
+      app.id,
+
+      profileId
+
+    );
+
+    if (!source) return;
+
+    const allGroups = getResolvedGroups(profileId);
+
+    const backwards =
+
+      event.key === "ArrowLeft" ||
+
+      event.key === "ArrowUp";
+
+    const offset = backwards ? -1 : 1;
+
+    let moved = false;
+
+    if (source.kind === "tool") {
+
+      const tools = getOrderedTools(profileId);
+
+      const index = tools.findIndex(
+
+        item => item.app.id === app.id
+
+      );
+
+      if (index < 0) return;
+
+      const target = tools[index + offset];
+
+      if (!target) return;
+
+      moved = moveRelative(
+
+        source,
+
+        {
+
+          ...target,
+
+          kind: "tool"
+
+        },
+
+        !backwards
+
+      );
+
+    } else {
+
+      const groupIndex = allGroups.findIndex(
+
+        item => item.id === source.groupId
+
+      );
+
+      if (groupIndex < 0) return;
+
+      const current = allGroups[groupIndex];
+
+      const siblings = current.apps.filter(
+
+        item => !isToolApplication(item)
+
+      );
+
+      const index = siblings.findIndex(
+
+        item => item.id === app.id
+
+      );
+
+      if (index < 0) return;
+
+      if (
+
+        event.key === "ArrowLeft" ||
+
+        event.key === "ArrowRight"
+
+      ) {
+
+        const target = siblings[index + offset];
+
+        if (!target) return;
+
+        moved = moveRelative(
+
+          source,
+
+          {
+
+            app: target,
+
+            group: current,
+
+            kind: "application"
+
+          },
+
+          !backwards
+
+        );
+
+      } else {
+
+        const targetGroup =
+
+          allGroups[groupIndex + offset];
+
+        if (!targetGroup) return;
+
+        const targetApps = targetGroup.apps.filter(
+
+          item => !isToolApplication(item)
+
+        );
+
+        const targetApp = targetApps[index];
+
+        const targetIndex = targetApp
+
+          ? getRelativePosition(
+
+              app.id,
+
+              targetGroup.id,
+
+              targetApp.id,
+
+              false,
+
+              profileId
+
+            )
+
+          : targetGroup.appIds.length;
+
+        if (targetIndex === null) return;
+
+        moved = moveApplication(
+
+          app.id,
+
+          targetGroup.id,
+
+          targetIndex,
+
+          profileId
+
+        );
+
+      }
+
+    }
+
+    if (moved) {
+
+      focusApplication(app.id);
+
+    }
+
+  }
+
+  // =================================================
+  // Application tiles
+  // =================================================
 
   function createApplicationTile(app, group) {
 
@@ -816,10 +2466,15 @@ export function createDesktop({
 
     const editing = isEditing();
 
-    const isTool =
-      app.desktop?.kind === "tool";
+    const isTool = isToolApplication(app);
 
     const tile = createElement("div", {
+
+      className: isTool
+
+        ? "desktop-tool-tile"
+
+        : "desktop-app-tile",
 
       style: {
 
@@ -833,11 +2488,29 @@ export function createDesktop({
 
         appId: app.id,
 
-        groupId: group.id
+        groupId: group.id,
+
+        kind: getApplicationKind(app)
 
       }
 
     });
+
+    const icon = createApplicationIcon(app, {
+
+      profileId
+
+    });
+
+    icon.classList.add(
+
+      isTool
+
+        ? "desktop-tool-icon"
+
+        : "desktop-app-icon"
+
+    );
 
     const button = createElement(
 
@@ -869,9 +2542,27 @@ export function createDesktop({
 
           click: () => {
 
-            if (editing || saving) return;
+            if (
 
-            onOpenApplication(app.id);
+              isEditing() ||
+
+              saving ||
+
+              destroyed ||
+
+              activeProfile() !== profileId
+
+            ) {
+
+              return;
+
+            }
+
+            runAsync(() =>
+
+              onOpenApplication(app.id)
+
+            );
 
           }
 
@@ -879,20 +2570,14 @@ export function createDesktop({
 
       },
 
-      createApplicationIcon(app, {
-
-        profileId,
-
-        className: isTool
-          ? "desktop-tool-icon"
-          : "desktop-app-icon"
-
-      }),
+      icon,
 
       createElement("span", {
 
         className: isTool
+
           ? "desktop-tool-label"
+
           : "desktop-app-label",
 
         text: app.shortName || app.name
@@ -909,6 +2594,16 @@ export function createDesktop({
 
     }
 
+    // Prevent native touch scrolling when moving
+    // a shortcut directly in edit mode.
+    // Empty spaces remain available for scrolling.
+
+    button.style.touchAction = "none";
+
+    button.style.webkitUserSelect = "none";
+
+    button.style.userSelect = "none";
+
     const remove = createIconButton(
 
       "close",
@@ -917,9 +2612,17 @@ export function createDesktop({
 
       () => {
 
+        if (!canEdit(profileId)) return;
+
         perform(() => {
 
-          desktop.unpinApp(app.id, profileId);
+          desktop.unpinApp(
+
+            app.id,
+
+            profileId
+
+          );
 
           renderGroups();
 
@@ -939,9 +2642,7 @@ export function createDesktop({
 
     tile.append(remove);
 
-    // ----------------------------------------------
-    // Application drag and drop
-    // ----------------------------------------------
+    // Native drag and drop
 
     button.addEventListener(
 
@@ -949,7 +2650,15 @@ export function createDesktop({
 
       event => {
 
-        if (saving) {
+        if (
+
+          !canEdit(profileId) ||
+
+          touchInteraction ||
+
+          !event.dataTransfer
+
+        ) {
 
           event.preventDefault();
 
@@ -957,17 +2666,23 @@ export function createDesktop({
 
         }
 
-        dragging = {
+        clearDragging();
 
-          appId: app.id,
+        dragging = createDragState(
 
-          groupId: group.id,
+          app.id,
 
-          profileId,
+          profileId
 
-          kind: isTool ? "tool" : "application"
+        );
 
-        };
+        if (!dragging) {
+
+          event.preventDefault();
+
+          return;
+
+        }
 
         event.dataTransfer.effectAllowed = "move";
 
@@ -979,7 +2694,11 @@ export function createDesktop({
 
         );
 
-        button.classList.add("is-dragging");
+        button.classList.add(
+
+          "is-dragging"
+
+        );
 
       }
 
@@ -993,338 +2712,65 @@ export function createDesktop({
 
     );
 
-    tile.addEventListener(
+    // Touch interaction
 
-      "dragover",
+    button.addEventListener(
+
+      "pointerdown",
 
       event => {
 
-        if (!canDrop(isTool ? "tool" : "application")) {
+        startTouchInteraction(
 
-          event.stopPropagation();
+          event,
 
-          return;
+          app,
 
-        }
+          button
 
-        event.preventDefault();
-
-        event.stopPropagation();
-
-        event.dataTransfer.dropEffect = "move";
+        );
 
       }
 
     );
 
-    tile.addEventListener(
+    button.addEventListener(
 
-      "drop",
+      "contextmenu",
 
       event => {
 
-        if (!canDrop(isTool ? "tool" : "application")) {
+        if (
 
-          event.stopPropagation();
+          touchInteraction ||
 
-          return;
+          dragging
 
-        }
-
-        if (dragging.appId === app.id) {
+        ) {
 
           event.preventDefault();
 
-          event.stopPropagation();
-
-          clearDragging();
-
-          return;
-
         }
-
-        event.preventDefault();
-
-        event.stopPropagation();
-
-        const index = group.appIds.indexOf(app.id);
-
-        moveDraggedApplication(
-
-          group.id,
-
-          index
-
-        );
 
       }
 
     );
 
-    // ----------------------------------------------
-    // Keyboard-accessible reordering
-    // ----------------------------------------------
+    // Keyboard interaction
 
-     button.addEventListener(
+    button.addEventListener(
+
       "keydown",
+
       event => {
 
-        if (!event.altKey || saving) return;
-
-        const directions = [
-          "ArrowLeft",
-          "ArrowRight",
-          "ArrowUp",
-          "ArrowDown"
-        ];
-
-        if (!directions.includes(event.key)) {
-          return;
-        }
-
-        event.preventDefault();
-
-        const allGroups =
-          desktop.getResolvedGroups(profileId);
-
-        const currentGroup = allGroups.find(
-          item => item.id === group.id
-        );
-
-        if (!currentGroup) return;
-
-        function matchingApps(item) {
-
-          return item.apps.filter(
-            candidate =>
-              (candidate.desktop?.kind === "tool")
-                === isTool
-          );
-
-        }
-
-        let targetGroup = currentGroup;
-        let targetIndex = null;
-
-        if (isTool) {
-
-          const orderedTools = allGroups.flatMap(
-            item => matchingApps(item).map(
-              candidate => ({
-                appId: candidate.id,
-                group: item
-              })
-            )
-          );
-
-          const position = orderedTools.findIndex(
-            item => item.appId === app.id
-          );
-
-          if (position < 0) return;
-
-          const offset =
-            event.key === "ArrowLeft" ||
-            event.key === "ArrowUp"
-              ? -1
-              : 1;
-
-          const target =
-            orderedTools[position + offset];
-
-          if (!target) return;
-
-          targetGroup = target.group;
-
-          targetIndex =
-            targetGroup.appIds.indexOf(
-              target.appId
-            );
-
-          if (targetIndex < 0) return;
-
-          if (
-            targetGroup.id !== currentGroup.id &&
-            offset > 0
-          ) {
-
-            targetIndex++;
-
-          }
-
-        } else {
-
-          const groupIndex = allGroups.findIndex(
-            item => item.id === group.id
-          );
-
-          const siblings =
-            matchingApps(currentGroup);
-
-          const position = siblings.findIndex(
-            candidate => candidate.id === app.id
-          );
-
-          if (position < 0) return;
-
-          if (
-            event.key === "ArrowLeft" ||
-            event.key === "ArrowRight"
-          ) {
-
-            const offset =
-              event.key === "ArrowLeft"
-                ? -1
-                : 1;
-
-            const target =
-              siblings[position + offset];
-
-            if (!target) return;
-
-            targetIndex =
-              currentGroup.appIds.indexOf(
-                target.id
-              );
-
-          } else {
-
-            const offset =
-              event.key === "ArrowUp"
-                ? -1
-                : 1;
-
-            targetGroup =
-              allGroups[groupIndex + offset];
-
-            if (!targetGroup) return;
-
-            const targetApps =
-              matchingApps(targetGroup);
-
-            const target =
-              targetApps[position];
-
-            targetIndex = target
-
-              ? targetGroup.appIds.indexOf(
-                  target.id
-                )
-
-              : targetGroup.appIds.length;
-
-          }
-
-        }
-
-        if (targetIndex === null) return;
-
-        perform(() => {
-
-          desktop.moveApp(
-            app.id,
-            targetGroup.id,
-            targetIndex,
-            profileId
-          );
-
-          renderGroups();
-
-          const nextTile = Array.from(
-
-            groups.querySelectorAll(
-              "[data-app-id]"
-            )
-
-          ).find(
-            item => item.dataset.appId === app.id
-          );
-
-          nextTile?.querySelector(
-            ".desktop-app"
-          )?.focus();
-
-        });
+        moveWithKeyboard(app, event);
 
       }
+
     );
 
     return tile;
-
-  }
-
-  // ------------------------------------------------
-  // Drag state
-  // ------------------------------------------------
-
-  function canDrop(kind = null) {
-
-    return Boolean(
-
-      dragging &&
-
-      isEditing() &&
-
-      !saving &&
-
-      dragging.profileId === activeProfile() &&
-
-      (
-        kind === null ||
-        dragging.kind === kind
-      )
-
-    );
-
-  }
-
-  function clearDragging() {
-
-    dragging = null;
-
-    for (const item of element.querySelectorAll(
-
-      ".is-dragging, .is-drop-target"
-
-    )) {
-
-      item.classList.remove(
-
-        "is-dragging",
-
-        "is-drop-target"
-
-      );
-
-    }
-
-  }
-
-  function moveDraggedApplication(groupId, index) {
-
-    if (!canDrop()) return;
-
-    const state = dragging;
-
-    clearDragging();
-
-    perform(() => {
-
-      desktop.moveApp(
-
-        state.appId,
-
-        groupId,
-
-        index,
-
-        state.profileId
-
-      );
-
-      renderGroups();
-
-    });
 
   }
 
@@ -1353,6 +2799,8 @@ export function createDesktop({
         "Переместить группу выше",
 
         () => {
+
+          if (!canEdit(profileId)) return;
 
           perform(() => {
 
@@ -1390,6 +2838,8 @@ export function createDesktop({
 
         () => {
 
+          if (!canEdit(profileId)) return;
+
           perform(() => {
 
             desktop.moveGroup(
@@ -1426,6 +2876,8 @@ export function createDesktop({
 
         () => {
 
+          if (!canEdit(profileId)) return;
+
           groupEditor = {
 
             mode: "rename",
@@ -1434,7 +2886,7 @@ export function createDesktop({
 
             profileId,
 
-            name: group.name
+            name: getGroupDisplayName(group)
 
           };
 
@@ -1461,6 +2913,8 @@ export function createDesktop({
         "Убрать группу",
 
         () => {
+
+          if (!canEdit(profileId)) return;
 
           groupEditor = {
 
@@ -1498,6 +2952,8 @@ export function createDesktop({
 
     const editing = isEditing();
 
+    const profileId = activeProfile();
+
     const section = createElement("section", {
 
       className: "desktop-group",
@@ -1510,13 +2966,23 @@ export function createDesktop({
 
     });
 
+    const displayName = getGroupDisplayName(group);
+
+    const hideHeader =
+
+      !editing &&
+
+      displayName === "Приложения";
+
     const header = createElement(
 
       "div",
 
       {
 
-        className: "desktop-group-header"
+        className: "desktop-group-header",
+
+        hidden: hideHeader
 
       },
 
@@ -1524,27 +2990,21 @@ export function createDesktop({
 
         className: "desktop-group-title",
 
-        hidden: !editing && (
-
-          group.id === "default-business" &&
-          group.name === "Магазины"
-
-        ),
-
-        text:
-
-          group.id === "default-business" &&
-          group.name === "Магазины"
-
-            ? "Приложения"
-
-            : group.name
+        text: displayName
 
       }),
 
       editing
 
-        ? createGroupControls(group, index, total)
+        ? createGroupControls(
+
+            group,
+
+            index,
+
+            total
+
+          )
 
         : null
 
@@ -1552,7 +3012,7 @@ export function createDesktop({
 
     const applications = group.apps.filter(
 
-      app => app.desktop?.kind !== "tool"
+      app => !isToolApplication(app)
 
     );
 
@@ -1564,7 +3024,9 @@ export function createDesktop({
 
         className: "desktop-app-grid",
 
-        hidden: !editing && applications.length === 0
+        hidden:
+
+          !editing && applications.length === 0
 
       },
 
@@ -1588,15 +3050,21 @@ export function createDesktop({
 
           () => {
 
-            onOpenLibrary({
+            if (!canEdit(profileId)) return;
 
-              mode: "pin",
+            runAsync(() =>
 
-              groupId: group.id,
+              onOpenLibrary({
 
-              profileId: activeProfile()
+                mode: "pin",
 
-            });
+                groupId: group.id,
+
+                profileId
+
+              })
+
+            );
 
           },
 
@@ -1604,73 +3072,17 @@ export function createDesktop({
 
             className: "desktop-add-app",
 
-            disabled: saving
+            disabled:
+
+              saving ||
+
+              group.appIds.length >=
+
+                DESKTOP_UI_CONFIG.maxAppsPerGroup
 
           }
 
         )
-
-      );
-
-      section.addEventListener(
-
-        "dragover",
-
-        event => {
-
-          if (!canDrop("application")) return;
-
-          event.preventDefault();
-
-          section.classList.add(
-
-            "is-drop-target"
-
-          );
-
-        }
-
-      );
-
-      section.addEventListener(
-
-        "dragleave",
-
-        event => {
-
-          if (!section.contains(event.relatedTarget)) {
-
-            section.classList.remove(
-
-              "is-drop-target"
-
-            );
-
-          }
-
-        }
-
-      );
-
-      section.addEventListener(
-
-        "drop",
-
-        event => {
-
-          if (!canDrop("application")) return;
-
-          event.preventDefault();
-
-          moveDraggedApplication(
-
-            group.id,
-
-            group.appIds.length
-
-          );
-
-        }
 
       );
 
@@ -1680,7 +3092,7 @@ export function createDesktop({
 
       header,
 
-      grid,
+      grid
 
     );
 
@@ -1690,13 +3102,17 @@ export function createDesktop({
 
       groupEditor?.groupId === group.id &&
 
-      groupEditor.profileId === activeProfile()
+      groupEditor.profileId === profileId
 
     ) {
 
       if (groupEditor.mode === "rename") {
 
-        section.append(createGroupEditor());
+        section.append(
+
+          createGroupEditor()
+
+        );
 
       }
 
@@ -1716,25 +3132,332 @@ export function createDesktop({
 
   }
 
+  // =================================================
+  // Unified tools section
+  // =================================================
+
+  function getAvailableTools() {
+
+    const profileId = activeProfile();
+
+    return registry.getAppsForProfile(profileId)
+
+      .filter(app =>
+
+        isToolApplication(app) &&
+
+        app.desktop?.visible !== false &&
+
+        registry.canOpenApp(
+
+          app.id,
+
+          profileId
+
+        ) &&
+
+        !desktop.isAppPinned(
+
+          app.id,
+
+          profileId
+
+        )
+
+      )
+
+      .sort((a, b) =>
+
+        a.desktop.order - b.desktop.order ||
+
+        a.name.localeCompare(b.name, "ru")
+
+      );
+
+  }
+
+  function pinTool(appId) {
+
+    if (!canEdit()) return;
+
+    const profileId = activeProfile();
+
+    const available = getAvailableTools();
+
+    const app = available.find(
+
+      item => item.id === appId
+
+    );
+
+    if (!app) return;
+
+    perform(() => {
+
+      const allGroups = getResolvedGroups(profileId);
+
+      let group = allGroups.find(
+
+        item =>
+
+          item.appIds.length <
+
+            DESKTOP_UI_CONFIG.maxAppsPerGroup &&
+
+          item.apps.some(isToolApplication)
+
+      );
+
+      if (!group) {
+
+        group = allGroups.find(
+
+          item =>
+
+            item.appIds.length <
+
+              DESKTOP_UI_CONFIG.maxAppsPerGroup
+
+        );
+
+      }
+
+      if (!group) {
+
+        group = desktop.createGroup(
+
+          "Инструменты",
+
+          { profileId }
+
+        );
+
+      }
+
+      desktop.pinApp(
+
+        appId,
+
+        group.id,
+
+        { profileId }
+
+      );
+
+      toolsPickerOpen = false;
+
+      renderGroups();
+
+      focusApplication(appId);
+
+    });
+
+  }
+
+  function renderToolsPicker(available) {
+
+    if (
+
+      !canEdit() ||
+
+      !toolsPickerOpen
+
+    ) {
+
+      replaceChildren(toolsPicker);
+
+      toolsPicker.hidden = true;
+
+      return;
+
+    }
+
+    const children = available.map(app =>
+
+      createButton({
+
+        text: app.shortName || app.name,
+
+        icon: app.icon || "plus",
+
+        className: "btn btn-secondary btn-sm",
+
+        disabled: saving,
+
+        onClick: () => {
+
+          pinTool(app.id);
+
+        }
+
+      })
+
+    );
+
+    if (children.length === 0) {
+
+      children.push(
+
+        createElement("p", {
+
+          className: "desktop-widget-empty",
+
+          text:
+
+            "Нет доступных инструментов для добавления."
+
+        })
+
+      );
+
+    }
+
+    children.push(
+
+      createButton({
+
+        text: "Закрыть",
+
+        className: "btn btn-ghost btn-sm",
+
+        onClick: () => {
+
+          toolsPickerOpen = false;
+
+          renderGroups();
+
+        }
+
+      })
+
+    );
+
+    replaceChildren(
+
+      toolsPicker,
+
+      children
+
+    );
+
+    toolsPicker.hidden = false;
+
+  }
+
+  function renderTools(resolvedGroups) {
+
+    const editing = isEditing();
+
+    const tools = resolvedGroups.flatMap(
+
+      group => group.apps
+
+        .filter(isToolApplication)
+
+        .map(app =>
+
+          createApplicationTile(app, group)
+
+        )
+
+    );
+
+    const available = editing
+
+      ? getAvailableTools()
+
+      : [];
+
+    replaceChildren(
+
+      toolsList,
+
+      tools
+
+    );
+
+    toolsList.hidden = tools.length === 0;
+
+    toolsSection.hidden =
+
+      !editing && tools.length === 0;
+
+    if (!editing) {
+
+      toolsControls.hidden = true;
+
+      toolsPicker.hidden = true;
+
+      replaceChildren(toolsControls);
+
+      replaceChildren(toolsPicker);
+
+      return;
+
+    }
+
+    replaceChildren(
+
+      toolsControls,
+
+      createButton({
+
+        text: "Добавить инструмент",
+
+        icon: "plus",
+
+        className: "btn btn-secondary btn-sm",
+
+        disabled:
+
+          saving || available.length === 0,
+
+        onClick: () => {
+
+          if (!canEdit()) return;
+
+          toolsPickerOpen = !toolsPickerOpen;
+
+          renderToolsPicker(
+
+            getAvailableTools()
+
+          );
+
+        }
+
+      })
+
+    );
+
+    toolsControls.hidden = false;
+
+    renderToolsPicker(available);
+
+  }
+
   // ------------------------------------------------
   // Groups rendering
   // ------------------------------------------------
 
   function renderGroups() {
 
+    if (destroyed) return;
+
+    // An external state update invalidates old
+    // references to rendered shortcuts.
+
+    clearDragging();
+
     const editing = isEditing();
 
-    const resolved = desktop.getResolvedGroups(
-
-      activeProfile()
-
-    );
+    const resolved = getResolvedGroups();
 
     const visible = resolved.filter(
 
       group => editing || group.apps.some(
 
-        app => app.desktop?.kind !== "tool"
+        app => !isToolApplication(app)
 
       )
 
@@ -1742,13 +3465,17 @@ export function createDesktop({
 
     const sections = visible.map(
 
-      (group, index) => createGroup(
+      group => createGroup(
 
         group,
 
-        index,
+        resolved.findIndex(
 
-        visible.length
+          item => item.id === group.id
+
+        ),
+
+        resolved.length
 
       )
 
@@ -1758,11 +3485,17 @@ export function createDesktop({
 
       editing &&
 
-      groupEditor?.mode === "create"
+      groupEditor?.mode === "create" &&
+
+      groupEditor.profileId === activeProfile()
 
     ) {
 
-      sections.push(createGroupEditor());
+      sections.push(
+
+        createGroupEditor()
+
+      );
 
     }
 
@@ -1770,13 +3503,19 @@ export function createDesktop({
 
       group => group.apps.some(
 
-        app => app.desktop?.kind === "tool"
+        isToolApplication
 
       )
 
     );
 
-    if (!sections.length && (editing || !hasTools)) {
+    if (
+
+      !sections.length &&
+
+      (editing || !hasTools)
+
+    ) {
 
       sections.push(
 
@@ -1794,7 +3533,9 @@ export function createDesktop({
 
             className: "desktop-widget-empty",
 
-            text: "На рабочем столе пока нет приложений."
+            text:
+
+              "На рабочем столе пока нет приложений."
 
           }),
 
@@ -1810,9 +3551,13 @@ export function createDesktop({
 
             className: "btn btn-secondary",
 
+            disabled: saving,
+
             onClick: () => {
 
-              if (!editing) {
+              if (saving || destroyed) return;
+
+              if (!isEditing()) {
 
                 beginEdit();
 
@@ -1844,31 +3589,17 @@ export function createDesktop({
 
     }
 
-        replaceChildren(groupList, sections);
+    replaceChildren(
 
-    renderTools(resolved);
+      groupList,
 
-  }
-
-  // ------------------------------------------------
-  // Unified tools section
-  // ------------------------------------------------
-
-  function renderTools(resolvedGroups) {
-
-    const tools = resolvedGroups.flatMap(
-
-      group => group.apps
-
-        .filter(app => app.desktop?.kind === "tool")
-
-        .map(app => createApplicationTile(app, group))
+      sections
 
     );
 
-    replaceChildren(toolsList, tools);
+    groupList.hidden = sections.length === 0;
 
-    toolsSection.hidden = tools.length === 0;
+    renderTools(resolved);
 
   }
 
@@ -1902,7 +3633,13 @@ export function createDesktop({
 
     }
 
-    replaceChildren(container, widgetElement);
+    replaceChildren(
+
+      container,
+
+      widgetElement
+
+    );
 
     return container;
 
@@ -1928,11 +3665,189 @@ export function createDesktop({
 
   function render() {
 
+    if (destroyed) return;
+
     renderToolbar();
 
     renderGroups();
 
   }
+
+  // ------------------------------------------------
+  // Native drag listeners
+  // ------------------------------------------------
+
+  groups.addEventListener(
+
+    "dragover",
+
+    handleNativeDragOver
+
+  );
+
+  groups.addEventListener(
+
+    "drop",
+
+    handleNativeDrop
+
+  );
+
+  groups.addEventListener(
+
+    "dragleave",
+
+    handleNativeDragLeave
+
+  );
+
+  // ------------------------------------------------
+  // Global pointer listeners
+  // ------------------------------------------------
+
+  document.addEventListener(
+
+    "pointermove",
+
+    handleTouchMove,
+
+    { passive: false }
+
+  );
+
+  document.addEventListener(
+
+    "pointerup",
+
+    handleTouchEnd
+
+  );
+
+  document.addEventListener(
+
+    "pointercancel",
+
+    handleTouchEnd
+
+  );
+
+  document.addEventListener(
+
+    "lostpointercapture",
+
+    handleTouchEnd
+
+  );
+
+  window.addEventListener(
+
+    "blur",
+
+    clearDragging
+
+  );
+
+  function handleGlobalKeydown(event) {
+
+    if (
+
+      event.key === "Escape" &&
+
+      (dragging || touchInteraction)
+
+    ) {
+
+      event.preventDefault();
+
+      clearDragging();
+
+    }
+
+  }
+
+  document.addEventListener(
+
+    "keydown",
+
+    handleGlobalKeydown
+
+  );
+
+  cleanup.add(() => {
+
+    groups.removeEventListener(
+
+      "dragover",
+
+      handleNativeDragOver
+
+    );
+
+    groups.removeEventListener(
+
+      "drop",
+
+      handleNativeDrop
+
+    );
+
+    groups.removeEventListener(
+
+      "dragleave",
+
+      handleNativeDragLeave
+
+    );
+
+    document.removeEventListener(
+
+      "pointermove",
+
+      handleTouchMove
+
+    );
+
+    document.removeEventListener(
+
+      "pointerup",
+
+      handleTouchEnd
+
+    );
+
+    document.removeEventListener(
+
+      "pointercancel",
+
+      handleTouchEnd
+
+    );
+
+    document.removeEventListener(
+
+      "lostpointercapture",
+
+      handleTouchEnd
+
+    );
+
+    document.removeEventListener(
+
+      "keydown",
+
+      handleGlobalKeydown
+
+    );
+
+    window.removeEventListener(
+
+      "blur",
+
+      clearDragging
+
+    );
+
+  });
 
   // ------------------------------------------------
   // System event subscriptions
@@ -1960,6 +3875,8 @@ export function createDesktop({
 
   function renderForProfile(detail) {
 
+    if (destroyed) return;
+
     if (
 
       detail?.profileId &&
@@ -1982,9 +3899,7 @@ export function createDesktop({
 
     () => {
 
-      clearDragging();
-
-      groupEditor = null;
+      resetTransientState();
 
       render();
 
@@ -2042,9 +3957,39 @@ export function createDesktop({
 
   subscribe(
 
+    EVENTS.TYPOGRAPHY_CHANGED,
+
+    render
+
+  );
+
+  subscribe(
+
     EVENTS.APP_REGISTERED,
 
     render
+
+  );
+
+  subscribe(
+
+    EVENTS.APP_REGISTRY_CHANGED,
+
+    render
+
+  );
+
+  subscribe(
+
+    EVENTS.DEVICE_MODE_CHANGED,
+
+    () => {
+
+      clearDragging();
+
+      render();
+
+    }
 
   );
 
@@ -2062,7 +4007,11 @@ export function createDesktop({
 
   function destroy() {
 
-    clearDragging();
+    if (destroyed) return;
+
+    destroyed = true;
+
+    resetTransientState();
 
     cleanup.clear();
 
