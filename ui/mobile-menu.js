@@ -655,17 +655,11 @@ export function createMobileMenu({
   // Notification count
   // ------------------------------------------------
 
-  function getUnreadCount() {
-
-    const settings = notifications.getSettings();
+    function getUnreadCount() {
 
     return notifications.getUnreadCount({
 
-      scope: settings.showOtherProfiles
-
-        ? "all"
-
-        : "profile"
+      scope: activeProfile()
 
     });
 
