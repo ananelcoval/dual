@@ -3,10 +3,6 @@
    DUAL. — Desktop Interface
    ================================================== */
 
-/* --------------------------------------------------
-   Desktop configuration
-   -------------------------------------------------- */
-
 :root {
   --desktop-column-gap: clamp(20px, 3vw, 48px);
   --desktop-widget-gap: 20px;
@@ -22,9 +18,7 @@
   );
 }
 
-/* --------------------------------------------------
-   Desktop workspace
-   -------------------------------------------------- */
+/* Desktop workspace */
 
 .dual-desktop {
   position: relative;
@@ -72,56 +66,32 @@
     minmax(0, 1.4fr)
     minmax(0, 1fr)
     minmax(0, 1fr);
-
   grid-template-areas:
     "hero ticket calendar"
     "groups polaroid notes";
-
   grid-template-rows:
     minmax(min-content, auto)
     minmax(min-content, 1fr);
-
   align-items: start;
   column-gap: var(--desktop-column-gap);
   row-gap: var(--desktop-widget-gap);
-
   width: 100%;
   max-width: var(--desktop-content-max-width);
   min-height: 100dvh;
-
   margin-inline: auto;
-
   padding:
     var(--desktop-top-offset)
     var(--desktop-padding, 32px)
     var(--desktop-bottom-offset);
-
   box-sizing: border-box;
 }
 
-.desktop-hero {
-  grid-area: hero;
-}
-
-.desktop-groups {
-  grid-area: groups;
-}
-
-.desktop-ticket {
-  grid-area: ticket;
-}
-
-.desktop-polaroid {
-  grid-area: polaroid;
-}
-
-.desktop-calendar {
-  grid-area: calendar;
-}
-
-.desktop-notes {
-  grid-area: notes;
-}
+.desktop-hero { grid-area: hero; }
+.desktop-groups { grid-area: groups; }
+.desktop-ticket { grid-area: ticket; }
+.desktop-polaroid { grid-area: polaroid; }
+.desktop-calendar { grid-area: calendar; }
+.desktop-notes { grid-area: notes; }
 
 .desktop-hero,
 .desktop-groups,
@@ -137,36 +107,27 @@
   align-self: end;
 }
 
-/* --------------------------------------------------
+/* ==================================================
    System bar
-   -------------------------------------------------- */
+   ================================================== */
 
 .system-bar {
   position: fixed;
-
   top: max(16px, env(safe-area-inset-top));
   left: var(--desktop-padding, 32px);
   right: var(--desktop-padding, 32px);
-
   z-index: var(--z-system-bar, 10000);
-
   display: grid;
   grid-template-columns:
     minmax(0, 1fr)
     auto
     minmax(0, 1fr);
-
   align-items: center;
-
   min-height: var(--system-bar-height, 44px);
-
   padding: 6px 16px;
-
   border-radius: var(--radius-lg, 14px);
-
   background: var(--system-bar-background);
   color: var(--system-bar-text, #FFFFFF);
-
   box-sizing: border-box;
 }
 
@@ -174,13 +135,11 @@
   display: inline-flex;
   align-items: baseline;
   justify-self: start;
-
   font-family: "Montserrat", sans-serif;
   font-size: 22px;
   font-weight: 400;
   letter-spacing: -0.06em;
   line-height: 1;
-
   color: inherit;
   text-decoration: none;
 }
@@ -189,7 +148,6 @@
   margin-left: 1.5px;
   font-size: 1.2em;
   line-height: 0;
-
   color: color-mix(
     in srgb,
     currentColor 65%,
@@ -203,7 +161,6 @@
   --date-tile-size: 36px;
   --date-number-size: 42px;
   --date-horizontal-padding: 8px;
-
   display: flex;
   align-items: center;
   justify-content: center;
@@ -214,9 +171,7 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-
   flex: 0 0 auto;
-
   width: max-content;
   min-width: var(--date-tile-size);
   height: var(--date-tile-size);
@@ -226,32 +181,24 @@
   display: flex;
   align-items: center;
   justify-content: center;
-
   flex-shrink: 0;
-
   width: max-content;
   min-width: var(--date-tile-size);
   height: var(--date-tile-size);
-
   padding: 0 var(--date-horizontal-padding);
-
   box-sizing: border-box;
   border-radius: var(--radius-sm, 6px);
-
   background: color-mix(
     in srgb,
     white 88%,
     transparent
   );
-
   color: var(--system-bar-background);
-
   font-family: "Times New Roman", Times, serif;
   font-size: var(--date-number-size);
   font-weight: 400;
   font-style: normal;
   font-variant-numeric: lining-nums tabular-nums;
-
   letter-spacing: 0;
   line-height: 1;
   white-space: nowrap;
@@ -261,28 +208,22 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-
   width: max-content;
   gap: 3px;
-
   white-space: nowrap;
 }
 
 .system-date-month {
-   align-self: flex-start;
-   padding-bottom: 3px;
-
-  border-bottom: 1px solid
-    color-mix(
-      in srgb,
-      currentColor 32%,
-      transparent
-    );
-
+  align-self: flex-start;
+  padding-bottom: 3px;
+  border-bottom: 1px solid color-mix(
+    in srgb,
+    currentColor 32%,
+    transparent
+  );
   font-family: "Montserrat", sans-serif;
   font-size: 11px;
   font-weight: 500;
-
   letter-spacing: 0.1em;
   line-height: 1.1;
   text-transform: uppercase;
@@ -292,7 +233,6 @@
   font-family: var(--font-body);
   font-size: 11px;
   font-weight: 400;
-
   line-height: 1.1;
   text-transform: lowercase;
 }
@@ -306,20 +246,15 @@
 
 .system-bar-button {
   position: relative;
-
   display: inline-grid;
   place-items: center;
-
   width: 32px;
   height: 32px;
-
   padding: 0;
   border: 0;
   border-radius: var(--radius-sm, 6px);
-
   background: transparent;
   color: inherit;
-
   cursor: pointer;
 }
 
@@ -335,7 +270,6 @@
 .system-bar-divider {
   width: 1px;
   height: 26px;
-
   background: color-mix(
     in srgb,
     currentColor 25%,
@@ -347,41 +281,39 @@
   position: absolute;
   top: 0;
   right: 0;
-
   min-width: 15px;
   height: 15px;
-
   display: grid;
   place-items: center;
-
   padding-inline: 3px;
-
   border-radius: 999px;
-
   background: var(--color-secondary);
   color: var(--color-secondary-contrast, #FFFFFF);
-
   font-size: 9px;
   font-weight: 700;
 }
 
-/* --------------------------------------------------
+.system-notification-count[hidden] {
+  display: none !important;
+}
+
+.system-mobile-notifications {
+  display: none;
+}
+
+/* ==================================================
    Workspace switcher
-   -------------------------------------------------- */
+   ================================================== */
 
 .workspace-switcher {
   position: relative;
-
   display: flex;
   align-items: center;
   gap: 9px;
-
   border: 0;
   padding: 0;
-
   background: transparent;
   color: inherit;
-
   cursor: pointer;
   text-align: left;
 }
@@ -415,27 +347,20 @@
   position: absolute;
   top: calc(100% + 12px);
   right: 0;
-
   z-index: var(--z-dropdown, 10200);
-
   min-width: 220px;
   padding: 12px;
-
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg, 14px);
-
   background: var(--color-surface);
   color: var(--color-text);
-
   box-shadow: 0 12px 36px
     color-mix(in srgb, black 12%, transparent);
 }
 
 .workspace-menu-title {
   padding: 4px 8px 12px;
-
   color: var(--color-text-muted, var(--color-text));
-
   font-size: 11px;
   letter-spacing: 0.06em;
 }
@@ -444,19 +369,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-
   width: 100%;
   padding: 12px 10px;
-
   border: 0;
   border-radius: var(--radius-md, 10px);
-
   background: transparent;
   color: var(--color-text);
-
   font-family: var(--font-editorial, Georgia);
   font-size: 20px;
-
   cursor: pointer;
 }
 
@@ -466,9 +386,9 @@
   color: var(--color-primary);
 }
 
-/* --------------------------------------------------
+/* ==================================================
    Editorial hero
-   -------------------------------------------------- */
+   ================================================== */
 
 .desktop-hero {
   position: relative;
@@ -477,13 +397,10 @@
 
 .desktop-hero-title {
   margin: 0;
-
   color: var(--color-primary);
-
   font-family: var(--font-display);
   font-size: var(--font-size-hero, 46px);
   font-weight: var(--font-weight-hero, 300);
-
   letter-spacing: -0.045em;
   line-height: 1.08;
 }
@@ -498,23 +415,19 @@
 
 .desktop-hero-caption {
   display: block;
-
   margin-top: 4px;
   padding-right: 12%;
-
   color: var(--color-accent);
-
   font-family: var(--font-handwritten);
   font-size: var(--font-size-handwritten, 26px);
   font-weight: 400;
-
   text-align: right;
   line-height: 1.2;
 }
 
-/* --------------------------------------------------
+/* ==================================================
    Application groups
-   -------------------------------------------------- */
+   ================================================== */
 
 .desktop-groups {
   display: flex;
@@ -532,10 +445,8 @@
 .desktop-group {
   min-width: 0;
   padding: 16px;
-
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl, 20px);
-
   background: var(--color-surface);
 }
 
@@ -544,54 +455,42 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-
   margin-bottom: 16px;
 }
 
 .desktop-group-title {
   min-width: 0;
   margin: 0;
-
   color: var(--color-primary);
-
   font-family: var(--font-heading);
   font-size: 11px;
   font-weight: 600;
-
   letter-spacing: 0.09em;
   text-transform: uppercase;
-
   overflow-wrap: anywhere;
 }
 
 .desktop-app-grid {
   display: grid;
-
   grid-template-columns:
     repeat(auto-fill, minmax(76px, 1fr));
-
   align-items: start;
   gap: 14px 8px;
 }
 
 .desktop-app {
   position: relative;
-
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 7px;
-
   min-width: 0;
   width: 100%;
   padding: 4px;
-
   border: 0;
   border-radius: var(--radius-md, 10px);
-
   background: transparent;
   color: var(--color-text);
-
   text-align: center;
   cursor: pointer;
 }
@@ -603,21 +502,15 @@
 .desktop-app-icon {
   display: grid;
   place-items: center;
-
   width: var(--desktop-icon-size, 64px);
   height: var(--desktop-icon-size, 64px);
-
   border-radius: var(--radius-lg, 14px);
-
   background: var(
     --app-icon-background,
     var(--color-primary)
   );
-
   color: var(--app-icon-text, #FFFFFF);
-
   font-size: 26px;
-
   box-shadow: 0 3px 8px
     color-mix(in srgb, black 8%, transparent);
 }
@@ -629,11 +522,9 @@
 
 .desktop-app-label {
   max-width: 100%;
-
   font-family: var(--font-body);
   font-size: 11px;
   line-height: 1.3;
-
   overflow-wrap: anywhere;
 }
 
@@ -642,9 +533,7 @@
   cursor: not-allowed;
 }
 
-/* --------------------------------------------------
-   Desktop editing
-   -------------------------------------------------- */
+/* Desktop editing */
 
 .desktop-edit-controls {
   display: none;
@@ -658,20 +547,15 @@
 
 .desktop-app-remove {
   display: none;
-
   position: absolute;
   top: 0;
   right: 2px;
-
   width: 20px;
   height: 20px;
-
   border: 1px solid var(--color-border);
   border-radius: 50%;
-
   background: var(--color-surface);
   color: var(--color-text);
-
   cursor: pointer;
 }
 
@@ -697,22 +581,18 @@
 .desktop-add-app {
   display: grid;
   place-items: center;
-
   width: var(--desktop-icon-size, 64px);
   height: var(--desktop-icon-size, 64px);
-
   border: 1px dashed var(--color-border);
   border-radius: var(--radius-lg, 14px);
-
   background: transparent;
   color: var(--color-primary);
-
   cursor: pointer;
 }
 
-/* --------------------------------------------------
+/* ==================================================
    Common widget layout
-   -------------------------------------------------- */
+   ================================================== */
 
 .desktop-widget {
   position: relative;
@@ -722,10 +602,8 @@
 
 .desktop-widget-card {
   padding: 18px;
-
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl, 20px);
-
   background: var(--color-surface);
 }
 
@@ -734,15 +612,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-
   margin-bottom: 12px;
 }
 
 .desktop-widget-title {
   margin: 0;
-
   color: var(--color-primary);
-
   font-family: var(--font-editorial, Georgia);
   font-size: 20px;
   font-weight: 400;
@@ -758,17 +633,13 @@
 .desktop-widget-arrow {
   display: grid;
   place-items: center;
-
   width: 28px;
   height: 28px;
-
   padding: 0;
   border: 0;
   border-radius: var(--radius-sm, 6px);
-
   background: transparent;
   color: inherit;
-
   cursor: pointer;
 }
 
@@ -789,46 +660,34 @@
 
 .desktop-widget-empty {
   padding: 16px 0;
-
   color: var(--color-text-muted, var(--color-text));
-
   font-size: 12px;
   line-height: 1.5;
 }
 
-/* --------------------------------------------------
+/* ==================================================
    Dock
-   -------------------------------------------------- */
+   ================================================== */
 
 .desktop-dock {
   position: fixed;
-
   bottom: max(16px, env(safe-area-inset-bottom));
   left: 50%;
-
   transform: translateX(-50%);
-
   z-index: var(--z-dock, 10100);
-
   display: flex;
   align-items: center;
   gap: 12px;
-
   width: max-content;
   max-width: calc(100% - 32px);
   min-height: var(--dock-height, 64px);
-
   padding: 8px 12px;
-
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl, 20px);
-
   background: var(--dock-background);
   color: var(--dock-text, var(--color-text));
-
   box-shadow: 0 8px 28px
     color-mix(in srgb, black 10%, transparent);
-
   box-sizing: border-box;
 }
 
@@ -862,27 +721,20 @@
 
 .dock-app {
   position: relative;
-
   display: grid;
   place-items: center;
   flex-shrink: 0;
-
   width: var(--dock-icon-size, 44px);
   height: var(--dock-icon-size, 44px);
-
   padding: 0;
   border: 0;
   border-radius: var(--radius-md, 10px);
-
   background: var(
     --app-icon-background,
     var(--color-primary)
   );
-
   color: var(--app-icon-text, #FFFFFF);
-
   cursor: pointer;
-
   transition:
     transform 150ms ease,
     opacity 150ms ease;
@@ -899,16 +751,12 @@
 
 .dock-app.is-running::after {
   content: "";
-
   position: absolute;
   bottom: -6px;
   left: 50%;
-
   transform: translateX(-50%);
-
   width: 4px;
   height: 4px;
-
   border-radius: 50%;
   background: var(--color-primary);
 }
@@ -931,9 +779,7 @@
   background: var(--color-surface-hover);
 }
 
-/* --------------------------------------------------
-   Mobile navigation
-   -------------------------------------------------- */
+/* Mobile navigation visibility */
 
 .mobile-menu-toggle,
 .mobile-menu,
@@ -941,9 +787,7 @@
   display: none;
 }
 
-/* --------------------------------------------------
-   Visibility and accessibility
-   -------------------------------------------------- */
+/* Visibility and accessibility */
 
 .dual-desktop [hidden] {
   display: none !important;
@@ -955,12 +799,9 @@
   outline-offset: 3px;
 }
 
-/* --------------------------------------------------
-   Compact desktop
-   -------------------------------------------------- */
+/* Compact desktop */
 
 @media (min-width: 1025px) and (max-height: 760px) {
-
   :root {
     --desktop-top-offset: 76px;
     --desktop-bottom-offset: 92px;
@@ -976,15 +817,11 @@
   .desktop-widget-card {
     padding: 12px;
   }
-
 }
 
-/* --------------------------------------------------
-   Tablet — two columns
-   -------------------------------------------------- */
+/* Tablet */
 
 @media (min-width: 601px) and (max-width: 1024px) {
-
   :root {
     --desktop-column-gap: 24px;
     --desktop-widget-gap: 18px;
@@ -994,13 +831,11 @@
     grid-template-columns:
       minmax(0, 1.2fr)
       minmax(0, 1fr);
-
     grid-template-areas:
       "hero calendar"
       "groups notes"
       "ticket notes"
       "polaroid notes";
-
     grid-template-rows: auto;
     align-content: start;
   }
@@ -1013,15 +848,13 @@
   .desktop-polaroid {
     max-width: 320px;
   }
-
 }
 
-/* --------------------------------------------------
-   Mobile — single-column workspace
-   -------------------------------------------------- */
+/* ==================================================
+   Mobile workspace
+   ================================================== */
 
 @media (max-width: 600px) {
-
   :root {
     --desktop-top-offset: 70px;
     --desktop-bottom-offset: 24px;
@@ -1034,17 +867,14 @@
     grid-template-columns:
       minmax(0, 1.5fr)
       minmax(0, 1fr);
-
     grid-template-areas:
       "hero polaroid"
       "groups groups"
       "ticket ticket"
       "calendar calendar"
       "notes notes";
-
     grid-template-rows: auto;
     align-content: start;
-
     padding-inline: var(--desktop-padding, 16px);
     padding-bottom: max(
       var(--desktop-bottom-offset),
@@ -1054,10 +884,8 @@
 
   .system-bar {
     top: 10px;
-
     left: var(--desktop-padding, 16px);
     right: var(--desktop-padding, 16px);
-
     padding: 5px 10px;
   }
 
@@ -1075,11 +903,10 @@
     display: none;
   }
 
-    .system-bar-date {
+  .system-bar-date {
     --date-tile-size: 30px;
     --date-number-size: 34px;
     --date-horizontal-padding: 6px;
-
     gap: 6px;
   }
 
@@ -1097,29 +924,6 @@
   .system-date-weekday {
     font-size: 10px;
     font-weight: 400;
-  }
-
-  @media (max-width: 360px) {
-    .system-bar {
-      grid-template-columns: auto 1fr auto;
-      column-gap: 4px;
-    }
-
-    .system-bar-date {
-      --date-tile-size: 27px;
-      --date-number-size: 30px;
-      --date-horizontal-padding: 4px;
-
-      justify-self: center;
-    }
-
-    .system-date-description {
-      width: max-content
-    }
-
-    .system-date-month {
-      font-size: 8px;
-    }
   }
 
   .mobile-menu-toggle {
@@ -1170,12 +974,9 @@
 
   .mobile-menu-backdrop.is-open {
     display: block;
-
     position: fixed;
     inset: 0;
-
     z-index: var(--z-overlay, 10300);
-
     background: rgb(0 0 0 / 30%);
   }
 
@@ -1183,27 +984,20 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
-
     position: fixed;
     top: 0;
     right: 0;
     bottom: 0;
-
     z-index: var(--z-modal, 10400);
-
     width: min(320px, 88vw);
-
     padding:
       max(20px, env(safe-area-inset-top))
       20px
       max(20px, env(safe-area-inset-bottom));
-
     background: var(--color-surface);
     color: var(--color-text);
-
     overflow-y: auto;
     overscroll-behavior: contain;
-
     box-sizing: border-box;
   }
 
@@ -1224,16 +1018,12 @@
     display: flex;
     align-items: center;
     gap: 12px;
-
     width: 100%;
     padding: 10px;
-
     border: 0;
     border-radius: var(--radius-md, 10px);
-
     background: transparent;
     color: var(--color-text);
-
     text-align: left;
     cursor: pointer;
   }
@@ -1251,15 +1041,33 @@
       "calendar calendar"
       "notes notes";
   }
-
 }
 
-/* --------------------------------------------------
-   Reduced motion
-   -------------------------------------------------- */
+@media (max-width: 360px) {
+  .system-bar {
+    grid-template-columns: auto 1fr auto;
+    column-gap: 4px;
+  }
+
+  .system-bar-date {
+    --date-tile-size: 27px;
+    --date-number-size: 30px;
+    --date-horizontal-padding: 4px;
+    justify-self: center;
+  }
+
+  .system-date-description {
+    width: max-content;
+  }
+
+  .system-date-month {
+    font-size: 8px;
+  }
+}
+
+/* Reduced motion */
 
 @media (prefers-reduced-motion: reduce) {
-
   .dual-desktop *,
   .dual-desktop *::before,
   .dual-desktop *::after {
@@ -1267,17 +1075,15 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-
 }
 
-/* --------------------------------------------------
+/* ==================================================
    Dock editing and temporary applications
-   -------------------------------------------------- */
+   ================================================== */
 
 .dock-app-wrapper {
   position: relative;
   flex-shrink: 0;
-
   padding-top: 5px;
   padding-bottom: 7px;
 }
@@ -1289,26 +1095,18 @@
 
 .dock-edit-button {
   position: absolute;
-
   top: 0;
   right: -3px;
-
   z-index: 2;
-
   display: grid;
   place-items: center;
-
   width: 18px;
   height: 18px;
-
   padding: 0;
-
   border: 1px solid var(--color-border);
   border-radius: 50%;
-
   background: var(--color-surface);
   color: var(--color-text);
-
   cursor: pointer;
 }
 
@@ -1319,7 +1117,6 @@
 
 .dock-add-button {
   border: 1px dashed var(--color-border);
-
   background: transparent;
   color: var(--color-primary);
 }
@@ -1344,7 +1141,7 @@
 }
 
 /* ==================================================
-   DUAL. — Mobile Navigation Details
+   Mobile navigation details
    ================================================== */
 
 #dual-mobile-navigation [hidden] {
@@ -1352,18 +1149,15 @@
 }
 
 @media (max-width: 600px) {
-
   body.is-mobile-menu-open {
     overflow: hidden;
   }
 
   .mobile-menu-brand {
     color: var(--color-primary);
-
     font-family: var(--font-display);
     font-size: 28px;
     font-weight: 400;
-
     letter-spacing: -0.06em;
     line-height: 1;
   }
@@ -1374,23 +1168,19 @@
 
   .mobile-menu-section {
     padding-bottom: 16px;
-
     border-bottom: 1px solid var(--color-border);
   }
 
   .mobile-menu-section-title {
     margin: 0 0 4px;
     padding-inline: 8px;
-
     color: var(
       --color-text-muted,
       var(--color-text)
     );
-
     font-family: var(--font-body);
     font-size: 10px;
     font-weight: 600;
-
     letter-spacing: 0.1em;
     text-transform: uppercase;
   }
@@ -1398,19 +1188,16 @@
   .mobile-menu-list {
     display: flex;
     flex-direction: column;
-
     gap: 3px;
   }
 
   .mobile-menu-item {
     min-height: 44px;
-
     box-sizing: border-box;
   }
 
   .mobile-menu-profile {
     justify-content: space-between;
-
     padding: 12px;
   }
 
@@ -1418,7 +1205,6 @@
     font-family: var(--font-editorial, Georgia);
     font-size: 23px;
     font-weight: 400;
-
     line-height: 1.2;
   }
 
@@ -1433,86 +1219,57 @@
   .mobile-menu-app-icon {
     display: grid;
     place-items: center;
-
     flex-shrink: 0;
-
     width: 34px;
     height: 34px;
-
     border-radius: var(--radius-md, 10px);
-
     background: var(
       --app-icon-background,
       var(--color-primary)
     );
-
-    color: var(
-      --app-icon-text,
-      #FFFFFF
-    );
+    color: var(--app-icon-text, #FFFFFF);
   }
 
   .mobile-menu-system-icon {
     display: grid;
     place-items: center;
-
     flex-shrink: 0;
-
     width: 34px;
     height: 34px;
-
     color: var(--color-primary);
   }
 
   .mobile-menu-item-label {
     flex: 1;
-
     min-width: 0;
-
     font-family: var(--font-body);
     font-size: 13px;
-
     line-height: 1.4;
-
     overflow-wrap: anywhere;
   }
 
   .mobile-menu-count {
     display: grid;
     place-items: center;
-
     flex-shrink: 0;
-
     min-width: 20px;
     min-height: 20px;
-
     padding: 2px 5px;
-
     border-radius: 999px;
-
     background: var(--color-accent);
-
-    color: var(
-      --color-accent-contrast,
-      #FFFFFF
-    );
-
+    color: var(--color-accent-contrast, #FFFFFF);
     font-size: 10px;
     font-weight: 600;
-
     box-sizing: border-box;
   }
 
   .mobile-menu-empty {
     margin: 0;
-
     padding: 8px;
-
     color: var(
       --color-text-muted,
       var(--color-text)
     );
-
     font-size: 12px;
     line-height: 1.5;
   }
@@ -1520,24 +1277,18 @@
   .mobile-menu-footer {
     display: flex;
     flex-direction: column;
-
     gap: 4px;
-
     margin-top: auto;
-
     padding: 12px 8px 0;
-
     color: var(
       --color-text-muted,
       var(--color-text)
     );
-
     font-size: 10px;
   }
 
   .mobile-menu-footer span:first-child {
     color: var(--color-primary);
-
     font-family: var(--font-display);
     font-size: 16px;
   }
@@ -1546,37 +1297,22 @@
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
-
-}
-/* --------------------------------------------------
-   Mobile notification indicator
-   -------------------------------------------------- */
-
-.system-mobile-notifications {
-  display: none;
 }
 
-.system-notification-count[hidden] {
-  display: none !important;
-}
+/* Mobile notification indicator */
 
 @media (max-width: 600px) {
-
   .system-bar-actions > .system-notifications {
     display: none;
   }
 
   .system-mobile-notifications {
     position: relative;
-
     display: inline-grid;
     place-items: center;
-
     flex-shrink: 0;
-
     width: 28px;
     height: 32px;
-
     color: inherit;
     cursor: default;
   }
@@ -1599,10 +1335,10 @@
   .system-bar-date {
     justify-self: center;
   }
-
 }
+
 /* ==================================================
-   DUAL. — Independent Desktop Columns
+   Independent desktop columns
    ================================================== */
 
 .desktop-primary-columns {
@@ -1623,20 +1359,14 @@
   min-width: 0;
 }
 
-/* --------------------------------------------------
-   Desktop — three independent columns
-   -------------------------------------------------- */
-
 @media (min-width: 1025px) {
-
   .desktop-content {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-
+    grid-template-columns:
+      repeat(3, minmax(0, 1fr));
     grid-template-areas:
       "left center right";
-
-    grid-template-rows: minmax(min-content, 1fr);
-
+    grid-template-rows:
+      minmax(min-content, 1fr);
     align-items: stretch;
   }
 
@@ -1657,23 +1387,15 @@
     margin-top: auto;
     align-self: stretch;
   }
-
 }
 
-/* --------------------------------------------------
-   Tablet — two independent columns
-   -------------------------------------------------- */
-
 @media (min-width: 601px) and (max-width: 1024px) {
-
   .desktop-content {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
     grid-template-areas:
       "primary right";
-
     grid-template-rows: auto;
-
     align-items: start;
   }
 
@@ -1681,9 +1403,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--desktop-widget-gap);
-
     grid-area: primary;
-
     min-width: 0;
   }
 
@@ -1700,15 +1420,9 @@
     margin-top: 0;
     align-self: stretch;
   }
-
 }
 
-/* --------------------------------------------------
-   Mobile — preserve existing widget order
-   -------------------------------------------------- */
-
 @media (max-width: 600px) {
-
   .desktop-primary-columns,
   .desktop-column {
     display: contents;
@@ -1718,11 +1432,10 @@
   .desktop-notes {
     margin-top: 0;
   }
-
 }
 
 /* ==================================================
-   DUAL. — Editorial Hero Composition
+   Editorial Hero composition
    ================================================== */
 
 .desktop-hero {
@@ -1738,24 +1451,18 @@
 
 .desktop-hero-caption {
   position: relative;
-
   width: max-content;
   max-width: 100%;
-
   margin-top: -12px;
   margin-left: auto;
   margin-right: 8px;
-
   padding-right: 0;
-
   font-size: var(--hero-caption-size, 64px);
   font-weight: 400;
   line-height: 1;
-
   transform: rotate(
     var(--hero-caption-angle, -16deg)
   );
-
   transform-origin: right center;
 }
 
@@ -1771,11 +1478,10 @@
   min-height: 28px;
 }
 
-/* Desktop */
-
 @media (min-width: 1025px) {
-
   .desktop-hero-title {
+    position: relative;
+    top: var(--hero-title-offset-y, 0px);
     font-size: min(
       calc(
         var(--font-size-hero, 46px) *
@@ -1787,17 +1493,12 @@
 
   .desktop-hero-caption {
     top: var(--hero-caption-offset-y, 0px);
-
     margin-right:
       var(--hero-caption-offset-right, 8px);
   }
-
 }
 
-/* Tablet */
-
 @media (min-width: 601px) and (max-width: 1024px) {
-
   .desktop-hero-title {
     font-size: clamp(36px, 5vw, 58px);
   }
@@ -1805,13 +1506,9 @@
   .desktop-hero-caption {
     font-size: 52px;
   }
-
 }
 
-/* Mobile */
-
 @media (max-width: 600px) {
-
   .desktop-hero {
     padding: 12px 0 8px 8px;
   }
@@ -1829,18 +1526,10 @@
   .desktop-column-left > .desktop-groups {
     margin-top: 8px;
   }
-
 }
-@media (min-width: 1025px) {
 
-  .desktop-hero-title {
-    position: relative;
-    top: var(--hero-title-offset-y, 0px);
-  }
-
-}
 /* ==================================================
-   DUAL. — Responsive Layout Protection
+   Responsive layout protection
    ================================================== */
 
 .desktop-column,
@@ -1877,38 +1566,30 @@
   overflow-wrap: anywhere;
 }
 
-/* Mobile safe areas */
-
 @media (max-width: 600px) {
-
   .system-bar {
     top: max(10px, env(safe-area-inset-top, 0px));
-
     left: max(
-      var(--desktop-padding),
+      var(--desktop-padding, 16px),
       env(safe-area-inset-left, 0px)
     );
-
     right: max(
-      var(--desktop-padding),
+      var(--desktop-padding, 16px),
       env(safe-area-inset-right, 0px)
     );
   }
 
   .desktop-content {
-
     padding-top: calc(
       var(--desktop-top-offset) +
       max(0px, env(safe-area-inset-top, 0px) - 10px)
     );
-
     padding-left: max(
-      var(--desktop-padding),
+      var(--desktop-padding, 16px),
       env(safe-area-inset-left, 0px)
     );
-
     padding-right: max(
-      var(--desktop-padding),
+      var(--desktop-padding, 16px),
       env(safe-area-inset-right, 0px)
     );
   }
@@ -1923,33 +1604,35 @@
   }
 
   .mobile-menu.is-open {
-
     padding-right: max(
       20px,
       env(safe-area-inset-right, 0px)
     );
-
   }
-
 }
+
 /* ==================================================
-   DUAL. — Unified Applications Panel
+   Unified applications panel
    ================================================== */
 
 .desktop-applications-panel {
   display: flex;
   flex-direction: column;
   gap: 16px;
-
   width: 100%;
   min-width: 0;
-
   padding: 18px;
-
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl, 20px);
-
   background: var(--color-surface);
+  container-type: inline-size;
+}
+
+.desktop-applications-panel,
+.desktop-applications-panel *,
+.desktop-applications-panel *::before,
+.desktop-applications-panel *::after {
+  box-sizing: border-box;
 }
 
 /* Panel header */
@@ -1958,23 +1641,21 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-
   gap: 12px;
   min-width: 0;
   min-height: 28px;
 }
 
 .desktop-applications-title {
+  min-width: 0;
   margin: 0;
-
   color: var(--color-primary);
-
   font-family: var(--font-heading);
   font-size: 11px;
   font-weight: 600;
-
   letter-spacing: 0.1em;
   text-transform: uppercase;
+  overflow-wrap: anywhere;
 }
 
 .desktop-edit-button {
@@ -1989,35 +1670,63 @@
   gap: 18px;
 }
 
+.desktop-applications-panel .desktop-group-list:empty {
+  display: none;
+}
+
 .desktop-applications-panel .desktop-group {
   min-width: 0;
-
   padding: 0;
-
   border: 0;
   border-radius: 0;
-
   background: transparent;
 }
 
 .desktop-applications-panel
 .desktop-group + .desktop-group {
   padding-top: 16px;
-
   border-top: 1px solid var(--color-border);
 }
 
 .desktop-applications-panel .desktop-group-header {
+  min-width: 0;
   margin-bottom: 12px;
   flex-wrap: wrap;
 }
 
 .desktop-applications-panel .desktop-group-title {
   color: var(--color-text-muted, var(--color-text));
-
   font-size: 10px;
   font-weight: 500;
   letter-spacing: 0.07em;
+}
+
+.desktop-applications-panel .desktop-app-grid {
+  grid-template-columns:
+    repeat(auto-fill, minmax(min(76px, 100%), 1fr));
+}
+
+.desktop-app-tile,
+.desktop-tool-tile {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  border-radius: var(--radius-md, 10px);
+}
+
+.desktop-app-icon {
+  max-width: 100%;
+  flex-shrink: 0;
+}
+
+.desktop-app-tile .desktop-app-icon {
+  width: min(100%, var(--desktop-icon-size, 64px));
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.desktop-app-tile .desktop-app-label {
+  width: 100%;
 }
 
 /* Editing controls */
@@ -2025,9 +1734,7 @@
 .desktop-applications-panel .desktop-groups-toolbar {
   flex-wrap: wrap;
   gap: 8px;
-
   padding-bottom: 12px;
-
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -2035,15 +1742,15 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-
   flex-wrap: wrap;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .dual-desktop.is-editing
 .desktop-applications-panel .desktop-group {
   padding: 12px;
-
   border: 1px dashed var(--color-border);
   border-radius: var(--radius-md, 10px);
 }
@@ -2053,78 +1760,83 @@
   border-color: var(--color-accent);
 }
 
-/* Compact tools section */
+.desktop-applications-panel .desktop-group .input {
+  width: 100%;
+  min-width: 0;
+}
+
+/* ==================================================
+   Compact tools
+   ================================================== */
 
 .desktop-tools-section {
   display: flex;
   flex-direction: column;
   gap: 12px;
-
   min-width: 0;
-
   padding-top: 16px;
   border-top: 1px solid var(--color-border);
 }
 
 .desktop-tools-title {
+  min-width: 0;
   margin: 0;
-
   color: var(--color-text-muted, var(--color-text));
-
   font-family: var(--font-heading);
   font-size: 10px;
   font-weight: 500;
-
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  overflow-wrap: anywhere;
 }
 
 .desktop-tools-grid {
   display: grid;
-
   grid-template-columns:
     repeat(2, minmax(0, 1fr));
-
   gap: 8px;
 }
 
-.desktop-tool {
+.desktop-app.desktop-tool {
   display: flex;
+  flex-direction: row;
+  justify-content: flex-start;
   align-items: center;
-
   min-width: 0;
   min-height: 44px;
   width: 100%;
-
   gap: 8px;
   padding: 8px 10px;
-
   border: 0;
   border-radius: var(--radius-md, 10px);
-
-  background: var(--color-surface-muted);
+  background: var(
+    --color-surface-muted,
+    var(--color-surface-hover)
+  );
   color: var(--color-text);
-
   text-align: left;
 }
 
-.desktop-tool:hover {
+.desktop-app.desktop-tool:hover {
   background: var(--color-surface-hover);
 }
 
-.desktop-tool-icon {
+.desktop-tool .desktop-tool-icon,
+.desktop-tool .desktop-app-icon {
   display: grid;
   place-items: center;
-
   flex-shrink: 0;
-
   width: 24px;
   height: 24px;
-
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--color-primary);
+  box-shadow: none;
 }
 
-.desktop-tool-icon svg {
+.desktop-tool .desktop-tool-icon svg,
+.desktop-tool .desktop-app-icon svg {
   width: 18px;
   height: 18px;
 }
@@ -2132,12 +1844,11 @@
 .desktop-tool-label {
   flex: 1;
   min-width: 0;
-
   font-family: var(--font-body);
   font-size: 11px;
   line-height: 1.4;
-
   overflow-wrap: anywhere;
+  text-align: left;
 }
 
 .dual-desktop.is-editing .desktop-tool {
@@ -2148,36 +1859,212 @@
   opacity: 0.35;
 }
 
-/* Empty state */
+.dual-desktop.is-editing .desktop-app.desktop-tool {
+  padding-right: 34px;
+}
 
-.desktop-applications-panel
-.desktop-widget-empty {
+.desktop-tools-grid .desktop-app-remove {
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+}
+
+/* Tool selection and reset confirmation */
+
+.desktop-tools-controls,
+.desktop-tools-picker,
+.desktop-reset-confirmation {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.desktop-tools-controls,
+.desktop-tools-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.desktop-tools-picker,
+.desktop-reset-confirmation {
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md, 10px);
+  background: var(--color-surface);
+}
+
+.desktop-reset-confirmation {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.desktop-reset-confirmation p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.desktop-tools-picker .desktop-widget-empty {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.desktop-tools-controls button,
+.desktop-tools-picker button,
+.desktop-reset-confirmation button,
+.desktop-groups-toolbar button,
+.desktop-edit-actions button {
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Empty states */
+
+.desktop-applications-panel .desktop-widget-empty {
   padding: 8px 0;
 }
 
-/* Responsive layout */
+/* ==================================================
+   Drag and drop
+   ================================================== */
 
-.desktop-applications-panel {
-  container-type: inline-size;
+.desktop-app-remove {
+  z-index: 2;
+  padding: 0;
+}
+
+.desktop-app-remove svg {
+  width: 12px;
+  height: 12px;
+}
+
+.dual-desktop.is-editing
+.desktop-app-tile.is-drop-target,
+
+.dual-desktop.is-editing
+.desktop-tool-tile.is-drop-target,
+
+.dual-desktop.is-editing
+.desktop-tools-section.is-drop-target {
+  outline: 2px dashed var(--color-accent);
+  outline-offset: 2px;
+}
+
+.dual-desktop.is-editing
+.desktop-app[draggable="true"] {
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.dual-desktop.is-editing
+.desktop-app.is-dragging {
+  cursor: grabbing;
+  opacity: 0.35;
+}
+
+.dual-desktop.is-editing button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.desktop-add-app {
+  max-width: 100%;
+  aspect-ratio: 1;
+  height: auto;
+  justify-self: center;
+}
+
+/* Dock interaction protection */
+
+.desktop-dock {
+  max-width: calc(100% - 32px);
+}
+
+.dock-pinned-apps {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding-inline: 4px;
+  overscroll-behavior-x: contain;
+}
+
+.desktop-dock.is-editing
+.dock-app[draggable="true"] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* ==================================================
+   Responsive finalization
+   ================================================== */
+
+.desktop-content {
+  padding-left: max(
+    var(--desktop-padding, 32px),
+    env(safe-area-inset-left, 0px)
+  );
+  padding-right: max(
+    var(--desktop-padding, 32px),
+    env(safe-area-inset-right, 0px)
+  );
+}
+
+.system-bar {
+  left: max(
+    var(--desktop-padding, 32px),
+    env(safe-area-inset-left, 0px)
+  );
+  right: max(
+    var(--desktop-padding, 32px),
+    env(safe-area-inset-right, 0px)
+  );
 }
 
 @container (max-width: 260px) {
-
   .desktop-tools-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-
 }
 
 @media (max-width: 1024px) {
-
   .desktop-applications-panel {
     padding: 16px;
   }
-
 }
 
 @media (max-width: 600px) {
+  .desktop-content,
+  .system-bar {
+    --desktop-mobile-padding:
+      var(--desktop-padding, 16px);
+  }
+
+  .desktop-content {
+    padding-left: max(
+      var(--desktop-mobile-padding),
+      env(safe-area-inset-left, 0px)
+    );
+    padding-right: max(
+      var(--desktop-mobile-padding),
+      env(safe-area-inset-right, 0px)
+    );
+  }
+
+  .system-bar {
+    left: max(
+      var(--desktop-mobile-padding),
+      env(safe-area-inset-left, 0px)
+    );
+    right: max(
+      var(--desktop-mobile-padding),
+      env(safe-area-inset-right, 0px)
+    );
+  }
 
   .desktop-applications-panel {
     padding: 14px;
@@ -2189,84 +2076,70 @@
   }
 
   .desktop-edit-button {
-    min-width: 36px;
-    min-height: 36px;
+    min-width: 40px;
+    min-height: 40px;
   }
 
+  .desktop-applications-panel .desktop-app-grid {
+    grid-template-columns:
+      repeat(auto-fill, minmax(min(66px, 100%), 1fr));
+  }
+
+  .desktop-edit-actions {
+    justify-content: flex-start;
+  }
+
+  .desktop-tools-controls button,
+  .desktop-tools-picker button,
+  .desktop-reset-confirmation button {
+    min-height: 40px;
+  }
+
+  .mobile-menu.is-open {
+    max-width: 100%;
+    padding-left: max(
+      20px,
+      env(safe-area-inset-left, 0px)
+    );
+  }
+}
+
+@media (pointer: coarse) {
+  .desktop-app-remove {
+    width: 28px;
+    height: 28px;
+  }
+
+  .desktop-edit-controls .widget-icon-button {
+    min-width: 32px;
+    min-height: 32px;
+  }
+
+  .dual-desktop.is-editing
+  .desktop-app.desktop-tool {
+    padding-right: 40px;
+  }
 }
 
 @media (max-width: 360px) {
-
   .desktop-tools-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
-}
-/* --------------------------------------------------
-   Compact tool tile integration
-   -------------------------------------------------- */
-
-.desktop-app.desktop-tool {
-  flex-direction: row;
-  align-items: center;
-  justify-content: flex-start;
-
-  gap: 8px;
-  min-height: 44px;
-  padding: 8px 10px;
-
-  text-align: left;
+  .desktop-applications-panel {
+    padding: 12px;
+  }
 }
 
-.desktop-tool .desktop-tool-icon,
-.desktop-tool .desktop-app-icon {
-  display: grid;
-  place-items: center;
-
-  flex-shrink: 0;
-
-  width: 24px;
-  height: 24px;
-
-  border: 0;
-  border-radius: 0;
-
-  background: transparent;
-  color: var(--color-primary);
-
-  box-shadow: none;
+@media (prefers-reduced-motion: reduce) {
+  .desktop-dock *,
+  .desktop-applications-panel * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
-.desktop-tool .desktop-tool-icon svg,
-.desktop-tool .desktop-app-icon svg {
-  width: 18px;
-  height: 18px;
-}
-
-.desktop-tool .desktop-tool-label {
-  flex: 1;
-  min-width: 0;
-
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-
-.dual-desktop.is-editing .desktop-tool {
-  padding-right: 30px;
-}
-
-.desktop-tools-grid .desktop-app-remove {
-  top: 50%;
-  right: 6px;
-
-  transform: translateY(-50%);
-}
-
-.desktop-applications-panel .desktop-group-header {
-  min-width: 0;
-}
-
-.desktop-applications-title,
-.desktop-tools-title {
-  overflow-wrap: anywhere;
-}
+/* ==================================================
+   End of Desktop Interface
+   ================================================== */
