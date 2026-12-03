@@ -316,16 +316,18 @@ export const HERO_PRESETS = Object.freeze({
   "editorial-sans": Object.freeze({
     id: "editorial-sans",
     name: "Editorial Sans",
+    titleScale: 1.14,
     titleWeight: 400,
-    captionSize: 64,
+    captionSize: 74,
     captionAngle: -16,
-    captionOffsetY: -14,
-    captionOffsetRight: 32
+    captionOffsetY: 8,
+    captionOffsetRight: 10
   }),
 
   "editorial-serif": Object.freeze({
     id: "editorial-serif",
     name: "Editorial Serif",
+    titleScale: 1.26,
     titleWeight: 300,
     captionSize: 64,
     captionAngle: -16,
@@ -365,6 +367,9 @@ export function buildHeroVariables(
   const preset = getHeroPreset(profileId);
 
   return {
+    "--hero-title-scale":
+      String(preset.titleScale),
+    
     "--hero-title-weight":
       String(preset.titleWeight),
 
