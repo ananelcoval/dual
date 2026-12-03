@@ -590,6 +590,8 @@ const APPLICATIONS = [
 
     desktop: {
 
+      kind: "application",
+
       visible: true,
 
       pinned: true,
@@ -630,9 +632,11 @@ const APPLICATIONS = [
 
     desktop: {
 
-      visible: true,
+      kind: "tool",
 
-      pinned: true,
+      visible: false,
+
+      pinned: false,
 
       order: 40
 
@@ -640,7 +644,7 @@ const APPLICATIONS = [
 
     dock: {
 
-      pinned: true,
+      pinned: false,
 
       order: 40
 
@@ -666,11 +670,13 @@ const APPLICATIONS = [
 
     entry: "apps/deliveries/index.js",
 
-    desktop: {
+     desktop: {
 
-      visible: true,
+      kind: "tool",
 
-      pinned: true,
+      visible: false,
+
+      pinned: false,
 
       order: 50
 
@@ -678,7 +684,7 @@ const APPLICATIONS = [
 
     dock: {
 
-      pinned: true,
+      pinned: false,
 
       order: 50
 
