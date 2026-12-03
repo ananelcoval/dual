@@ -1453,7 +1453,21 @@ export function createDesktop({
 
         className: "desktop-group-title",
 
-        text: group.name
+        hidden: !editing && (
+
+          group.id === "default-business" &&
+          group.name === "Магазины"
+
+        ),
+
+        text:
+
+          group.id === "default-business" &&
+          group.name === "Магазины"
+
+            ? "Приложения"
+
+            : group.name
 
       }),
 
@@ -1647,7 +1661,11 @@ export function createDesktop({
 
     const visible = resolved.filter(
 
-      group => editing || group.apps.length > 0
+      group => editing || group.apps.some(
+
+        app => app.desktop?.kind !== "tool"
+
+      )
 
     );
 
@@ -1677,7 +1695,17 @@ export function createDesktop({
 
     }
 
-    if (!sections.length) {
+    const hasTools = resolved.some(
+
+      group => group.apps.some(
+
+        app => app.desktop?.kind === "tool"
+
+      )
+
+    );
+
+    if (!sections.length && (editing || !hasTools)) {
 
       sections.push(
 
