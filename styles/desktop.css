@@ -1777,7 +1777,10 @@
 
   .desktop-hero-title {
     font-size: min(
-      calc(var(--font-size-hero, 46px) * 1.26),
+      calc(
+        var(--font-size-hero, 46px) *
+        var(--hero-title-scale, 1.26)
+      ),
       4.5vw
     );
   }
