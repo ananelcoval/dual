@@ -285,11 +285,28 @@ export function createWindowInterface({
   // Supported application contract:
   //
   // export function mount(context) {
+  //
   //   return {
+  //
   //     element: HTMLElement,
+  //
   //     destroy() {},
-  //     onVisibilityChange(visible) {}
+  //
+  //     onVisibilityChange(visible) {},
+  //
+  //     async onNavigationChange(request) {
+  //
+  //       // request.navigation
+  //       // request.options
+  //       // request.previous
+  //       // request.requestRevision
+  //       // request.signal
+  //       // request.isCurrent()
+  //
+  //     }
+  //
   //   };
+  //
   // }
   //
   // A default exported mount function is supported.
@@ -302,6 +319,18 @@ export function createWindowInterface({
     const generation = ++view.generation;
 
     view.abortController?.abort();
+    
+    view.navigationController?.abort();
+
+    view.navigationController = null;
+
+    view.navigationScheduled = false;
+
+    view.navigationRunning = false;
+
+    view.deliveredRequestRevision = 0;
+
+    view.deliveredNavigation = null;
 
     const abortController = new AbortController();
 
@@ -547,6 +576,21 @@ export function createWindowInterface({
       updateNavigationAvailability(view);
 
       notifyVisibility(view, !view.element.hidden);
+      // The initial request was supplied through
+      // mount(context).
+
+      view.deliveredRequestRevision =
+
+        initialState.requestRevision;
+
+      view.deliveredNavigation =
+
+        structuredClone(initialState.navigation);
+
+      // Deliver a newer request if navigation
+      // changed while the application was loading.
+
+      scheduleNavigation(view);
 
     } catch (error) {
 
@@ -752,7 +796,19 @@ export function createWindowInterface({
 
       instance: null,
 
-      abortController: null
+      abortController: null,
+
+      // Navigation lifecycle
+
+      navigationController: null,
+
+      navigationScheduled: false,
+
+      navigationRunning: false,
+
+      deliveredRequestRevision: 0,
+
+      deliveredNavigation: null
 
     };
 
@@ -1234,6 +1290,34 @@ export function createWindowInterface({
 
     view.state = state;
 
+        // Cancel an outdated navigation request.
+
+    if (
+
+      previous?.requestRevision !==
+
+      state.requestRevision
+
+    ) {
+
+      view.navigationController?.abort();
+
+    }
+
+    if (
+
+      state.profileId !== profiles.getActiveId()
+
+    ) {
+
+      view.navigationController?.abort();
+
+    } else {
+
+      scheduleNavigation(view);
+
+    }
+
     const activeProfile = profiles.getActiveId();
 
     const activeWindow = windows.getActiveWindowId();
@@ -1387,7 +1471,252 @@ export function createWindowInterface({
     }
 
   }
+  // ------------------------------------------------
+  // Application navigation lifecycle
+  // ------------------------------------------------
 
+  function scheduleNavigation(view) {
+
+    if (
+
+      destroyed ||
+
+      view.disposed ||
+
+      !view.instance ||
+
+      view.navigationScheduled
+
+    ) return;
+
+    view.navigationScheduled = true;
+
+    const generation = view.generation;
+
+    queueMicrotask(() => {
+
+      if (generation !== view.generation) return;
+
+      view.navigationScheduled = false;
+
+      if (
+
+        destroyed ||
+
+        view.disposed ||
+
+        !view.instance
+
+      ) return;
+
+      void deliverNavigation(view);
+
+    });
+
+  }
+
+  async function deliverNavigation(view) {
+
+    if (
+
+      destroyed ||
+
+      view.disposed ||
+
+      !view.instance ||
+
+      view.navigationRunning
+
+    ) return;
+
+    const state = windows.getWindow(view.id);
+
+    if (!state) return;
+
+    if (
+
+      state.profileId !== profiles.getActiveId()
+
+    ) return;
+
+    if (
+
+      state.requestRevision <=
+
+      view.deliveredRequestRevision
+
+    ) return;
+
+    const instance = view.instance;
+
+    const generation = view.generation;
+
+    const revision = state.requestRevision;
+
+    const handler = instance.onNavigationChange;
+
+    if (typeof handler !== "function") {
+
+      view.deliveredRequestRevision = revision;
+
+      onError(new Error(
+
+        `Application ${view.app.id} does not ` +
+
+        "implement onNavigationChange()."
+
+      ));
+
+      return;
+
+    }
+
+    view.navigationController?.abort();
+
+    const controller = new AbortController();
+
+    view.navigationController = controller;
+
+    view.navigationRunning = true;
+
+    const previous = view.deliveredNavigation
+
+      ? structuredClone(view.deliveredNavigation)
+
+      : null;
+
+    const request = Object.freeze({
+
+      appId: state.appId,
+
+      profileId: state.profileId,
+
+      windowId: state.id,
+
+      navigation: structuredClone(
+
+        state.navigation
+
+      ),
+
+      options: structuredClone(
+
+        state.options
+
+      ),
+
+      requestRevision: revision,
+
+      previous,
+
+      signal: controller.signal,
+
+      isCurrent: () => {
+
+        if (
+
+          destroyed ||
+
+          view.disposed ||
+
+          view.generation !== generation ||
+
+          controller.signal.aborted ||
+
+          profiles.getActiveId() !== state.profileId
+
+        ) return false;
+
+        return (
+
+          windows.getWindow(view.id)
+
+            ?.requestRevision === revision
+
+        );
+
+      }
+
+    });
+
+    // Reserve the revision before calling
+    // application code to prevent duplicate delivery.
+
+    view.deliveredRequestRevision = revision;
+
+    try {
+
+      await handler.call(instance, request);
+
+      if (request.isCurrent()) {
+
+        view.deliveredNavigation =
+
+          structuredClone(state.navigation);
+
+        updateNavigationAvailability(view);
+
+      }
+
+    } catch (error) {
+
+      if (
+
+        request.isCurrent() &&
+
+        error?.name !== "AbortError"
+
+      ) {
+
+        onError(error);
+
+      }
+
+    } finally {
+
+      if (
+
+        !view.disposed &&
+
+        !destroyed &&
+
+        view.generation === generation
+
+      ) {
+
+        view.navigationRunning = false;
+
+        if (
+
+          view.navigationController === controller
+
+        ) {
+
+          view.navigationController = null;
+
+        }
+
+        const latest = windows.getWindow(view.id);
+
+        if (
+
+          latest &&
+
+          latest.requestRevision >
+
+            view.deliveredRequestRevision
+
+        ) {
+
+          scheduleNavigation(view);
+
+        }
+
+      }
+
+    }
+
+  }
   // ------------------------------------------------
   // Theme updates
   // ------------------------------------------------
@@ -1819,6 +2148,10 @@ export function createWindowInterface({
     view.disposed = true;
 
     view.generation++;
+
+    view.navigationController?.abort();
+
+    view.navigationController = null;
 
     view.abortController?.abort();
 
