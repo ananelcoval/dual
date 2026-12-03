@@ -3146,8 +3146,6 @@ export function createDesktop({
 
         isToolApplication(app) &&
 
-        app.desktop?.visible !== false &&
-
         registry.canOpenApp(
 
           app.id,
