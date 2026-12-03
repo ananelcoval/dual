@@ -307,7 +307,81 @@ export const DEFAULT_TYPOGRAPHY = Object.freeze({
   })
 
 });
+// --------------------------------------------------
+// Desktop hero composition presets
+// --------------------------------------------------
 
+export const HERO_PRESETS = Object.freeze({
+
+  "editorial-sans": Object.freeze({
+    id: "editorial-sans",
+    name: "Editorial Sans",
+    titleWeight: 400,
+    captionSize: 64,
+    captionAngle: -16,
+    captionOffsetY: -26,
+    captionOffsetRight: 32
+  }),
+
+  "editorial-serif": Object.freeze({
+    id: "editorial-serif",
+    name: "Editorial Serif",
+    titleWeight: 300,
+    captionSize: 64,
+    captionAngle: -16,
+    captionOffsetY: 0,
+    captionOffsetRight: 8
+  })
+
+});
+
+const DEFAULT_HERO_PRESETS = Object.freeze({
+  ananel: "editorial-sans",
+  milena: "editorial-serif"
+});
+
+export function getHeroPresets() {
+  return Object.values(HERO_PRESETS).map(clone);
+}
+
+export function getHeroPreset(
+  profileId = getActiveProfileId()
+) {
+
+  const baseId = getBaseTypographyId(profileId);
+
+  const presetId =
+    DEFAULT_HERO_PRESETS[baseId] ||
+    "editorial-sans";
+
+  return clone(HERO_PRESETS[presetId]);
+
+}
+
+export function buildHeroVariables(
+  profileId = getActiveProfileId()
+) {
+
+  const preset = getHeroPreset(profileId);
+
+  return {
+    "--hero-title-weight":
+      String(preset.titleWeight),
+
+    "--hero-caption-size":
+      `${preset.captionSize}px`,
+
+    "--hero-caption-angle":
+      `${preset.captionAngle}deg`,
+
+    "--hero-caption-offset-y":
+      `${preset.captionOffsetY}px`,
+
+    "--hero-caption-offset-right":
+      `${preset.captionOffsetRight}px`
+  };
+
+}
 // --------------------------------------------------
 // State
 // --------------------------------------------------
@@ -1115,9 +1189,10 @@ function applyVisualTypography(
 
   const root = document.documentElement;
 
-  const variables =
-
-    buildTypographyVariables(value);
+  const variables = {
+    ...buildTypographyVariables(value),
+    ...buildHeroVariables(profileId)
+  };
 
   for (
 
@@ -1844,6 +1919,11 @@ export const typographyManager = Object.freeze({
   reset: resetTypography,
 
   buildVariables: buildTypographyVariables,
+    // Desktop hero composition
+
+  getHeroPresets,
+  getHeroPreset,
+  buildHeroVariables,
 
   // Extended storage and preview state
 
