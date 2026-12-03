@@ -423,6 +423,32 @@ const APPLICATIONS = [
     status: "development",
 
     entry: "apps/settings/index.js",
+        navigation: {
+
+      defaultRoute: "overview",
+
+      routes: [
+
+        {
+          id: "overview",
+          title: "Настройки",
+          parameters: []
+        },
+
+        {
+          id: "section",
+          title: "Раздел настроек",
+          visible: false,
+          parameters: [
+            "section",
+            "subsection",
+            "source"
+          ]
+        }
+
+      ]
+
+    },
 
     keywords: [
 
@@ -705,6 +731,47 @@ const APPLICATIONS = [
     status: "development",
 
     entry: "apps/calendar/index.js",
+        navigation: {
+
+      defaultRoute: "month",
+
+      routes: [
+
+        {
+          id: "month",
+          title: "Календарь",
+          parameters: [
+            "date",
+            "source"
+          ]
+        },
+
+        {
+          id: "event",
+          title: "Событие",
+          visible: false,
+          parameters: [
+            "eventId",
+            "eventScope",
+            "occurrenceDate",
+            "date",
+            "source"
+          ]
+        },
+
+        {
+          id: "create",
+          title: "Новое событие",
+          visible: false,
+          parameters: [
+            "date",
+            "source"
+          ]
+        }
+
+      ]
+
+    },
 
     desktop: {
 
@@ -735,6 +802,50 @@ const APPLICATIONS = [
     status: "development",
 
     entry: "apps/notes/index.js",
+        navigation: {
+
+      defaultRoute: "browse",
+
+      routes: [
+
+        {
+          id: "browse",
+          title: "Все записки",
+          parameters: ["source"]
+        },
+
+        {
+          id: "view",
+          title: "Просмотр записки",
+          visible: false,
+          parameters: [
+            "noteId",
+            "noteScope",
+            "source"
+          ]
+        },
+
+        {
+          id: "edit",
+          title: "Редактирование записки",
+          visible: false,
+          parameters: [
+            "noteId",
+            "noteScope",
+            "source"
+          ]
+        },
+
+        {
+          id: "create",
+          title: "Новая записка",
+          visible: false,
+          parameters: ["source"]
+        }
+
+      ]
+
+    },
 
     desktop: {
 
@@ -838,12 +949,172 @@ function closeOverlays(except = null) {
 // Application navigation
 // --------------------------------------------------
 
-async function openApplication(
-
+function normalizeApplicationNavigation(
   appId,
-
   options = {}
+) {
 
+  // Explicit navigation requests already use
+  // the common navigation contract.
+
+  if (
+    Object.hasOwn(options, "route") ||
+    Object.hasOwn(options, "parameters")
+  ) {
+
+    return options;
+
+  }
+
+  let route = null;
+
+  const parameters = {};
+
+  function copyParameters(keys) {
+
+    for (const key of keys) {
+
+      if (options[key] !== undefined) {
+
+        parameters[key] = options[key];
+
+      }
+
+    }
+
+  }
+
+  switch (appId) {
+
+    case "calendar":
+
+      if (options.mode === "create") {
+
+        route = "create";
+
+        copyParameters([
+          "date",
+          "source"
+        ]);
+
+      } else if (
+        options.mode === "event" ||
+        options.eventId
+      ) {
+
+        route = "event";
+
+        copyParameters([
+          "eventId",
+          "eventScope",
+          "occurrenceDate",
+          "date",
+          "source"
+        ]);
+
+      } else if (
+        options.date ||
+        options.mode === "browse"
+      ) {
+
+        route = "month";
+
+        copyParameters([
+          "date",
+          "source"
+        ]);
+
+      }
+
+      break;
+
+    case "notes":
+
+      if (options.mode === "create") {
+
+        route = "create";
+
+        copyParameters([
+          "source"
+        ]);
+
+      } else if (options.mode === "edit") {
+
+        route = "edit";
+
+        copyParameters([
+          "noteId",
+          "noteScope",
+          "source"
+        ]);
+
+      } else if (
+        options.mode === "view" ||
+        options.noteId
+      ) {
+
+        route = "view";
+
+        copyParameters([
+          "noteId",
+          "noteScope",
+          "source"
+        ]);
+
+      } else if (options.mode === "browse") {
+
+        route = "browse";
+
+        copyParameters([
+          "source"
+        ]);
+
+      }
+
+      break;
+
+    case "settings":
+
+      if (options.section) {
+
+        route = "section";
+
+        copyParameters([
+          "section",
+          "subsection",
+          "source"
+        ]);
+
+      }
+
+      break;
+
+  }
+
+  // Opening an application without a navigation
+  // request preserves the current singleton window.
+
+  if (route === null) {
+
+    return options;
+
+  }
+
+  return {
+
+    ...options,
+
+    route,
+
+    parameters
+
+  };
+
+}
+
+async function openApplication(
+  appId,
+  options = {}
 ) {
 
   const app = registry.getApp(appId);
@@ -851,9 +1122,7 @@ async function openApplication(
   if (!app) {
 
     throw new Error(
-
       `Приложение не зарегистрировано: ${appId}`
-
     );
 
   }
@@ -861,11 +1130,8 @@ async function openApplication(
   closeOverlays();
 
   if (!registry.canOpenApp(
-
     appId,
-
     profiles.getActiveId()
-
   )) {
 
     await notifyDevelopment(appId);
@@ -874,9 +1140,13 @@ async function openApplication(
 
   }
 
-  return controllers.windowInterface
+  const request = normalizeApplicationNavigation(
+    appId,
+    options
+  );
 
-    .openApplication(appId, options);
+  return controllers.windowInterface
+    .openApplication(appId, request);
 
 }
 
