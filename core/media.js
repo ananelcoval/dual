@@ -62,7 +62,96 @@ export const MEDIA_CONFIG = Object.freeze({
   ])
 
 });
+// --------------------------------------------------
+// Built-in polaroid library
+// --------------------------------------------------
 
+export const DEFAULT_POLAROID_LIBRARY = Object.freeze({
+
+  apricot: Object.freeze({
+    id: "apricot",
+    name: "Apricot",
+    filename: "apricot.png",
+    source: "builtin",
+    url: new URL(
+      "../assets/images/polaroids/apricot.png",
+      import.meta.url
+    ).href
+  }),
+
+  coffee: Object.freeze({
+    id: "coffee",
+    name: "Coffee",
+    filename: "coffee.png",
+    source: "builtin",
+    url: new URL(
+      "../assets/images/polaroids/coffee.png",
+      import.meta.url
+    ).href
+  })
+
+});
+
+const DEFAULT_POLAROID_SELECTION = Object.freeze({
+  ananel: "apricot",
+  milena: "coffee"
+});
+
+export function getDefaultPolaroids() {
+
+  return Object.values(DEFAULT_POLAROID_LIBRARY)
+    .map(item => ({ ...item }));
+
+}
+
+export function getDefaultPolaroid(
+  profileId = getActiveProfileId()
+) {
+
+  validateProfile(profileId);
+
+  const imageId =
+    DEFAULT_POLAROID_SELECTION[profileId] ??
+    "apricot";
+
+  return {
+    ...DEFAULT_POLAROID_LIBRARY[imageId]
+  };
+
+}
+
+export async function getDisplayedPolaroid(
+  profileId = getActiveProfileId()
+) {
+
+  validateProfile(profileId);
+
+  const record = await getPolaroid(profileId);
+
+  if (record) {
+
+    return {
+      source: "custom",
+      imageId: record.imageId,
+      url: await getPolaroidUrl(profileId),
+      caption: resolveCaption(record),
+      mode: getStoredCaptionMode(record),
+      hasImage: true
+    };
+
+  }
+
+  const fallback = getDefaultPolaroid(profileId);
+
+  return {
+    ...fallback,
+    imageId: fallback.id,
+    caption: getDefaultCaption(),
+    mode: CAPTION_MODE.AUTO,
+    hasImage: true
+  };
+
+}
 // --------------------------------------------------
 // State
 // --------------------------------------------------
@@ -1498,6 +1587,12 @@ window.addEventListener("pagehide", event => {
 export const mediaManager = Object.freeze({
 
   initialize: initializeMedia,
+  
+  getDefaultPolaroids,
+  
+  getDefaultPolaroid,
+  
+  getDisplayedPolaroid,
 
   validateImage,
 
