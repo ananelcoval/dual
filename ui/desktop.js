@@ -138,6 +138,42 @@ export function createDesktop({
 
   });
 
+  const toolsList = createElement("div", {
+
+    className: "desktop-tools-grid"
+
+  });
+
+  const toolsSection = createElement(
+
+    "section",
+
+    {
+
+      className: "desktop-tools-section",
+
+      hidden: true,
+
+      attributes: {
+
+        "aria-label": "Инструменты"
+
+      }
+
+    },
+
+    createElement("h3", {
+
+      className: "desktop-tools-title",
+
+      text: "Инструменты"
+
+    }),
+
+    toolsList
+
+  );
+
   const groups = createElement(
 
     "section",
@@ -179,7 +215,9 @@ export function createDesktop({
 
     toolbar,
 
-    groupList
+    groupList,
+
+    toolsSection
 
   );
 
@@ -1427,15 +1465,9 @@ export function createDesktop({
 
     );
 
-           const applications = group.apps.filter(
+    const applications = group.apps.filter(
 
       app => app.desktop?.kind !== "tool"
-
-    );
-
-    const tools = group.apps.filter(
-
-      app => app.desktop?.kind === "tool"
 
     );
 
@@ -1456,48 +1488,6 @@ export function createDesktop({
         app => createApplicationTile(app, group)
 
       )
-
-    );
-
-    const toolsGrid = createElement(
-
-      "div",
-
-      {
-
-        className: "desktop-tools-grid"
-
-      },
-
-      tools.map(
-
-        app => createApplicationTile(app, group)
-
-      )
-
-    );
-
-    const toolsSection = createElement(
-
-      "div",
-
-      {
-
-        className: "desktop-tools-section",
-
-        hidden: tools.length === 0
-
-      },
-
-      createElement("h3", {
-
-        className: "desktop-tools-title",
-
-        text: "Инструменты"
-
-      }),
-
-      toolsGrid
 
     );
 
@@ -1606,8 +1596,6 @@ export function createDesktop({
       header,
 
       grid,
-
-      toolsSection
 
     );
 
@@ -1757,7 +1745,31 @@ export function createDesktop({
 
     }
 
-    replaceChildren(groupList, sections);
+        replaceChildren(groupList, sections);
+
+    renderTools(resolved);
+
+  }
+
+  // ------------------------------------------------
+  // Unified tools section
+  // ------------------------------------------------
+
+  function renderTools(resolvedGroups) {
+
+    const tools = resolvedGroups.flatMap(
+
+      group => group.apps
+
+        .filter(app => app.desktop?.kind === "tool")
+
+        .map(app => createApplicationTile(app, group))
+
+    );
+
+    replaceChildren(toolsList, tools);
+
+    toolsSection.hidden = tools.length === 0;
 
   }
 
