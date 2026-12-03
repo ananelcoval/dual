@@ -8,6 +8,7 @@ import CONFIG from "./core/config.js";
 import profiles, {
   isValidProfile
 } from "./core/profiles.js";
+
 import registry from "./core/registry.js";
 import commands from "./core/commands.js";
 import windows from "./core/windows.js";
@@ -26,7 +27,6 @@ import {
 } from "./core/events.js";
 
 import {
-  createElement,
   createCleanupGroup,
   requireElement
 } from "./ui/dom.js";
@@ -45,67 +45,82 @@ import createNotesWidget from "./ui/widgets/notes.js";
 import createTicketWidget from "./ui/widgets/ticket.js";
 import createPolaroidWidget from "./ui/widgets/polaroid.js";
 
-// --------------------------------------------------
-// Application configuration
-// --------------------------------------------------
+// ==================================================
+// Configuration
+// ==================================================
 
 const ERROR_LOG_LIMIT = 100;
 
 const ERROR_LOG_KEY =
   `${CONFIG.storage.local.namespace}:system/diagnostic-errors`;
 
+const RESPONSIVE_CONFIG = Object.freeze({
+  mobileWidth: 600,
+  workspaceMargin: 12,
+  minimumKeyboardReduction: 100,
+  viewportScaleTolerance: 0.05
+});
+
+const OVERLAY_NAMES = Object.freeze([
+  "commandCenter",
+  "notificationInterface",
+  "appLibrary",
+  "mobileMenu"
+]);
+
 const cleanup = createCleanupGroup();
 
 const controllers = {};
 
 let initialized = false;
-
+let initializing = false;
+let initializationPromise = null;
 let destroyed = false;
 
 let workspaceFrame = null;
+let viewportFrame = null;
 
 let errorLog = [];
 
-// --------------------------------------------------
+const viewportAdjustedElements = new Set();
+
+// ==================================================
 // Startup status
-// --------------------------------------------------
+// ==================================================
 
 function setStartupStatus(message) {
-
   window.DUAL_STARTUP?.setStatus(message);
-
 }
 
-// --------------------------------------------------
+function ensureStartupActive() {
+  if (destroyed) {
+    throw new Error(
+      "Инициализация DUAL была остановлена."
+    );
+  }
+}
+
+// ==================================================
 // Diagnostic error log
-// --------------------------------------------------
+// ==================================================
 
 function sanitizeDiagnosticText(value) {
 
   return String(value ?? "")
 
     .replace(
-
       /github_pat_[a-zA-Z0-9_]+/g,
-
       "[REDACTED_TOKEN]"
-
     )
 
     .replace(
-
       /gh[pousr]_[a-zA-Z0-9_]+/g,
-
       "[REDACTED_TOKEN]"
-
     )
 
     .replace(
-
       /Bearer\s+[^\s]+/gi,
-
       "Bearer [REDACTED]"
-
     )
 
     .slice(0, 12000);
@@ -117,21 +132,15 @@ function loadErrorLog() {
   try {
 
     const raw = localStorage.getItem(
-
       ERROR_LOG_KEY
-
     );
 
     const parsed = raw
-
       ? JSON.parse(raw)
-
       : [];
 
     errorLog = Array.isArray(parsed)
-
       ? parsed.slice(0, ERROR_LOG_LIMIT)
-
       : [];
 
   } catch {
@@ -147,11 +156,8 @@ function saveErrorLog() {
   try {
 
     localStorage.setItem(
-
       ERROR_LOG_KEY,
-
       JSON.stringify(errorLog)
-
     );
 
   } catch {
@@ -168,15 +174,10 @@ function reportError(
   error,
 
   {
-
     source = "system",
-
     filename = null,
-
     line = null,
-
     column = null
-
   } = {}
 
 ) {
@@ -190,27 +191,19 @@ function reportError(
     profileId: profiles.getActiveId(),
 
     name: sanitizeDiagnosticText(
-
       error?.name || "Error"
-
     ),
 
     message: sanitizeDiagnosticText(
-
       error?.message || error
-
     ),
 
     stack: sanitizeDiagnosticText(
-
       error?.stack || ""
-
     ),
 
     filename: filename
-
       ? sanitizeDiagnosticText(filename)
-
       : null,
 
     line,
@@ -222,21 +215,15 @@ function reportError(
   errorLog.unshift(record);
 
   errorLog = errorLog.slice(
-
     0,
-
     ERROR_LOG_LIMIT
-
   );
 
   saveErrorLog();
 
   console.error(
-
     "DUAL diagnostic error:",
-
     record
-
   );
 
   return record;
@@ -246,9 +233,7 @@ function reportError(
 function getErrorLog() {
 
   return JSON.parse(
-
     JSON.stringify(errorLog)
-
   );
 
 }
@@ -262,9 +247,7 @@ function clearErrorLog({
   if (!confirmed) {
 
     throw new Error(
-
       "Требуется подтверждение очистки журнала."
-
     );
 
   }
@@ -275,7 +258,172 @@ function clearErrorLog({
 
 }
 
+// ==================================================
+// Responsive viewport diagnostics
+// ==================================================
+
+function getLayoutViewport() {
+
+  return {
+
+    width: Math.max(
+      1,
+      window.innerWidth
+    ),
+
+    height: Math.max(
+      1,
+      window.innerHeight
+    )
+
+  };
+
+}
+
+function getVisualViewport() {
+
+  const layout = getLayoutViewport();
+
+  const viewport = window.visualViewport;
+
+  if (!viewport) {
+
+    return {
+
+      width: layout.width,
+
+      height: layout.height,
+
+      offsetLeft: 0,
+
+      offsetTop: 0,
+
+      scale: 1,
+
+      supported: false
+
+    };
+
+  }
+
+  return {
+
+    width: viewport.width,
+
+    height: viewport.height,
+
+    offsetLeft: viewport.offsetLeft,
+
+    offsetTop: viewport.offsetTop,
+
+    scale: viewport.scale,
+
+    supported: true
+
+  };
+
+}
+
+function isEditableElement(node) {
+
+  if (!(node instanceof HTMLElement)) {
+    return false;
+  }
+
+  if (node.isContentEditable) {
+    return true;
+  }
+
+  if (node.matches("textarea")) {
+    return !node.disabled && !node.readOnly;
+  }
+
+  if (!node.matches("input")) {
+    return false;
+  }
+
+  if (node.disabled || node.readOnly) {
+    return false;
+  }
+
+  const excludedTypes = new Set([
+    "button",
+    "submit",
+    "reset",
+    "checkbox",
+    "radio",
+    "range",
+    "color",
+    "file",
+    "hidden",
+    "image"
+  ]);
+
+  return !excludedTypes.has(node.type);
+
+}
+
+function getResponsiveState() {
+
+  const layout = getLayoutViewport();
+
+  const visual = getVisualViewport();
+
+  const normalScale =
+
+    Math.abs(visual.scale - 1) <=
+
+    RESPONSIVE_CONFIG.viewportScaleTolerance;
+
+  const heightReduction = Math.max(
+
+    0,
+
+    layout.height - visual.height
+
+  );
+
+  const keyboardLikely = Boolean(
+
+    visual.supported &&
+
+    normalScale &&
+
+    heightReduction >=
+
+      RESPONSIVE_CONFIG.minimumKeyboardReduction &&
+
+    isEditableElement(document.activeElement)
+
+  );
+
+  return {
+
+    layout,
+
+    visual,
+
+    mobile:
+
+      layout.width <=
+
+      RESPONSIVE_CONFIG.mobileWidth,
+
+    landscape:
+
+      layout.width > layout.height,
+
+    normalScale,
+
+    keyboardLikely
+
+  };
+
+}
+
 function createDiagnosticReport() {
+
+  const responsive = getResponsiveState();
 
   return JSON.stringify({
 
@@ -289,15 +437,43 @@ function createDiagnosticReport() {
 
     initialized,
 
+    initializing,
+
     viewport: {
 
-      width: window.innerWidth,
+      width: responsive.layout.width,
 
-      height: window.innerHeight,
+      height: responsive.layout.height,
 
       devicePixelRatio:
+        window.devicePixelRatio,
 
-        window.devicePixelRatio
+      visualWidth:
+        responsive.visual.width,
+
+      visualHeight:
+        responsive.visual.height,
+
+      offsetLeft:
+        responsive.visual.offsetLeft,
+
+      offsetTop:
+        responsive.visual.offsetTop,
+
+      scale:
+        responsive.visual.scale,
+
+      visualViewportSupported:
+        responsive.visual.supported,
+
+      mobile:
+        responsive.mobile,
+
+      landscape:
+        responsive.landscape,
+
+      keyboardLikely:
+        responsive.keyboardLikely
 
     },
 
@@ -309,9 +485,9 @@ function createDiagnosticReport() {
 
 }
 
-// --------------------------------------------------
+// ==================================================
 // Global error handlers
-// --------------------------------------------------
+// ==================================================
 
 function installErrorHandlers() {
 
@@ -321,13 +497,10 @@ function installErrorHandlers() {
 
       event.error ||
 
-        new Error(
-
-          event.message ||
-
-          "Ошибка JavaScript"
-
-        ),
+      new Error(
+        event.message ||
+        "Ошибка JavaScript"
+      ),
 
       {
 
@@ -352,9 +525,7 @@ function installErrorHandlers() {
       event.reason,
 
       {
-
         source: "unhandled-rejection"
-
       }
 
     );
@@ -362,51 +533,43 @@ function installErrorHandlers() {
   };
 
   window.addEventListener(
-
     "error",
-
     handleError
-
   );
 
   window.addEventListener(
-
     "unhandledrejection",
-
     handleRejection
-
   );
 
   cleanup.add(() => {
 
     window.removeEventListener(
-
       "error",
-
       handleError
-
     );
 
     window.removeEventListener(
-
       "unhandledrejection",
-
       handleRejection
-
     );
 
   });
 
 }
 
-// --------------------------------------------------
+// ==================================================
 // Application manifests
 //
 // Development applications are registered but
 // cannot be opened until their modules are ready.
-// --------------------------------------------------
+// ==================================================
 
 const APPLICATIONS = [
+
+  // ------------------------------------------------
+  // Settings
+  // ------------------------------------------------
 
   {
 
@@ -425,27 +588,41 @@ const APPLICATIONS = [
     status: "development",
 
     entry: "apps/settings/index.js",
-        navigation: {
+
+    navigation: {
 
       defaultRoute: "overview",
 
       routes: [
 
         {
+
           id: "overview",
+
           title: "Настройки",
+
           parameters: []
+
         },
 
         {
+
           id: "section",
+
           title: "Раздел настроек",
+
           visible: false,
+
           parameters: [
+
             "section",
+
             "subsection",
+
             "source"
+
           ]
+
         }
 
       ]
@@ -479,6 +656,10 @@ const APPLICATIONS = [
     }
 
   },
+
+  // ------------------------------------------------
+  // SÓLE
+  // ------------------------------------------------
 
   {
 
@@ -518,6 +699,10 @@ const APPLICATIONS = [
 
   },
 
+  // ------------------------------------------------
+  // EXTRA
+  // ------------------------------------------------
+
   {
 
     id: "extra",
@@ -555,6 +740,10 @@ const APPLICATIONS = [
     }
 
   },
+
+  // ------------------------------------------------
+  // Hosting
+  // ------------------------------------------------
 
   {
 
@@ -610,6 +799,10 @@ const APPLICATIONS = [
 
   },
 
+  // ------------------------------------------------
+  // BBCode
+  // ------------------------------------------------
+
   {
 
     id: "bbcode",
@@ -652,6 +845,10 @@ const APPLICATIONS = [
 
   },
 
+  // ------------------------------------------------
+  // Deliveries
+  // ------------------------------------------------
+
   {
 
     id: "deliveries",
@@ -670,7 +867,7 @@ const APPLICATIONS = [
 
     entry: "apps/deliveries/index.js",
 
-     desktop: {
+    desktop: {
 
       kind: "tool",
 
@@ -691,6 +888,10 @@ const APPLICATIONS = [
     }
 
   },
+
+  // ------------------------------------------------
+  // Contacts
+  // ------------------------------------------------
 
   {
 
@@ -722,6 +923,10 @@ const APPLICATIONS = [
 
   },
 
+  // ------------------------------------------------
+  // Calendar
+  // ------------------------------------------------
+
   {
 
     id: "calendar",
@@ -739,42 +944,69 @@ const APPLICATIONS = [
     status: "development",
 
     entry: "apps/calendar/index.js",
-        navigation: {
+
+    navigation: {
 
       defaultRoute: "month",
 
       routes: [
 
         {
+
           id: "month",
+
           title: "Календарь",
+
           parameters: [
+
             "date",
+
             "source"
+
           ]
+
         },
 
         {
+
           id: "event",
+
           title: "Событие",
+
           visible: false,
+
           parameters: [
+
             "eventId",
+
             "eventScope",
+
             "occurrenceDate",
+
             "date",
+
             "source"
+
           ]
+
         },
 
         {
+
           id: "create",
+
           title: "Новое событие",
+
           visible: false,
+
           parameters: [
+
             "date",
+
             "source"
+
           ]
+
         }
 
       ]
@@ -793,6 +1025,10 @@ const APPLICATIONS = [
 
   },
 
+  // ------------------------------------------------
+  // Notes
+  // ------------------------------------------------
+
   {
 
     id: "notes",
@@ -810,45 +1046,73 @@ const APPLICATIONS = [
     status: "development",
 
     entry: "apps/notes/index.js",
-        navigation: {
+
+    navigation: {
 
       defaultRoute: "browse",
 
       routes: [
 
         {
+
           id: "browse",
+
           title: "Все записки",
+
           parameters: ["source"]
+
         },
 
         {
+
           id: "view",
+
           title: "Просмотр записки",
+
           visible: false,
+
           parameters: [
+
             "noteId",
+
             "noteScope",
+
             "source"
+
           ]
+
         },
 
         {
+
           id: "edit",
+
           title: "Редактирование записки",
+
           visible: false,
+
           parameters: [
+
             "noteId",
+
             "noteScope",
+
             "source"
+
           ]
+
         },
 
         {
+
           id: "create",
+
           title: "Новая записка",
+
           visible: false,
+
           parameters: ["source"]
+
         }
 
       ]
@@ -889,11 +1153,17 @@ function registerApplications() {
 
 }
 
-// --------------------------------------------------
+// ==================================================
 // Notification helpers
-// --------------------------------------------------
+// ==================================================
 
-async function notifyDevelopment(appId) {
+async function notifyDevelopment(
+
+  appId,
+
+  profileId = profiles.getActiveId()
+
+) {
 
   const app = registry.getApp(appId);
 
@@ -909,7 +1179,7 @@ async function notifyDevelopment(appId) {
 
     source: "system",
 
-    profileId: profiles.getActiveId(),
+    profileId,
 
     dedupeKey: `development-${appId}`
 
@@ -917,25 +1187,13 @@ async function notifyDevelopment(appId) {
 
 }
 
-// --------------------------------------------------
+// ==================================================
 // Overlay coordination
-// --------------------------------------------------
+// ==================================================
 
 function closeOverlays(except = null) {
 
-  const names = [
-
-    "commandCenter",
-
-    "notificationInterface",
-
-    "appLibrary",
-
-    "mobileMenu"
-
-  ];
-
-  for (const name of names) {
+  for (const name of OVERLAY_NAMES) {
 
     if (name === except) continue;
 
@@ -951,23 +1209,31 @@ function closeOverlays(except = null) {
 
   controllers.systemBar?.closeWorkspaceMenu();
 
+  scheduleViewportUpdate();
+
 }
 
-// --------------------------------------------------
+// ==================================================
 // Application navigation
-// --------------------------------------------------
+// ==================================================
 
 function normalizeApplicationNavigation(
+
   appId,
+
   options = {}
+
 ) {
 
-  // Explicit navigation requests already use
-  // the common navigation contract.
+  // Explicit requests already use the
+  // common navigation contract.
 
   if (
+
     Object.hasOwn(options, "route") ||
+
     Object.hasOwn(options, "parameters")
+
   ) {
 
     return options;
@@ -1001,35 +1267,53 @@ function normalizeApplicationNavigation(
         route = "create";
 
         copyParameters([
+
           "date",
+
           "source"
+
         ]);
 
       } else if (
+
         options.mode === "event" ||
+
         options.eventId
+
       ) {
 
         route = "event";
 
         copyParameters([
+
           "eventId",
+
           "eventScope",
+
           "occurrenceDate",
+
           "date",
+
           "source"
+
         ]);
 
       } else if (
+
         options.date ||
+
         options.mode === "browse"
+
       ) {
 
         route = "month";
 
         copyParameters([
+
           "date",
+
           "source"
+
         ]);
 
       }
@@ -1043,7 +1327,9 @@ function normalizeApplicationNavigation(
         route = "create";
 
         copyParameters([
+
           "source"
+
         ]);
 
       } else if (options.mode === "edit") {
@@ -1051,22 +1337,33 @@ function normalizeApplicationNavigation(
         route = "edit";
 
         copyParameters([
+
           "noteId",
+
           "noteScope",
+
           "source"
+
         ]);
 
       } else if (
+
         options.mode === "view" ||
+
         options.noteId
+
       ) {
 
         route = "view";
 
         copyParameters([
+
           "noteId",
+
           "noteScope",
+
           "source"
+
         ]);
 
       } else if (options.mode === "browse") {
@@ -1074,7 +1371,9 @@ function normalizeApplicationNavigation(
         route = "browse";
 
         copyParameters([
+
           "source"
+
         ]);
 
       }
@@ -1088,9 +1387,13 @@ function normalizeApplicationNavigation(
         route = "section";
 
         copyParameters([
+
           "section",
+
           "subsection",
+
           "source"
+
         ]);
 
       }
@@ -1099,8 +1402,8 @@ function normalizeApplicationNavigation(
 
   }
 
-  // Opening an application without a navigation
-  // request preserves the current singleton window.
+  // Without a new navigation request,
+  // preserve the existing singleton route.
 
   if (route === null) {
 
@@ -1119,6 +1422,10 @@ function normalizeApplicationNavigation(
   };
 
 }
+
+// --------------------------------------------------
+// Open an application
+// --------------------------------------------------
 
 async function openApplication(
 
@@ -1141,7 +1448,9 @@ async function openApplication(
   ) {
 
     throw new Error(
+
       "Некорректные параметры открытия приложения."
+
     );
 
   }
@@ -1160,7 +1469,8 @@ async function openApplication(
 
   const {
 
-    profileId: targetProfile = profiles.getActiveId(),
+    profileId: targetProfile =
+      profiles.getActiveId(),
 
     ...applicationOptions
 
@@ -1169,7 +1479,9 @@ async function openApplication(
   if (!isValidProfile(targetProfile)) {
 
     throw new Error(
+
       "Выбранное пространство недоступно."
+
     );
 
   }
@@ -1194,7 +1506,13 @@ async function openApplication(
 
       closeOverlays();
 
-      await notifyDevelopment(appId);
+      await notifyDevelopment(
+
+        appId,
+
+        targetProfile
+
+      );
 
       return null;
 
@@ -1216,7 +1534,8 @@ async function openApplication(
 
   );
 
-  // Validate navigation before switching workspaces.
+  // Validate navigation before switching
+  // to another workspace.
 
   registry.resolveAppNavigation(
 
@@ -1254,9 +1573,30 @@ async function openApplication(
 
   }
 
-  return controllers.windowInterface
+  const windowInterface =
+    controllers.windowInterface;
 
-    .openApplication(appId, request);
+  if (!windowInterface) {
+
+    throw new Error(
+
+      "Система окон ещё не готова."
+
+    );
+
+  }
+
+  const result = windowInterface.openApplication(
+
+    appId,
+
+    request
+
+  );
+
+  scheduleViewportUpdate();
+
+  return result;
 
 }
 
@@ -1296,35 +1636,49 @@ function openNotes(options = {}) {
 
 }
 
-// --------------------------------------------------
+// ==================================================
 // System navigation
-// --------------------------------------------------
+// ==================================================
 
 function openLibrary(options = {}) {
+
+  if (destroyed) return;
 
   closeOverlays("appLibrary");
 
   controllers.appLibrary?.open(options);
 
+  scheduleViewportUpdate();
+
 }
 
 function openCommandCenter(options = {}) {
+
+  if (destroyed) return;
 
   closeOverlays("commandCenter");
 
   controllers.commandCenter?.open(options);
 
+  scheduleViewportUpdate();
+
 }
 
 function openNotifications() {
+
+  if (destroyed) return;
 
   closeOverlays("notificationInterface");
 
   controllers.notificationInterface?.open();
 
+  scheduleViewportUpdate();
+
 }
 
 function openMobileMenu() {
+
+  if (destroyed) return;
 
   const menu = controllers.mobileMenu;
 
@@ -1334,6 +1688,8 @@ function openMobileMenu() {
 
     menu.close();
 
+    scheduleViewportUpdate();
+
     return;
 
   }
@@ -1342,19 +1698,25 @@ function openMobileMenu() {
 
   menu.open();
 
+  scheduleViewportUpdate();
+
 }
 
 function showDesktop() {
+
+  if (destroyed) return;
 
   closeOverlays();
 
   controllers.windowInterface?.showDesktop();
 
+  scheduleViewportUpdate();
+
 }
 
-// --------------------------------------------------
+// ==================================================
 // Notification action routing
-// --------------------------------------------------
+// ==================================================
 
 async function handleNotificationAction(
 
@@ -1375,13 +1737,14 @@ async function handleNotificationAction(
   ) {
 
     throw new Error(
+
       "Некорректное действие уведомления."
+
     );
 
   }
 
   const notificationProfile =
-
     notification?.profileId;
 
   const targetProfile =
@@ -1391,24 +1754,34 @@ async function handleNotificationAction(
     action.options?.profileId ??
 
     (
+
       notificationProfile &&
+
       notificationProfile !== "shared" &&
+
       notificationProfile !== "system"
 
         ? notificationProfile
 
         : profiles.getActiveId()
+
     );
 
   if (!isValidProfile(targetProfile)) {
 
     throw new Error(
+
       "Пространство уведомления недоступно."
+
     );
 
   }
 
   switch (action.type) {
+
+    // ----------------------------------------------
+    // Open application
+    // ----------------------------------------------
 
     case "open-app": {
 
@@ -1421,7 +1794,9 @@ async function handleNotificationAction(
       ) {
 
         throw new Error(
+
           "Не указано приложение уведомления."
+
         );
 
       }
@@ -1437,7 +1812,9 @@ async function handleNotificationAction(
       ) {
 
         throw new Error(
+
           "Некорректные параметры уведомления."
+
         );
 
       }
@@ -1472,6 +1849,10 @@ async function handleNotificationAction(
 
     }
 
+    // ----------------------------------------------
+    // Execute system command
+    // ----------------------------------------------
+
     case "command": {
 
       if (
@@ -1483,17 +1864,25 @@ async function handleNotificationAction(
       ) {
 
         throw new Error(
+
           "Не указана команда уведомления."
+
         );
 
       }
 
-      const command = commands.get(action.commandId);
+      const command = commands.get(
+
+        action.commandId
+
+      );
 
       if (!command) {
 
         throw new Error(
+
           "Команда уведомления не найдена."
+
         );
 
       }
@@ -1509,7 +1898,9 @@ async function handleNotificationAction(
       ) {
 
         throw new Error(
+
           "Некорректные аргументы команды."
+
         );
 
       }
@@ -1555,7 +1946,7 @@ async function handleNotificationAction(
 
       if (targetProfile !== profiles.getActiveId()) {
 
-        profiles.setActive(targetProfile);
+        await profiles.setActive(targetProfile);
 
       }
 
@@ -1568,6 +1959,34 @@ async function handleNotificationAction(
       ) {
 
         return null;
+
+      }
+
+      // Recheck after asynchronous workspace switch.
+
+      const currentAvailability =
+
+        commands.getAvailability(
+
+          action.commandId,
+
+          {
+
+            profileId: targetProfile,
+
+            automated: false
+
+          }
+
+        );
+
+      if (!currentAvailability.available) {
+
+        throw new Error(
+
+          `Команда недоступна: ${currentAvailability.reason}`
+
+        );
 
       }
 
@@ -1605,9 +2024,42 @@ async function handleNotificationAction(
 
 }
 
-// --------------------------------------------------
+// ==================================================
+// Clipboard helper
+// ==================================================
+
+async function copyDiagnosticReport() {
+
+  const report = createDiagnosticReport();
+
+  if (
+
+    !navigator.clipboard ||
+
+    typeof navigator.clipboard.writeText !==
+      "function"
+
+  ) {
+
+    throw new Error(
+
+      "Буфер обмена недоступен. " +
+
+      "Отчёт можно получить через " +
+
+      "DUAL.diagnostics.createReport()."
+
+    );
+
+  }
+
+  await navigator.clipboard.writeText(report);
+
+}
+
+// ==================================================
 // System commands
-// --------------------------------------------------
+// ==================================================
 
 function registerSystemCommands() {
 
@@ -1757,15 +2209,7 @@ function registerSystemCommands() {
 
       ],
 
-      execute: async () => {
-
-        await navigator.clipboard.writeText(
-
-          createDiagnosticReport()
-
-        );
-
-      }
+      execute: copyDiagnosticReport
 
     }
 
@@ -1775,9 +2219,9 @@ function registerSystemCommands() {
 
 }
 
-// --------------------------------------------------
+// ==================================================
 // Initialize system core
-// --------------------------------------------------
+// ==================================================
 
 async function initializeCore() {
 
@@ -1789,6 +2233,8 @@ async function initializeCore() {
 
   await profiles.initialize();
 
+  ensureStartupActive();
+
   setStartupStatus(
 
     "Применение цветовой темы…"
@@ -1796,6 +2242,8 @@ async function initializeCore() {
   );
 
   await themes.initialize();
+
+  ensureStartupActive();
 
   setStartupStatus(
 
@@ -1805,6 +2253,8 @@ async function initializeCore() {
 
   await typography.initialize();
 
+  ensureStartupActive();
+
   setStartupStatus(
 
     "Настройка системного времени…"
@@ -1812,6 +2262,8 @@ async function initializeCore() {
   );
 
   await time.initialize();
+
+  ensureStartupActive();
 
   setStartupStatus(
 
@@ -1829,6 +2281,8 @@ async function initializeCore() {
 
   await desktop.initialize();
 
+  ensureStartupActive();
+
   setStartupStatus(
 
     "Подготовка системы окон…"
@@ -1836,6 +2290,8 @@ async function initializeCore() {
   );
 
   await windows.initialize();
+
+  ensureStartupActive();
 
   setStartupStatus(
 
@@ -1845,6 +2301,8 @@ async function initializeCore() {
 
   await notifications.initialize();
 
+  ensureStartupActive();
+
   setStartupStatus(
 
     "Загрузка календаря…"
@@ -1852,6 +2310,8 @@ async function initializeCore() {
   );
 
   await calendar.initialize();
+
+  ensureStartupActive();
 
   setStartupStatus(
 
@@ -1861,6 +2321,8 @@ async function initializeCore() {
 
   await notes.initialize();
 
+  ensureStartupActive();
+
   setStartupStatus(
 
     "Подготовка фотографий…"
@@ -1869,11 +2331,13 @@ async function initializeCore() {
 
   await media.initialize();
 
+  ensureStartupActive();
+
 }
 
-// --------------------------------------------------
+// ==================================================
 // Create interface
-// --------------------------------------------------
+// ==================================================
 
 function initializeInterface(root) {
 
@@ -1891,7 +2355,9 @@ function initializeInterface(root) {
 
   );
 
+  // ------------------------------------------------
   // Desktop
+  // ------------------------------------------------
 
   controllers.desktop = createDesktop({
 
@@ -1903,7 +2369,9 @@ function initializeInterface(root) {
 
   });
 
+  // ------------------------------------------------
   // Window layer
+  // ------------------------------------------------
 
   controllers.windowInterface =
 
@@ -1915,7 +2383,9 @@ function initializeInterface(root) {
 
     });
 
+  // ------------------------------------------------
   // System bar
+  // ------------------------------------------------
 
   controllers.systemBar = createSystemBar({
 
@@ -1927,7 +2397,9 @@ function initializeInterface(root) {
 
   });
 
+  // ------------------------------------------------
   // Dock
+  // ------------------------------------------------
 
   controllers.dock = createDock({
 
@@ -1943,7 +2415,9 @@ function initializeInterface(root) {
 
   });
 
+  // ------------------------------------------------
   // Command center
+  // ------------------------------------------------
 
   controllers.commandCenter =
 
@@ -1955,7 +2429,9 @@ function initializeInterface(root) {
 
     });
 
+  // ------------------------------------------------
   // Notifications
+  // ------------------------------------------------
 
   controllers.notificationInterface =
 
@@ -1975,7 +2451,9 @@ function initializeInterface(root) {
 
     });
 
+  // ------------------------------------------------
   // Application library
+  // ------------------------------------------------
 
   controllers.appLibrary = createAppLibrary({
 
@@ -1985,7 +2463,9 @@ function initializeInterface(root) {
 
   });
 
+  // ------------------------------------------------
   // Mobile navigation
+  // ------------------------------------------------
 
   controllers.mobileMenu = createMobileMenu({
 
@@ -2005,15 +2485,17 @@ function initializeInterface(root) {
 
         .setMobileMenuOpen(open);
 
+      scheduleViewportUpdate();
+
     },
 
     onError
 
   });
 
-  // ------------------------------------------------
+  // =================================================
   // Desktop widgets
-  // ------------------------------------------------
+  // =================================================
 
   setStartupStatus(
 
@@ -2069,7 +2551,9 @@ function initializeInterface(root) {
 
     });
 
+  // ------------------------------------------------
   // Mount widgets
+  // ------------------------------------------------
 
   controllers.desktop.mountWidget(
 
@@ -2103,7 +2587,9 @@ function initializeInterface(root) {
 
   );
 
+  // ------------------------------------------------
   // Mount desktop components
+  // ------------------------------------------------
 
   controllers.desktop.element.append(
 
@@ -2113,7 +2599,7 @@ function initializeInterface(root) {
 
   );
 
-  // Mount system layers outside the desktop.
+  // System layers remain outside the desktop.
 
   root.replaceChildren(
 
@@ -2133,19 +2619,33 @@ function initializeInterface(root) {
 
 }
 
-// --------------------------------------------------
+// ==================================================
 // Workspace bounds
-// --------------------------------------------------
+//
+// Layout viewport is used for permanent window
+// geometry. Visual viewport is used separately
+// for temporary keyboard-related adjustments.
+// ==================================================
 
 function updateWorkspaceBounds() {
 
   if (destroyed) return;
 
-  const width = window.innerWidth;
+  const {
 
-  const height = window.innerHeight;
+    width,
 
-  if (width <= 600) {
+    height
+
+  } = getLayoutViewport();
+
+  // Core controls the mobile fullscreen mode.
+
+  if (
+
+    width <= RESPONSIVE_CONFIG.mobileWidth
+
+  ) {
 
     windows.setWorkspaceBounds(null);
 
@@ -2154,22 +2654,48 @@ function updateWorkspaceBounds() {
   }
 
   const systemBar =
-
     controllers.systemBar?.element;
 
-  const dock = controllers.dock?.element;
+  const dock =
+    controllers.dock?.element;
 
   if (!systemBar || !dock) return;
 
-  const barRect =
+  if (
 
+    !systemBar.isConnected ||
+
+    !dock.isConnected
+
+  ) {
+
+    return;
+
+  }
+
+  const barRect =
     systemBar.getBoundingClientRect();
 
   const dockRect =
-
     dock.getBoundingClientRect();
 
-  const margin = 12;
+  // Do not apply invalid geometry while
+  // the startup root is still hidden.
+
+  if (
+
+    barRect.width <= 0 ||
+
+    barRect.height <= 0
+
+  ) {
+
+    return;
+
+  }
+
+  const margin =
+    RESPONSIVE_CONFIG.workspaceMargin;
 
   const left = Math.max(
 
@@ -2179,7 +2705,13 @@ function updateWorkspaceBounds() {
 
   );
 
-  const top = barRect.bottom + margin;
+  const top = Math.max(
+
+    margin,
+
+    barRect.bottom + margin
+
+  );
 
   const right = Math.min(
 
@@ -2189,17 +2721,29 @@ function updateWorkspaceBounds() {
 
   );
 
-  const bottom = dockRect.height > 0
+  const bottom = Math.min(
 
-    ? dockRect.top - margin
+    height - margin,
 
-    : height - margin;
+    dockRect.height > 0
 
-  const availableWidth = right - left;
+      ? dockRect.top - margin
 
-  const availableHeight = bottom - top;
+      : height - margin
+
+  );
+
+  const availableWidth =
+    right - left;
+
+  const availableHeight =
+    bottom - top;
 
   if (
+
+    !Number.isFinite(availableWidth) ||
+
+    !Number.isFinite(availableHeight) ||
 
     availableWidth <= 0 ||
 
@@ -2215,13 +2759,25 @@ function updateWorkspaceBounds() {
 
   windows.setWorkspaceBounds({
 
-    x: left,
+    x: Math.ceil(left),
 
-    y: top,
+    y: Math.ceil(top),
 
-    width: availableWidth,
+    width: Math.max(
 
-    height: availableHeight
+      1,
+
+      Math.floor(right) - Math.ceil(left)
+
+    ),
+
+    height: Math.max(
+
+      1,
+
+      Math.floor(bottom) - Math.ceil(top)
+
+    )
 
   });
 
@@ -2231,11 +2787,7 @@ function scheduleWorkspaceUpdate() {
 
   if (destroyed) return;
 
-  if (workspaceFrame !== null) {
-
-    cancelAnimationFrame(workspaceFrame);
-
-  }
+  if (workspaceFrame !== null) return;
 
   workspaceFrame = requestAnimationFrame(() => {
 
@@ -2259,17 +2811,502 @@ function scheduleWorkspaceUpdate() {
 
 }
 
+// ==================================================
+// Visual viewport protection
+// ==================================================
+
+const VIEWPORT_STYLE_PROPERTIES = Object.freeze([
+
+  "top",
+
+  "right",
+
+  "bottom",
+
+  "left",
+
+  "width",
+
+  "height",
+
+  "overflow-y"
+
+]);
+
+const originalViewportStyles = new Map();
+
 // --------------------------------------------------
-// Responsive behavior
+// Resolve responsive system overlays
 // --------------------------------------------------
 
+function getViewportOverlays() {
+
+  const root = document.getElementById(
+
+    "dual-root"
+
+  );
+
+  if (!root) return [];
+
+  return Array.from(
+
+    root.querySelectorAll(
+
+      ".command-center-overlay, " +
+
+      ".notification-overlay, " +
+
+      ".app-library-overlay"
+
+    )
+
+  );
+
+}
+
+// --------------------------------------------------
+// Preserve original inline styles
+// --------------------------------------------------
+
+function rememberViewportStyles(node) {
+
+  if (originalViewportStyles.has(node)) {
+
+    return;
+
+  }
+
+  const values = new Map();
+
+  for (const property of VIEWPORT_STYLE_PROPERTIES) {
+
+    values.set(
+
+      property,
+
+      {
+
+        value: node.style.getPropertyValue(
+
+          property
+
+        ),
+
+        priority: node.style.getPropertyPriority(
+
+          property
+
+        )
+
+      }
+
+    );
+
+  }
+
+  originalViewportStyles.set(
+
+    node,
+
+    values
+
+  );
+
+}
+
+// --------------------------------------------------
+// Restore styles
+// --------------------------------------------------
+
+function restoreViewportElement(node) {
+
+  const values =
+    originalViewportStyles.get(node);
+
+  if (values) {
+
+    for (const [property, state] of values) {
+
+      if (state.value) {
+
+        node.style.setProperty(
+
+          property,
+
+          state.value,
+
+          state.priority
+
+        );
+
+      } else {
+
+        node.style.removeProperty(
+
+          property
+
+        );
+
+      }
+
+    }
+
+  }
+
+  originalViewportStyles.delete(node);
+
+  viewportAdjustedElements.delete(node);
+
+}
+
+function restoreViewportElements() {
+
+  for (const node of [
+
+    ...viewportAdjustedElements
+
+  ]) {
+
+    restoreViewportElement(node);
+
+  }
+
+}
+
+// --------------------------------------------------
+// Temporarily fit an overlay to the visible screen
+// --------------------------------------------------
+
+function fitOverlayToVisualViewport(
+
+  node,
+
+  viewport
+
+) {
+
+  rememberViewportStyles(node);
+
+  node.style.setProperty(
+
+    "top",
+
+    `${Math.max(0, viewport.offsetTop)}px`
+
+  );
+
+  node.style.setProperty(
+
+    "left",
+
+    `${Math.max(0, viewport.offsetLeft)}px`
+
+  );
+
+  node.style.setProperty(
+
+    "right",
+
+    "auto"
+
+  );
+
+  node.style.setProperty(
+
+    "bottom",
+
+    "auto"
+
+  );
+
+  node.style.setProperty(
+
+    "width",
+
+    `${Math.max(1, viewport.width)}px`
+
+  );
+
+  node.style.setProperty(
+
+    "height",
+
+    `${Math.max(1, viewport.height)}px`
+
+  );
+
+  node.style.setProperty(
+
+    "overflow-y",
+
+    "auto"
+
+  );
+
+  viewportAdjustedElements.add(node);
+
+}
+
+// --------------------------------------------------
+// Apply visual viewport state
+// --------------------------------------------------
+
+function updateVisualViewport() {
+
+  if (destroyed) return;
+
+  const state = getResponsiveState();
+
+  const root = document.documentElement;
+
+  const {
+
+    layout,
+
+    visual,
+
+    normalScale,
+
+    keyboardLikely
+
+  } = state;
+
+  root.style.setProperty(
+
+    "--dual-layout-width",
+
+    `${layout.width}px`
+
+  );
+
+  root.style.setProperty(
+
+    "--dual-layout-height",
+
+    `${layout.height}px`
+
+  );
+
+  root.style.setProperty(
+
+    "--dual-visual-width",
+
+    `${visual.width}px`
+
+  );
+
+  root.style.setProperty(
+
+    "--dual-visual-height",
+
+    `${visual.height}px`
+
+  );
+
+  root.style.setProperty(
+
+    "--dual-visual-offset-top",
+
+    `${visual.offsetTop}px`
+
+  );
+
+  root.style.setProperty(
+
+    "--dual-visual-offset-left",
+
+    `${visual.offsetLeft}px`
+
+  );
+
+  root.dataset.keyboardOpen =
+
+    String(keyboardLikely);
+
+  // Do not override native pinch-to-zoom.
+
+  if (
+
+    !visual.supported ||
+
+    !normalScale ||
+
+    !keyboardLikely
+
+  ) {
+
+    restoreViewportElements();
+
+    return;
+
+  }
+
+  const overlays = getViewportOverlays();
+
+  const active = new Set(
+
+    overlays.filter(node =>
+
+      node.isConnected &&
+
+      !node.hidden &&
+
+      !node.closest("[hidden]")
+
+    )
+
+  );
+
+  for (const node of [
+
+    ...viewportAdjustedElements
+
+  ]) {
+
+    if (!active.has(node)) {
+
+      restoreViewportElement(node);
+
+    }
+
+  }
+
+  for (const node of active) {
+
+    fitOverlayToVisualViewport(
+
+      node,
+
+      visual
+
+    );
+
+  }
+
+}
+
+function scheduleViewportUpdate() {
+
+  if (destroyed) return;
+
+  if (viewportFrame !== null) return;
+
+  viewportFrame = requestAnimationFrame(() => {
+
+    viewportFrame = null;
+
+    try {
+
+      updateVisualViewport();
+
+    } catch (error) {
+
+      reportError(error, {
+
+        source: "visual-viewport"
+
+      });
+
+    }
+
+  });
+
+}
+
+// --------------------------------------------------
+// Remove responsive root metadata
+// --------------------------------------------------
+
+function clearResponsiveMetadata() {
+
+  restoreViewportElements();
+
+  originalViewportStyles.clear();
+
+  const root = document.documentElement;
+
+  const properties = [
+
+    "--dual-layout-width",
+
+    "--dual-layout-height",
+
+    "--dual-visual-width",
+
+    "--dual-visual-height",
+
+    "--dual-visual-offset-top",
+
+    "--dual-visual-offset-left"
+
+  ];
+
+  for (const property of properties) {
+
+    root.style.removeProperty(property);
+
+  }
+
+  delete root.dataset.keyboardOpen;
+
+}
+
+// ==================================================
+// Responsive behavior
+// ==================================================
+
 function installResponsiveHandlers() {
+
+  function handleLayoutChange() {
+
+    scheduleWorkspaceUpdate();
+
+    scheduleViewportUpdate();
+
+  }
+
+  function handleOrientationChange() {
+
+    restoreViewportElements();
+
+    handleLayoutChange();
+
+  }
+
+  function handleVisualChange() {
+
+    scheduleViewportUpdate();
+
+  }
+
+  function handleFocusChange() {
+
+    scheduleViewportUpdate();
+
+  }
+
+  function handlePageShow() {
+
+    handleLayoutChange();
+
+  }
+
+  function handleVisibilityChange() {
+
+    if (!document.hidden) {
+
+      handleLayoutChange();
+
+    }
+
+  }
 
   window.addEventListener(
 
     "resize",
 
-    scheduleWorkspaceUpdate
+    handleLayoutChange
 
   );
 
@@ -2277,9 +3314,65 @@ function installResponsiveHandlers() {
 
     "orientationchange",
 
-    scheduleWorkspaceUpdate
+    handleOrientationChange
 
   );
+
+  window.addEventListener(
+
+    "pageshow",
+
+    handlePageShow
+
+  );
+
+  document.addEventListener(
+
+    "focusin",
+
+    handleFocusChange
+
+  );
+
+  document.addEventListener(
+
+    "focusout",
+
+    handleFocusChange
+
+  );
+
+  document.addEventListener(
+
+    "visibilitychange",
+
+    handleVisibilityChange
+
+  );
+
+  const visualViewport =
+
+    window.visualViewport;
+
+  if (visualViewport) {
+
+    visualViewport.addEventListener(
+
+      "resize",
+
+      handleVisualChange
+
+    );
+
+    visualViewport.addEventListener(
+
+      "scroll",
+
+      handleVisualChange
+
+    );
+
+  }
 
   cleanup.add(() => {
 
@@ -2287,7 +3380,7 @@ function installResponsiveHandlers() {
 
       "resize",
 
-      scheduleWorkspaceUpdate
+      handleLayoutChange
 
     );
 
@@ -2295,11 +3388,66 @@ function installResponsiveHandlers() {
 
       "orientationchange",
 
-      scheduleWorkspaceUpdate
+      handleOrientationChange
 
     );
 
+    window.removeEventListener(
+
+      "pageshow",
+
+      handlePageShow
+
+    );
+
+    document.removeEventListener(
+
+      "focusin",
+
+      handleFocusChange
+
+    );
+
+    document.removeEventListener(
+
+      "focusout",
+
+      handleFocusChange
+
+    );
+
+    document.removeEventListener(
+
+      "visibilitychange",
+
+      handleVisibilityChange
+
+    );
+
+    if (visualViewport) {
+
+      visualViewport.removeEventListener(
+
+        "resize",
+
+        handleVisualChange
+
+      );
+
+      visualViewport.removeEventListener(
+
+        "scroll",
+
+        handleVisualChange
+
+      );
+
+    }
+
   });
+
+  // Observe system chrome rather than the whole
+  // document to avoid unnecessary render loops.
 
   if (typeof ResizeObserver === "function") {
 
@@ -2327,13 +3475,17 @@ function installResponsiveHandlers() {
 
 }
 
-// --------------------------------------------------
+// ==================================================
 // System event subscriptions
-// --------------------------------------------------
+// ==================================================
 
 function subscribe(eventName, handler) {
 
-  if (typeof eventName !== "string") return;
+  if (typeof eventName !== "string") {
+
+    return;
+
+  }
 
   const unsubscribe = on(
 
@@ -2361,7 +3513,11 @@ function installSystemSubscriptions() {
 
       closeOverlays();
 
+      restoreViewportElements();
+
       scheduleWorkspaceUpdate();
+
+      scheduleViewportUpdate();
 
     }
 
@@ -2370,6 +3526,14 @@ function installSystemSubscriptions() {
   subscribe(
 
     EVENTS.THEME_CHANGED,
+
+    scheduleWorkspaceUpdate
+
+  );
+
+  subscribe(
+
+    EVENTS.THEME_PREVIEW_CHANGED,
 
     scheduleWorkspaceUpdate
 
@@ -2393,17 +3557,49 @@ function installSystemSubscriptions() {
 
   subscribe(
 
-    EVENTS.DEVICE_MODE_CHANGED,
+    EVENTS.DESKTOP_EDIT_STARTED,
 
     scheduleWorkspaceUpdate
 
   );
 
+  subscribe(
+
+    EVENTS.DESKTOP_EDIT_SAVED,
+
+    scheduleWorkspaceUpdate
+
+  );
+
+  subscribe(
+
+    EVENTS.DESKTOP_EDIT_CANCELLED,
+
+    scheduleWorkspaceUpdate
+
+  );
+
+  subscribe(
+
+    EVENTS.DEVICE_MODE_CHANGED,
+
+    () => {
+
+      restoreViewportElements();
+
+      scheduleWorkspaceUpdate();
+
+      scheduleViewportUpdate();
+
+    }
+
+  );
+
 }
 
-// --------------------------------------------------
+// ==================================================
 // Public diagnostics and application interface
-// --------------------------------------------------
+// ==================================================
 
 function exposePublicInterface() {
 
@@ -2435,7 +3631,9 @@ function exposePublicInterface() {
 
       clearErrors: clearErrorLog,
 
-      createReport: createDiagnosticReport
+      createReport: createDiagnosticReport,
+
+      getResponsiveState
 
     }),
 
@@ -2445,13 +3643,13 @@ function exposePublicInterface() {
 
 }
 
-// --------------------------------------------------
+// ==================================================
 // Application startup
-// --------------------------------------------------
+// ==================================================
 
-export async function initialize() {
+async function performInitialization() {
 
-  if (initialized || destroyed) return;
+  initializing = true;
 
   loadErrorLog();
 
@@ -2467,7 +3665,11 @@ export async function initialize() {
 
     await initializeCore();
 
+    ensureStartupActive();
+
     initializeInterface(root);
+
+    ensureStartupActive();
 
     setStartupStatus(
 
@@ -2484,6 +3686,8 @@ export async function initialize() {
     exposePublicInterface();
 
     await controllers.polaroidWidget.ready;
+
+    ensureStartupActive();
 
     initialized = true;
 
@@ -2505,6 +3709,8 @@ export async function initialize() {
 
     scheduleWorkspaceUpdate();
 
+    scheduleViewportUpdate();
+
     console.info(
 
       "DUAL. initialized successfully."
@@ -2513,25 +3719,59 @@ export async function initialize() {
 
   } catch (error) {
 
-    reportError(error, {
+    if (!destroyed) {
 
-      source: "startup"
+      reportError(error, {
 
-    });
+        source: "startup"
 
-    window.DUAL_STARTUP?.fail(error);
+      });
 
-    destroy();
+      window.DUAL_STARTUP?.fail(error);
+
+      destroy();
+
+    }
 
     throw error;
+
+  } finally {
+
+    initializing = false;
 
   }
 
 }
 
-// --------------------------------------------------
+export function initialize() {
+
+  if (destroyed || initialized) {
+
+    return Promise.resolve();
+
+  }
+
+  if (initializationPromise) {
+
+    return initializationPromise;
+
+  }
+
+  initializationPromise = performInitialization()
+
+    .finally(() => {
+
+      initializationPromise = null;
+
+    });
+
+  return initializationPromise;
+
+}
+
+// ==================================================
 // Application cleanup
-// --------------------------------------------------
+// ==================================================
 
 export function destroy() {
 
@@ -2548,6 +3788,16 @@ export function destroy() {
     workspaceFrame = null;
 
   }
+
+  if (viewportFrame !== null) {
+
+    cancelAnimationFrame(viewportFrame);
+
+    viewportFrame = null;
+
+  }
+
+  clearResponsiveMetadata();
 
   cleanup.clear();
 
@@ -2617,8 +3867,8 @@ export function destroy() {
 
 }
 
-// --------------------------------------------------
+// ==================================================
 // Automatic startup
-// --------------------------------------------------
+// ==================================================
 
 await initialize();
