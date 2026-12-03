@@ -102,6 +102,10 @@ export function createNotificationInterface({
   let busy = false;
 
   let filter = "all";
+  let selectionMode = false;
+  
+  const selectedIds = new Set();
+  
   let confirmation = null;
   let previousFocus = null;
   let audioContext = null;
@@ -125,6 +129,11 @@ export function createNotificationInterface({
     className: "notification-filters"
   });
 
+  const selectionBar = createElement("div", {
+
+    className: "notification-selection-bar"
+
+  });
   const status = createElement("div", {
     className: "notification-status",
     hidden: true,
@@ -165,7 +174,7 @@ export function createNotificationInterface({
     closeButton
   );
 
-  const readAllButton = createButton({
+    const readAllButton = createButton({
 
     text: "Прочитать все",
 
@@ -173,11 +182,25 @@ export function createNotificationInterface({
 
     onClick: () => {
 
+      const scope = getScope();
+
+      const ids = getFilteredItems()
+
+        .filter(item => !item.readAt)
+
+        .map(item => item.id);
+
+      clearConfirmation();
+
       void perform(() =>
 
-        notifications.markAllAsRead({
-          scope: getScope()
-        })
+        notifications.markSelectedAsRead(
+
+          ids,
+
+          { scope }
+
+        )
 
       );
 
@@ -198,7 +221,7 @@ export function createNotificationInterface({
   // Footer
   // ------------------------------------------------
 
-  const clearButton = createButton({
+    const clearButton = createButton({
 
     text: "Очистить прочитанные",
 
@@ -206,16 +229,37 @@ export function createNotificationInterface({
 
     onClick: () => {
 
+      const scope = getScope();
+
+      const ids = getFilteredItems()
+
+        .filter(item => Boolean(item.readAt))
+
+        .map(item => item.id);
+
+      if (!ids.length) return;
+
       requestConfirmation({
 
-        message: "Удалить все прочитанные уведомления?",
+        message:
+
+          `Удалить прочитанные уведомления (${ids.length})?`,
 
         operation: () =>
 
-          notifications.clearRead({
-            scope: getScope(),
-            confirmed: true
-          })
+          notifications.removeSelected(
+
+            ids,
+
+            {
+
+              scope,
+
+              confirmed: true
+
+            }
+
+          )
 
       });
 
@@ -266,6 +310,7 @@ export function createNotificationInterface({
     header,
     summary,
     filters,
+    selectionBar,
     status,
     confirmationContainer,
     list,
@@ -306,33 +351,18 @@ export function createNotificationInterface({
   // Scope
   // ------------------------------------------------
 
-  function getScope() {
+   function getScope() {
 
-    const settings = notifications.getSettings();
+    if (
+      filter === "ananel" ||
+      filter === "milena"
+    ) {
 
-    return settings.showOtherProfiles
+      return filter;
 
-      ? "all"
+    }
 
-      : "profile";
-
-  }
-
-  function canPresent(notification) {
-
-    const scope = getScope();
-
-    return (
-
-      scope === "all" ||
-
-      notification.profileId === profiles.getActiveId() ||
-
-      notification.profileId === "shared" ||
-
-      notification.profileId === "system"
-
-    );
+    return "all";
 
   }
 
@@ -401,18 +431,40 @@ export function createNotificationInterface({
   // Filters
   // ------------------------------------------------
 
-  function renderFilters() {
+    function renderFilters() {
 
     const items = [
 
       {
+
         id: "all",
+
         label: "Все"
+
       },
 
       {
+
+        id: "ananel",
+
+        label: "ananel."
+
+      },
+
+      {
+
+        id: "milena",
+
+        label: "milena."
+
+      },
+
+      {
+
         id: "unread",
+
         label: "Непрочитанные"
+
       }
 
     ];
@@ -441,13 +493,27 @@ export function createNotificationInterface({
 
           },
 
+          dataset: {
+
+            focusKey: `filter-${item.id}`
+
+          },
+
           disabled: busy,
 
           onClick: () => {
 
+            if (filter === item.id) return;
+
             filter = item.id;
 
+            selectedIds.clear();
+
+            selectionMode = false;
+
             clearConfirmation();
+
+            setStatus();
 
             render();
 
@@ -615,31 +681,42 @@ export function createNotificationInterface({
   // Notification action
   // ------------------------------------------------
 
-  async function activateNotification(notification) {
+    async function activateNotification(notification) {
 
-    if (!canPresent(notification)) return;
+    if (busy || destroyed) return;
+
+    const current =
+      notifications.getNotification(notification.id);
+
+    if (!current) return;
+
+    const originProfile = profiles.getActiveId();
 
     try {
 
-      if (!notification.readAt) {
+      if (!current.readAt) {
 
-        await notifications.markAsRead(
-
-          notification.id
-
-        );
+        await notifications.markAsRead(current.id);
 
       }
 
-      if (notification.action) {
+      if (
+
+        destroyed ||
+
+        originProfile !== profiles.getActiveId()
+
+      ) return;
+
+      if (current.action) {
 
         close({ restoreFocus: false });
 
         await onAction(
 
-          notification.action,
+          current.action,
 
-          notification
+          current
 
         );
 
@@ -649,15 +726,19 @@ export function createNotificationInterface({
 
       onError(error);
 
-      setStatus(
+      if (!destroyed) {
 
-        error?.message ||
+        setStatus(
 
-        "Не удалось открыть уведомление.",
+          error?.message ||
 
-        true
+          "Не удалось открыть уведомление.",
 
-      );
+          true
+
+        );
+
+      }
 
     }
 
@@ -670,14 +751,6 @@ export function createNotificationInterface({
   function createNotificationItem(notification) {
 
     const unread = !notification.readAt;
-
-    const metadata = [
-
-      getProfileLabel(notification.profileId),
-
-      formatDate(notification.createdAt)
-
-    ].filter(Boolean).join(" · ");
 
     const content = createElement(
 
@@ -697,9 +770,17 @@ export function createNotificationInterface({
 
         on: {
 
-          click: () => {
+                    click: () => {
 
-            void activateNotification(notification);
+            if (selectionMode) {
+
+              toggleSelection(notification.id);
+
+            } else {
+
+              void activateNotification(notification);
+
+            }
 
           }
 
@@ -739,13 +820,37 @@ export function createNotificationInterface({
 
           : null,
 
-        createElement("span", {
+               createElement(
 
-          className: "notification-item-meta",
+          "span",
 
-          text: metadata
+          {
 
-        })
+            className: "notification-item-meta"
+
+          },
+
+          createElement("span", {
+
+            className: "notification-profile-label",
+
+            dataset: {
+
+              profileId: notification.profileId
+
+            },
+
+            text: getProfileLabel(
+              notification.profileId
+            )
+
+          }),
+
+          " · ",
+
+          formatDate(notification.createdAt)
+
+        )
 
       ),
 
@@ -837,7 +942,7 @@ export function createNotificationInterface({
 
     );
 
-    return createElement(
+        return createElement(
 
       "article",
 
@@ -847,13 +952,18 @@ export function createNotificationInterface({
 
           "notification-item",
 
-          unread && "is-unread"
+          unread && "is-unread",
+
+          selectedIds.has(notification.id) &&
+            "is-selected"
 
         ],
 
         dataset: {
 
-          notificationId: notification.id
+          notificationId: notification.id,
+
+          profileId: notification.profileId
 
         }
 
@@ -870,6 +980,45 @@ export function createNotificationInterface({
           className: "notification-item-actions"
 
         },
+
+        selectionMode
+
+          ? createElement("input", {
+
+              className: "notification-item-checkbox",
+
+              attributes: {
+
+                type: "checkbox",
+
+                checked:
+                  selectedIds.has(notification.id),
+
+                disabled: busy,
+
+                "aria-label":
+                  `Выбрать: ${notification.title}`
+
+              },
+
+              dataset: {
+
+                focusKey:
+                  `select-${notification.id}`
+
+              },
+
+              on: {
+
+                change: () =>
+
+                  toggleSelection(notification.id)
+
+              }
+
+            })
+
+          : null,
 
         readButton,
 
@@ -927,29 +1076,320 @@ export function createNotificationInterface({
   // Render panel
   // ------------------------------------------------
 
+    function getFilteredItems() {
+
+    return notifications.getNotifications({
+
+      scope: getScope(),
+
+      unreadOnly: filter === "unread"
+
+    });
+
+  }
+
+  function toggleSelection(id) {
+
+    if (busy || !selectionMode) return;
+
+    clearConfirmation();
+
+    if (selectedIds.has(id)) {
+
+      selectedIds.delete(id);
+
+    } else {
+
+      selectedIds.add(id);
+
+    }
+
+    render();
+
+  }
+
+  function renderSelectionBar(items) {
+
+    const visibleIds = new Set(
+      items.map(item => item.id)
+    );
+
+    for (const id of selectedIds) {
+
+      if (!visibleIds.has(id)) {
+
+        selectedIds.delete(id);
+
+      }
+
+    }
+
+    const selected = items.filter(
+      item => selectedIds.has(item.id)
+    );
+
+    const allSelected =
+
+      items.length > 0 &&
+
+      selected.length === items.length;
+
+    const ids = selected.map(item => item.id);
+
+    const scope = getScope();
+
+    const modeButton = createButton({
+
+      text: selectionMode
+        ? "Отмена"
+        : "Выбрать",
+
+      className: "notification-text-button",
+
+      disabled: busy ||
+        (!selectionMode && !items.length),
+
+      dataset: {
+        focusKey: "selection-mode"
+      },
+
+      onClick: () => {
+
+        clearConfirmation();
+
+        selectionMode = !selectionMode;
+
+        selectedIds.clear();
+
+        render();
+
+      }
+
+    });
+
+    if (!selectionMode) {
+
+      replaceChildren(
+
+        selectionBar,
+
+        createElement("div", {
+
+          className: "notification-selection-summary"
+
+        }, modeButton)
+
+      );
+
+      return;
+
+    }
+
+    const selectAll = createButton({
+
+      text: allSelected
+        ? "Снять выбор"
+        : "Выбрать все",
+
+      className: "notification-text-button",
+
+      disabled: busy || !items.length,
+
+      dataset: {
+        focusKey: "selection-all"
+      },
+
+      onClick: () => {
+
+        clearConfirmation();
+
+        selectedIds.clear();
+
+        if (!allSelected) {
+
+          for (const item of items) {
+
+            selectedIds.add(item.id);
+
+          }
+
+        }
+
+        render();
+
+      }
+
+    });
+
+    const markRead = createButton({
+
+      text: "Прочитано",
+
+      className: "notification-text-button",
+
+      disabled: busy ||
+        !selected.some(item => !item.readAt),
+
+      dataset: {
+        focusKey: "selection-read"
+      },
+
+      onClick: () => {
+
+        clearConfirmation();
+
+        void perform(() =>
+
+          notifications.markSelectedAsRead(
+
+            ids,
+
+            { scope }
+
+          )
+
+        );
+
+      }
+
+    });
+
+    const markUnread = createButton({
+
+      text: "Не прочитано",
+
+      className: "notification-text-button",
+
+      disabled: busy ||
+        !selected.some(item => item.readAt),
+
+      dataset: {
+        focusKey: "selection-unread"
+      },
+
+      onClick: () => {
+
+        clearConfirmation();
+
+        void perform(() =>
+
+          notifications.markSelectedAsUnread(
+
+            ids,
+
+            { scope }
+
+          )
+
+        );
+
+      }
+
+    });
+
+    const removeSelected = createButton({
+
+      text: "Удалить",
+
+      className:
+        "notification-text-button is-danger",
+
+      disabled: busy || !ids.length,
+
+      dataset: {
+        focusKey: "selection-delete"
+      },
+
+      onClick: () => {
+
+        requestConfirmation({
+
+          message:
+            `Удалить выбранные уведомления (${ids.length})?`,
+
+          operation: () =>
+
+            notifications.removeSelected(
+
+              ids,
+
+              {
+
+                scope,
+
+                confirmed: true
+
+              }
+
+            )
+
+        });
+
+      }
+
+    });
+
+    replaceChildren(
+
+      selectionBar,
+
+      createElement("div", {
+
+        className: "notification-selection-summary"
+
+      },
+
+        createElement("span", {
+
+          className: "notification-selection-count",
+
+          text: `Выбрано: ${ids.length} / ${items.length}`
+
+        }),
+
+        modeButton
+
+      ),
+
+      createElement("div", {
+
+        className: "notification-selection-actions"
+
+      },
+
+        selectAll,
+
+        markRead,
+
+        markUnread,
+
+        removeSelected
+
+      )
+
+    );
+
+  }
+
   function render() {
 
     if (destroyed) return;
 
-    const scope = getScope();
+    const focused = document.activeElement;
 
-    const unreadCount = notifications.getUnreadCount({
+    const focusKey = panel.contains(focused)
 
-      scope
+      ? focused.dataset?.focusKey
 
-    });
+      : null;
 
-    const all = notifications.getNotifications({
+    const items = getFilteredItems();
 
-      scope
+    const unreadCount = items.filter(
 
-    });
+      item => !item.readAt
 
-    const items = filter === "unread"
-
-      ? all.filter(item => !item.readAt)
-
-      : all;
+    ).length;
 
     countLabel.textContent =
 
@@ -961,9 +1401,19 @@ export function createNotificationInterface({
 
     clearButton.disabled =
 
-      busy || !all.some(item => item.readAt);
+      busy || !items.some(item => item.readAt);
+
+    panel.setAttribute(
+
+      "aria-busy",
+
+      String(busy)
+
+    );
 
     renderFilters();
+
+    renderSelectionBar(items);
 
     replaceChildren(
 
@@ -976,6 +1426,24 @@ export function createNotificationInterface({
         : createEmptyState()
 
     );
+
+    if (opened && focusKey) {
+
+      const target = Array.from(
+
+        panel.querySelectorAll("[data-focus-key]")
+
+      ).find(item =>
+
+        item.dataset.focusKey === focusKey &&
+
+        !item.disabled
+
+      );
+
+      target?.focus({ preventScroll: true });
+
+    }
 
   }
 
@@ -1003,7 +1471,7 @@ export function createNotificationInterface({
 
   }
 
-  function close({
+    function close({
 
     restoreFocus = true
 
@@ -1016,6 +1484,10 @@ export function createNotificationInterface({
     overlay.hidden = true;
 
     clearConfirmation();
+
+    selectedIds.clear();
+
+    selectionMode = false;
 
     if (
 
@@ -1101,14 +1573,11 @@ export function createNotificationInterface({
   // Toast creation
   // ------------------------------------------------
 
-  function showToast(notification) {
+    function showToast(notification) {
 
     if (
-
       destroyed ||
-
-      !canPresent(notification)
-
+      !notifications.getPresentation(notification).toast
     ) {
 
       return;
@@ -1441,11 +1910,9 @@ export function createNotificationInterface({
   // Notification presentation
   // ------------------------------------------------
 
-  function handleNotificationAdded(detail) {
+    function handleNotificationAdded(detail) {
 
     const notification = detail?.notification;
-
-    const presentation = detail?.presentation;
 
     if (!notification) return;
 
@@ -1455,17 +1922,10 @@ export function createNotificationInterface({
 
     }
 
-    if (
+    const presentation =
+      notifications.getPresentation(notification);
 
-      !presentation?.enabled ||
-
-      !canPresent(notification)
-
-    ) {
-
-      return;
-
-    }
+    if (!presentation.enabled) return;
 
     if (presentation.toast) {
 
@@ -1485,20 +1945,17 @@ export function createNotificationInterface({
   // Settings and profile updates
   // ------------------------------------------------
 
-  function refreshPresentation() {
+    function refreshPresentation() {
 
-    const settings = notifications.getSettings();
+    for (const [id] of toasts) {
 
-    for (const [id, toast] of toasts) {
+      const current =
+        notifications.getNotification(id);
 
       if (
-
-        !settings.enabled ||
-
-        settings.doNotDisturb ||
-
-        !canPresent(toast.notification)
-
+        !current ||
+        current.readAt ||
+        !notifications.getPresentation(current).toast
       ) {
 
         dismissToast(id);
@@ -1563,22 +2020,25 @@ export function createNotificationInterface({
 
   );
 
-  function handleTab(event) {
+    function handleTab(event) {
 
-    if (!opened || event.key !== "Tab") return;
+    if (
+      !opened ||
+      event.defaultPrevented ||
+      event.key !== "Tab"
+    ) return;
 
     const items = Array.from(
 
       panel.querySelectorAll(
-
-        "button:not([disabled]), [tabindex='0']"
-
+        "button:not([disabled]), " +
+        "input:not([disabled]), " +
+        "a[href], [tabindex='0']"
       )
 
     ).filter(item =>
 
       !item.closest("[hidden]") &&
-
       item.getClientRects().length > 0
 
     );
@@ -1586,41 +2046,30 @@ export function createNotificationInterface({
     if (!items.length) return;
 
     const first = items[0];
-
     const last = items[items.length - 1];
 
     if (!panel.contains(document.activeElement)) {
 
       event.preventDefault();
-
       first.focus();
-
       return;
 
     }
 
     if (
-
       event.shiftKey &&
-
       document.activeElement === first
-
     ) {
 
       event.preventDefault();
-
       last.focus();
 
     } else if (
-
       !event.shiftKey &&
-
       document.activeElement === last
-
     ) {
 
       event.preventDefault();
-
       first.focus();
 
     }
@@ -1763,7 +2212,7 @@ export function createNotificationInterface({
 
   );
 
-  subscribe(
+    subscribe(
 
     EVENTS.PROFILE_CHANGED,
 
@@ -1774,6 +2223,10 @@ export function createNotificationInterface({
       dismissAllToasts();
 
       filter = "all";
+
+      selectedIds.clear();
+
+      selectionMode = false;
 
     }
 
