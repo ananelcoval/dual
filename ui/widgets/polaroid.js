@@ -391,21 +391,16 @@ export function createPolaroidWidget({
   // Complete render
   // ------------------------------------------------
 
-  async function render() {
+    async function render() {
 
     if (destroyed) return false;
 
     const profileId = getActiveProfileId();
-
     const requestId = ++generation;
-
-    // Never display the previous profile's image
-    // while loading the next profile.
 
     if (currentProfile !== profileId) {
 
       clearImage();
-
       currentProfile = profileId;
 
     }
@@ -415,57 +410,38 @@ export function createPolaroidWidget({
     try {
 
       const settings =
-
-        await media.getCaptionSettings(profileId);
-
-      if (!isCurrent(requestId, profileId)) {
-
-        return false;
-
-      }
-
-      if (!settings.hasImage) {
-
-        clearImage();
-
-        return false;
-
-      }
-
-      const url = await media.getUrl(profileId);
+        await media.getDisplayedPolaroid(profileId);
 
       if (!isCurrent(requestId, profileId)) {
-
         return false;
-
       }
 
-      if (!url) {
+      if (!settings.hasImage || !settings.url) {
 
         clearImage();
-
         return false;
 
       }
+
+      const url = settings.url;
 
       if (url !== currentUrl) {
 
         await prepareImage(url);
 
         if (!isCurrent(requestId, profileId)) {
-
           return false;
-
         }
 
         image.src = url;
-
         currentUrl = url;
 
       }
 
-      applyCaption(settings);
+      element.dataset.imageSource =
+        settings.source;
 
+      applyCaption(settings);
       setVisibility(true);
 
       return true;
@@ -473,13 +449,10 @@ export function createPolaroidWidget({
     } catch (error) {
 
       if (!isCurrent(requestId, profileId)) {
-
         return false;
-
       }
 
       clearImage();
-
       onError(error);
 
       return false;
@@ -495,30 +468,26 @@ export function createPolaroidWidget({
   // Custom captions remain unchanged.
   // ------------------------------------------------
 
-  async function refreshCaption() {
+    async function refreshCaption() {
 
     if (destroyed || !visible) return;
 
     const profileId = getActiveProfileId();
-
     const requestId = generation;
 
     try {
 
       const settings =
-
-        await media.getCaptionSettings(profileId);
+        await media.getDisplayedPolaroid(profileId);
 
       if (!isCurrent(requestId, profileId)) {
-
         return;
-
       }
 
-      if (!settings.hasImage) {
+      if (!settings.hasImage ||
+          settings.url !== currentUrl) {
 
         void render();
-
         return;
 
       }
@@ -528,9 +497,7 @@ export function createPolaroidWidget({
     } catch (error) {
 
       if (isCurrent(requestId, profileId)) {
-
         onError(error);
-
       }
 
     }
@@ -587,28 +554,13 @@ export function createPolaroidWidget({
   // Media changes
   // ------------------------------------------------
 
-  function handleMediaChange(detail) {
+    function handleMediaChange(detail) {
 
     if (
-
       detail?.profileId &&
-
       detail.profileId !== getActiveProfileId()
-
     ) {
-
       return;
-
-    }
-
-    if (detail?.operation === "delete") {
-
-      generation++;
-
-      clearImage();
-
-      return;
-
     }
 
     void render();
