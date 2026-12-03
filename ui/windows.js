@@ -27,11 +27,16 @@ import {
 // --------------------------------------------------
 
 const RESIZE_DIRECTIONS = Object.freeze([
-
   "n", "s", "e", "w",
   "ne", "nw", "se", "sw"
-
 ]);
+
+const WINDOW_UI_CONFIG = Object.freeze({
+  compactNavigationWidth: 600,
+  mobileViewportWidth: 600,
+  fallbackMinWidth: 320,
+  fallbackMinHeight: 240
+});
 
 // --------------------------------------------------
 // Application module loading
@@ -40,37 +45,27 @@ const RESIZE_DIRECTIONS = Object.freeze([
 export async function loadApplicationModule(app) {
 
   if (
-
     typeof app.entry !== "string" ||
-
     !/^apps\/[a-z0-9_-]+\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.js$/i
       .test(app.entry)
-
   ) {
-
     throw new Error(
-
       `Invalid application entry: ${app.id}`
-
     );
-
   }
 
   const url = new URL(
-
     `../${app.entry}`,
-
     import.meta.url
-
   );
 
   return import(url.href);
 
 }
 
-// --------------------------------------------------
+// ==================================================
 // Window interface
-// --------------------------------------------------
+// ==================================================
 
 export function createWindowInterface({
 
@@ -79,7 +74,6 @@ export function createWindowInterface({
   loadModule = loadApplicationModule,
 
   onOpenApplication = (appId, options = {}) =>
-
     windows.open(appId, options)
 
 } = {}) {
@@ -90,6 +84,7 @@ export function createWindowInterface({
 
   let interaction = null;
   let destroyed = false;
+  let responsiveFrame = null;
 
   const element = createElement("div", {
 
@@ -98,9 +93,7 @@ export function createWindowInterface({
     id: "dual-window-layer",
 
     attributes: {
-
       "aria-label": "Окна приложений"
-
     }
 
   });
@@ -110,6 +103,8 @@ export function createWindowInterface({
   // ------------------------------------------------
 
   function perform(operation) {
+
+    if (destroyed) return null;
 
     try {
 
@@ -140,37 +135,25 @@ export function createWindowInterface({
         "div",
 
         {
-
           className: "window-state",
 
           attributes: {
-
             role: "status",
-
             "aria-live": "polite"
-
           }
-
         },
 
         createElement("span", {
-
           className: "window-loading-spinner",
 
           attributes: {
-
             "aria-hidden": "true"
-
           }
-
         }),
 
         createElement("p", {
-
           className: "window-state-description",
-
           text: "Загрузка приложения…"
-
         })
 
       )
@@ -194,15 +177,11 @@ export function createWindowInterface({
         "div",
 
         {
-
           className: "window-state",
 
           attributes: {
-
             role: "alert"
-
           }
-
         },
 
         createElement(
@@ -210,31 +189,25 @@ export function createWindowInterface({
           "span",
 
           {
-
             className: "window-state-icon"
-
           },
 
-          createIcon("alert", { size: 24 })
+          createIcon("alert", {
+            size: 24
+          })
 
         ),
 
         createElement("h2", {
-
           className: "window-state-title",
-
           text: "Не удалось открыть приложение"
-
         }),
 
         createElement("p", {
-
           className: "window-state-description",
 
           text: error?.message ||
-
             "Неизвестная ошибка загрузки."
-
         }),
 
         createButton({
@@ -245,7 +218,9 @@ export function createWindowInterface({
 
           className: "btn btn-primary",
 
-          onClick: () => mountApplication(view)
+          onClick: () => {
+            void mountApplication(view);
+          }
 
         })
 
@@ -262,11 +237,8 @@ export function createWindowInterface({
   async function disposeApplication(instance) {
 
     if (
-
       instance &&
-
       typeof instance.destroy === "function"
-
     ) {
 
       try {
@@ -283,38 +255,726 @@ export function createWindowInterface({
 
   }
 
+  // =================================================
+  // Application visibility
+  // =================================================
+
+  function notifyVisibility(view, visible) {
+
+    if (
+      typeof view.instance?.onVisibilityChange !==
+      "function"
+    ) {
+      return;
+    }
+
+    try {
+
+      const result =
+        view.instance.onVisibilityChange(visible);
+
+      Promise.resolve(result).catch(onError);
+
+    } catch (error) {
+
+      onError(error);
+
+    }
+
+  }
+
+  // =================================================
+  // Responsive navigation
+  // =================================================
+
+  function isViewVisible(view) {
+
+    return Boolean(
+
+      !destroyed &&
+
+      !view.disposed &&
+
+      !view.element.hidden &&
+
+      view.profileId === profiles.getActiveId() &&
+
+      view.state?.mode !== "minimized"
+
+    );
+
+  }
+
+  function isCompactNavigation(view) {
+
+    const width =
+      view.state?.bounds?.width ||
+      view.element.clientWidth ||
+      window.innerWidth;
+
+    return (
+
+      window.innerWidth <=
+        WINDOW_UI_CONFIG.mobileViewportWidth ||
+
+      width <=
+        WINDOW_UI_CONFIG.compactNavigationWidth
+
+    );
+
+  }
+
+  function getNavigationNodes(view) {
+
+    const layout = view.content.querySelector(
+      ".app-layout"
+    );
+
+    const sidebar = layout?.querySelector(
+      ".app-sidebar"
+    ) || null;
+
+    const content = layout?.querySelector(
+      ".app-content"
+    ) || null;
+
+    return {
+      layout,
+      sidebar,
+      content
+    };
+
+  }
+
+  function getFocusableElements(root) {
+
+    if (!root) return [];
+
+    return Array.from(
+
+      root.querySelectorAll(
+
+        "button:not([disabled]), " +
+
+        "a[href], " +
+
+        "input:not([disabled]), " +
+
+        "select:not([disabled]), " +
+
+        "textarea:not([disabled]), " +
+
+        "[tabindex]:not([tabindex='-1'])"
+
+      )
+
+    ).filter(node =>
+
+      !node.closest("[hidden]") &&
+
+      !node.closest("[inert]") &&
+
+      node.getClientRects().length > 0
+
+    );
+
+  }
+
+  function focusWithoutScrolling(node) {
+
+    if (
+
+      !node ||
+
+      !node.isConnected ||
+
+      node.disabled ||
+
+      !node.getClientRects().length
+
+    ) {
+      return false;
+    }
+
+    try {
+
+      node.focus({
+        preventScroll: true
+      });
+
+      return document.activeElement === node;
+
+    } catch {
+
+      return false;
+
+    }
+
+  }
+
   // ------------------------------------------------
+  // Preserve application-owned inert state
+  // ------------------------------------------------
+
+  function releaseNavigationRestrictions(view) {
+
+    for (const [node, previous] of
+      view.navigationRestrictions
+    ) {
+
+      if (previous.hadAttribute) {
+
+        node.setAttribute(
+          "inert",
+          previous.value || ""
+        );
+
+      } else {
+
+        node.removeAttribute("inert");
+
+      }
+
+    }
+
+    view.navigationRestrictions.clear();
+
+  }
+
+  function restrictNavigationNode(view, node) {
+
+    if (
+      !node ||
+      view.navigationRestrictions.has(node)
+    ) {
+      return;
+    }
+
+    view.navigationRestrictions.set(
+
+      node,
+
+      {
+        hadAttribute: node.hasAttribute("inert"),
+        value: node.getAttribute("inert")
+      }
+
+    );
+
+    node.setAttribute("inert", "");
+
+  }
+
+  function synchronizeNavigationRestrictions(view) {
+
+    releaseNavigationRestrictions(view);
+
+    if (!isViewVisible(view)) return;
+
+    if (!view.compactNavigation) return;
+
+    const { sidebar, content } =
+      getNavigationNodes(view);
+
+    if (!sidebar) return;
+
+    const open =
+      view.element.classList.contains(
+        "is-navigation-open"
+      );
+
+    if (open) {
+
+      if (
+
+        content &&
+
+        !content.contains(sidebar) &&
+
+        !sidebar.contains(content)
+
+      ) {
+
+        restrictNavigationNode(view, content);
+
+      }
+
+    } else {
+
+      restrictNavigationNode(view, sidebar);
+
+    }
+
+  }
+
+  // ------------------------------------------------
+  // Navigation backdrop placement
+  // ------------------------------------------------
+
+  function restoreNavigationBackdrop(view) {
+
+    if (
+
+      view.navigationBackdrop.parentElement !==
+      view.body
+
+    ) {
+
+      view.body.append(
+        view.navigationBackdrop
+      );
+
+    }
+
+  }
+
+  function placeNavigationBackdrop(view, layout) {
+
+    if (!layout) {
+
+      restoreNavigationBackdrop(view);
+
+      return;
+
+    }
+
+    if (
+
+      view.navigationBackdrop.parentElement !==
+      layout
+
+    ) {
+
+      layout.append(
+        view.navigationBackdrop
+      );
+
+    }
+
+  }
+
+  // ------------------------------------------------
+  // Navigation focus
+  // ------------------------------------------------
+
+  function focusNavigationSidebar(view) {
+
+    const { sidebar } =
+      getNavigationNodes(view);
+
+    if (!sidebar) return;
+
+    const activeItem = sidebar.querySelector(
+
+      ".app-nav-item[aria-current='page'], " +
+
+      ".app-nav-item.is-active"
+
+    );
+
+    if (focusWithoutScrolling(activeItem)) {
+
+      return;
+
+    }
+
+    const first =
+      getFocusableElements(sidebar)[0];
+
+    if (focusWithoutScrolling(first)) {
+
+      return;
+
+    }
+
+    focusWithoutScrolling(
+      view.navigationButton
+    );
+
+  }
+
+  function restoreNavigationFocus(view) {
+
+    const previous = view.navigationPreviousFocus;
+
+    view.navigationPreviousFocus = null;
+
+    if (!isViewVisible(view)) return;
+
+    const { sidebar } =
+      getNavigationNodes(view);
+
+    if (
+
+      previous &&
+
+      view.element.contains(previous) &&
+
+      !sidebar?.contains(previous) &&
+
+      previous !== view.navigationBackdrop &&
+
+      focusWithoutScrolling(previous)
+
+    ) {
+
+      return;
+
+    }
+
+    focusWithoutScrolling(
+      view.navigationButton
+    );
+
+  }
+
+  // ------------------------------------------------
+  // Open or close navigation
+  // ------------------------------------------------
+
+  function setNavigationOpen(
+
+    view,
+
+    open,
+
+    {
+
+      restoreFocus = true,
+
+      moveFocus = true
+
+    } = {}
+
+  ) {
+
+    if (view.disposed || destroyed) return;
+
+    const { layout, sidebar } =
+      getNavigationNodes(view);
+
+    const available = Boolean(
+      layout && sidebar
+    );
+
+    const wasOpen =
+      view.element.classList.contains(
+        "is-navigation-open"
+      );
+
+    const next = Boolean(
+
+      open &&
+
+      available &&
+
+      view.compactNavigation &&
+
+      isViewVisible(view)
+
+    );
+
+    if (next && !wasOpen) {
+
+      view.navigationPreviousFocus =
+
+        view.element.contains(
+          document.activeElement
+        )
+
+          ? document.activeElement
+
+          : view.navigationButton;
+
+    }
+
+    if (next) {
+
+      placeNavigationBackdrop(view, layout);
+
+    }
+
+    view.element.classList.toggle(
+
+      "is-navigation-open",
+
+      next
+
+    );
+
+    view.navigationButton.setAttribute(
+
+      "aria-expanded",
+
+      String(next)
+
+    );
+
+    view.navigationBackdrop.hidden = !next;
+
+    if (!next) {
+
+      restoreNavigationBackdrop(view);
+
+    }
+
+    synchronizeNavigationRestrictions(view);
+
+    if (next && !wasOpen && moveFocus) {
+
+      focusNavigationSidebar(view);
+
+    }
+
+    if (!next && wasOpen) {
+
+      if (restoreFocus) {
+
+        restoreNavigationFocus(view);
+
+      } else {
+
+        view.navigationPreviousFocus = null;
+
+      }
+
+    }
+
+  }
+
+  // ------------------------------------------------
+  // Navigation availability
+  // ------------------------------------------------
+
+  function updateNavigationAvailability(view) {
+
+    if (view.disposed || destroyed) return;
+
+    const { layout, sidebar } =
+      getNavigationNodes(view);
+
+    const available = Boolean(layout && sidebar);
+
+    const previousCompact =
+      view.compactNavigation;
+
+    const compact =
+
+      available &&
+
+      isCompactNavigation(view);
+
+    view.compactNavigation = compact;
+
+    view.element.classList.toggle(
+
+      "is-compact-navigation",
+
+      compact
+
+    );
+
+    view.navigationButton.hidden =
+
+      !available || !compact;
+
+    if (sidebar) {
+
+      if (!sidebar.id) {
+
+        sidebar.id =
+          `navigation-${view.id}`;
+
+      }
+
+      view.navigationButton.setAttribute(
+
+        "aria-controls",
+
+        sidebar.id
+
+      );
+
+    } else {
+
+      view.navigationButton.removeAttribute(
+
+        "aria-controls"
+
+      );
+
+    }
+
+    if (
+
+      !available ||
+
+      !compact ||
+
+      !isViewVisible(view)
+
+    ) {
+
+      setNavigationOpen(
+
+        view,
+
+        false,
+
+        {
+          restoreFocus: false,
+          moveFocus: false
+        }
+
+      );
+
+    } else {
+
+      if (
+
+        view.element.classList.contains(
+          "is-navigation-open"
+        )
+
+      ) {
+
+        placeNavigationBackdrop(view, layout);
+
+      }
+
+      synchronizeNavigationRestrictions(view);
+
+    }
+
+    if (
+
+      previousCompact &&
+
+      !compact &&
+
+      document.activeElement ===
+        view.navigationButton &&
+
+      isViewVisible(view)
+
+    ) {
+
+      const activeItem =
+        sidebar?.querySelector(
+
+          ".app-nav-item[aria-current='page'], " +
+
+          ".app-nav-item.is-active"
+
+        );
+
+      if (!focusWithoutScrolling(activeItem)) {
+
+        focusWithoutScrolling(
+
+          getFocusableElements(sidebar)[0]
+
+        );
+
+      }
+
+    }
+
+  }
+
+  // ------------------------------------------------
+  // Refresh navigation for resized windows
+  // ------------------------------------------------
+
+  function refreshResponsiveNavigation() {
+
+    if (destroyed) return;
+
+    for (const view of views.values()) {
+
+      updateNavigationAvailability(view);
+
+    }
+
+  }
+
+  function scheduleResponsiveRefresh() {
+
+    if (destroyed) return;
+
+    if (responsiveFrame !== null) return;
+
+    responsiveFrame = requestAnimationFrame(() => {
+
+      responsiveFrame = null;
+
+      refreshResponsiveNavigation();
+
+    });
+
+  }
+
+  // ------------------------------------------------
+  // Reset navigation before replacing app content
+  // ------------------------------------------------
+
+  function resetNavigation(view) {
+
+    setNavigationOpen(
+
+      view,
+
+      false,
+
+      {
+        restoreFocus: false,
+        moveFocus: false
+      }
+
+    );
+
+    releaseNavigationRestrictions(view);
+
+    restoreNavigationBackdrop(view);
+
+    view.compactNavigation = false;
+
+    view.navigationPreviousFocus = null;
+
+    view.navigationButton.hidden = true;
+
+    view.navigationButton.removeAttribute(
+      "aria-controls"
+    );
+
+    view.element.classList.remove(
+
+      "is-compact-navigation",
+
+      "is-navigation-open"
+
+    );
+
+    view.navigationBackdrop.hidden = true;
+
+  }
+
+  // =================================================
   // Application lifecycle
   //
   // Supported application contract:
   //
   // export function mount(context) {
-  //
   //   return {
-  //
   //     element: HTMLElement,
-  //
   //     destroy() {},
-  //
   //     onVisibilityChange(visible) {},
-  //
-  //     async onNavigationChange(request) {
-  //
-  //       // request.navigation
-  //       // request.options
-  //       // request.previous
-  //       // request.requestRevision
-  //       // request.signal
-  //       // request.isCurrent()
-  //
-  //     }
-  //
+  //     async onNavigationChange(request) {}
   //   };
-  //
   // }
   //
   // A default exported mount function is supported.
-  // ------------------------------------------------
+  // =================================================
 
   async function mountApplication(view) {
 
@@ -323,7 +983,7 @@ export function createWindowInterface({
     const generation = ++view.generation;
 
     view.abortController?.abort();
-    
+
     view.navigationController?.abort();
 
     view.navigationController = null;
@@ -343,6 +1003,12 @@ export function createWindowInterface({
     const previous = view.instance;
 
     view.instance = null;
+
+    resetNavigation(view);
+
+    view.content.classList.remove(
+      "is-app-shell"
+    );
 
     renderLoading(view);
 
@@ -386,12 +1052,15 @@ export function createWindowInterface({
 
       }
 
-          const initialState = windows.getWindow(view.id);
+      const initialState =
+        windows.getWindow(view.id);
 
       if (!initialState) {
 
         throw new Error(
+
           "Окно приложения больше не существует."
+
         );
 
       }
@@ -453,7 +1122,8 @@ export function createWindowInterface({
 
             !isCurrent() ||
 
-            profiles.getActiveId() !== view.profileId
+            profiles.getActiveId() !==
+              view.profileId
 
           ) {
 
@@ -463,7 +1133,10 @@ export function createWindowInterface({
 
           return perform(() =>
 
-            windows.navigate(view.id, request)
+            windows.navigate(
+              view.id,
+              request
+            )
 
           );
 
@@ -475,7 +1148,9 @@ export function createWindowInterface({
 
           if (!isCurrent()) return;
 
-          perform(() => windows.close(view.id));
+          perform(() =>
+            windows.close(view.id)
+          );
 
         },
 
@@ -485,7 +1160,10 @@ export function createWindowInterface({
 
           perform(() =>
 
-            windows.setTitle(view.id, title)
+            windows.setTitle(
+              view.id,
+              title
+            )
 
           );
 
@@ -493,13 +1171,17 @@ export function createWindowInterface({
 
         // Open another application
 
-        openApplication: async (appId, options = {}) => {
+        openApplication: async (
+          appId,
+          options = {}
+        ) => {
 
           if (
 
             !isCurrent() ||
 
-            profiles.getActiveId() !== view.profileId
+            profiles.getActiveId() !==
+              view.profileId
 
           ) {
 
@@ -561,7 +1243,9 @@ export function createWindowInterface({
 
           : instance?.element;
 
-      if (!(applicationElement instanceof HTMLElement)) {
+      if (
+        !(applicationElement instanceof HTMLElement)
+      ) {
 
         throw new Error(
 
@@ -595,9 +1279,16 @@ export function createWindowInterface({
 
       updateNavigationAvailability(view);
 
-      notifyVisibility(view, !view.element.hidden);
-      // The initial request was supplied through
-      // mount(context).
+      notifyVisibility(
+
+        view,
+
+        isViewVisible(view)
+
+      );
+
+      // The initial request was supplied
+      // through mount(context).
 
       view.deliveredRequestRevision =
 
@@ -607,20 +1298,28 @@ export function createWindowInterface({
 
         structuredClone(initialState.navigation);
 
-      // Deliver a newer request if navigation
-      // changed while the application was loading.
+      // Deliver navigation changes made
+      // while the application was loading.
 
       scheduleNavigation(view);
 
     } catch (error) {
 
+      if (view.instance === instance) {
+
+        view.instance = null;
+
+      }
+
       await disposeApplication(instance);
 
       if (!isCurrent()) return;
 
-      view.instance = null;
+      resetNavigation(view);
 
-      view.content.classList.remove("is-app-shell");
+      view.content.classList.remove(
+        "is-app-shell"
+      );
 
       renderError(view, error);
 
@@ -630,103 +1329,9 @@ export function createWindowInterface({
 
   }
 
-  // ------------------------------------------------
-  // Application visibility
-  // ------------------------------------------------
-
-  function notifyVisibility(view, visible) {
-
-    if (
-
-      typeof view.instance?.onVisibilityChange !==
-
-      "function"
-
-    ) {
-
-      return;
-
-    }
-
-    try {
-
-      const result =
-
-        view.instance.onVisibilityChange(visible);
-
-      Promise.resolve(result).catch(onError);
-
-    } catch (error) {
-
-      onError(error);
-
-    }
-
-  }
-
-  // ------------------------------------------------
-  // Mobile navigation
-  // ------------------------------------------------
-
-  function updateNavigationAvailability(view) {
-
-    const sidebar = view.content.querySelector(
-
-      ".app-sidebar"
-
-    );
-
-    view.navigationButton.hidden = !sidebar;
-
-    if (!sidebar) {
-
-      setNavigationOpen(view, false);
-
-    }
-
-  }
-
-  function setNavigationOpen(view, open) {
-
-    const available = Boolean(
-
-      view.content.querySelector(".app-sidebar")
-
-    );
-
-    const next = Boolean(
-
-      open &&
-
-      available &&
-
-      view.state?.mode === "fullscreen"
-
-    );
-
-    view.element.classList.toggle(
-
-      "is-navigation-open",
-
-      next
-
-    );
-
-    view.navigationButton.setAttribute(
-
-      "aria-expanded",
-
-      String(next)
-
-    );
-
-    view.navigationBackdrop.hidden = !next;
-
-  }
-
-  // ------------------------------------------------
+  // =================================================
   // Resize handles
-  // ------------------------------------------------
+  // =================================================
 
   function createResizeHandles(view) {
 
@@ -739,15 +1344,11 @@ export function createWindowInterface({
           `window-resize-handle window-resize-${direction}`,
 
         dataset: {
-
           direction
-
         },
 
         attributes: {
-
           "aria-hidden": "true"
-
         }
 
       });
@@ -782,9 +1383,9 @@ export function createWindowInterface({
 
   }
 
-  // ------------------------------------------------
+  // =================================================
   // Create window view
-  // ------------------------------------------------
+  // =================================================
 
   function createView(state) {
 
@@ -818,7 +1419,7 @@ export function createWindowInterface({
 
       abortController: null,
 
-      // Navigation lifecycle
+      // Navigation request lifecycle
 
       navigationController: null,
 
@@ -828,7 +1429,15 @@ export function createWindowInterface({
 
       deliveredRequestRevision: 0,
 
-      deliveredNavigation: null
+      deliveredNavigation: null,
+
+      // Responsive navigation state
+
+      compactNavigation: false,
+
+      navigationPreviousFocus: null,
+
+      navigationRestrictions: new Map()
 
     };
 
@@ -855,9 +1464,7 @@ export function createWindowInterface({
         className: "window-app-icon",
 
         attributes: {
-
           "aria-hidden": "true"
-
         }
 
       },
@@ -871,9 +1478,7 @@ export function createWindowInterface({
       "div",
 
       {
-
         className: "window-header-identity"
-
       },
 
       appIcon,
@@ -997,9 +1602,7 @@ export function createWindowInterface({
       "div",
 
       {
-
         className: "window-controls"
-
       },
 
       minimize,
@@ -1015,9 +1618,7 @@ export function createWindowInterface({
       "header",
 
       {
-
         className: "window-header"
-
       },
 
       navigationButton,
@@ -1052,6 +1653,8 @@ export function createWindowInterface({
 
           type: "button",
 
+          tabindex: "-1",
+
           "aria-label": "Закрыть навигацию"
 
         },
@@ -1075,9 +1678,7 @@ export function createWindowInterface({
       "div",
 
       {
-
         className: "window-body"
-
       },
 
       content,
@@ -1134,6 +1735,8 @@ export function createWindowInterface({
 
       title,
 
+      body,
+
       content,
 
       minimize,
@@ -1166,11 +1769,15 @@ export function createWindowInterface({
 
         if (
 
+          isViewVisible(view) &&
+
           windows.getActiveWindowId() !== view.id
 
         ) {
 
-          perform(() => windows.focus(view.id));
+          perform(() =>
+            windows.focus(view.id)
+          );
 
         }
 
@@ -1186,11 +1793,15 @@ export function createWindowInterface({
 
         if (
 
+          isViewVisible(view) &&
+
           windows.getActiveWindowId() !== view.id
 
         ) {
 
-          perform(() => windows.focus(view.id));
+          perform(() =>
+            windows.focus(view.id)
+          );
 
         }
 
@@ -1199,7 +1810,7 @@ export function createWindowInterface({
     );
 
     // ----------------------------------------------
-    // Dragging
+    // Window dragging
     // ----------------------------------------------
 
     header.addEventListener(
@@ -1208,7 +1819,9 @@ export function createWindowInterface({
 
       event => {
 
-        if (event.target.closest("button")) {
+        if (
+          event.target.closest("button")
+        ) {
 
           return;
 
@@ -1234,13 +1847,27 @@ export function createWindowInterface({
 
       event => {
 
-        if (event.target.closest("button")) {
+        if (
+          event.target.closest("button")
+        ) {
 
           return;
 
         }
 
-        if (!view.state.maximizable) return;
+        if (
+
+          !view.state.maximizable ||
+
+          view.state.mode === "fullscreen" ||
+
+          !isViewVisible(view)
+
+        ) {
+
+          return;
+
+        }
 
         perform(() =>
 
@@ -1253,7 +1880,63 @@ export function createWindowInterface({
     );
 
     // ----------------------------------------------
-    // Keyboard shortcuts inside window
+    // Close compact navigation after selecting
+    // an application navigation item.
+    // ----------------------------------------------
+
+    content.addEventListener(
+
+      "click",
+
+      event => {
+
+        if (
+
+          !view.element.classList.contains(
+
+            "is-navigation-open"
+
+          )
+
+        ) {
+
+          return;
+
+        }
+
+        const item =
+          event.target.closest(".app-nav-item");
+
+        const { sidebar } =
+          getNavigationNodes(view);
+
+        if (
+
+          !item ||
+
+          !sidebar?.contains(item) ||
+
+          item.disabled ||
+
+          item.getAttribute("aria-disabled") ===
+            "true" ||
+
+          event.defaultPrevented
+
+        ) {
+
+          return;
+
+        }
+
+        setNavigationOpen(view, false);
+
+      }
+
+    );
+
+    // ----------------------------------------------
+    // Keyboard navigation
     // ----------------------------------------------
 
     windowElement.addEventListener(
@@ -1262,25 +1945,22 @@ export function createWindowInterface({
 
       event => {
 
-        if (
-
-          event.key === "Escape" &&
-
+        const navigationOpen =
           windowElement.classList.contains(
 
             "is-navigation-open"
 
-          )
+          );
 
-        ) {
+        if (!navigationOpen) return;
+
+        if (event.key === "Escape") {
 
           event.preventDefault();
 
           event.stopPropagation();
 
           setNavigationOpen(view, false);
-
-          navigationButton.focus();
 
         }
 
@@ -1298,11 +1978,13 @@ export function createWindowInterface({
 
   }
 
-  // ------------------------------------------------
+  // =================================================
   // Apply core window state
-  // ------------------------------------------------
+  // =================================================
 
   function updateView(view, state) {
+
+    if (view.disposed || destroyed) return;
 
     const previous = view.state;
 
@@ -1310,7 +1992,7 @@ export function createWindowInterface({
 
     view.state = state;
 
-        // Cancel an outdated navigation request.
+    // Cancel an outdated navigation request.
 
     if (
 
@@ -1338,9 +2020,11 @@ export function createWindowInterface({
 
     }
 
-    const activeProfile = profiles.getActiveId();
+    const activeProfile =
+      profiles.getActiveId();
 
-    const activeWindow = windows.getActiveWindowId();
+    const activeWindow =
+      windows.getActiveWindowId();
 
     const visible =
 
@@ -1348,7 +2032,8 @@ export function createWindowInterface({
 
       state.mode !== "minimized";
 
-    const active = state.id === activeWindow;
+    const active =
+      state.id === activeWindow;
 
     const bounds = state.bounds;
 
@@ -1376,6 +2061,9 @@ export function createWindowInterface({
 
       String(Boolean(state.maximizable));
 
+    // Core-controlled geometry remains
+    // the single source of window bounds.
+
     node.style.left = `${bounds.x}px`;
 
     node.style.top = `${bounds.y}px`;
@@ -1402,7 +2090,8 @@ export function createWindowInterface({
 
     );
 
-    const nextTitle = state.title || view.app.name;
+    const nextTitle =
+      state.title || view.app.name;
 
     if (view.title.textContent !== nextTitle) {
 
@@ -1410,11 +2099,14 @@ export function createWindowInterface({
 
     }
 
-    view.minimize.disabled = !state.minimizable;
+    view.minimize.disabled =
+      !state.minimizable;
 
-    view.maximize.disabled = !state.maximizable;
+    view.maximize.disabled =
+      !state.maximizable;
 
-    const maximized = state.mode === "maximized";
+    const maximized =
+      state.mode === "maximized";
 
     const maximizeLabel = maximized
 
@@ -1436,7 +2128,9 @@ export function createWindowInterface({
 
         createIcon(
 
-          maximized ? "restore" : "maximize"
+          maximized
+            ? "restore"
+            : "maximize"
 
         )
 
@@ -1454,17 +2148,33 @@ export function createWindowInterface({
 
     }
 
+    // Navigation is available in narrow windows,
+    // not only in fullscreen mode.
+
     if (
 
-      state.mode !== "fullscreen" ||
+      !visible ||
 
-      !visible
+      previous?.mode !== state.mode
 
     ) {
 
-      setNavigationOpen(view, false);
+      setNavigationOpen(
+
+        view,
+
+        false,
+
+        {
+          restoreFocus: false,
+          moveFocus: false
+        }
+
+      );
 
     }
+
+    updateNavigationAvailability(view);
 
     if (wasVisible !== visible) {
 
@@ -1491,9 +2201,10 @@ export function createWindowInterface({
     }
 
   }
-  // ------------------------------------------------
+
+  // =================================================
   // Application navigation lifecycle
-  // ------------------------------------------------
+  // =================================================
 
   function scheduleNavigation(view) {
 
@@ -1515,7 +2226,11 @@ export function createWindowInterface({
 
     queueMicrotask(() => {
 
-      if (generation !== view.generation) return;
+      if (generation !== view.generation) {
+
+        return;
+
+      }
 
       view.navigationScheduled = false;
 
@@ -1573,7 +2288,8 @@ export function createWindowInterface({
 
     const revision = state.requestRevision;
 
-    const handler = instance.onNavigationChange;
+    const handler =
+      instance.onNavigationChange;
 
     if (typeof handler !== "function") {
 
@@ -1601,7 +2317,11 @@ export function createWindowInterface({
 
     const previous = view.deliveredNavigation
 
-      ? structuredClone(view.deliveredNavigation)
+      ? structuredClone(
+
+          view.deliveredNavigation
+
+        )
 
       : null;
 
@@ -1643,7 +2363,8 @@ export function createWindowInterface({
 
           controller.signal.aborted ||
 
-          profiles.getActiveId() !== state.profileId
+          profiles.getActiveId() !==
+            state.profileId
 
         ) return false;
 
@@ -1659,13 +2380,14 @@ export function createWindowInterface({
 
     });
 
-     try {
+    try {
 
       await handler.call(instance, request);
 
       if (request.isCurrent()) {
 
-        view.deliveredRequestRevision = revision;
+        view.deliveredRequestRevision =
+          revision;
 
         view.deliveredNavigation =
 
@@ -1679,10 +2401,11 @@ export function createWindowInterface({
 
       if (request.isCurrent()) {
 
-        // A failed request is acknowledged
-        // to prevent an endless retry loop.
+        // Acknowledge a failed request to
+        // prevent an endless retry loop.
 
-        view.deliveredRequestRevision = revision;
+        view.deliveredRequestRevision =
+          revision;
 
         if (error?.name !== "AbortError") {
 
@@ -1716,13 +2439,15 @@ export function createWindowInterface({
 
         }
 
-        const latest = windows.getWindow(view.id);
+        const latest =
+          windows.getWindow(view.id);
 
         if (
 
           latest &&
 
-          latest.profileId === profiles.getActiveId() &&
+          latest.profileId ===
+            profiles.getActiveId() &&
 
           latest.requestRevision >
 
@@ -1739,11 +2464,14 @@ export function createWindowInterface({
     }
 
   }
-  // ------------------------------------------------
+
+  // =================================================
   // Theme updates
-  // ------------------------------------------------
+  // =================================================
 
   function updateColors() {
+
+    if (destroyed) return;
 
     for (const view of views.values()) {
 
@@ -1761,9 +2489,9 @@ export function createWindowInterface({
 
   }
 
-  // ------------------------------------------------
+  // =================================================
   // Pointer interaction
-  // ------------------------------------------------
+  // =================================================
 
   function startInteraction(
 
@@ -1779,11 +2507,17 @@ export function createWindowInterface({
 
     if (
 
+      destroyed ||
+
+      view.disposed ||
+
       interaction ||
 
       event.button !== 0 ||
 
-      !event.isPrimary
+      !event.isPrimary ||
+
+      !isViewVisible(view)
 
     ) {
 
@@ -1791,7 +2525,8 @@ export function createWindowInterface({
 
     }
 
-    const state = windows.getWindow(view.id);
+    const state =
+      windows.getWindow(view.id);
 
     if (!state || state.mode !== "normal") {
 
@@ -1811,7 +2546,36 @@ export function createWindowInterface({
 
     }
 
-    event.preventDefault();
+    if (
+
+      type === "resize" &&
+
+      !RESIZE_DIRECTIONS.includes(direction)
+
+    ) {
+
+      return;
+
+    }
+
+    if (event.cancelable) {
+
+      event.preventDefault();
+
+    }
+
+    setNavigationOpen(
+
+      view,
+
+      false,
+
+      {
+        restoreFocus: false,
+        moveFocus: false
+      }
+
+    );
 
     perform(() => windows.focus(view.id));
 
@@ -1833,7 +2597,9 @@ export function createWindowInterface({
 
       startY: event.clientY,
 
-      bounds: { ...state.bounds },
+      bounds: {
+        ...state.bounds
+      },
 
       latestX: event.clientX,
 
@@ -1861,7 +2627,9 @@ export function createWindowInterface({
 
     try {
 
-      target.setPointerCapture(event.pointerId);
+      target.setPointerCapture(
+        event.pointerId
+      );
 
     } catch {}
 
@@ -1879,7 +2647,9 @@ export function createWindowInterface({
 
     const original = state.bounds;
 
-    const bounds = { ...original };
+    const bounds = {
+      ...original
+    };
 
     if (state.type === "drag") {
 
@@ -1901,7 +2671,7 @@ export function createWindowInterface({
 
         state.view.app.window?.minWidth ||
 
-        320
+        WINDOW_UI_CONFIG.fallbackMinWidth
 
     );
 
@@ -1913,7 +2683,7 @@ export function createWindowInterface({
 
         state.view.app.window?.minHeight ||
 
-        240
+        WINDOW_UI_CONFIG.fallbackMinHeight
 
     );
 
@@ -2005,9 +2775,37 @@ export function createWindowInterface({
 
       !current ||
 
+      state.view.disposed ||
+
       current.profileId !== profiles.getActiveId() ||
 
       current.mode !== "normal"
+
+    ) {
+
+      stopInteraction();
+
+      return;
+
+    }
+
+    if (
+
+      state.type === "drag" &&
+      !current.draggable
+
+    ) {
+
+      stopInteraction();
+
+      return;
+
+    }
+
+    if (
+
+      state.type === "resize" &&
+      !current.resizable
 
     ) {
 
@@ -2047,7 +2845,11 @@ export function createWindowInterface({
 
     }
 
-    event.preventDefault();
+    if (event.cancelable) {
+
+      event.preventDefault();
+
+    }
 
     state.latestX = event.clientX;
 
@@ -2080,6 +2882,8 @@ export function createWindowInterface({
     if (state.frame !== null) {
 
       cancelAnimationFrame(state.frame);
+
+      state.frame = null;
 
     }
 
@@ -2159,9 +2963,9 @@ export function createWindowInterface({
 
   }
 
-  // ------------------------------------------------
+  // =================================================
   // Dispose window view
-  // ------------------------------------------------
+  // =================================================
 
   function removeView(view) {
 
@@ -2183,6 +2987,14 @@ export function createWindowInterface({
 
     }
 
+    releaseNavigationRestrictions(view);
+
+    restoreNavigationBackdrop(view);
+
+    view.navigationPreviousFocus = null;
+
+    view.navigationRestrictions.clear();
+
     views.delete(view.id);
 
     const instance = view.instance;
@@ -2195,9 +3007,9 @@ export function createWindowInterface({
 
   }
 
-  // ------------------------------------------------
+  // =================================================
   // Synchronize all windows
-  // ------------------------------------------------
+  // =================================================
 
   function render() {
 
@@ -2259,7 +3071,8 @@ export function createWindowInterface({
 
     const fullscreen = states.some(state =>
 
-      state.profileId === profiles.getActiveId() &&
+      state.profileId ===
+        profiles.getActiveId() &&
 
       state.mode === "fullscreen"
 
@@ -2275,11 +3088,17 @@ export function createWindowInterface({
 
   }
 
-  // ------------------------------------------------
+  // =================================================
   // Public window operations
-  // ------------------------------------------------
+  // ==================================================
 
-  function openApplication(appId, options = {}) {
+  function openApplication(
+
+    appId,
+
+    options = {}
+
+  ) {
 
     return perform(() => {
 
@@ -2325,13 +3144,17 @@ export function createWindowInterface({
 
   }
 
-  // ------------------------------------------------
+  // =================================================
   // System subscriptions
-  // ------------------------------------------------
+  // ==================================================
 
   function subscribe(eventName, handler) {
 
-    if (typeof eventName !== "string") return;
+    if (typeof eventName !== "string") {
+
+      return;
+
+    }
 
     const unsubscribe = on(
 
@@ -2365,6 +3188,23 @@ export function createWindowInterface({
 
       stopInteraction();
 
+      for (const view of views.values()) {
+
+        setNavigationOpen(
+
+          view,
+
+          false,
+
+          {
+            restoreFocus: false,
+            moveFocus: false
+          }
+
+        );
+
+      }
+
       render();
 
       updateColors();
@@ -2391,6 +3231,14 @@ export function createWindowInterface({
 
   subscribe(
 
+    EVENTS.TYPOGRAPHY_CHANGED,
+
+    scheduleResponsiveRefresh
+
+  );
+
+  subscribe(
+
     EVENTS.DEVICE_MODE_CHANGED,
 
     () => {
@@ -2399,13 +3247,15 @@ export function createWindowInterface({
 
       render();
 
+      scheduleResponsiveRefresh();
+
     }
 
   );
 
-  // ------------------------------------------------
+  // =================================================
   // Global pointer listeners
-  // ------------------------------------------------
+  // ==================================================
 
   document.addEventListener(
 
@@ -2449,6 +3299,92 @@ export function createWindowInterface({
 
   );
 
+  // ------------------------------------------------
+  // Global interaction cancellation
+  // ------------------------------------------------
+
+  function handleVisibilityChange() {
+
+    if (document.hidden) {
+
+      stopInteraction();
+
+    }
+
+  }
+
+  function handleGlobalKeydown(event) {
+
+    if (event.defaultPrevented) return;
+
+    if (
+
+      event.key === "Escape" &&
+
+      interaction
+
+    ) {
+
+      event.preventDefault();
+
+      stopInteraction();
+
+    }
+
+  }
+
+  document.addEventListener(
+
+    "visibilitychange",
+
+    handleVisibilityChange
+
+  );
+
+  document.addEventListener(
+
+    "keydown",
+
+    handleGlobalKeydown
+
+  );
+
+  // ------------------------------------------------
+  // Responsive viewport listeners
+  // ------------------------------------------------
+
+  function handleViewportResize() {
+
+    if (interaction) {
+
+      stopInteraction();
+
+    }
+
+    scheduleResponsiveRefresh();
+
+  }
+
+  window.addEventListener(
+
+    "resize",
+
+    handleViewportResize
+
+  );
+
+  window.addEventListener(
+
+    "orientationchange",
+
+    handleViewportResize
+
+  );
+
+  // ------------------------------------------------
+  // Cleanup
+  // ------------------------------------------------
+
   cleanup.add(() => {
 
     document.removeEventListener(
@@ -2483,11 +3419,43 @@ export function createWindowInterface({
 
     );
 
+    document.removeEventListener(
+
+      "visibilitychange",
+
+      handleVisibilityChange
+
+    );
+
+    document.removeEventListener(
+
+      "keydown",
+
+      handleGlobalKeydown
+
+    );
+
     window.removeEventListener(
 
       "blur",
 
       stopInteraction
+
+    );
+
+    window.removeEventListener(
+
+      "resize",
+
+      handleViewportResize
+
+    );
+
+    window.removeEventListener(
+
+      "orientationchange",
+
+      handleViewportResize
 
     );
 
@@ -2510,6 +3478,14 @@ export function createWindowInterface({
     destroyed = true;
 
     stopInteraction();
+
+    if (responsiveFrame !== null) {
+
+      cancelAnimationFrame(responsiveFrame);
+
+      responsiveFrame = null;
+
+    }
 
     cleanup.clear();
 
