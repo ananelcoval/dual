@@ -5,7 +5,9 @@
 
 import profiles from "../core/profiles.js";
 import registry from "../core/registry.js";
-import desktop from "../core/desktop.js";
+import desktop, {
+  DESKTOP_CONFIG
+} from "../core/desktop.js";
 
 import {
   EVENTS,
@@ -53,9 +55,61 @@ const MODES = Object.freeze({
   DOCK: "dock"
 });
 
+const KINDS = Object.freeze({
+  ALL: "all",
+  APPLICATION: "application",
+  TOOL: "tool"
+});
+
 // --------------------------------------------------
+// Application classification
+// --------------------------------------------------
+
+function getApplicationKind(app) {
+  return app.desktop?.kind === "tool"
+    ? KINDS.TOOL
+    : KINDS.APPLICATION;
+}
+
+function isTool(app) {
+  return getApplicationKind(app) === KINDS.TOOL;
+}
+
+function getKindLabel(app) {
+  return isTool(app)
+    ? "Инструмент"
+    : "Приложение";
+}
+
+function getCategoryLabel(value) {
+  return CATEGORY_LABELS[value]
+    || value
+    || "Прочее";
+}
+
+function getGroupDisplayName(group) {
+  if (!group) return "—";
+
+  if (
+    group.id === "default-business" &&
+    group.name === "Магазины"
+  ) {
+    return "Приложения";
+  }
+
+  if (
+    group.id === "default-utilities" &&
+    group.name === "Инструменты"
+  ) {
+    return "Основные";
+  }
+
+  return group.name;
+}
+
+// ==================================================
 // Application library controller
-// --------------------------------------------------
+// ==================================================
 
 export function createAppLibrary({
 
@@ -69,12 +123,17 @@ export function createAppLibrary({
 
   let opened = false;
   let destroyed = false;
+  let busy = false;
+
   let previousFocus = null;
+  let sessionRevision = 0;
 
   let mode = MODES.BROWSE;
   let profileId = null;
   let groupId = null;
+
   let category = "all";
+  let kind = KINDS.ALL;
 
   // ------------------------------------------------
   // Header
@@ -103,7 +162,6 @@ export function createAppLibrary({
     {
       className: "app-library-header"
     },
-
     createElement(
       "div",
       {
@@ -112,7 +170,6 @@ export function createAppLibrary({
       title,
       description
     ),
-
     closeButton
   );
 
@@ -121,16 +178,13 @@ export function createAppLibrary({
   // ------------------------------------------------
 
   const input = createElement("input", {
-
     className: "app-library-search-input",
-
     attributes: {
       type: "search",
       placeholder: "Найти приложение…",
       autocomplete: "off",
       "aria-label": "Поиск приложений"
     }
-
   });
 
   const searchContainer = createElement(
@@ -138,47 +192,42 @@ export function createAppLibrary({
     {
       className: "app-library-search"
     },
-
     createIcon("search", { size: 18 }),
-
     input
   );
 
   // ------------------------------------------------
-  // Categories and applications
+  // Filters
   // ------------------------------------------------
 
-  const categories = createElement("div", {
-
+  const kindFilters = createElement("div", {
     className: "app-library-categories",
+    attributes: {
+      "aria-label": "Тип ярлыка"
+    }
+  });
 
+  const categories = createElement("div", {
+    className: "app-library-categories",
     attributes: {
       "aria-label": "Категории приложений"
     }
-
   });
 
   const applicationGrid = createElement("div", {
-
     className: "app-library-grid",
-
     attributes: {
       "aria-label": "Доступные приложения"
     }
-
   });
 
   const status = createElement("div", {
-
     className: "app-library-status",
-
     hidden: true,
-
     attributes: {
       role: "status",
       "aria-live": "polite"
     }
-
   });
 
   const count = createElement("span", {
@@ -190,13 +239,9 @@ export function createAppLibrary({
   // ------------------------------------------------
 
   const footerButton = createButton({
-
     text: "Закрыть",
-
     className: "btn btn-secondary btn-sm",
-
     onClick: () => close()
-
   });
 
   const footer = createElement(
@@ -215,59 +260,58 @@ export function createAppLibrary({
   const panel = createElement(
     "section",
     {
-
       className: "app-library-panel",
-
       attributes: {
         role: "dialog",
         "aria-modal": "true",
         "aria-label": "Библиотека приложений"
       }
-
     },
-
     header,
-
     searchContainer,
-
+    kindFilters,
     categories,
-
     status,
-
     applicationGrid,
-
     footer
   );
 
   const element = createElement(
     "div",
     {
-
       id: "dual-app-library",
-
       className: "app-library-overlay",
-
       hidden: true
-
     },
     panel
   );
 
   // ------------------------------------------------
-  // Status
+  // Session helpers
   // ------------------------------------------------
 
-  function setStatus(message = "", error = false) {
-
-    status.textContent = message;
-
-    status.hidden = !message;
-
-    status.classList.toggle(
-      "is-error",
-      error
+  function isCurrentSession(revision) {
+    return (
+      opened &&
+      !destroyed &&
+      revision === sessionRevision &&
+      profileId === profiles.getActiveId()
     );
+  }
 
+  function canModifyDesktop() {
+    return (
+      opened &&
+      !destroyed &&
+      profileId === profiles.getActiveId() &&
+      desktop.isEditing(profileId)
+    );
+  }
+
+  function setStatus(message = "", error = false) {
+    status.textContent = message;
+    status.hidden = !message;
+    status.classList.toggle("is-error", error);
   }
 
   // ------------------------------------------------
@@ -275,36 +319,26 @@ export function createAppLibrary({
   // ------------------------------------------------
 
   function getTargetGroup() {
-
-    if (!profileId || !groupId) {
-      return null;
-    }
+    if (!profileId || !groupId) return null;
 
     return desktop.getGroups(profileId)
-
       .find(group => group.id === groupId)
-
       || null;
-
   }
 
   // ------------------------------------------------
-  // Available applications
+  // Application availability
   // ------------------------------------------------
 
   function getAvailableApplications() {
-
     if (!profileId) return [];
 
     return registry.getAppsForProfile(
-
       profileId,
-
       {
         includePlanned: false,
         includeDevelopment: false
       }
-
     ).filter(app => {
 
       if (!registry.canOpenApp(
@@ -321,10 +355,30 @@ export function createAppLibrary({
         return false;
       }
 
+      // Ordinary desktop groups accept applications.
+      // Tools have their own unified desktop section.
+
+      if (
+        mode === MODES.PIN &&
+        isTool(app)
+      ) {
+        return false;
+      }
+
       return true;
-
     });
+  }
 
+  function getKindFilteredApplications() {
+    const available = getAvailableApplications();
+
+    if (kind === KINDS.ALL) {
+      return available;
+    }
+
+    return available.filter(
+      app => getApplicationKind(app) === kind
+    );
   }
 
   // ------------------------------------------------
@@ -332,25 +386,22 @@ export function createAppLibrary({
   // ------------------------------------------------
 
   function getFilteredApplications() {
-
     const query = input.value.trim();
 
-    const available = getAvailableApplications();
+    const available =
+      getKindFilteredApplications();
 
     let result = available;
 
     if (query) {
 
       const matches = registry.searchApps(
-
         query,
-
         {
           profileId,
           includePlanned: false,
           includeDevelopment: false
         }
-
       );
 
       const allowed = new Set(
@@ -360,125 +411,207 @@ export function createAppLibrary({
       result = matches.filter(
         app => allowed.has(app.id)
       );
-
     }
 
     if (category !== "all") {
-
       result = result.filter(
-
-        app => app.category === category
-
+        app => (
+          app.category || "other"
+        ) === category
       );
-
     }
 
     return result;
-
   }
 
   // ------------------------------------------------
-  // Category labels
+  // Focus helpers
   // ------------------------------------------------
 
-  function getCategoryLabel(value) {
+  function focusFilter(container, property, value) {
+    Array.from(
+      container.querySelectorAll("button")
+    ).find(button =>
+      button.dataset[property] === value
+    )?.focus({
+      preventScroll: true
+    });
+  }
 
-    return CATEGORY_LABELS[value] ||
+  function focusApplication(appId) {
+    const item = Array.from(
+      applicationGrid.querySelectorAll(
+        "[data-app-id]"
+      )
+    ).find(node =>
+      node.dataset.appId === appId &&
+      !node.disabled
+    );
 
-      value ||
+    if (item) {
+      item.focus({
+        preventScroll: true
+      });
+      return;
+    }
 
-      "Прочее";
-
+    input.focus({
+      preventScroll: true
+    });
   }
 
   // ------------------------------------------------
-  // Categories
+  // Kind filters
+  // ------------------------------------------------
+
+  function renderKindFilters() {
+
+    if (mode === MODES.PIN) {
+      kind = KINDS.APPLICATION;
+      replaceChildren(kindFilters);
+      kindFilters.hidden = true;
+      return;
+    }
+
+    const available =
+      getAvailableApplications();
+
+    const availableKinds = new Set(
+      available.map(getApplicationKind)
+    );
+
+    const options = [
+      {
+        id: KINDS.ALL,
+        label: "Все"
+      }
+    ];
+
+    if (
+      availableKinds.has(KINDS.APPLICATION)
+    ) {
+      options.push({
+        id: KINDS.APPLICATION,
+        label: "Приложения"
+      });
+    }
+
+    if (
+      availableKinds.has(KINDS.TOOL)
+    ) {
+      options.push({
+        id: KINDS.TOOL,
+        label: "Инструменты"
+      });
+    }
+
+    if (
+      !options.some(item => item.id === kind)
+    ) {
+      kind = KINDS.ALL;
+    }
+
+    replaceChildren(
+      kindFilters,
+      options.map(option =>
+        createButton({
+          text: option.label,
+          className: [
+            "app-library-category",
+            kind === option.id && "is-active"
+          ],
+          attributes: {
+            "aria-pressed": kind === option.id
+          },
+          dataset: {
+            kind: option.id
+          },
+          disabled: busy,
+          onClick: () => {
+
+            kind = option.id;
+            category = "all";
+
+            setStatus();
+
+            renderKindFilters();
+            renderCategories();
+            renderApplications();
+
+            focusFilter(
+              kindFilters,
+              "kind",
+              option.id
+            );
+          }
+        })
+      )
+    );
+
+    kindFilters.hidden =
+      availableKinds.size < 2;
+  }
+
+  // ------------------------------------------------
+  // Category filters
   // ------------------------------------------------
 
   function renderCategories() {
 
-    const available = getAvailableApplications();
+    const available =
+      getKindFilteredApplications();
 
     const ids = [
-
       "all",
-
       ...new Set(
-
         available.map(
-
           app => app.category || "other"
-
         )
-
       )
-
     ];
 
     if (!ids.includes(category)) {
-
       category = "all";
-
     }
 
     replaceChildren(
-
       categories,
-
       ids.map(id =>
-
         createButton({
-
           text: id === "all"
-
-            ? "Все"
-
+            ? "Все категории"
             : getCategoryLabel(id),
-
           className: [
-
             "app-library-category",
-
             category === id && "is-active"
-
           ],
-
           attributes: {
-
             "aria-pressed": category === id
-
           },
-
           dataset: {
             category: id
           },
-
+          disabled: busy,
           onClick: () => {
 
             category = id;
 
-            renderCategories();
+            setStatus();
 
+            renderCategories();
             renderApplications();
 
-            Array.from(
-
-              categories.querySelectorAll("button")
-
-            ).find(button =>
-
-              button.dataset.category === id
-
-            )?.focus();
-
+            focusFilter(
+              categories,
+              "category",
+              id
+            );
           }
-
         })
-
       )
-
     );
 
+    categories.hidden = ids.length <= 1;
   }
 
   // ------------------------------------------------
@@ -487,28 +620,42 @@ export function createAppLibrary({
 
   function getPlacement(appId) {
 
-    const groups = desktop.getGroups(profileId);
-
-    const group = groups.find(item =>
-
-      item.appIds.includes(appId)
-
-    ) || null;
+    const group = desktop.getGroups(profileId)
+      .find(item =>
+        item.appIds.includes(appId)
+      ) || null;
 
     return {
-
       group,
-
-      inTargetGroup:
-
-        Boolean(group && group.id === groupId),
-
-      inDock:
-
-        desktop.isAppInDock(appId, profileId)
-
+      inTargetGroup: Boolean(
+        group && group.id === groupId
+      ),
+      inDock: desktop.isAppInDock(
+        appId,
+        profileId
+      )
     };
+  }
 
+  // ------------------------------------------------
+  // Capacity checks
+  // ------------------------------------------------
+
+  function isTargetGroupFull() {
+    const target = getTargetGroup();
+
+    return (
+      !target ||
+      target.appIds.length >=
+        DESKTOP_CONFIG.maxAppsPerGroup
+    );
+  }
+
+  function isDockFull() {
+    return (
+      desktop.getDock(profileId).length >=
+        DESKTOP_CONFIG.maxDockApps
+    );
   }
 
   // ------------------------------------------------
@@ -521,54 +668,59 @@ export function createAppLibrary({
 
     if (mode === MODES.DOCK) {
 
+      if (placement.inDock) {
+        return {
+          selected: true,
+          disabled: true,
+          label: "В Dock"
+        };
+      }
+
+      const full = isDockFull();
+
       return {
-
-        selected: placement.inDock,
-
-        disabled: placement.inDock,
-
-        label: placement.inDock
-
-          ? "В Dock"
-
+        selected: false,
+        disabled: full || busy,
+        label: full
+          ? "Dock заполнен"
           : "Закрепить"
-
       };
-
     }
 
     if (mode === MODES.PIN) {
 
+      if (placement.inTargetGroup) {
+        return {
+          selected: true,
+          disabled: true,
+          label: "В этой группе"
+        };
+      }
+
+      const full = isTargetGroupFull();
+
       return {
-
-        selected: placement.inTargetGroup,
-
-        disabled: placement.inTargetGroup,
-
-        label: placement.inTargetGroup
-
-          ? "В этой группе"
-
+        selected: false,
+        disabled: full || busy,
+        label: full
+          ? "Группа заполнена"
           : placement.group
-
-            ? `Из группы «${placement.group.name}»`
-
+            ? `Из группы «${
+                getGroupDisplayName(
+                  placement.group
+                )
+              }»`
             : "Добавить"
-
       };
-
     }
 
     return {
-
       selected: false,
-
-      disabled: false,
-
-      label: getCategoryLabel(app.category)
-
+      disabled: busy,
+      label: isTool(app)
+        ? "Инструмент"
+        : getCategoryLabel(app.category)
     };
-
   }
 
   // ------------------------------------------------
@@ -577,176 +729,180 @@ export function createAppLibrary({
 
   async function activateApplication(app) {
 
+    if (busy || destroyed) return;
+
     if (
-
       !opened ||
-
       profileId !== profiles.getActiveId()
-
     ) {
-
-      close({ restoreFocus: false });
-
+      close({
+        restoreFocus: false
+      });
       return;
-
     }
+
+    const revision = sessionRevision;
+    const selectedProfile = profileId;
+    const selectedMode = mode;
+    const selectedGroup = groupId;
 
     try {
 
-      if (!registry.canOpenApp(
+      // Resolve fresh metadata instead of trusting
+      // the state of a previously rendered card.
 
-        app.id,
-
-        profileId
-
-      )) {
-
-        throw new Error(
-
-          "Приложение недоступно."
-
+      const currentApp =
+        getAvailableApplications().find(
+          item => item.id === app.id
         );
 
+      if (!currentApp) {
+        throw new Error(
+          "Приложение недоступно."
+        );
       }
 
-      if (mode === MODES.BROWSE) {
+      if (selectedMode === MODES.BROWSE) {
 
-        close({ restoreFocus: false });
+        close({
+          restoreFocus: false
+        });
 
-        await onOpenApplication(app.id);
+        await onOpenApplication(
+          currentApp.id
+        );
 
         return;
-
       }
 
-      if (!desktop.isEditing(profileId)) {
-
+      if (!canModifyDesktop()) {
         throw new Error(
-
           "Режим редактирования завершён."
-
         );
-
       }
 
-      if (SYSTEM_IDS.has(app.id)) {
-
+      if (SYSTEM_IDS.has(currentApp.id)) {
         throw new Error(
-
           "Системное приложение нельзя закрепить здесь."
-
         );
-
       }
 
-      if (mode === MODES.PIN) {
+      busy = true;
 
-        const group = getTargetGroup();
+      let message = "";
 
-        if (!group) {
+      if (selectedMode === MODES.PIN) {
 
+        if (isTool(currentApp)) {
           throw new Error(
-
-            "Выбранная группа больше не существует."
-
+            "Добавляйте инструменты через раздел «Инструменты»."
           );
-
         }
 
-        const placement = getPlacement(app.id);
+        const target = getTargetGroup();
 
-        if (placement.inTargetGroup) return;
+        if (!target) {
+          throw new Error(
+            "Выбранная группа больше не существует."
+          );
+        }
+
+        const placement =
+          getPlacement(currentApp.id);
+
+        if (placement.inTargetGroup) {
+          return;
+        }
+
+        if (isTargetGroupFull()) {
+          throw new Error(
+            "Группа заполнена."
+          );
+        }
 
         if (placement.group) {
 
           desktop.moveApp(
-
-            app.id,
-
-            groupId,
-
-            group.appIds.length,
-
-            profileId
-
+            currentApp.id,
+            selectedGroup,
+            target.appIds.length,
+            selectedProfile
           );
 
         } else {
 
           desktop.pinApp(
-
-            app.id,
-
-            groupId,
-
-            { profileId }
-
+            currentApp.id,
+            selectedGroup,
+            {
+              profileId: selectedProfile
+            }
           );
-
         }
 
-        setStatus(
-
-          `${app.name}: добавлено в группу «${group.name}».`
-
-        );
-
+        message =
+          `${currentApp.name}: добавлено в группу ` +
+          `«${getGroupDisplayName(target)}».`;
       }
 
-      if (mode === MODES.DOCK) {
+      if (selectedMode === MODES.DOCK) {
 
         if (
-
           desktop.isAppInDock(
-
-            app.id,
-
-            profileId
-
+            currentApp.id,
+            selectedProfile
           )
+        ) {
+          return;
+        }
 
-        ) return;
+        if (isDockFull()) {
+          throw new Error(
+            "Dock заполнен."
+          );
+        }
 
         desktop.pinDockApp(
-
-          app.id,
-
-          { profileId }
-
+          currentApp.id,
+          {
+            profileId: selectedProfile
+          }
         );
 
-        setStatus(
-
-          `${app.name}: закреплено в Dock.`
-
-        );
-
+        message =
+          `${currentApp.name}: закреплено в Dock.`;
       }
 
-      renderApplications();
-
-      input.focus();
+      if (isCurrentSession(revision)) {
+        setStatus(message);
+      }
 
     } catch (error) {
 
       onError(error);
 
-      if (opened) {
-
+      if (isCurrentSession(revision)) {
         setStatus(
-
           error?.message ||
-
             "Не удалось выполнить действие.",
-
           true
-
         );
-
       }
 
-    }
+    } finally {
 
+      if (isCurrentSession(revision)) {
+
+        busy = false;
+
+        render();
+
+        input.focus({
+          preventScroll: true
+        });
+
+      }
+    }
   }
 
   // ------------------------------------------------
@@ -755,142 +911,83 @@ export function createAppLibrary({
 
   function createApplicationCard(app) {
 
-    const state = getApplicationStatus(app);
+    const state =
+      getApplicationStatus(app);
 
     const icon = createApplicationIcon(
-
       app,
-
       {
-
         className: "app-library-icon",
-
         size: 26,
-
         profileId
-
       }
-
     );
 
     const indicator = mode !== MODES.BROWSE
-
       ? createElement(
-
           "span",
-
           {
-
             className: [
-
               "app-library-indicator",
-
               state.selected && "is-selected"
-
             ]
-
           },
-
           createIcon(
-
-            state.selected ? "check" : "plus",
-
+            state.selected
+              ? "check"
+              : "plus",
             { size: 12 }
-
           )
-
         )
-
       : null;
 
     return createElement(
-
       "button",
-
       {
-
         className: [
-
           "app-library-item",
-
+          isTool(app) && "is-tool",
           state.selected && "is-selected"
-
         ],
-
         attributes: {
-
           type: "button",
-
           disabled: state.disabled,
-
           title: [
-
             app.name,
-
+            getKindLabel(app),
             app.description,
-
             state.label
-
           ].filter(Boolean).join(" — "),
-
           "aria-label":
-
             `${app.name}: ${state.label}`
-
         },
-
         dataset: {
-
-          appId: app.id
-
+          appId: app.id,
+          kind: getApplicationKind(app)
         },
-
         on: {
-
           click: () => {
-
             void activateApplication(app);
-
           }
-
         }
-
       },
-
       createElement(
-
         "span",
-
         {
-
           className: "app-library-icon-wrapper"
-
         },
-
         icon,
-
         indicator
-
       ),
-
       createElement("span", {
-
         className: "app-library-item-name",
-
         text: app.shortName || app.name
-
       }),
-
       createElement("span", {
-
         className: "app-library-item-status",
-
         text: state.label
-
       })
-
     );
-
   }
 
   // ------------------------------------------------
@@ -899,52 +996,71 @@ export function createAppLibrary({
 
   function createEmptyState() {
 
-    return createElement(
+    const available =
+      getAvailableApplications();
 
-      "div",
-
-      {
-
-        className: "app-library-empty"
-
-      },
-
-      createIcon("grid", { size: 30 }),
-
-      createElement("h3", {
-
-        text: "Приложения не найдены"
-
-      }),
-
-      createElement("p", {
-
-        text: "Измените запрос или категорию."
-
-      }),
-
-      createButton({
-
-        text: "Сбросить фильтры",
-
-        className: "btn btn-secondary btn-sm",
-
-        onClick: () => {
-
-          input.value = "";
-
-          category = "all";
-
-          render();
-
-          input.focus();
-
-        }
-
-      })
-
+    const hasFilters = Boolean(
+      input.value.trim() ||
+      category !== "all" ||
+      (
+        mode !== MODES.PIN &&
+        kind !== KINDS.ALL
+      )
     );
 
+    let heading = "Приложения не найдены";
+    let message = "Измените запрос или категорию.";
+
+    if (!available.length) {
+
+      heading = "Нет доступных приложений";
+
+      message = mode === MODES.PIN
+        ? "В этом пространстве пока нет приложений для добавления."
+        : "Приложения появятся здесь после подключения.";
+
+    } else if (kind === KINDS.TOOL) {
+
+      heading = "Инструменты не найдены";
+
+    }
+
+    return createElement(
+      "div",
+      {
+        className: "app-library-empty"
+      },
+      createIcon("grid", {
+        size: 30
+      }),
+      createElement("h3", {
+        text: heading
+      }),
+      createElement("p", {
+        text: message
+      }),
+      hasFilters
+        ? createButton({
+            text: "Сбросить фильтры",
+            className:
+              "btn btn-secondary btn-sm",
+            onClick: () => {
+
+              input.value = "";
+              category = "all";
+
+              kind = mode === MODES.PIN
+                ? KINDS.APPLICATION
+                : KINDS.ALL;
+
+              setStatus();
+              render();
+              input.focus();
+
+            }
+          })
+        : null
+    );
   }
 
   // ------------------------------------------------
@@ -953,24 +1069,61 @@ export function createAppLibrary({
 
   function renderApplications() {
 
-    const applications = getFilteredApplications();
+    const applications =
+      getFilteredApplications();
 
     replaceChildren(
-
       applicationGrid,
-
       applications.length
-
-        ? applications.map(createApplicationCard)
-
+        ? applications.map(
+            createApplicationCard
+          )
         : createEmptyState()
-
     );
 
+    const applicationCount =
+      applications.filter(
+        app => !isTool(app)
+      ).length;
+
+    const toolCount =
+      applications.length -
+      applicationCount;
+
+    if (mode === MODES.PIN) {
+
+      const target = getTargetGroup();
+
+      count.textContent =
+        `Приложений: ${applicationCount}` +
+        (
+          target
+            ? ` · В группе: ${target.appIds.length}/${
+                DESKTOP_CONFIG.maxAppsPerGroup
+              }`
+            : ""
+        );
+
+      return;
+    }
+
+    if (mode === MODES.DOCK) {
+
+      count.textContent =
+        `В Dock: ${
+          desktop.getDock(profileId).length
+        }/${DESKTOP_CONFIG.maxDockApps}`;
+
+      return;
+    }
+
     count.textContent =
-
-      `Приложений: ${applications.length}`;
-
+      `Приложений: ${applicationCount}` +
+      (
+        toolCount
+          ? ` · Инструментов: ${toolCount}`
+          : ""
+      );
   }
 
   // ------------------------------------------------
@@ -984,43 +1137,58 @@ export function createAppLibrary({
       const group = getTargetGroup();
 
       title.textContent =
-
         "Добавить приложения";
 
       description.textContent =
+        `Группа: ${getGroupDisplayName(group)}`;
 
-        `Группа: ${group?.name || "—"}`;
+      input.placeholder =
+        "Найти приложение…";
 
     } else if (mode === MODES.DOCK) {
 
       title.textContent =
-
         "Настроить Dock";
 
       description.textContent =
+        "Выберите приложения и инструменты для закрепления.";
 
-        "Выберите приложения для закрепления.";
+      input.placeholder =
+        "Найти ярлык…";
 
     } else {
 
       title.textContent =
-
         "Библиотека приложений";
 
       description.textContent =
-
         `Пространство: ${profileId}.`;
 
+      input.placeholder =
+        "Найти приложение или инструмент…";
     }
 
-    footerButton.querySelector("span").textContent =
+    panel.setAttribute(
+      "aria-label",
+      title.textContent
+    );
 
+    const footerLabel =
       mode === MODES.BROWSE
-
         ? "Закрыть"
-
         : "Готово";
 
+    const label =
+      footerButton.querySelector("span");
+
+    if (label) {
+      label.textContent = footerLabel;
+    } else {
+      footerButton.textContent =
+        footerLabel;
+    }
+
+    input.disabled = busy;
   }
 
   // ------------------------------------------------
@@ -1032,9 +1200,8 @@ export function createAppLibrary({
     if (!opened || destroyed) return;
 
     renderHeader();
-
+    renderKindFilters();
     renderCategories();
-
     renderApplications();
 
   }
@@ -1047,108 +1214,108 @@ export function createAppLibrary({
 
     if (destroyed) return;
 
-    const nextMode = options.mode || MODES.BROWSE;
+    const nextMode =
+      options.mode || MODES.BROWSE;
 
     const nextProfile =
-
       options.profileId ||
-
       profiles.getActiveId();
+
+    const nextKind = options.kind ||
+      (
+        nextMode === MODES.PIN
+          ? KINDS.APPLICATION
+          : KINDS.ALL
+      );
 
     try {
 
-      if (!Object.values(MODES).includes(nextMode)) {
-
+      if (
+        !Object.values(MODES)
+          .includes(nextMode)
+      ) {
         throw new Error(
-
           `Unknown library mode: ${nextMode}`
-
         );
-
-      }
-
-      if (nextProfile !== profiles.getActiveId()) {
-
-        throw new Error(
-
-          "Нельзя открыть библиотеку другого пространства."
-
-        );
-
       }
 
       if (
-
-        nextMode !== MODES.BROWSE &&
-
-        !desktop.isEditing(nextProfile)
-
+        !Object.values(KINDS)
+          .includes(nextKind)
       ) {
-
         throw new Error(
-
-          "Сначала включите редактирование рабочего стола."
-
+          `Unknown application kind: ${nextKind}`
         );
+      }
 
+      if (
+        nextProfile !== profiles.getActiveId()
+      ) {
+        throw new Error(
+          "Нельзя открыть библиотеку другого пространства."
+        );
+      }
+
+      if (
+        nextMode !== MODES.BROWSE &&
+        !desktop.isEditing(nextProfile)
+      ) {
+        throw new Error(
+          "Сначала включите редактирование рабочего стола."
+        );
       }
 
       if (nextMode === MODES.PIN) {
 
-        const exists = desktop.getGroups(
-
-          nextProfile
-
-        ).some(group =>
-
-          group.id === options.groupId
-
-        );
+        const exists =
+          desktop.getGroups(nextProfile)
+            .some(group =>
+              group.id === options.groupId
+            );
 
         if (!exists) {
-
           throw new Error(
-
             "Группа приложений не найдена."
-
           );
-
         }
 
+        if (nextKind === KINDS.TOOL) {
+          throw new Error(
+            "Инструменты добавляются через отдельный раздел."
+          );
+        }
       }
 
     } catch (error) {
-
       onError(error);
-
       return;
-
     }
 
     if (!opened) {
-
-      previousFocus = document.activeElement;
-
+      previousFocus =
+        document.activeElement;
     }
 
+    sessionRevision++;
+    busy = false;
+
     mode = nextMode;
-
     profileId = nextProfile;
-
     groupId = options.groupId || null;
 
-    category = "all";
+    kind = nextMode === MODES.PIN
+      ? KINDS.APPLICATION
+      : nextKind;
 
+    category = "all";
     input.value = "";
 
     opened = true;
-
     element.hidden = false;
 
     element.dataset.mode = mode;
 
     setStatus();
-
     render();
 
     input.focus();
@@ -1167,7 +1334,10 @@ export function createAppLibrary({
 
     if (!opened) return;
 
+    sessionRevision++;
+
     opened = false;
+    busy = false;
 
     element.hidden = true;
 
@@ -1175,31 +1345,45 @@ export function createAppLibrary({
 
     if (restoreFocus) {
 
-      if (previousFocus?.isConnected) {
+      if (
+        previousFocus?.isConnected &&
+        !previousFocus.disabled &&
+        previousFocus.getClientRects().length
+      ) {
 
-        previousFocus.focus();
+        previousFocus.focus({
+          preventScroll: true
+        });
 
       } else {
 
-        document.querySelector(
+        const fallback =
+          document.querySelector(
+            ".desktop-groups-toolbar " +
+            "button:not([disabled])"
+          ) ||
+          document.querySelector(
+            ".desktop-edit-button:not([hidden])"
+          );
 
-          ".desktop-groups-toolbar button"
-
-        )?.focus();
-
+        fallback?.focus({
+          preventScroll: true
+        });
       }
-
     }
 
     previousFocus = null;
-
     profileId = null;
-
     groupId = null;
 
-    applicationGrid.replaceChildren();
+    category = "all";
+    kind = KINDS.ALL;
 
-    categories.replaceChildren();
+    input.value = "";
+
+    replaceChildren(applicationGrid);
+    replaceChildren(categories);
+    replaceChildren(kindFilters);
 
   }
 
@@ -1209,8 +1393,9 @@ export function createAppLibrary({
 
   input.addEventListener("input", () => {
 
-    setStatus();
+    if (!opened || busy) return;
 
+    setStatus();
     renderApplications();
 
   });
@@ -1218,27 +1403,25 @@ export function createAppLibrary({
   input.addEventListener("keydown", event => {
 
     if (
-
+      !opened ||
+      busy ||
       event.key !== "Enter" ||
-
       event.isComposing
+    ) {
+      return;
+    }
 
-    ) return;
-
-    const available = applicationGrid.querySelectorAll(
-
-      ".app-library-item:not([disabled])"
-
-    );
+    const available =
+      applicationGrid.querySelectorAll(
+        ".app-library-item:not([disabled])"
+      );
 
     if (available.length === 1) {
 
       event.preventDefault();
-
       available[0].click();
 
     }
-
   });
 
   // ------------------------------------------------
@@ -1248,25 +1431,20 @@ export function createAppLibrary({
   element.addEventListener("click", event => {
 
     if (event.target === element) {
-
       close();
-
     }
 
   });
 
   cleanup.add(
-
     onEscape(event => {
 
       if (!opened) return;
 
       event.preventDefault();
-
       close();
 
     })
-
   );
 
   // ------------------------------------------------
@@ -1276,91 +1454,75 @@ export function createAppLibrary({
   function handleTab(event) {
 
     if (
-
       !opened ||
-
       event.key !== "Tab"
-
-    ) return;
+    ) {
+      return;
+    }
 
     const items = Array.from(
-
       panel.querySelectorAll(
-
         "button:not([disabled]), " +
-
-        "input:not([disabled])"
-
+        "input:not([disabled]), " +
+        "[tabindex='0']"
       )
-
     ).filter(item =>
-
       !item.closest("[hidden]") &&
-
       item.getClientRects().length > 0
-
     );
 
-    if (!items.length) return;
-
-    const first = items[0];
-
-    const last = items[items.length - 1];
-
-    if (!panel.contains(document.activeElement)) {
+    if (!items.length) {
 
       event.preventDefault();
-
-      first.focus();
-
       return;
 
     }
 
+    const first = items[0];
+    const last = items[items.length - 1];
+
     if (
-
-      event.shiftKey &&
-
-      document.activeElement === first
-
+      !panel.contains(document.activeElement)
     ) {
 
       event.preventDefault();
 
+      (
+        event.shiftKey ? last : first
+      ).focus();
+
+      return;
+    }
+
+    if (
+      event.shiftKey &&
+      document.activeElement === first
+    ) {
+
+      event.preventDefault();
       last.focus();
 
     } else if (
-
       !event.shiftKey &&
-
       document.activeElement === last
-
     ) {
 
       event.preventDefault();
-
       first.focus();
 
     }
-
   }
 
   document.addEventListener(
-
     "keydown",
-
     handleTab
-
   );
 
   cleanup.add(() => {
 
     document.removeEventListener(
-
       "keydown",
-
       handleTab
-
     );
 
   });
@@ -1371,126 +1533,122 @@ export function createAppLibrary({
 
   function subscribe(eventName, handler) {
 
-    if (typeof eventName !== "string") return;
+    if (typeof eventName !== "string") {
+      return;
+    }
 
     const unsubscribe = on(
-
       eventName,
-
       handler
-
     );
 
-    if (typeof unsubscribe === "function") {
-
+    if (
+      typeof unsubscribe === "function"
+    ) {
       cleanup.add(unsubscribe);
-
     }
-
   }
 
-  function refreshPlacement() {
+  function refreshPlacement(detail) {
 
-    if (!opened) return;
+    if (!opened || destroyed) return;
 
     if (
+      detail?.profileId &&
+      detail.profileId !== profileId
+    ) {
+      return;
+    }
 
+    if (
+      profileId !== profiles.getActiveId()
+    ) {
+
+      close({
+        restoreFocus: false
+      });
+
+      return;
+    }
+
+    if (
       mode !== MODES.BROWSE &&
-
       !desktop.isEditing(profileId)
-
     ) {
-
       close();
-
       return;
-
     }
 
     if (
-
       mode === MODES.PIN &&
-
       !getTargetGroup()
-
     ) {
-
       close();
-
       return;
-
     }
+
+    // The operation itself performs its final
+    // render after updating the desktop draft.
+
+    if (busy) return;
+
+    const focusedAppId =
+      document.activeElement
+        ?.closest(".app-library-item")
+        ?.dataset.appId;
 
     render();
 
+    if (focusedAppId) {
+      focusApplication(focusedAppId);
+    }
   }
 
   subscribe(
-
     EVENTS.PROFILE_CHANGED,
-
     () => close({
-
       restoreFocus: false
-
     })
-
   );
 
   subscribe(
-
     EVENTS.DESKTOP_CHANGED,
-
     refreshPlacement
-
   );
 
   subscribe(
-
     EVENTS.DOCK_CHANGED,
-
     refreshPlacement
-
   );
 
   subscribe(
-
     EVENTS.DESKTOP_EDIT_SAVED,
-
     refreshPlacement
-
   );
 
   subscribe(
-
     EVENTS.DESKTOP_EDIT_CANCELLED,
-
     refreshPlacement
-
   );
 
   subscribe(
-
     EVENTS.APP_REGISTERED,
-
-    render
-
+    refreshPlacement
   );
 
   subscribe(
+    EVENTS.APP_REGISTRY_CHANGED,
+    refreshPlacement
+  );
 
+  subscribe(
     EVENTS.THEME_CHANGED,
-
-    render
-
+    refreshPlacement
   );
 
   subscribe(
-
     EVENTS.THEME_PREVIEW_CHANGED,
-
-    render
-
+    refreshPlacement
   );
 
   // ------------------------------------------------
@@ -1501,7 +1659,9 @@ export function createAppLibrary({
 
     if (destroyed) return;
 
-    close({ restoreFocus: false });
+    close({
+      restoreFocus: false
+    });
 
     destroyed = true;
 
