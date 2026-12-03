@@ -2202,3 +2202,71 @@
   }
 
 }
+/* --------------------------------------------------
+   Compact tool tile integration
+   -------------------------------------------------- */
+
+.desktop-app.desktop-tool {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 10px;
+
+  text-align: left;
+}
+
+.desktop-tool .desktop-tool-icon,
+.desktop-tool .desktop-app-icon {
+  display: grid;
+  place-items: center;
+
+  flex-shrink: 0;
+
+  width: 24px;
+  height: 24px;
+
+  border: 0;
+  border-radius: 0;
+
+  background: transparent;
+  color: var(--color-primary);
+
+  box-shadow: none;
+}
+
+.desktop-tool .desktop-tool-icon svg,
+.desktop-tool .desktop-app-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.desktop-tool .desktop-tool-label {
+  flex: 1;
+  min-width: 0;
+
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.dual-desktop.is-editing .desktop-tool {
+  padding-right: 30px;
+}
+
+.desktop-tools-grid .desktop-app-remove {
+  top: 50%;
+  right: 6px;
+
+  transform: translateY(-50%);
+}
+
+.desktop-applications-panel .desktop-group-header {
+  min-width: 0;
+}
+
+.desktop-applications-title,
+.desktop-tools-title {
+  overflow-wrap: anywhere;
+}
