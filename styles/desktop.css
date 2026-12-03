@@ -1831,3 +1831,11 @@
   }
 
 }
+@media (min-width: 1025px) {
+
+  .desktop-hero-title {
+    position: relative;
+    top: var(--hero-title-offset-y, 0px);
+  }
+
+}
