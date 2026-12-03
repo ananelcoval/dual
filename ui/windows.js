@@ -353,7 +353,19 @@ export function createWindowInterface({
 
       }
 
+          const initialState = windows.getWindow(view.id);
+
+      if (!initialState) {
+
+        throw new Error(
+          "Окно приложения больше не существует."
+        );
+
+      }
+
       const context = Object.freeze({
+
+        // Application identity
 
         app: view.app,
 
@@ -364,6 +376,67 @@ export function createWindowInterface({
         windowId: view.id,
 
         signal: abortController.signal,
+
+        // Initial navigation request
+
+        navigation: initialState.navigation,
+
+        options: initialState.options,
+
+        requestRevision:
+          initialState.requestRevision,
+
+        // Current navigation state
+
+        getNavigation: () => {
+
+          if (!isCurrent()) return null;
+
+          return windows.getNavigation(view.id);
+
+        },
+
+        getOptions: () => {
+
+          if (!isCurrent()) return null;
+
+          return windows.getOptions(view.id);
+
+        },
+
+        getWindowState: () => {
+
+          if (!isCurrent()) return null;
+
+          return windows.getWindow(view.id);
+
+        },
+
+        // Internal application navigation
+
+        navigate: (request = {}) => {
+
+          if (
+
+            !isCurrent() ||
+
+            profiles.getActiveId() !== view.profileId
+
+          ) {
+
+            return null;
+
+          }
+
+          return perform(() =>
+
+            windows.navigate(view.id, request)
+
+          );
+
+        },
+
+        // Window controls
 
         close: () => {
 
@@ -384,6 +457,8 @@ export function createWindowInterface({
           );
 
         },
+
+        // Open another application
 
         openApplication: (appId, options = {}) => {
 
@@ -406,6 +481,8 @@ export function createWindowInterface({
           );
 
         },
+
+        // Responsive application navigation
 
         setNavigationOpen: open => {
 
