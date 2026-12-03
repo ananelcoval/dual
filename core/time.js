@@ -1,6 +1,7 @@
 
 // ==================================================
 // DUAL. — Time and Timezone Management
+// Foundation 01.6 — Clock Lifecycle
 // ==================================================
 
 import {
@@ -25,10 +26,17 @@ const STORAGE_KEY = "appearance/time";
 const SCHEMA_VERSION = 1;
 
 const MINUTE_MS = 60000;
-
 const HOUR_MS = 3600000;
-
 const DAY_MS = 86400000;
+
+const MAX_CONVERSION_CACHE = 5000;
+const MAX_FORMATTER_CACHE = 256;
+const MAX_TIMEZONE_CACHE = 1024;
+
+const PROFILE_IDS = Object.freeze([
+  "ananel",
+  "milena"
+]);
 
 export const TIME_CONFIG = Object.freeze({
 
@@ -39,6 +47,12 @@ export const TIME_CONFIG = Object.freeze({
   defaultTimeFormat: "24h",
 
   refreshInterval: 15000,
+
+  minimumRefreshDelay: 25,
+
+  clockDiscontinuityThreshold: 60000,
+
+  clockDriftThreshold: 5000,
 
   weekStartsOn: 1
 
@@ -60,7 +74,13 @@ export const EVENT_TIME_MODE = Object.freeze({
 
 });
 
+// --------------------------------------------------
+// Time events
+// --------------------------------------------------
+
 export const TIME_EVENTS = Object.freeze({
+
+  // Existing public events
 
   SETTINGS_CHANGED:
     "dual:time-settings-changed",
@@ -75,7 +95,27 @@ export const TIME_EVENTS = Object.freeze({
     "dual:minute-changed",
 
   CLOCK_REFRESHED:
-    "dual:clock-refreshed"
+    "dual:clock-refreshed",
+
+  // Additional lifecycle events
+
+  PROFILE_CLOCK_CHANGED:
+    "dual:profile-clock-changed",
+
+  DEVICE_TIMEZONE_CHANGED:
+    "dual:device-timezone-changed",
+
+  CLOCK_DISCONTINUITY:
+    "dual:clock-discontinuity",
+
+  CLOCK_RESUMED:
+    "dual:clock-resumed",
+
+  MONITORING_STARTED:
+    "dual:time-monitoring-started",
+
+  MONITORING_STOPPED:
+    "dual:time-monitoring-stopped"
 
 });
 
@@ -245,17 +285,43 @@ const timezoneCache = new Map();
 
 const conversionCache = new Map();
 
-const MAX_CONVERSION_CACHE = 5000;
+const profileClocks = new Map();
+
+let timezoneLibraryCache = null;
+
+let commonTimezoneCache = null;
 
 let initialized = false;
 
 let initializationPromise = null;
 
+// Monitoring lifecycle
+
 let monitoringTimer = null;
 
 let monitoringActive = false;
 
+let monitoringGeneration = 0;
+
 let previousClock = null;
+
+let previousObservation = null;
+
+let previousDeviceTimeZone = null;
+
+let lastRefreshReason = null;
+
+let lastRefreshTimestamp = null;
+
+let lastResumeTimestamp = null;
+
+let lastDiscontinuity = null;
+
+let hiddenAt = null;
+
+let refreshInProgress = false;
+
+let pendingRefresh = null;
 
 // --------------------------------------------------
 // Errors
@@ -279,18 +345,53 @@ export class TimeError extends Error {
 }
 
 // --------------------------------------------------
-// Helpers
+// General helpers
 // --------------------------------------------------
 
 function clone(value) {
 
-  return structuredClone(value);
+  if (typeof structuredClone === "function") {
+
+    return structuredClone(value);
+
+  }
+
+  if (value === undefined) {
+
+    return undefined;
+
+  }
+
+  return JSON.parse(
+    JSON.stringify(value)
+  );
 
 }
 
 function pad(value) {
 
   return String(value).padStart(2, "0");
+
+}
+
+function isRecord(value) {
+
+  return Boolean(
+
+    value &&
+
+    typeof value === "object" &&
+
+    !Array.isArray(value) &&
+
+    (
+      Object.getPrototypeOf(value) ===
+        Object.prototype ||
+
+      Object.getPrototypeOf(value) === null
+    )
+
+  );
 
 }
 
@@ -337,6 +438,97 @@ function normalizeTimestamp(value) {
   }
 
   return timestamp;
+
+}
+
+function getMonotonicTime() {
+
+  if (
+
+    typeof performance !== "undefined" &&
+
+    typeof performance.now === "function"
+
+  ) {
+
+    const value = performance.now();
+
+    if (Number.isFinite(value)) {
+
+      return value;
+
+    }
+
+  }
+
+  return null;
+
+}
+
+function setCacheValue(
+
+  cache,
+
+  key,
+
+  value,
+
+  maximum
+
+) {
+
+  if (cache.has(key)) {
+
+    cache.delete(key);
+
+  }
+
+  if (cache.size >= maximum) {
+
+    const oldest = cache.keys().next().value;
+
+    cache.delete(oldest);
+
+  }
+
+  cache.set(key, value);
+
+  return value;
+
+}
+
+function createUTCDate(
+
+  year,
+
+  month,
+
+  day,
+
+  hour = 0,
+
+  minute = 0,
+
+  second = 0
+
+) {
+
+  const date = new Date(0);
+
+  date.setUTCFullYear(
+    year,
+    month - 1,
+    day
+  );
+
+  date.setUTCHours(
+    hour,
+    minute,
+    second,
+    0
+  );
+
+  return date;
 
 }
 
@@ -387,9 +579,17 @@ export function normalizeTimeZone(value) {
 
     }
 
-    timezoneCache.set(zone, normalized);
+    return setCacheValue(
 
-    return normalized;
+      timezoneCache,
+
+      zone,
+
+      normalized,
+
+      MAX_TIMEZONE_CACHE
+
+    );
 
   } catch {
 
@@ -422,13 +622,11 @@ export function getDeviceTimeZone() {
 
   try {
 
-    const zone =
+    const zone = Intl.DateTimeFormat()
 
-      Intl.DateTimeFormat()
+      .resolvedOptions()
 
-        .resolvedOptions()
-
-        .timeZone;
+      .timeZone;
 
     return normalizeTimeZone(
 
@@ -448,6 +646,52 @@ export function getDeviceTimeZone() {
 // Timezone library
 // --------------------------------------------------
 
+function getCommonTimeZones() {
+
+  if (commonTimezoneCache) {
+
+    return commonTimezoneCache;
+
+  }
+
+  const zones = new Map();
+
+  for (const item of COMMON_TIME_ZONES) {
+
+    if (!isValidTimeZone(item.id)) {
+
+      continue;
+
+    }
+
+    const id = normalizeTimeZone(item.id);
+
+    if (!zones.has(id)) {
+
+      zones.set(id, {
+
+        id,
+
+        label: item.label,
+
+        shortLabel: item.shortLabel
+
+      });
+
+    }
+
+  }
+
+  commonTimezoneCache = [
+
+    ...zones.values()
+
+  ];
+
+  return commonTimezoneCache;
+
+}
+
 export function getTimeZoneLabel(
 
   timeZone,
@@ -458,11 +702,9 @@ export function getTimeZoneLabel(
 
   const zone = normalizeTimeZone(timeZone);
 
-  const common = COMMON_TIME_ZONES.find(
+  const common = getCommonTimeZones().find(
 
-    item =>
-
-      normalizeTimeZone(item.id) === zone
+    item => item.id === zone
 
   );
 
@@ -486,31 +728,17 @@ export function getTimeZoneLabel(
 
 }
 
-export function getSupportedTimeZones({
+function buildTimezoneLibrary() {
 
-  commonOnly = false
+  const result = new Map(
 
-} = {}) {
+    getCommonTimeZones().map(
 
-  const common = COMMON_TIME_ZONES.map(
+      item => [item.id, item]
 
-    item => ({
-
-      id: normalizeTimeZone(item.id),
-
-      label: item.label,
-
-      shortLabel: item.shortLabel
-
-    })
+    )
 
   );
-
-  if (commonOnly) {
-
-    return common;
-
-  }
 
   let supported = [];
 
@@ -534,13 +762,13 @@ export function getSupportedTimeZones({
 
   }
 
-  const result = new Map(
-
-    common.map(item => [item.id, item])
-
-  );
-
   for (const value of supported) {
+
+    if (!isValidTimeZone(value)) {
+
+      continue;
+
+    }
 
     const id = normalizeTimeZone(value);
 
@@ -566,11 +794,49 @@ export function getSupportedTimeZones({
 
   }
 
+  return [...result.values()];
+
+}
+
+export function getSupportedTimeZones({
+
+  commonOnly = false
+
+} = {}) {
+
+  if (commonOnly) {
+
+    return clone(getCommonTimeZones());
+
+  }
+
+  if (!timezoneLibraryCache) {
+
+    timezoneLibraryCache =
+
+      buildTimezoneLibrary();
+
+  }
+
+  const result = clone(
+
+    timezoneLibraryCache
+
+  );
+
   const deviceZone = getDeviceTimeZone();
 
-  if (!result.has(deviceZone)) {
+  if (
 
-    result.set(deviceZone, {
+    !result.some(
+
+      item => item.id === deviceZone
+
+    )
+
+  ) {
+
+    result.push({
 
       id: deviceZone,
 
@@ -590,7 +856,7 @@ export function getSupportedTimeZones({
 
   }
 
-  return [...result.values()];
+  return result;
 
 }
 
@@ -674,7 +940,9 @@ export function getDefaultTimeSettings(
 
         : null,
 
-    timeFormat: "24h"
+    timeFormat:
+
+      TIME_CONFIG.defaultTimeFormat
 
   };
 
@@ -685,6 +953,20 @@ export function getDefaultTimeSettings(
 // --------------------------------------------------
 
 function normalizeSettings(value, profileId) {
+
+  validateProfile(profileId);
+
+  if (!isRecord(value)) {
+
+    throw new TimeError(
+
+      "Invalid time settings.",
+
+      "INVALID_SETTINGS"
+
+    );
+
+  }
 
   const defaults =
 
@@ -705,8 +987,11 @@ function normalizeSettings(value, profileId) {
   ) {
 
     throw new TimeError(
+
       "Unsupported time settings schema.",
+
       "INVALID_SCHEMA"
+
     );
 
   }
@@ -720,8 +1005,11 @@ function normalizeSettings(value, profileId) {
   ) {
 
     throw new TimeError(
+
       "Invalid timezone display mode.",
+
       "INVALID_DISPLAY_MODE"
+
     );
 
   }
@@ -735,8 +1023,11 @@ function normalizeSettings(value, profileId) {
   ) {
 
     throw new TimeError(
+
       "Invalid event timezone mode.",
+
       "INVALID_EVENT_TIME_MODE"
+
     );
 
   }
@@ -750,8 +1041,11 @@ function normalizeSettings(value, profileId) {
   ) {
 
     throw new TimeError(
+
       "Invalid time format.",
+
       "INVALID_TIME_FORMAT"
+
     );
 
   }
@@ -789,8 +1083,11 @@ function normalizeSettings(value, profileId) {
   ) {
 
     throw new TimeError(
+
       "Manual timezone is required.",
+
       "TIMEZONE_REQUIRED"
+
     );
 
   }
@@ -804,13 +1101,23 @@ function normalizeSettings(value, profileId) {
   ) {
 
     throw new TimeError(
+
       "Default event timezone is required.",
+
       "EVENT_TIMEZONE_REQUIRED"
+
     );
 
   }
 
+  // Preserve unknown compatible fields.
+  //
+  // Future modules may extend this record.
+  // Unsupported schema versions remain rejected.
+
   return {
+
+    ...clone(merged),
 
     schemaVersion: SCHEMA_VERSION,
 
@@ -854,7 +1161,11 @@ async function loadSettings(profileId) {
 
   const value = normalizeSettings(
 
-    saved || getDefaultTimeSettings(profileId),
+    saved == null
+
+      ? getDefaultTimeSettings(profileId)
+
+      : saved,
 
     profileId
 
@@ -876,6 +1187,8 @@ async function saveSettings(profileId, value) {
 
   );
 
+  // Update memory only after storage succeeds.
+
   await storage.write(
 
     STORAGE_KEY,
@@ -894,7 +1207,13 @@ async function saveSettings(profileId, value) {
 
   );
 
-  settings.set(profileId, normalized);
+  settings.set(
+
+    profileId,
+
+    normalized
+
+  );
 
   return clone(normalized);
 
@@ -916,19 +1235,42 @@ function enqueue(profileId, operation) {
 
   const result = previous.then(async () => {
 
-    await initializeTime();
+    // Settings operations must not start or
+    // restart monitoring implicitly.
+
+    await initializeTime({
+
+      monitor: false
+
+    });
 
     return operation();
 
   });
 
+  const settled = result.catch(() => {});
+
   queues.set(
 
     profileId,
 
-    result.catch(() => {})
+    settled
 
   );
+
+  void settled.then(() => {
+
+    if (
+
+      queues.get(profileId) === settled
+
+    ) {
+
+      queues.delete(profileId);
+
+    }
+
+  });
 
   return result;
 
@@ -984,6 +1326,36 @@ export function getEffectiveTimeZone(
 
 }
 
+function resolveEffectiveTimeZone(
+
+  profileId,
+
+  deviceTimeZone
+
+) {
+
+  const value = getTimeSettings(profileId);
+
+  if (
+
+    value.displayMode === TIME_MODE.MANUAL &&
+
+    value.manualTimeZone
+
+  ) {
+
+    return normalizeTimeZone(
+
+      value.manualTimeZone
+
+    );
+
+  }
+
+  return deviceTimeZone;
+
+}
+
 export function getDefaultEventTimeZone(
 
   profileId = getActiveProfileId()
@@ -1026,45 +1398,71 @@ export function getTimeFormat(
 // Formatter cache
 // --------------------------------------------------
 
+function getFormatter(locale, options) {
+
+  const key = JSON.stringify([
+
+    locale,
+
+    options
+
+  ]);
+
+  if (formatterCache.has(key)) {
+
+    return formatterCache.get(key);
+
+  }
+
+  const formatter = new Intl.DateTimeFormat(
+
+    locale,
+
+    options
+
+  );
+
+  return setCacheValue(
+
+    formatterCache,
+
+    key,
+
+    formatter,
+
+    MAX_FORMATTER_CACHE
+
+  );
+
+}
+
 function getZonedFormatter(timeZone) {
 
   const zone = normalizeTimeZone(timeZone);
 
-  if (!formatterCache.has(zone)) {
+  return getFormatter("en-GB", {
 
-    formatterCache.set(
+    timeZone: zone,
 
-      zone,
+    calendar: "gregory",
 
-      new Intl.DateTimeFormat("en-GB", {
+    numberingSystem: "latn",
 
-        timeZone: zone,
+    year: "numeric",
 
-        calendar: "gregory",
+    month: "2-digit",
 
-        numberingSystem: "latn",
+    day: "2-digit",
 
-        year: "numeric",
+    hour: "2-digit",
 
-        month: "2-digit",
+    minute: "2-digit",
 
-        day: "2-digit",
+    second: "2-digit",
 
-        hour: "2-digit",
+    hourCycle: "h23"
 
-        minute: "2-digit",
-
-        second: "2-digit",
-
-        hourCycle: "h23"
-
-      })
-
-    );
-
-  }
-
-  return formatterCache.get(zone);
+  });
 
 }
 
@@ -1134,11 +1532,11 @@ export function getZonedDateTime(
 
   ].join(":");
 
-  const wallTimestamp = Date.UTC(
+  const wallTimestamp = createUTCDate(
 
     year,
 
-    month - 1,
+    month,
 
     day,
 
@@ -1148,7 +1546,7 @@ export function getZonedDateTime(
 
     second
 
-  );
+  ).getTime();
 
   const wholeSecond =
 
@@ -1217,8 +1615,11 @@ export function formatUTCOffset(offsetMinutes) {
   if (!Number.isFinite(offsetMinutes)) {
 
     throw new TimeError(
+
       "Invalid timezone offset.",
+
       "INVALID_OFFSET"
+
     );
 
   }
@@ -1258,8 +1659,11 @@ function parseWallDateTime(date, time) {
   ) {
 
     throw new TimeError(
+
       "Invalid local date.",
+
       "INVALID_DATE"
+
     );
 
   }
@@ -1273,8 +1677,11 @@ function parseWallDateTime(date, time) {
   ) {
 
     throw new TimeError(
+
       "Invalid local time.",
+
       "INVALID_TIME"
+
     );
 
   }
@@ -1304,29 +1711,30 @@ function parseWallDateTime(date, time) {
   ) {
 
     throw new TimeError(
+
       "Invalid local date.",
+
       "INVALID_DATE"
+
     );
 
   }
 
-  const timestamp = Date.UTC(
+  const check = createUTCDate(
 
     year,
 
-    month - 1,
+    month,
 
     day,
 
     hour,
 
-    minute,
-
-    0
+    minute
 
   );
 
-  const check = new Date(timestamp);
+  const timestamp = check.getTime();
 
   if (
 
@@ -1339,8 +1747,11 @@ function parseWallDateTime(date, time) {
   ) {
 
     throw new TimeError(
+
       "Invalid local date.",
+
       "INVALID_DATE"
+
     );
 
   }
@@ -1371,16 +1782,13 @@ function parseWallDateTime(date, time) {
 // Timezone conversion
 // --------------------------------------------------
 
-// A wall-clock time may correspond to:
-//
-// 0 instants — nonexistent time during DST changes.
-//
+// Wall-clock time may represent:
+// 0 instants — nonexistent local time.
 // 1 instant — ordinary local time.
+// 2 or more instants — ambiguous local time.
 //
-// 2 instants — repeated time during DST changes.
-//
-// Candidate offsets are sampled around the date,
-// then verified against the requested wall time.
+// Candidate offsets are verified against
+// the requested calendar date and wall time.
 
 export function getPossibleTimestamps(
 
@@ -1476,27 +1884,15 @@ export function getPossibleTimestamps(
 
   ].sort((a, b) => a - b);
 
-  if (
+  setCacheValue(
 
-    conversionCache.size >=
-
-    MAX_CONVERSION_CACHE
-
-  ) {
-
-    const oldest =
-
-      conversionCache.keys().next().value;
-
-    conversionCache.delete(oldest);
-
-  }
-
-  conversionCache.set(
+    conversionCache,
 
     cacheKey,
 
-    result
+    result,
+
+    MAX_CONVERSION_CACHE
 
   );
 
@@ -1627,8 +2023,11 @@ export function zonedDateTimeToTimestamp(
   ) {
 
     throw new TimeError(
+
       "Invalid time disambiguation.",
+
       "INVALID_DISAMBIGUATION"
+
     );
 
   }
@@ -1646,8 +2045,11 @@ export function zonedDateTimeToTimestamp(
   if (!candidates.length) {
 
     throw new TimeError(
+
       `Nonexistent local time: ${date} ${time} (${timeZone})`,
+
       "NONEXISTENT_LOCAL_TIME"
+
     );
 
   }
@@ -1661,8 +2063,11 @@ export function zonedDateTimeToTimestamp(
   ) {
 
     throw new TimeError(
+
       `Ambiguous local time: ${date} ${time} (${timeZone})`,
+
       "AMBIGUOUS_LOCAL_TIME"
+
     );
 
   }
@@ -1784,8 +2189,16 @@ export function convertTimeZone(
 }
 
 // --------------------------------------------------
-// Current local date and time
+// Current calendar date and time
 // --------------------------------------------------
+
+// These functions always return actual calendar
+// dates and actual timestamps.
+//
+// Working dates and system sessions must be
+// implemented independently.
+//
+// Midnight does not end a working day or session.
 
 export function getLocalDate(
 
@@ -1874,8 +2287,11 @@ export function formatTime(
   if (!["24h", "12h"].includes(timeFormat)) {
 
     throw new TimeError(
+
       "Invalid time format.",
+
       "INVALID_TIME_FORMAT"
+
     );
 
   }
@@ -1904,15 +2320,13 @@ export function formatTime(
 
   }
 
-  const formatted =
+  const formatted = getFormatter(
 
-    new Intl.DateTimeFormat(
+    locale,
 
-      locale,
+    options
 
-      options
-
-    ).format(new Date(timestamp));
+  ).format(new Date(timestamp));
 
   return includeTimeZone
 
@@ -1970,7 +2384,7 @@ export function formatDateTime(
 
   }
 
-  const date = new Intl.DateTimeFormat(
+  const date = getFormatter(
 
     locale,
 
@@ -2028,7 +2442,7 @@ export function getSystemDate(
 
   );
 
-  const month = new Intl.DateTimeFormat(
+  const month = getFormatter(
 
     TIME_CONFIG.locale,
 
@@ -2042,7 +2456,7 @@ export function getSystemDate(
 
   ).format(new Date(timestamp));
 
-  const weekday = new Intl.DateTimeFormat(
+  const weekday = getFormatter(
 
     TIME_CONFIG.locale,
 
@@ -2075,20 +2489,30 @@ export function getSystemDate(
 }
 
 // --------------------------------------------------
-// Clock monitoring
+// Clock snapshots
 // --------------------------------------------------
 
-function getClockSnapshot() {
+function createClockSnapshot(
 
-  const profileId = getActiveProfileId();
+  profileId,
 
-  const timestamp = Date.now();
+  timestamp,
 
-  const deviceTimeZone = getDeviceTimeZone();
+  deviceTimeZone
+
+) {
+
+  validateProfile(profileId);
 
   const effectiveTimeZone =
 
-    getEffectiveTimeZone(profileId);
+    resolveEffectiveTimeZone(
+
+      profileId,
+
+      deviceTimeZone
+
+    );
 
   const local = getZonedDateTime(
 
@@ -2116,57 +2540,501 @@ function getClockSnapshot() {
 
       Math.floor(timestamp / MINUTE_MS),
 
-    offsetMinutes: local.offsetMinutes
+    offsetMinutes: local.offsetMinutes,
+
+    timeZoneLabel:
+
+      getTimeZoneLabel(effectiveTimeZone),
+
+    iso: new Date(timestamp).toISOString()
 
   };
 
 }
 
-export function refreshClock({
+export function getClockSnapshot(
 
-  reason = "clock-refresh",
+  profileId = getActiveProfileId(),
 
-  force = false
+  value = Date.now()
 
-} = {}) {
+) {
 
-  const current = getClockSnapshot();
+  const timestamp = normalizeTimestamp(value);
 
-  const previous = previousClock;
+  return createClockSnapshot(
 
-  previousClock = current;
+    profileId,
 
-  const timezoneChanged =
+    timestamp,
 
-    previous && (
+    getDeviceTimeZone()
 
-      previous.effectiveTimeZone !==
+  );
 
-        current.effectiveTimeZone ||
+}
 
-      previous.deviceTimeZone !==
+export function getClockSnapshots(
 
-        current.deviceTimeZone ||
+  value = Date.now()
 
-      previous.offsetMinutes !==
+) {
 
-        current.offsetMinutes
+  const timestamp = normalizeTimestamp(value);
+
+  const deviceTimeZone = getDeviceTimeZone();
+
+  const result = {};
+
+  for (const profileId of PROFILE_IDS) {
+
+    if (!isValidProfile(profileId)) {
+
+      continue;
+
+    }
+
+    result[profileId] = createClockSnapshot(
+
+      profileId,
+
+      timestamp,
+
+      deviceTimeZone
 
     );
 
-  const dateChanged =
+  }
 
-    previous &&
+  return result;
+
+}
+
+export function getLastClockSnapshot(
+
+  profileId = getActiveProfileId()
+
+) {
+
+  validateProfile(profileId);
+
+  const value = profileClocks.get(profileId);
+
+  return value
+
+    ? clone(value)
+
+    : null;
+
+}
+
+// --------------------------------------------------
+// Calendar date distance
+// --------------------------------------------------
+
+function getCalendarDayDistance(
+
+  previousDate,
+
+  currentDate
+
+) {
+
+  const previous = parseWallDateTime(
+
+    previousDate,
+
+    "00:00"
+
+  ).timestamp;
+
+  const current = parseWallDateTime(
+
+    currentDate,
+
+    "00:00"
+
+  ).timestamp;
+
+  return Math.round(
+
+    (current - previous) / DAY_MS
+
+  );
+
+}
+
+// --------------------------------------------------
+// Clock comparison
+// --------------------------------------------------
+
+function compareClockSnapshots(
+
+  previous,
+
+  current
+
+) {
+
+  if (!previous) {
+
+    return {
+
+      initial: true,
+
+      profileChanged: false,
+
+      timezoneChanged: false,
+
+      deviceTimezoneChanged: false,
+
+      offsetChanged: false,
+
+      dateChanged: false,
+
+      minuteChanged: false,
+
+      calendarDayDistance: 0,
+
+      minuteDistance: 0
+
+    };
+
+  }
+
+  const profileChanged =
+
+    previous.profileId !==
+
+    current.profileId;
+
+  const deviceTimezoneChanged =
+
+    previous.deviceTimeZone !==
+
+    current.deviceTimeZone;
+
+  const offsetChanged =
+
+    previous.offsetMinutes !==
+
+    current.offsetMinutes;
+
+  const timezoneChanged =
+
+    previous.effectiveTimeZone !==
+
+      current.effectiveTimeZone ||
+
+    deviceTimezoneChanged ||
+
+    offsetChanged;
+
+  const dateChanged =
 
     previous.date !== current.date;
 
   const minuteChanged =
 
-    previous &&
-
     previous.minuteKey !== current.minuteKey;
 
-  if (timezoneChanged) {
+  return {
+
+    initial: false,
+
+    profileChanged,
+
+    timezoneChanged,
+
+    deviceTimezoneChanged,
+
+    offsetChanged,
+
+    dateChanged,
+
+    minuteChanged,
+
+    calendarDayDistance:
+
+      dateChanged
+
+        ? getCalendarDayDistance(
+
+            previous.date,
+
+            current.date
+
+          )
+
+        : 0,
+
+    minuteDistance:
+
+      current.minuteKey -
+
+      previous.minuteKey
+
+  };
+
+}
+
+function hasClockChanges(changes) {
+
+  return Boolean(
+
+    changes.initial ||
+
+    changes.profileChanged ||
+
+    changes.timezoneChanged ||
+
+    changes.dateChanged ||
+
+    changes.minuteChanged
+
+  );
+
+}
+
+// --------------------------------------------------
+// Clock discontinuity detection
+// --------------------------------------------------
+
+// This mechanism detects observable differences
+// between clock readings.
+//
+// It does not attempt to infer actual work time,
+// sleep duration or user activity.
+//
+// A discontinuity does not end a session.
+
+function observeClock(timestamp) {
+
+  const monotonic = getMonotonicTime();
+
+  const current = {
+
+    timestamp,
+
+    monotonic
+
+  };
+
+  const previous = previousObservation;
+
+  previousObservation = current;
+
+  if (!previous) {
+
+    return null;
+
+  }
+
+  const elapsedMilliseconds =
+
+    timestamp - previous.timestamp;
+
+  const monotonicElapsedMilliseconds =
+
+    previous.monotonic !== null &&
+
+    monotonic !== null
+
+      ? monotonic - previous.monotonic
+
+      : null;
+
+  const driftMilliseconds =
+
+    monotonicElapsedMilliseconds !== null
+
+      ? elapsedMilliseconds -
+
+        monotonicElapsedMilliseconds
+
+      : null;
+
+  let kind = null;
+
+  if (elapsedMilliseconds < 0) {
+
+    kind = "clock-backward";
+
+  } else if (
+
+    driftMilliseconds !== null &&
+
+    Math.abs(driftMilliseconds) >=
+
+      TIME_CONFIG.clockDriftThreshold
+
+  ) {
+
+    kind = "clock-drift";
+
+  } else if (
+
+    elapsedMilliseconds >=
+
+      TIME_CONFIG.clockDiscontinuityThreshold
+
+  ) {
+
+    kind = "observation-gap";
+
+  }
+
+  if (!kind) {
+
+    return null;
+
+  }
+
+  return {
+
+    kind,
+
+    timestamp,
+
+    previousTimestamp:
+
+      previous.timestamp,
+
+    elapsedMilliseconds,
+
+    monotonicElapsedMilliseconds,
+
+    driftMilliseconds,
+
+    estimated: true
+
+  };
+
+}
+
+// --------------------------------------------------
+// Profile clock events
+// --------------------------------------------------
+
+// Existing events are retained for the active
+// workspace to preserve compatibility.
+//
+// PROFILE_CLOCK_CHANGED supplies independent
+// observations for both workspaces.
+//
+// Future modules should use the explicit profileId
+// rather than assume that every event is active.
+
+function emitProfileClockChanges(
+
+  snapshots,
+
+  reason,
+
+  force,
+
+  activeProfileId
+
+) {
+
+  const notifications = [];
+
+  for (const [profileId, current] of
+
+    Object.entries(snapshots)
+
+  ) {
+
+    const previous =
+
+      profileClocks.get(profileId) ||
+
+      null;
+
+    const changes = compareClockSnapshots(
+
+      previous,
+
+      current
+
+    );
+
+    // Update all snapshots before delivering
+    // notifications to consumers.
+
+    profileClocks.set(
+
+      profileId,
+
+      current
+
+    );
+
+    if (
+
+      force ||
+
+      hasClockChanges(changes)
+
+    ) {
+
+      notifications.push({
+
+        ...current,
+
+        profileId,
+
+        active:
+
+          profileId === activeProfileId,
+
+        previous: clone(previous),
+
+        changes,
+
+        reason,
+
+        force
+
+      });
+
+    }
+
+  }
+
+  for (const detail of notifications) {
+
+    emit(
+
+      TIME_EVENTS.PROFILE_CLOCK_CHANGED,
+
+      detail
+
+    );
+
+  }
+
+}
+
+// --------------------------------------------------
+// Existing active-workspace events
+// --------------------------------------------------
+
+function emitActiveClockChanges(
+
+  current,
+
+  previous,
+
+  changes,
+
+  reason,
+
+  force
+
+) {
+
+  if (changes.timezoneChanged) {
 
     emit(TIME_EVENTS.TIMEZONE_CHANGED, {
 
@@ -2180,31 +3048,29 @@ export function refreshClock({
 
         previous.deviceTimeZone,
 
+      previousOffsetMinutes:
+
+        previous.offsetMinutes,
+
       reason
 
     });
 
   }
 
-  if (dateChanged) {
+  if (changes.dateChanged) {
 
     emit(TIME_EVENTS.DATE_CHANGED, {
 
       ...current,
 
-      previousDate: previous.date,
+      previousDate:
 
-      reason
+        previous.date,
 
-    });
+      calendarDayDistance:
 
-  }
-
-  if (minuteChanged || force) {
-
-    emit(TIME_EVENTS.MINUTE_CHANGED, {
-
-      ...current,
+        changes.calendarDayDistance,
 
       reason
 
@@ -2214,21 +3080,19 @@ export function refreshClock({
 
   if (
 
-    !previous ||
-
-    timezoneChanged ||
-
-    dateChanged ||
-
-    minuteChanged ||
+    changes.minuteChanged ||
 
     force
 
   ) {
 
-    emit(TIME_EVENTS.CLOCK_REFRESHED, {
+    emit(TIME_EVENTS.MINUTE_CHANGED, {
 
       ...current,
+
+      minuteDistance:
+
+        changes.minuteDistance,
 
       reason
 
@@ -2236,19 +3100,21 @@ export function refreshClock({
 
   }
 
-  return clone(current);
+  if (
 
-}
+    force ||
 
-function handleVisibilityChange() {
+    hasClockChanges(changes)
 
-  if (document.visibilityState === "visible") {
+  ) {
 
-    refreshClock({
+    emit(TIME_EVENTS.CLOCK_REFRESHED, {
 
-      reason: "visibility-changed",
+      ...current,
 
-      force: true
+      changes,
+
+      reason
 
     });
 
@@ -2256,27 +3122,511 @@ function handleVisibilityChange() {
 
 }
 
-function handleWindowFocus() {
+// --------------------------------------------------
+// Clock refresh
+// --------------------------------------------------
 
-  refreshClock({
+function performClockRefresh({
 
-    reason: "window-focused",
+  reason = "clock-refresh",
 
-    force: true
+  force = false
 
-  });
+} = {}) {
+
+  const timestamp = Date.now();
+
+  const activeProfileId =
+
+    getActiveProfileId();
+
+  const snapshots = getClockSnapshots(
+
+    timestamp
+
+  );
+
+  const current =
+
+    snapshots[activeProfileId] ||
+
+    getClockSnapshot(
+
+      activeProfileId,
+
+      timestamp
+
+    );
+
+  const previous = previousClock;
+
+  const changes = compareClockSnapshots(
+
+    previous,
+
+    current
+
+  );
+
+  const deviceTimeZone =
+
+    current.deviceTimeZone;
+
+  const oldDeviceTimeZone =
+
+    previousDeviceTimeZone;
+
+  const discontinuity =
+
+    observeClock(timestamp);
+
+  // Commit system snapshots before dispatch.
+
+  previousClock = current;
+
+  previousDeviceTimeZone =
+
+    deviceTimeZone;
+
+  lastRefreshReason = reason;
+
+  lastRefreshTimestamp = timestamp;
+
+  if (discontinuity) {
+
+    lastDiscontinuity = {
+
+      ...discontinuity,
+
+      reason
+
+    };
+
+  }
+
+  emitProfileClockChanges(
+
+    snapshots,
+
+    reason,
+
+    force,
+
+    activeProfileId
+
+  );
+
+  if (
+
+    oldDeviceTimeZone !== null &&
+
+    oldDeviceTimeZone !== deviceTimeZone
+
+  ) {
+
+    emit(
+
+      TIME_EVENTS.DEVICE_TIMEZONE_CHANGED,
+
+      {
+
+        timestamp,
+
+        previousTimeZone:
+
+          oldDeviceTimeZone,
+
+        timeZone:
+
+          deviceTimeZone,
+
+        activeProfileId,
+
+        reason
+
+      }
+
+    );
+
+  }
+
+  if (discontinuity) {
+
+    emit(
+
+      TIME_EVENTS.CLOCK_DISCONTINUITY,
+
+      {
+
+        ...discontinuity,
+
+        activeProfileId,
+
+        reason
+
+      }
+
+    );
+
+  }
+
+  emitActiveClockChanges(
+
+    current,
+
+    previous,
+
+    changes,
+
+    reason,
+
+    force
+
+  );
+
+  return clone(current);
 
 }
 
-function handlePageShow() {
+export function refreshClock({
 
-  refreshClock({
+  reason = "clock-refresh",
 
-    reason: "page-shown",
+  force = false
+
+} = {}) {
+
+  // Prevent synchronous event subscribers from
+  // recursively entering a clock refresh.
+
+  if (refreshInProgress) {
+
+    if (!pendingRefresh) {
+
+      pendingRefresh = {
+
+        reason,
+
+        force: Boolean(force)
+
+      };
+
+    } else {
+
+      pendingRefresh.force =
+
+        pendingRefresh.force ||
+
+        Boolean(force);
+
+      pendingRefresh.reason = reason;
+
+    }
+
+    return previousClock
+
+      ? clone(previousClock)
+
+      : getClockSnapshot();
+
+  }
+
+  refreshInProgress = true;
+
+  let result;
+
+  try {
+
+    result = performClockRefresh({
+
+      reason,
+
+      force
+
+    });
+
+    // Permit one consolidated follow-up refresh.
+    // Repeated synchronous requests from event
+    // consumers must not create an infinite loop.
+
+    const followUp = pendingRefresh;
+
+    pendingRefresh = null;
+
+    if (followUp) {
+
+      result = performClockRefresh(followUp);
+
+    }
+
+    return result;
+
+  } finally {
+
+    refreshInProgress = false;
+
+    pendingRefresh = null;
+
+  }
+
+}
+
+// --------------------------------------------------
+// Monitoring scheduler
+// --------------------------------------------------
+
+// Monitoring checks both profiles at least every
+// refreshInterval while browser timers are running.
+//
+// The next refresh is aligned with the nearest
+// minute boundary when it occurs sooner.
+//
+// Browser suspension and timer throttling are
+// handled by resume events and fresh timestamps.
+
+export function getNextClockRefreshDelay(
+
+  value = Date.now()
+
+) {
+
+  const timestamp = normalizeTimestamp(value);
+
+  const remainder =
+
+    (
+
+      (timestamp % MINUTE_MS) +
+
+      MINUTE_MS
+
+    ) % MINUTE_MS;
+
+  const untilNextMinute =
+
+    MINUTE_MS - remainder;
+
+  return Math.max(
+
+    TIME_CONFIG.minimumRefreshDelay,
+
+    Math.min(
+
+      TIME_CONFIG.refreshInterval,
+
+      untilNextMinute
+
+    )
+
+  );
+
+}
+
+function clearMonitoringTimer() {
+
+  if (monitoringTimer !== null) {
+
+    clearTimeout(monitoringTimer);
+
+    monitoringTimer = null;
+
+  }
+
+}
+
+function scheduleNextRefresh() {
+
+  clearMonitoringTimer();
+
+  if (!monitoringActive) {
+
+    return;
+
+  }
+
+  const generation = monitoringGeneration;
+
+  const delay = getNextClockRefreshDelay();
+
+  monitoringTimer = setTimeout(() => {
+
+    monitoringTimer = null;
+
+    if (
+
+      !monitoringActive ||
+
+      generation !== monitoringGeneration
+
+    ) {
+
+      return;
+
+    }
+
+    try {
+
+      refreshClock({
+
+        reason: "monitoring-tick"
+
+      });
+
+    } finally {
+
+      if (
+
+        monitoringActive &&
+
+        generation === monitoringGeneration
+
+      ) {
+
+        scheduleNextRefresh();
+
+      }
+
+    }
+
+  }, delay);
+
+}
+
+// --------------------------------------------------
+// Resume handling
+// --------------------------------------------------
+
+function resumeClock(reason, extra = {}) {
+
+  if (!monitoringActive) {
+
+    return;
+
+  }
+
+  const timestamp = Date.now();
+
+  const previousTimestamp =
+
+    lastRefreshTimestamp;
+
+  const current = refreshClock({
+
+    reason,
 
     force: true
 
   });
+
+  if (!monitoringActive) {
+
+    return current;
+
+  }
+
+  lastResumeTimestamp = timestamp;
+
+  emit(TIME_EVENTS.CLOCK_RESUMED, {
+
+    ...current,
+
+    reason,
+
+    previousTimestamp,
+
+    elapsedSinceRefresh:
+
+      previousTimestamp === null
+
+        ? null
+
+        : timestamp - previousTimestamp,
+
+    ...extra
+
+  });
+
+  scheduleNextRefresh();
+
+  return current;
+
+}
+
+function handleVisibilityChange() {
+
+  if (document.visibilityState === "hidden") {
+
+    hiddenAt = Date.now();
+
+    return;
+
+  }
+
+  if (document.visibilityState === "visible") {
+
+    const previousHiddenAt = hiddenAt;
+
+    hiddenAt = null;
+
+    resumeClock(
+
+      "visibility-changed",
+
+      {
+
+        hiddenAt: previousHiddenAt,
+
+        hiddenDurationMilliseconds:
+
+          previousHiddenAt === null
+
+            ? null
+
+            : Math.max(
+
+                0,
+
+                Date.now() -
+
+                  previousHiddenAt
+
+              )
+
+      }
+
+    );
+
+  }
+
+}
+
+function handleWindowFocus() {
+
+  resumeClock("window-focused");
+
+}
+
+function handlePageShow(event) {
+
+  resumeClock(
+
+    "page-shown",
+
+    {
+
+      restoredFromCache:
+
+        Boolean(event?.persisted)
+
+    }
+
+  );
+
+}
+
+function handlePageHide() {
+
+  hiddenAt = Date.now();
 
 }
 
@@ -2306,47 +3656,91 @@ export function startTimeMonitoring() {
 
   monitoringActive = true;
 
-  refreshClock({
+  monitoringGeneration++;
 
-    reason: "monitoring-started",
+  previousObservation = null;
 
-    force: true
+  hiddenAt =
 
-  });
+    document.visibilityState === "hidden"
 
-  monitoringTimer = window.setInterval(
+      ? Date.now()
 
-    () => refreshClock(),
+      : null;
 
-    TIME_CONFIG.refreshInterval
+  try {
 
-  );
+    refreshClock({
 
-  document.addEventListener(
+      reason: "monitoring-started",
 
-    "visibilitychange",
+      force: true
 
-    handleVisibilityChange
+    });
 
-  );
+    if (!monitoringActive) {
 
-  window.addEventListener(
+      return false;
 
-    "focus",
+    }
 
-    handleWindowFocus
+    document.addEventListener(
 
-  );
+      "visibilitychange",
 
-  window.addEventListener(
+      handleVisibilityChange
 
-    "pageshow",
+    );
 
-    handlePageShow
+    window.addEventListener(
 
-  );
+      "focus",
 
-  return true;
+      handleWindowFocus
+
+    );
+
+    window.addEventListener(
+
+      "pageshow",
+
+      handlePageShow
+
+    );
+
+    window.addEventListener(
+
+      "pagehide",
+
+      handlePageHide
+
+    );
+
+    scheduleNextRefresh();
+
+    emit(
+
+      TIME_EVENTS.MONITORING_STARTED,
+
+      {
+
+        timestamp: Date.now(),
+
+        profileId: getActiveProfileId()
+
+      }
+
+    );
+
+    return true;
+
+  } catch (error) {
+
+    stopTimeMonitoring();
+
+    throw error;
+
+  }
 
 }
 
@@ -2364,39 +3758,133 @@ export function stopTimeMonitoring() {
 
   monitoringActive = false;
 
-  if (monitoringTimer !== null) {
+  monitoringGeneration++;
 
-    window.clearInterval(monitoringTimer);
+  clearMonitoringTimer();
 
-    monitoringTimer = null;
+  if (typeof document !== "undefined") {
+
+    document.removeEventListener(
+
+      "visibilitychange",
+
+      handleVisibilityChange
+
+    );
 
   }
 
-  document.removeEventListener(
+  if (typeof window !== "undefined") {
 
-    "visibilitychange",
+    window.removeEventListener(
 
-    handleVisibilityChange
+      "focus",
 
-  );
+      handleWindowFocus
 
-  window.removeEventListener(
+    );
 
-    "focus",
+    window.removeEventListener(
 
-    handleWindowFocus
+      "pageshow",
 
-  );
+      handlePageShow
 
-  window.removeEventListener(
+    );
 
-    "pageshow",
+    window.removeEventListener(
 
-    handlePageShow
+      "pagehide",
+
+      handlePageHide
+
+    );
+
+  }
+
+  previousObservation = null;
+
+  hiddenAt = null;
+
+  emit(
+
+    TIME_EVENTS.MONITORING_STOPPED,
+
+    {
+
+      timestamp: Date.now(),
+
+      profileId: getActiveProfileId()
+
+    }
 
   );
 
   return true;
+
+}
+
+// --------------------------------------------------
+// Monitoring state
+// --------------------------------------------------
+
+export function isTimeMonitoringActive() {
+
+  return monitoringActive;
+
+}
+
+export function getTimeMonitoringState() {
+
+  return {
+
+    initialized,
+
+    active: monitoringActive,
+
+    scheduled:
+
+      monitoringTimer !== null,
+
+    lastRefreshTimestamp,
+
+    lastRefreshReason,
+
+    lastResumeTimestamp,
+
+    deviceTimeZone:
+
+      previousDeviceTimeZone ||
+
+      getDeviceTimeZone(),
+
+    activeProfileId:
+
+      getActiveProfileId(),
+
+    hiddenAt,
+
+    lastDiscontinuity:
+
+      clone(lastDiscontinuity),
+
+    profiles: Object.fromEntries(
+
+      [...profileClocks.entries()].map(
+
+        ([profileId, value]) => [
+
+          profileId,
+
+          clone(value)
+
+        ]
+
+      )
+
+    )
+
+  };
 
 }
 
@@ -2426,17 +3914,61 @@ export async function initializeTime({
 
     initializationPromise = (async () => {
 
-      for (const profileId of [
+      for (const profileId of PROFILE_IDS) {
 
-        "ananel",
+        if (!isValidProfile(profileId)) {
 
-        "milena"
+          continue;
 
-      ]) {
+        }
 
         await loadSettings(profileId);
 
       }
+
+      // Initial observations establish independent
+      // snapshots without broadcasting synthetic
+      // date changes during initialization.
+
+      const timestamp = Date.now();
+
+      const snapshots = getClockSnapshots(
+
+        timestamp
+
+      );
+
+      for (const [profileId, snapshot] of
+
+        Object.entries(snapshots)
+
+      ) {
+
+        profileClocks.set(
+
+          profileId,
+
+          snapshot
+
+        );
+
+      }
+
+      previousClock =
+
+        snapshots[getActiveProfileId()] ||
+
+        null;
+
+      previousDeviceTimeZone =
+
+        previousClock?.deviceTimeZone ||
+
+        getDeviceTimeZone();
+
+      lastRefreshTimestamp = timestamp;
+
+      lastRefreshReason = "initialized";
 
       initialized = true;
 
@@ -2450,7 +3982,7 @@ export async function initializeTime({
 
   }
 
-  const result = await initializationPromise;
+  await initializationPromise;
 
   if (monitor) {
 
@@ -2458,7 +3990,7 @@ export async function initializeTime({
 
   }
 
-  return result;
+  return getTimeSettings();
 
 }
 
@@ -2494,15 +4026,24 @@ function emitSettingsChanged(
 
   });
 
-  if (profileId === getActiveProfileId()) {
+  // Refresh both profile snapshots.
+  //
+  // Active-workspace events remain compatible
+  // with existing UI consumers.
 
-    refreshClock({
+  refreshClock({
 
-      reason,
+    reason,
 
-      force: true
+    force:
 
-    });
+      profileId === getActiveProfileId()
+
+  });
+
+  if (monitoringActive) {
+
+    scheduleNextRefresh();
 
   }
 
@@ -2524,15 +4065,25 @@ export function updateTimeSettings(
 
   return enqueue(profileId, async () => {
 
+    if (!isRecord(changes)) {
+
+      throw new TimeError(
+
+        "Invalid time settings changes.",
+
+        "INVALID_SETTINGS"
+
+      );
+
+    }
+
     const current = getTimeSettings(profileId);
 
     const next = normalizeSettings({
 
       ...current,
 
-      ...changes,
-
-      schemaVersion: SCHEMA_VERSION
+      ...changes
 
     }, profileId);
 
@@ -2668,6 +4219,9 @@ export function resetTimeSettings(
 
 ) {
 
+  // Reset known time settings.
+  // Preserve unknown compatible extension fields.
+
   return updateTimeSettings(
 
     getDefaultTimeSettings(profileId),
@@ -2734,6 +4288,8 @@ on(EVENTS.PROFILE_CHANGED, () => {
 
 export const timeManager = Object.freeze({
 
+  // Initialization and settings
+
   initialize: initializeTime,
 
   reload: reloadTimeSettings,
@@ -2745,6 +4301,8 @@ export const timeManager = Object.freeze({
   updateSettings: updateTimeSettings,
 
   resetSettings: resetTimeSettings,
+
+  // Timezone library
 
   normalizeTimeZone,
 
@@ -2762,6 +4320,8 @@ export const timeManager = Object.freeze({
 
   searchTimeZones,
 
+  // User settings
+
   setAutomaticTimeZone,
 
   setManualTimeZone,
@@ -2773,6 +4333,8 @@ export const timeManager = Object.freeze({
   getTimeFormat,
 
   setTimeFormat,
+
+  // Time conversion
 
   getZonedDateTime,
 
@@ -2788,6 +4350,8 @@ export const timeManager = Object.freeze({
 
   convertTimeZone,
 
+  // Actual calendar time
+
   getLocalDate,
 
   getLocalTime,
@@ -2800,11 +4364,27 @@ export const timeManager = Object.freeze({
 
   getSystemDate,
 
+  // Existing clock lifecycle
+
   refreshClock,
 
   startMonitoring: startTimeMonitoring,
 
-  stopMonitoring: stopTimeMonitoring
+  stopMonitoring: stopTimeMonitoring,
+
+  // Extended clock lifecycle
+
+  getClockSnapshot,
+
+  getClockSnapshots,
+
+  getLastClockSnapshot,
+
+  getNextClockRefreshDelay,
+
+  isMonitoring: isTimeMonitoringActive,
+
+  getMonitoringState: getTimeMonitoringState
 
 });
 
