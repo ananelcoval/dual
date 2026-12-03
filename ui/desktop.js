@@ -963,7 +963,9 @@ export function createDesktop({
 
           groupId: group.id,
 
-          profileId
+          profileId,
+
+          kind: isTool ? "tool" : "application"
 
         };
 
@@ -997,7 +999,13 @@ export function createDesktop({
 
       event => {
 
-        if (!canDrop()) return;
+        if (!canDrop(isTool ? "tool" : "application")) {
+
+          event.stopPropagation();
+
+          return;
+
+        }
 
         event.preventDefault();
 
@@ -1015,7 +1023,25 @@ export function createDesktop({
 
       event => {
 
-        if (!canDrop()) return;
+        if (!canDrop(isTool ? "tool" : "application")) {
+
+          event.stopPropagation();
+
+          return;
+
+        }
+
+        if (dragging.appId === app.id) {
+
+          event.preventDefault();
+
+          event.stopPropagation();
+
+          clearDragging();
+
+          return;
+
+        }
 
         event.preventDefault();
 
@@ -1163,7 +1189,7 @@ export function createDesktop({
 
           const nextTile = Array.from(
 
-            groupList.querySelectorAll("[data-app-id]")
+            groups.querySelectorAll("[data-app-id]")
 
           ).find(
 
@@ -1191,7 +1217,7 @@ export function createDesktop({
   // Drag state
   // ------------------------------------------------
 
-  function canDrop() {
+  function canDrop(kind = null) {
 
     return Boolean(
 
@@ -1201,7 +1227,12 @@ export function createDesktop({
 
       !saving &&
 
-      dragging.profileId === activeProfile()
+      dragging.profileId === activeProfile() &&
+
+      (
+        kind === null ||
+        dragging.kind === kind
+      )
 
     );
 
