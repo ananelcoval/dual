@@ -1482,17 +1482,86 @@ async function handleNotificationAction(
 
       }
 
-      if (targetProfile !== profiles.getActiveId()) {
+      const command = commands.get(action.commandId);
 
-        await profiles.setActive(targetProfile);
+      if (!command) {
+
+        throw new Error(
+          "Команда уведомления не найдена."
+        );
 
       }
 
-      if (profiles.getActiveId() !== targetProfile) {
+      const args = action.args ?? {};
+
+      if (
+
+        typeof args !== "object" ||
+
+        Array.isArray(args)
+
+      ) {
 
         throw new Error(
-          "Не удалось переключить пространство."
+          "Некорректные аргументы команды."
         );
+
+      }
+
+      const availability = commands.getAvailability(
+
+        action.commandId,
+
+        {
+
+          profileId: targetProfile,
+
+          automated: false
+
+        }
+
+      );
+
+      if (!availability.available) {
+
+        throw new Error(
+
+          `Команда недоступна: ${availability.reason}`
+
+        );
+
+      }
+
+      // Notifications must never implicitly
+      // confirm destructive actions.
+
+      if (command.requiresConfirmation) {
+
+        throw new Error(
+
+          command.confirmationMessage ||
+
+          "Команда требует отдельного подтверждения."
+
+        );
+
+      }
+
+      if (targetProfile !== profiles.getActiveId()) {
+
+        profiles.setActive(targetProfile);
+
+      }
+
+      if (
+
+        destroyed ||
+
+        profiles.getActiveId() !== targetProfile
+
+      ) {
+
+        return null;
 
       }
 
@@ -1502,9 +1571,13 @@ async function handleNotificationAction(
 
         {
 
-          args: action.args || {},
+          args,
+
+          profileId: targetProfile,
 
           confirmed: false,
+
+          automated: false,
 
           source: "notification"
 
@@ -1604,9 +1677,9 @@ function registerSystemCommands() {
 
       profiles: ["*"],
 
-      isEnabled: () =>
+      isEnabled: ({ profileId }) =>
 
-        profiles.getActiveId() !== "ananel",
+        profileId !== "ananel",
 
       execute: () =>
 
@@ -1626,9 +1699,9 @@ function registerSystemCommands() {
 
       profiles: ["*"],
 
-      isEnabled: () =>
+      isEnabled: ({ profileId }) =>
 
-        profiles.getActiveId() !== "milena",
+        profileId !== "milena",
 
       execute: () =>
 
