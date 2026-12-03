@@ -4,56 +4,135 @@
    ================================================== */
 
 /* --------------------------------------------------
-   Command center overlay
+   System interface configuration
    -------------------------------------------------- */
 
-.command-center-overlay {
+:root {
+  --system-panel-gap: 12px;
+  --system-panel-edge: 24px;
+  --system-panel-mobile-edge: 12px;
+  --system-panel-radius: var(--radius-xl, 20px);
+
+  --system-safe-top:
+    env(safe-area-inset-top, 0px);
+
+  --system-safe-right:
+    env(safe-area-inset-right, 0px);
+
+  --system-safe-bottom:
+    env(safe-area-inset-bottom, 0px);
+
+  --system-safe-left:
+    env(safe-area-inset-left, 0px);
+}
+
+/* ==================================================
+   Shared overlay foundations
+   ================================================== */
+
+.command-center-overlay,
+.notification-overlay,
+.app-library-overlay {
   position: fixed;
   inset: 0;
 
   z-index: var(--z-modal, 10400);
 
   display: flex;
-  align-items: flex-start;
-  justify-content: center;
-
-  padding: min(16vh, 140px) 20px 20px;
-
-  background: rgb(0 0 0 / 24%);
-
-  box-sizing: border-box;
-}
-
-.command-center-overlay[hidden] {
-  display: none !important;
-}
-
-/* --------------------------------------------------
-   Command center panel
-   -------------------------------------------------- */
-
-.command-center-panel {
-  display: flex;
-  flex-direction: column;
-
-  width: min(100%, 580px);
-
-  max-height: min(620px, 72dvh);
 
   min-width: 0;
   min-height: 0;
 
+  box-sizing: border-box;
+
+  overscroll-behavior: contain;
+}
+
+.command-center-overlay[hidden],
+.notification-overlay[hidden],
+.app-library-overlay[hidden] {
+  display: none !important;
+}
+
+.command-center-panel,
+.notification-panel,
+.app-library-panel {
+  display: flex;
+  flex-direction: column;
+
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+
+  flex-shrink: 1;
+
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl, 20px);
+  border-radius: var(--system-panel-radius);
 
   background: var(--color-surface);
   color: var(--color-text);
 
+  box-sizing: border-box;
+
+  overflow: hidden;
+}
+
+.command-center-panel *,
+.notification-panel *,
+.app-library-panel * {
+  box-sizing: border-box;
+}
+
+.command-center-panel [hidden],
+.notification-panel [hidden],
+.app-library-panel [hidden],
+#dual-notification-interface [hidden] {
+  display: none !important;
+}
+
+.command-center-panel button:focus-visible,
+.app-library-panel button:focus-visible,
+#dual-notification-interface button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.command-center-panel[aria-busy="true"],
+.notification-panel[aria-busy="true"],
+.app-library-panel[aria-busy="true"] {
+  cursor: progress;
+}
+
+/* ==================================================
+   COMMAND CENTER
+   ================================================== */
+
+/* --------------------------------------------------
+   Overlay and panel
+   -------------------------------------------------- */
+
+.command-center-overlay {
+  align-items: flex-start;
+  justify-content: center;
+
+  padding:
+    max(min(16vh, 140px), var(--system-safe-top))
+    max(20px, var(--system-safe-right))
+    max(20px, var(--system-safe-bottom))
+    max(20px, var(--system-safe-left));
+
+  background: rgb(0 0 0 / 24%);
+}
+
+.command-center-panel {
+  width: min(100%, 580px);
+
+  max-height: min(620px, 72dvh);
+  max-height: min(620px, 72dvh, 100%);
+
   box-shadow:
     0 24px 80px rgb(0 0 0 / 18%),
     0 4px 16px rgb(0 0 0 / 7%);
-
-  overflow: hidden;
 }
 
 /* --------------------------------------------------
@@ -67,6 +146,7 @@
   flex-shrink: 0;
   gap: 12px;
 
+  min-width: 0;
   min-height: 64px;
 
   padding: 12px 18px;
@@ -111,6 +191,10 @@
   cursor: pointer;
 }
 
+.command-center-search:focus-within {
+  border-bottom-color: var(--color-primary);
+}
+
 .command-center-close {
   display: grid;
   place-items: center;
@@ -128,6 +212,7 @@
   color: var(--color-text);
 
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 .command-center-close:hover {
@@ -135,17 +220,20 @@
 }
 
 /* --------------------------------------------------
-   Result list
+   Results
    -------------------------------------------------- */
 
 .command-center-results {
-  flex: 1;
+  flex: 1 1 auto;
 
+  min-width: 0;
   min-height: 0;
 
   padding: 8px;
 
+  overflow-x: hidden;
   overflow-y: auto;
+
   overscroll-behavior: contain;
 
   scrollbar-width: thin;
@@ -164,6 +252,8 @@
 
   letter-spacing: 0.1em;
   text-transform: uppercase;
+
+  overflow-wrap: anywhere;
 }
 
 .command-result {
@@ -179,6 +269,8 @@
   border-radius: var(--radius-md, 10px);
 
   cursor: pointer;
+
+  touch-action: manipulation;
 }
 
 .command-result.is-selected {
@@ -276,6 +368,7 @@
 
   gap: 8px;
 
+  min-width: 0;
   min-height: 180px;
 
   padding: 24px;
@@ -286,6 +379,8 @@
   );
 
   text-align: center;
+
+  overflow-wrap: anywhere;
 }
 
 .command-center-empty p {
@@ -307,6 +402,8 @@
 
 .command-center-status {
   flex-shrink: 0;
+
+  min-width: 0;
 
   padding: 10px 18px;
 
@@ -333,11 +430,17 @@
 
   align-items: center;
 
+  flex: 0 1 auto;
+
   gap: 12px;
+
+  min-width: 0;
+  min-height: 0;
 
   padding: 24px;
 
   overflow-y: auto;
+  overscroll-behavior: contain;
 
   text-align: center;
 }
@@ -345,6 +448,8 @@
 .command-confirmation-icon {
   display: grid;
   place-items: center;
+
+  flex-shrink: 0;
 
   width: 48px;
   height: 48px;
@@ -358,12 +463,18 @@
 .command-center-confirmation h3 {
   margin: 0;
 
+  max-width: 100%;
+
   font-family: var(--font-heading);
   font-size: 16px;
+
+  overflow-wrap: anywhere;
 }
 
 .command-center-confirmation p {
   margin: 0;
+
+  max-width: 100%;
 
   font-size: 13px;
   line-height: 1.6;
@@ -376,8 +487,11 @@
   align-items: center;
   justify-content: center;
 
+  flex-shrink: 0;
   flex-wrap: wrap;
   gap: 8px;
+
+  max-width: 100%;
 
   margin-top: 8px;
 }
@@ -395,6 +509,8 @@
   flex-wrap: wrap;
 
   gap: 14px;
+
+  min-width: 0;
 
   padding: 12px 16px;
 
@@ -429,132 +545,44 @@
   line-height: 1;
 }
 
-/* --------------------------------------------------
-   Accessibility
-   -------------------------------------------------- */
-
-.command-center-panel [hidden] {
-  display: none !important;
-}
-
-.command-center-panel button:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
-
-.command-center-panel[aria-busy="true"] {
-  cursor: progress;
-}
-
-/* --------------------------------------------------
-   Mobile
-   -------------------------------------------------- */
-
-@media (max-width: 600px) {
-
-  .command-center-overlay {
-    align-items: flex-start;
-
-    padding:
-      max(12px, env(safe-area-inset-top))
-      12px
-      max(12px, env(safe-area-inset-bottom));
-  }
-
-  .command-center-panel {
-    width: 100%;
-    max-height: calc(100dvh - 24px);
-
-    border-radius: var(--radius-lg, 14px);
-  }
-
-  .command-center-search {
-    min-height: 58px;
-
-    padding: 10px 12px;
-
-    gap: 8px;
-  }
-
-  .command-center-input {
-    font-size: 16px;
-  }
-
-  .command-center-close {
-    width: 36px;
-    height: 36px;
-  }
-
-  .command-result {
-    min-height: 52px;
-  }
-
-  .command-center-footer,
-  .command-result-enter {
-    display: none;
-  }
-
-  .command-center-confirmation {
-    padding: 20px 16px;
-  }
-
-}
-
 /* ==================================================
-   DUAL. — Notification Interface
+   NOTIFICATION CENTER
    ================================================== */
 
 /* --------------------------------------------------
-   Notification overlay
+   Overlay and panel
    -------------------------------------------------- */
 
 .notification-overlay {
-  position: fixed;
-  inset: 0;
-
-  z-index: var(--z-modal, 10400);
-
-  display: flex;
   justify-content: flex-end;
   align-items: flex-start;
 
   padding:
-    76px
-    var(--desktop-padding, 32px)
-    20px;
+    max(76px, var(--system-safe-top))
+    max(
+      var(--desktop-padding, 32px),
+      var(--system-safe-right)
+    )
+    max(20px, var(--system-safe-bottom))
+    max(
+      var(--desktop-padding, 32px),
+      var(--system-safe-left)
+    );
 
   background: rgb(0 0 0 / 12%);
-
-  box-sizing: border-box;
 }
-
-.notification-overlay[hidden] {
-  display: none !important;
-}
-
-/* --------------------------------------------------
-   Notification panel
-   -------------------------------------------------- */
 
 .notification-panel {
-  display: flex;
-  flex-direction: column;
-
   width: min(100%, 390px);
-  max-height: min(650px, calc(100dvh - 100px));
 
-  min-width: 0;
-  min-height: 0;
+  max-height: min(
+    650px,
+    calc(100dvh - 100px),
+    100%
+  );
 
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl, 20px);
-
-  background: var(--color-surface);
-  color: var(--color-text);
-
-  box-shadow: 0 16px 48px rgb(0 0 0 / 15%);
-
-  overflow: hidden;
+  box-shadow:
+    0 16px 48px rgb(0 0 0 / 15%);
 }
 
 /* --------------------------------------------------
@@ -568,17 +596,28 @@
 
   flex-shrink: 0;
 
+  min-width: 0;
+  gap: 8px;
+
   padding: 16px 18px 8px;
 }
 
 .notification-header h2 {
   margin: 0;
 
+  min-width: 0;
+
   color: var(--color-primary);
 
   font-family: var(--font-editorial, Georgia);
   font-size: 23px;
   font-weight: 400;
+
+  overflow-wrap: anywhere;
+}
+
+.notification-header > button {
+  flex-shrink: 0;
 }
 
 .notification-summary {
@@ -586,7 +625,12 @@
   align-items: center;
   justify-content: space-between;
 
+  flex-shrink: 0;
+  flex-wrap: wrap;
+
   gap: 8px;
+
+  min-width: 0;
 
   padding: 4px 18px 12px;
 
@@ -594,10 +638,14 @@
 }
 
 .notification-count-label {
+  min-width: 0;
+
   color: var(
     --color-text-muted,
     var(--color-text)
   );
+
+  overflow-wrap: anywhere;
 }
 
 .notification-text-button {
@@ -611,6 +659,9 @@
   font-size: 11px;
 
   cursor: pointer;
+  touch-action: manipulation;
+
+  overflow-wrap: anywhere;
 }
 
 .notification-text-button:hover {
@@ -624,14 +675,47 @@
   text-decoration: none;
 }
 
+.notification-text-button.is-danger {
+  color: var(--color-danger, #A12640);
+}
+
+.notification-summary-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+
+  flex-wrap: wrap;
+
+  gap: 12px;
+
+  min-width: 0;
+  max-width: 100%;
+}
+
+.notification-summary-selection {
+  display: flex;
+  align-items: center;
+}
+
+.notification-summary-selection
+.notification-text-button {
+  color: var(--color-accent);
+  font-weight: 500;
+}
+
 /* --------------------------------------------------
-   Filters
+   Notification filters
    -------------------------------------------------- */
 
 .notification-filters {
-  display: flex;
+  display: grid;
+
+  grid-template-columns:
+    repeat(3, minmax(0, 1fr));
 
   flex-shrink: 0;
+
+  min-width: 0;
 
   gap: 4px;
 
@@ -644,7 +728,7 @@
 }
 
 .notification-filter {
-  flex: 1;
+  min-width: 0;
 
   padding: 8px;
 
@@ -657,7 +741,15 @@
   font-family: var(--font-body);
   font-size: 11px;
 
+  white-space: normal;
+  overflow-wrap: anywhere;
+
   cursor: pointer;
+  touch-action: manipulation;
+}
+
+.notification-filter:last-child {
+  grid-column: 1 / -1;
 }
 
 .notification-filter.is-active {
@@ -668,6 +760,93 @@
 }
 
 /* --------------------------------------------------
+   Selection controls
+   -------------------------------------------------- */
+
+.notification-selection-bar {
+  display: flex;
+  flex-direction: column;
+
+  flex-shrink: 0;
+
+  gap: 8px;
+
+  min-width: 0;
+
+  margin: 0 18px 12px;
+  padding: 10px;
+
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md, 10px);
+
+  background: var(--color-background);
+}
+
+.notification-selection-summary,
+.notification-selection-actions {
+  display: flex;
+  align-items: center;
+
+  flex-wrap: wrap;
+
+  gap: 8px;
+
+  min-width: 0;
+  max-width: 100%;
+}
+
+.notification-selection-summary {
+  justify-content: flex-start;
+}
+
+.notification-selection-actions {
+  justify-content: flex-end;
+}
+
+.notification-selection-count {
+  color: var(
+    --color-text-muted,
+    var(--color-text)
+  );
+
+  font-size: 11px;
+
+  overflow-wrap: anywhere;
+}
+
+.notification-selection-toggle {
+  display: inline-flex;
+  align-items: center;
+
+  gap: 6px;
+
+  min-width: 0;
+
+  font-family: var(--font-body);
+  font-size: 11px;
+
+  cursor: pointer;
+}
+
+.notification-item-checkbox {
+  flex-shrink: 0;
+
+  width: 16px;
+  height: 16px;
+
+  margin: 0;
+
+  accent-color: var(--color-accent);
+
+  cursor: pointer;
+}
+
+.notification-item-checkbox:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+/* --------------------------------------------------
    Notification list
    -------------------------------------------------- */
 
@@ -675,14 +854,18 @@
   display: flex;
   flex-direction: column;
 
-  flex: 1;
+  flex: 1 1 auto;
+
   gap: 6px;
 
+  min-width: 0;
   min-height: 0;
 
   padding: 0 10px 10px;
 
+  overflow-x: hidden;
   overflow-y: auto;
+
   overscroll-behavior: contain;
 
   scrollbar-width: thin;
@@ -690,6 +873,10 @@
 
 .notification-item {
   position: relative;
+
+  flex-shrink: 0;
+
+  min-width: 0;
 
   padding: 8px;
 
@@ -703,6 +890,11 @@
 
 .notification-item:hover {
   border-color: var(--color-border);
+}
+
+.notification-item.is-selected {
+  border-color: var(--color-accent);
+  background: var(--color-surface-selected);
 }
 
 .notification-item-content,
@@ -742,7 +934,11 @@
   border-radius: var(--radius-md, 10px);
 
   background: var(--color-primary);
-  color: var(--color-primary-contrast, #FFFFFF);
+
+  color: var(
+    --color-primary-contrast,
+    #FFFFFF
+  );
 }
 
 .notification-type-icon[data-type="success"] {
@@ -753,7 +949,11 @@
 .notification-type-icon[data-type="warning"],
 .notification-type-icon[data-type="reminder"] {
   background: var(--color-secondary);
-  color: var(--color-secondary-contrast, #FFFFFF);
+
+  color: var(
+    --color-secondary-contrast,
+    #FFFFFF
+  );
 }
 
 .notification-type-icon[data-type="error"] {
@@ -781,6 +981,7 @@
   font-weight: 600;
 
   line-height: 1.4;
+
   overflow-wrap: anywhere;
 }
 
@@ -803,6 +1004,8 @@
   font-size: 10px;
 
   line-height: 1.4;
+
+  overflow-wrap: anywhere;
 }
 
 .notification-unread-dot {
@@ -823,9 +1026,43 @@
   align-items: center;
   justify-content: flex-end;
 
+  flex-wrap: wrap;
+
   gap: 4px;
 
+  min-width: 0;
+
   margin-top: 4px;
+}
+
+/* --------------------------------------------------
+   Profile labels
+   -------------------------------------------------- */
+
+.notification-profile-label {
+  font-weight: 600;
+}
+
+.notification-profile-label[data-profile-id="ananel"] {
+  color: var(
+    --notification-ananel-accent,
+    #94134F
+  );
+}
+
+.notification-profile-label[data-profile-id="milena"] {
+  color: var(
+    --notification-milena-accent,
+    #990C30
+  );
+}
+
+.notification-profile-label[data-profile-id="shared"],
+.notification-profile-label[data-profile-id="system"] {
+  color: var(
+    --color-text-muted,
+    var(--color-text)
+  );
 }
 
 /* --------------------------------------------------
@@ -841,15 +1078,20 @@
 
   gap: 10px;
 
+  min-width: 0;
   min-height: 180px;
 
   padding: 24px;
 
   text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .notification-empty > svg {
+  flex-shrink: 0;
+
   color: var(--color-primary);
+
   opacity: 0.5;
 }
 
@@ -879,9 +1121,14 @@
 .notification-footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
 
   flex-shrink: 0;
+  flex-wrap: wrap;
+
+  gap: 8px;
+
+  min-width: 0;
 
   padding: 10px 18px;
 
@@ -893,6 +1140,10 @@
    -------------------------------------------------- */
 
 .notification-status {
+  flex-shrink: 0;
+
+  min-width: 0;
+
   padding: 8px 18px;
 
   font-size: 11px;
@@ -905,6 +1156,11 @@
 }
 
 .notification-confirmation {
+  flex: 0 1 auto;
+
+  min-width: 0;
+  min-height: 0;
+
   margin: 0 12px 10px;
   padding: 12px;
 
@@ -914,6 +1170,11 @@
   background: var(--color-background);
 
   font-size: 12px;
+
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  overflow-wrap: anywhere;
 }
 
 .notification-confirmation p {
@@ -924,18 +1185,29 @@
   display: flex;
   justify-content: flex-end;
 
+  flex-wrap: wrap;
+
   gap: 8px;
+
+  min-width: 0;
 }
 
-/* --------------------------------------------------
-   Toast notifications
-   -------------------------------------------------- */
+/* ==================================================
+   TOAST NOTIFICATIONS
+   ================================================== */
 
 .notification-toasts {
   position: fixed;
 
-  top: 76px;
-  right: var(--desktop-padding, 32px);
+  top: max(
+    76px,
+    var(--system-safe-top)
+  );
+
+  right: max(
+    var(--desktop-padding, 32px),
+    var(--system-safe-right)
+  );
 
   z-index: var(--z-toast, 10500);
 
@@ -944,11 +1216,37 @@
 
   gap: 10px;
 
-  width: min(340px, calc(100vw - 32px));
+  width: min(
+    340px,
+    calc(
+      100vw
+      - max(
+          var(--desktop-padding, 32px),
+          var(--system-safe-right)
+        )
+      - max(
+          16px,
+          var(--system-safe-left)
+        )
+    )
+  );
 
-  max-height: calc(100dvh - 100px);
+  min-width: 0;
 
+  max-height: calc(
+    100dvh
+    - max(76px, var(--system-safe-top))
+    - max(24px, var(--system-safe-bottom))
+  );
+
+  padding: 2px;
+
+  overflow-x: hidden;
   overflow-y: auto;
+
+  overscroll-behavior: contain;
+
+  box-sizing: border-box;
 
   pointer-events: none;
 }
@@ -957,7 +1255,12 @@
   display: flex;
   align-items: flex-start;
 
+  flex-shrink: 0;
+
   gap: 4px;
+
+  min-width: 0;
+  width: 100%;
 
   padding: 12px;
 
@@ -967,11 +1270,15 @@
   background: var(--color-surface);
   color: var(--color-text);
 
-  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+  box-shadow:
+    0 8px 24px rgb(0 0 0 / 12%);
+
+  box-sizing: border-box;
 
   pointer-events: auto;
 
-  animation: notification-toast-in 180ms ease-out;
+  animation: notification-toast-in
+    180ms ease-out;
 }
 
 .notification-toast-content {
@@ -999,120 +1306,39 @@
   }
 }
 
-/* --------------------------------------------------
-   Accessibility
-   -------------------------------------------------- */
-
-#dual-notification-interface [hidden] {
-  display: none !important;
-}
-
-#dual-notification-interface button:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
-
-/* --------------------------------------------------
-   Mobile
-   -------------------------------------------------- */
-
-@media (max-width: 600px) {
-
-  .notification-overlay {
-    justify-content: center;
-
-    padding:
-      max(12px, env(safe-area-inset-top))
-      12px
-      max(12px, env(safe-area-inset-bottom));
-  }
-
-  .notification-panel {
-    width: 100%;
-    max-height: calc(100dvh - 24px);
-  }
-
-  .notification-toasts {
-    top: max(12px, env(safe-area-inset-top));
-    right: 12px;
-    left: 12px;
-
-    width: auto;
-  }
-
-  .notification-filter {
-    min-height: 36px;
-  }
-
-  .notification-item-actions {
-    gap: 8px;
-  }
-
-  .notification-text-button {
-    min-height: 30px;
-  }
-
-}
-
-@media (prefers-reduced-motion: reduce) {
-
-  .notification-toast {
-    animation: none;
-  }
-
-}
-
 /* ==================================================
-   DUAL. — Application Library
+   APPLICATION LIBRARY
    ================================================== */
 
+/* --------------------------------------------------
+   Overlay and panel
+   -------------------------------------------------- */
+
 .app-library-overlay {
-  position: fixed;
-  inset: 0;
-
-  z-index: var(--z-modal, 10400);
-
-  display: flex;
   align-items: center;
   justify-content: center;
 
-  padding: 24px;
+  padding:
+    max(24px, var(--system-safe-top))
+    max(24px, var(--system-safe-right))
+    max(24px, var(--system-safe-bottom))
+    max(24px, var(--system-safe-left));
 
   background: rgb(0 0 0 / 24%);
-
-  box-sizing: border-box;
 }
-
-.app-library-overlay[hidden] {
-  display: none !important;
-}
-
-/* --------------------------------------------------
-   Library panel
-   -------------------------------------------------- */
 
 .app-library-panel {
-  display: flex;
-  flex-direction: column;
-
   width: min(100%, 720px);
 
-  max-height: min(720px, 85dvh);
-
-  min-width: 0;
-  min-height: 0;
-
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl, 20px);
-
-  background: var(--color-surface);
-  color: var(--color-text);
+  max-height: min(
+    720px,
+    85dvh,
+    100%
+  );
 
   box-shadow:
     0 24px 80px rgb(0 0 0 / 18%),
     0 4px 16px rgb(0 0 0 / 7%);
-
-  overflow: hidden;
 }
 
 /* --------------------------------------------------
@@ -1125,13 +1351,21 @@
   justify-content: space-between;
 
   flex-shrink: 0;
+
   gap: 12px;
+
+  min-width: 0;
 
   padding: 24px 24px 16px;
 }
 
 .app-library-heading {
+  flex: 1;
   min-width: 0;
+}
+
+.app-library-header > button {
+  flex-shrink: 0;
 }
 
 .app-library-title {
@@ -1144,6 +1378,8 @@
   font-weight: 400;
 
   line-height: 1.2;
+
+  overflow-wrap: anywhere;
 }
 
 .app-library-description {
@@ -1168,7 +1404,10 @@
   align-items: center;
 
   flex-shrink: 0;
+
   gap: 10px;
+
+  min-width: 0;
 
   margin: 0 24px 16px;
   padding: 10px 12px;
@@ -1216,7 +1455,7 @@
 }
 
 /* --------------------------------------------------
-   Categories
+   Application kinds and categories
    -------------------------------------------------- */
 
 .app-library-categories {
@@ -1224,17 +1463,41 @@
   align-items: center;
 
   flex-shrink: 0;
+
   gap: 6px;
 
+  min-width: 0;
+
   margin: 0 24px 16px;
+  padding: 3px;
 
   overflow-x: auto;
+  overflow-y: hidden;
+
+  overscroll-behavior-x: contain;
 
   scrollbar-width: thin;
 }
 
+.app-library-categories[aria-label="Тип ярлыка"] {
+  margin-bottom: 8px;
+
+  border-radius: var(--radius-md, 10px);
+
+  background: var(--color-background);
+}
+
+.app-library-categories[aria-label="Тип ярлыка"]
+.app-library-category {
+  flex: 1 0 auto;
+
+  text-align: center;
+}
+
 .app-library-category {
   flex-shrink: 0;
+
+  max-width: 100%;
 
   padding: 8px 12px;
 
@@ -1250,6 +1513,7 @@
   white-space: nowrap;
 
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 .app-library-category:hover {
@@ -1263,6 +1527,16 @@
   font-weight: 500;
 }
 
+.app-library-category:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.app-library-categories
+.app-library-category:focus-visible {
+  outline-offset: -2px;
+}
+
 /* --------------------------------------------------
    Application grid
    -------------------------------------------------- */
@@ -1271,20 +1545,26 @@
   display: grid;
 
   grid-template-columns:
-    repeat(auto-fill, minmax(110px, 1fr));
+    repeat(
+      auto-fill,
+      minmax(min(110px, 100%), 1fr)
+    );
 
   align-content: start;
   align-items: stretch;
 
-  flex: 1;
+  flex: 1 1 auto;
 
   gap: 12px;
 
+  min-width: 0;
   min-height: 0;
 
   padding: 8px 24px 24px;
 
+  overflow-x: hidden;
   overflow-y: auto;
+
   overscroll-behavior: contain;
 
   scrollbar-width: thin;
@@ -1303,6 +1583,8 @@
   min-width: 0;
   min-height: 124px;
 
+  max-width: 100%;
+
   padding: 14px 8px 10px;
 
   border: 1px solid transparent;
@@ -1314,6 +1596,7 @@
   text-align: center;
 
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 .app-library-item:hover {
@@ -1330,6 +1613,10 @@
   cursor: default;
 }
 
+.app-library-item:disabled:not(.is-selected) {
+  opacity: 0.5;
+}
+
 /* --------------------------------------------------
    Application icons
    -------------------------------------------------- */
@@ -1338,6 +1625,10 @@
   position: relative;
 
   display: block;
+
+  flex-shrink: 0;
+
+  max-width: 100%;
 }
 
 .app-library-icon {
@@ -1346,6 +1637,8 @@
 
   width: 58px;
   height: 58px;
+
+  max-width: 100%;
 
   border-radius: var(--radius-lg, 14px);
 
@@ -1359,12 +1652,28 @@
     #FFFFFF
   );
 
-  box-shadow: 0 3px 8px rgb(0 0 0 / 8%);
+  box-shadow:
+    0 3px 8px rgb(0 0 0 / 8%);
 }
 
 .app-library-icon svg {
   width: 26px;
   height: 26px;
+}
+
+/* Compact monochrome tool identity */
+
+.app-library-item.is-tool .app-library-icon {
+  border: 1px solid var(--color-border);
+
+  background: var(
+    --color-surface-muted,
+    var(--color-background)
+  );
+
+  color: var(--color-primary);
+
+  box-shadow: none;
 }
 
 .app-library-indicator {
@@ -1398,11 +1707,12 @@
 }
 
 /* --------------------------------------------------
-   Application labels
+   Labels
    -------------------------------------------------- */
 
 .app-library-item-name {
   max-width: 100%;
+  min-width: 0;
 
   font-family: var(--font-body);
   font-size: 12px;
@@ -1415,6 +1725,7 @@
 
 .app-library-item-status {
   max-width: 100%;
+  min-width: 0;
 
   color: var(
     --color-text-muted,
@@ -1439,6 +1750,8 @@
 
 .app-library-status {
   flex-shrink: 0;
+
+  min-width: 0;
 
   margin: 0 24px 8px;
   padding: 8px 10px;
@@ -1472,15 +1785,21 @@
 
   gap: 12px;
 
+  min-width: 0;
   min-height: 180px;
 
   padding: 24px;
 
   text-align: center;
+
+  overflow-wrap: anywhere;
 }
 
 .app-library-empty > svg {
+  flex-shrink: 0;
+
   color: var(--color-primary);
+
   opacity: 0.6;
 }
 
@@ -1513,7 +1832,11 @@
   justify-content: space-between;
 
   flex-shrink: 0;
+  flex-wrap: wrap;
+
   gap: 12px;
+
+  min-width: 0;
 
   padding: 14px 24px;
 
@@ -1521,49 +1844,235 @@
 }
 
 .app-library-count {
+  flex: 1 1 auto;
+
+  min-width: 0;
+
   color: var(
     --color-text-muted,
     var(--color-text)
   );
 
   font-size: 11px;
+
+  overflow-wrap: anywhere;
 }
 
-/* --------------------------------------------------
-   Accessibility
-   -------------------------------------------------- */
-
-.app-library-panel [hidden] {
-  display: none !important;
+.app-library-footer > button {
+  flex-shrink: 0;
 }
 
-.app-library-panel button:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+/* ==================================================
+   SHARED OVERFLOW PROTECTION
+   ================================================== */
+
+.command-confirmation-actions button,
+.notification-selection-actions button,
+.notification-confirmation-actions button,
+.notification-item-actions button,
+.notification-footer button,
+.app-library-footer button,
+.app-library-empty button {
+  max-width: 100%;
+  min-width: 0;
+
+  white-space: normal;
+
+  overflow-wrap: anywhere;
 }
 
-/* --------------------------------------------------
-   Mobile
-   -------------------------------------------------- */
+.command-center-status,
+.notification-status,
+.app-library-status {
+  max-height: 25dvh;
+
+  overflow-y: auto;
+
+  overscroll-behavior: contain;
+}
+
+/* ==================================================
+   MOBILE — up to 600px
+   ================================================== */
 
 @media (max-width: 600px) {
 
+  :root {
+    --system-panel-radius:
+      var(--radius-lg, 14px);
+  }
+
+  /* Shared overlay safe areas */
+
+  .command-center-overlay,
+  .notification-overlay,
   .app-library-overlay {
     align-items: flex-start;
+    justify-content: center;
 
     padding:
-      max(12px, env(safe-area-inset-top))
-      12px
-      max(12px, env(safe-area-inset-bottom));
+      max(
+        var(--system-panel-mobile-edge),
+        var(--system-safe-top)
+      )
+      max(
+        var(--system-panel-mobile-edge),
+        var(--system-safe-right)
+      )
+      max(
+        var(--system-panel-mobile-edge),
+        var(--system-safe-bottom)
+      )
+      max(
+        var(--system-panel-mobile-edge),
+        var(--system-safe-left)
+      );
   }
 
+  .command-center-panel,
+  .notification-panel,
   .app-library-panel {
     width: 100%;
-
-    max-height: calc(100dvh - 24px);
-
-    border-radius: var(--radius-lg, 14px);
+    max-height: 100%;
   }
+
+  /* Command center */
+
+  .command-center-search {
+    min-height: 58px;
+
+    padding: 10px 12px;
+
+    gap: 8px;
+  }
+
+  .command-center-input {
+    font-size: 16px;
+  }
+
+  .command-center-close {
+    width: 40px;
+    height: 40px;
+  }
+
+  .command-result {
+    min-height: 52px;
+
+    gap: 10px;
+  }
+
+  .command-result-title {
+    white-space: normal;
+
+    overflow-wrap: anywhere;
+  }
+
+  .command-result-description {
+    display: -webkit-box;
+
+    white-space: normal;
+    overflow-wrap: anywhere;
+
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  .command-center-footer,
+  .command-result-enter {
+    display: none;
+  }
+
+  .command-center-confirmation {
+    padding: 20px 16px;
+  }
+
+  /* Notifications */
+
+  .notification-header {
+    padding: 14px 14px 8px;
+  }
+
+  .notification-summary {
+    padding-inline: 14px;
+  }
+
+  .notification-summary-actions {
+    gap: 8px;
+  }
+
+  .notification-filters {
+    margin-inline: 12px;
+  }
+
+  .notification-filter {
+    min-height: 36px;
+
+    padding: 8px 4px;
+  }
+
+  .notification-selection-bar {
+    margin-inline: 12px;
+  }
+
+  .notification-selection-actions {
+    gap: 10px;
+  }
+
+  .notification-item-checkbox {
+    width: 20px;
+    height: 20px;
+  }
+
+  .notification-selection-toggle {
+    min-height: 36px;
+  }
+
+  .notification-item-actions {
+    gap: 8px;
+  }
+
+  .notification-text-button {
+    min-height: 30px;
+  }
+
+  .notification-footer {
+    padding: 10px 14px;
+  }
+
+  /* Toasts */
+
+  .notification-toasts {
+    top: max(
+      12px,
+      var(--system-safe-top)
+    );
+
+    right: max(
+      12px,
+      var(--system-safe-right)
+    );
+
+    left: max(
+      12px,
+      var(--system-safe-left)
+    );
+
+    width: auto;
+
+    max-height: calc(
+      100dvh
+      - max(
+          12px,
+          var(--system-safe-top)
+        )
+      - max(
+          12px,
+          var(--system-safe-bottom)
+        )
+    );
+  }
+
+  /* Application library */
 
   .app-library-header {
     padding: 18px 16px 14px;
@@ -1574,7 +2083,8 @@
   }
 
   .app-library-search {
-    margin-inline: 16px;
+    margin:
+      0 16px 12px;
   }
 
   .app-library-search-input {
@@ -1582,16 +2092,26 @@
   }
 
   .app-library-categories {
-    margin-inline: 16px;
+    margin:
+      0 16px 12px;
+  }
+
+  .app-library-categories[aria-label="Тип ярлыка"] {
+    margin-bottom: 6px;
   }
 
   .app-library-category {
     min-height: 36px;
+
+    padding-inline: 10px;
   }
 
   .app-library-grid {
     grid-template-columns:
-      repeat(auto-fill, minmax(86px, 1fr));
+      repeat(
+        auto-fill,
+        minmax(min(86px, 100%), 1fr)
+      );
 
     gap: 6px;
 
@@ -1622,245 +2142,82 @@
     padding: 12px 16px;
   }
 
+  .app-library-empty {
+    min-height: 140px;
+
+    padding: 16px;
+  }
+
 }
+
 /* ==================================================
-   DUAL. — Notification Center Extensions
+   NARROW MOBILE — up to 360px
    ================================================== */
 
-.notification-filters {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.notification-filter {
-  min-width: 0;
-  white-space: nowrap;
-}
-
-.notification-filter:last-child {
-  grid-column: 1 / -1;
-}
-
-.notification-selection-bar {
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-  gap: 8px;
-
-  margin: 0 18px 12px;
-  padding: 10px;
-
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md, 10px);
-
-  background: var(--color-background);
-}
-
-.notification-selection-summary,
-.notification-selection-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.notification-selection-summary {
-  justify-content: space-between;
-}
-
-.notification-selection-count {
-  font-size: 11px;
-  color: var(--color-text-muted, var(--color-text));
-}
-
-.notification-selection-actions {
-  justify-content: flex-end;
-}
-
-.notification-selection-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-
-  font-family: var(--font-body);
-  font-size: 11px;
-}
-
-.notification-item.is-selected {
-  border-color: var(--color-accent);
-  background: var(--color-surface-selected);
-}
-
-.notification-item-checkbox {
-  flex-shrink: 0;
-
-  width: 16px;
-  height: 16px;
-
-  margin: 0;
-
-  accent-color: var(--color-accent);
-  cursor: pointer;
-}
-
-.notification-profile-label {
-  font-weight: 600;
-}
-
-.notification-profile-label[data-profile-id="ananel"] {
-  color: var(--notification-ananel-accent, #94134F);
-}
-
-.notification-profile-label[data-profile-id="milena"] {
-  color: var(--notification-milena-accent, #990C30);
-}
-
-.notification-profile-label[data-profile-id="shared"],
-.notification-profile-label[data-profile-id="system"] {
-  color: var(--color-text-muted, var(--color-text));
-}
-
-.notification-item-checkbox:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 3px;
-}
-
-.notification-text-button.is-danger {
-  color: var(--color-danger, #A12640);
-}
-
-.notification-panel[aria-busy="true"] {
-  cursor: progress;
-}
-
-@media (max-width: 600px) {
-
-  .notification-selection-bar {
-    margin-inline: 12px;
-  }
-
-  .notification-selection-actions {
-    gap: 10px;
-  }
-
-  .notification-item-checkbox {
-    width: 20px;
-    height: 20px;
-  }
-
-  .notification-selection-toggle {
-    min-height: 36px;
-  }
-
-}
-/* --------------------------------------------------
-   Notification summary controls
-   -------------------------------------------------- */
-
-.notification-summary-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.notification-summary-selection {
-  display: flex;
-  align-items: center;
-}
-
-.notification-summary-selection
-.notification-text-button {
-  color: var(--color-accent);
-  font-weight: 500;
-}
-
-.notification-summary {
-  flex-wrap: wrap;
-}
-
-.notification-selection-summary {
-  justify-content: flex-start;
-}
-
-.notification-footer {
-  justify-content: flex-start;
-}
-
-@media (max-width: 600px) {
-
-  .notification-summary-actions {
-    gap: 8px;
-  }
-
-}
-/* ==================================================
-   DUAL. — Responsive System Panels
-   ================================================== */
-
-.command-center-panel,
-.notification-panel,
-.app-library-panel {
-  max-width: 100%;
-  min-height: 0;
-}
-
-.notification-filter {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.notification-confirmation-actions,
-.notification-item-actions,
-.app-library-footer {
-  flex-wrap: wrap;
-}
-
-.notification-confirmation {
-  min-height: 0;
-  overflow-y: auto;
-}
-
-.notification-item-meta {
-  overflow-wrap: anywhere;
-}
-
-@media (max-width: 600px) {
+@media (max-width: 360px) {
 
   .command-center-overlay,
   .notification-overlay,
   .app-library-overlay {
-
-    padding-top: max(
-      12px,
-      env(safe-area-inset-top, 0px)
-    );
-
-    padding-bottom: max(
-      12px,
-      env(safe-area-inset-bottom, 0px)
-    );
-
     padding-left: max(
-      12px,
-      env(safe-area-inset-left, 0px)
+      8px,
+      var(--system-safe-left)
     );
 
     padding-right: max(
-      12px,
-      env(safe-area-inset-right, 0px)
+      8px,
+      var(--system-safe-right)
     );
-
   }
 
-  .command-center-panel,
-  .notification-panel,
-  .app-library-panel {
-    max-height: 100%;
+  .notification-header h2 {
+    font-size: 21px;
+  }
+
+  .notification-filter {
+    font-size: 10px;
+  }
+
+  .notification-summary,
+  .notification-selection-bar {
+    font-size: 10px;
+  }
+
+  .notification-item-content,
+  .notification-toast-content {
+    gap: 8px;
+  }
+
+  .notification-type-icon {
+    width: 30px;
+    height: 30px;
+  }
+
+  .app-library-title {
+    font-size: 20px;
+  }
+
+  .app-library-categories[aria-label="Тип ярлыка"]
+  .app-library-category {
+    flex: 1 0 auto;
+
+    font-size: 11px;
+
+    padding-inline: 8px;
+  }
+
+  .app-library-footer {
+    gap: 8px;
   }
 
 }
+
+/* ==================================================
+   SHORT VIEWPORTS / LANDSCAPE / SOFTWARE KEYBOARD
+
+   Preserve access to every control even when the
+   normal panel structure does not fit vertically.
+   ================================================== */
 
 @media (max-height: 500px) {
 
@@ -1868,25 +2225,180 @@
   .notification-overlay,
   .app-library-overlay {
     align-items: flex-start;
-    padding-block: 12px;
+
+    padding-top: max(
+      12px,
+      var(--system-safe-top)
+    );
+
+    padding-bottom: max(
+      12px,
+      var(--system-safe-bottom)
+    );
+
     overflow-y: auto;
+
+    overscroll-behavior: contain;
   }
 
   .command-center-panel,
   .notification-panel,
   .app-library-panel {
+    flex-shrink: 0;
+
     max-height: none;
+
+    overflow: visible;
   }
 
   .command-center-results,
   .notification-list,
   .app-library-grid {
+    flex: 0 1 auto;
+
     max-height: 50dvh;
+
+    min-height: 0;
+
+    overflow-y: auto;
+  }
+
+  .command-center-search {
+    min-height: 48px;
+
+    padding-block: 6px;
+  }
+
+  .command-center-footer,
+  .command-result-enter {
+    display: none;
+  }
+
+  .command-center-confirmation {
+    padding: 16px;
+  }
+
+  .command-center-empty,
+  .notification-empty,
+  .app-library-empty {
+    min-height: 100px;
+
+    padding: 12px;
+  }
+
+  .notification-header {
+    padding-top: 10px;
+  }
+
+  .notification-summary {
+    padding-bottom: 8px;
   }
 
   .notification-filters,
+  .notification-selection-bar,
   .app-library-categories {
     margin-bottom: 8px;
   }
 
+  .notification-confirmation {
+    max-height: 50dvh;
+  }
+
+  .app-library-header {
+    padding-top: 12px;
+    padding-bottom: 10px;
+  }
+
+  .app-library-search {
+    margin-bottom: 8px;
+  }
+
+  .app-library-footer {
+    padding-block: 8px;
+  }
+
+  .app-library-item {
+    min-height: 100px;
+  }
+
+  .notification-toasts {
+    top: max(
+      12px,
+      var(--system-safe-top)
+    );
+
+    max-height: calc(
+      100dvh
+      - max(
+          12px,
+          var(--system-safe-top)
+        )
+      - max(
+          12px,
+          var(--system-safe-bottom)
+        )
+    );
+  }
+
 }
+
+/* ==================================================
+   TOUCH DEVICES
+   ================================================== */
+
+@media (pointer: coarse) {
+
+  .command-center-close,
+  .notification-header > button,
+  .app-library-header > button {
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .notification-filter,
+  .notification-selection-toggle,
+  .app-library-category {
+    min-height: 40px;
+  }
+
+  .notification-item-checkbox {
+    width: 20px;
+    height: 20px;
+  }
+
+  .command-confirmation-actions button,
+  .notification-selection-actions button,
+  .notification-confirmation-actions button,
+  .app-library-footer button {
+    min-height: 40px;
+  }
+
+  .app-library-search-input {
+    font-size: 16px;
+  }
+
+}
+
+/* ==================================================
+   REDUCED MOTION
+   ================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .notification-toast {
+    animation: none;
+  }
+
+  .command-center-panel *,
+  .notification-panel *,
+  .app-library-panel * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+}
+
+/* ==================================================
+   End of System Interfaces
+   ================================================== */
