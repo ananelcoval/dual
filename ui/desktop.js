@@ -1427,21 +1427,77 @@ export function createDesktop({
 
     );
 
+           const applications = group.apps.filter(
+
+      app => app.desktop?.kind !== "tool"
+
+    );
+
+    const tools = group.apps.filter(
+
+      app => app.desktop?.kind === "tool"
+
+    );
+
     const grid = createElement(
 
       "div",
 
       {
 
-        className: "desktop-app-grid"
+        className: "desktop-app-grid",
+
+        hidden: !editing && applications.length === 0
 
       },
 
-      group.apps.map(
+      applications.map(
 
         app => createApplicationTile(app, group)
 
       )
+
+    );
+
+    const toolsGrid = createElement(
+
+      "div",
+
+      {
+
+        className: "desktop-tools-grid"
+
+      },
+
+      tools.map(
+
+        app => createApplicationTile(app, group)
+
+      )
+
+    );
+
+    const toolsSection = createElement(
+
+      "div",
+
+      {
+
+        className: "desktop-tools-section",
+
+        hidden: tools.length === 0
+
+      },
+
+      createElement("h3", {
+
+        className: "desktop-tools-title",
+
+        text: "Инструменты"
+
+      }),
+
+      toolsGrid
 
     );
 
@@ -1545,7 +1601,15 @@ export function createDesktop({
 
     }
 
-    section.append(header, grid);
+    section.append(
+
+      header,
+
+      grid,
+
+      toolsSection
+
+    );
 
     if (
 
