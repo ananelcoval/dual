@@ -319,7 +319,7 @@ export const HERO_PRESETS = Object.freeze({
     titleWeight: 400,
     captionSize: 64,
     captionAngle: -16,
-    captionOffsetY: -26,
+    captionOffsetY: -14,
     captionOffsetRight: 32
   }),
 
