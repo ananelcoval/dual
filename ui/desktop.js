@@ -778,6 +778,9 @@ export function createDesktop({
 
     const editing = isEditing();
 
+    const isTool =
+      app.desktop?.kind === "tool";
+
     const tile = createElement("div", {
 
       style: {
@@ -804,7 +807,11 @@ export function createDesktop({
 
       {
 
-        className: "desktop-app",
+        className: isTool
+
+          ? "desktop-app desktop-tool"
+
+          : "desktop-app",
 
         attributes: {
 
@@ -836,13 +843,19 @@ export function createDesktop({
 
       createApplicationIcon(app, {
 
-        profileId
+        profileId,
+
+        className: isTool
+          ? "desktop-tool-icon"
+          : "desktop-app-icon"
 
       }),
 
       createElement("span", {
 
-        className: "desktop-app-label",
+        className: isTool
+          ? "desktop-tool-label"
+          : "desktop-app-label",
 
         text: app.shortName || app.name
 
