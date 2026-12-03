@@ -1,0 +1,5283 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  >
+
+  <title>DUAL. — Responsive Diagnostics</title>
+
+  <style>
+
+    :root {
+      color-scheme: light;
+
+      --background: #F5F0E5;
+      --surface: #FAF9F6;
+      --primary: #102E22;
+      --accent: #94134F;
+      --text: #342720;
+      --muted: #706B60;
+      --border: #DAD4C9;
+      --success: #397450;
+      --danger: #A12640;
+      --warning: #A57926;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 28px;
+
+      background: var(--background);
+      color: var(--text);
+
+      font: 14px/1.5 system-ui, sans-serif;
+    }
+
+    main {
+      max-width: 1200px;
+      margin: auto;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+
+      color: var(--primary);
+
+      font-size: 30px;
+      font-weight: 500;
+      letter-spacing: -.04em;
+    }
+
+    h2 {
+      margin: 0 0 14px;
+
+      color: var(--primary);
+
+      font-size: 18px;
+      font-weight: 500;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      margin-bottom: 24px;
+    }
+
+    .card {
+      margin-bottom: 18px;
+      padding: 18px;
+
+      min-width: 0;
+
+      border: 1px solid var(--border);
+      border-radius: 14px;
+
+      background: var(--surface);
+    }
+
+    .metrics {
+      display: grid;
+
+      grid-template-columns:
+        repeat(4, minmax(0, 1fr));
+
+      gap: 10px;
+    }
+
+    .metric {
+      min-width: 0;
+
+      padding: 14px;
+
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .metric small {
+      display: block;
+
+      color: var(--muted);
+
+      font-size: 11px;
+    }
+
+    .metric strong {
+      display: block;
+
+      margin-top: 5px;
+
+      font-size: 28px;
+      font-weight: 500;
+
+      font-variant-numeric: tabular-nums;
+    }
+
+    #passed {
+      color: var(--success);
+    }
+
+    #failed {
+      color: var(--danger);
+    }
+
+    #skipped {
+      color: var(--warning);
+    }
+
+    .progress {
+      height: 7px;
+
+      margin: 18px 0;
+
+      border-radius: 999px;
+
+      background: var(--border);
+
+      overflow: hidden;
+    }
+
+    #progress {
+      width: 0;
+      height: 100%;
+
+      background: var(--success);
+
+      transition: width 150ms ease;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+
+      gap: 8px;
+
+      margin-top: 16px;
+    }
+
+    button,
+    .button {
+      display: inline-flex;
+
+      align-items: center;
+      justify-content: center;
+
+      min-height: 40px;
+
+      max-width: 100%;
+
+      padding: 9px 14px;
+
+      border: 1px solid var(--border);
+      border-radius: 8px;
+
+      background: var(--surface);
+      color: var(--primary);
+
+      font: inherit;
+      font-size: 12px;
+
+      text-decoration: none;
+
+      cursor: pointer;
+    }
+
+    button.primary {
+      border-color: var(--primary);
+
+      background: var(--primary);
+      color: white;
+    }
+
+    button:disabled {
+      opacity: .45;
+      cursor: default;
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    #status {
+      overflow-wrap: anywhere;
+    }
+
+    .matrix-wrapper {
+      max-width: 100%;
+
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+
+      border-collapse: collapse;
+
+      font-size: 12px;
+    }
+
+    th,
+    td {
+      padding: 10px 8px;
+
+      border-bottom: 1px solid var(--border);
+
+      text-align: left;
+
+      white-space: nowrap;
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .pass {
+      color: var(--success);
+    }
+
+    .fail {
+      color: var(--danger);
+    }
+
+    .skip {
+      color: var(--warning);
+    }
+
+    .result-group {
+      margin-bottom: 12px;
+
+      border: 1px solid var(--border);
+      border-radius: 9px;
+
+      overflow: hidden;
+    }
+
+    .result-group summary {
+      padding: 12px;
+
+      cursor: pointer;
+
+      overflow-wrap: anywhere;
+    }
+
+    .result-row {
+      display: grid;
+
+      grid-template-columns:
+        48px minmax(0, 1fr);
+
+      align-items: start;
+
+      gap: 10px;
+
+      padding: 10px 12px;
+
+      border-top: 1px solid var(--border);
+
+      font-size: 12px;
+    }
+
+    .result-detail {
+      margin-top: 4px;
+
+      color: var(--muted);
+
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .result-row.is-failed {
+      background: #F7E7EB;
+    }
+
+    #preview-container {
+      position: relative;
+
+      max-width: 100%;
+
+      max-height: 650px;
+
+      overflow: auto;
+
+      background: #E9E4DA;
+
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    #preview {
+      display: block;
+
+      width: 390px;
+      height: 844px;
+
+      max-width: none;
+
+      border: 0;
+
+      background: white;
+    }
+
+    #report {
+      display: block;
+
+      width: 100%;
+      min-height: 260px;
+
+      padding: 12px;
+
+      border: 1px solid var(--border);
+      border-radius: 8px;
+
+      background: white;
+
+      font: 12px/1.5 monospace;
+
+      resize: vertical;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    @media (max-width: 600px) {
+
+      body {
+        padding: 12px;
+      }
+
+      h1 {
+        font-size: 25px;
+      }
+
+      .card {
+        padding: 12px;
+      }
+
+      .metrics {
+        grid-template-columns:
+          repeat(2, minmax(0, 1fr));
+      }
+
+      .metric {
+        padding: 10px;
+      }
+
+      .metric strong {
+        font-size: 24px;
+      }
+
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+<main>
+
+  <h1>
+    DUAL<span style="color:#94134F">.</span>
+    Responsive Diagnostics
+  </h1>
+
+  <div class="subtitle">
+    Изолированная проверка адаптивности,
+    окон, системных панелей и рабочего стола.
+  </div>
+
+  <section class="card">
+
+    <div class="metrics">
+
+      <div class="metric">
+        <small>Пройдено</small>
+        <strong id="passed">0</strong>
+      </div>
+
+      <div class="metric">
+        <small>Ошибок</small>
+        <strong id="failed">0</strong>
+      </div>
+
+      <div class="metric">
+        <small>Пропущено</small>
+        <strong id="skipped">0</strong>
+      </div>
+
+      <div class="metric">
+        <small>Всего</small>
+        <strong id="total">648</strong>
+      </div>
+
+    </div>
+
+    <div class="progress">
+      <div id="progress"></div>
+    </div>
+
+    <p id="status" role="status">
+      Готово к запуску.
+    </p>
+
+    <div class="actions">
+
+      <button id="run" class="primary">
+        Полная диагностика
+      </button>
+
+      <button id="quick">
+        Быстрая диагностика
+      </button>
+
+      <button id="stop" disabled>
+        Остановить
+      </button>
+
+      <button id="copy" disabled>
+        Скопировать отчёт
+      </button>
+
+      <a class="button" href="../ui/index.html">
+        UI Diagnostics
+      </a>
+
+    </div>
+
+    <p class="muted">
+      Используются отдельный тестовый реестр,
+      временное хранилище и реальные UI-контроллеры.
+      Пользовательские приложения и данные
+      не должны изменяться.
+    </p>
+
+    <p class="muted">
+      Эмуляция размеров iframe не заменяет
+      проверку физических устройств,
+      системной клавиатуры и сенсорных жестов.
+    </p>
+
+  </section>
+
+  <section class="card">
+
+    <h2>Матрица конфигураций</h2>
+
+    <div class="matrix-wrapper">
+
+      <table>
+
+        <thead>
+
+          <tr>
+            <th>Экран</th>
+            <th>Размер</th>
+            <th>Профиль</th>
+            <th>PASS</th>
+            <th>FAIL</th>
+            <th>SKIP</th>
+          </tr>
+
+        </thead>
+
+        <tbody id="matrix"></tbody>
+
+      </table>
+
+    </div>
+
+  </section>
+
+  <section class="card">
+
+    <h2>Тестовый интерфейс</h2>
+
+    <div id="preview-container">
+
+      <iframe
+        id="preview"
+        title="Изолированный экземпляр DUAL"
+        src="about:blank"
+      ></iframe>
+
+    </div>
+
+    <p id="preview-info" class="muted">
+      Тестовый экземпляр ещё не запущен.
+    </p>
+
+  </section>
+
+  <section class="card">
+
+    <h2>Результаты проверок</h2>
+
+    <div class="actions" style="margin-bottom:14px">
+
+      <button id="expand">
+        Развернуть всё
+      </button>
+
+      <button id="collapse">
+        Свернуть всё
+      </button>
+
+      <button id="only-fail">
+        Только ошибки
+      </button>
+
+    </div>
+
+    <div id="results"></div>
+
+  </section>
+
+  <section class="card">
+
+    <h2>Диагностический отчёт</h2>
+
+    <textarea
+      id="report"
+      readonly
+      placeholder="Отчёт появится после завершения диагностики."
+    ></textarea>
+
+  </section>
+
+</main>
+
+<script type="module">
+
+// ==================================================
+// DUAL. — Responsive Diagnostics
+// ==================================================
+
+const $ = id => document.getElementById(id);
+
+const PREFIX = "dual-test-responsive-";
+
+const PROFILES = Object.freeze([
+  "ananel",
+  "milena"
+]);
+
+const VIEWPORTS = Object.freeze([
+
+  { id: "phone-small",
+    name: "Компактный телефон",
+    width: 320, height: 568 },
+
+  { id: "phone",
+    name: "Телефон",
+    width: 390, height: 844 },
+
+  { id: "phone-large",
+    name: "Большой телефон",
+    width: 430, height: 932 },
+
+  { id: "phone-landscape",
+    name: "Телефон landscape",
+    width: 844, height: 390 },
+
+  { id: "tablet",
+    name: "Планшет",
+    width: 768, height: 1024 },
+
+  { id: "tablet-landscape",
+    name: "Планшет landscape",
+    width: 1024, height: 768 },
+
+  { id: "laptop-small",
+    name: "Компактный ноутбук",
+    width: 1280, height: 800 },
+
+  { id: "laptop",
+    name: "Ноутбук",
+    width: 1440, height: 900 },
+
+  { id: "desktop",
+    name: "Монитор",
+    width: 1920, height: 1080 }
+
+]);
+
+const TESTS_PER_CONFIGURATION = 36;
+
+const TOLERANCE = 3;
+
+const frame = $("preview");
+
+const TEST_APPS = Object.freeze({
+
+  MAIN: "diagnostic-responsive-main",
+
+  SECOND: "diagnostic-responsive-second",
+
+  TOOL: "diagnostic-responsive-tool",
+
+  PRIVATE: "diagnostic-responsive-private",
+
+  PLANNED: "diagnostic-responsive-planned"
+
+});
+
+let running = false;
+
+let stopRequested = false;
+
+let results = [];
+
+let configurationReports = [];
+
+let cleanupReports = [];
+
+let startedAt = null;
+
+let finishedAt = null;
+
+let fatalError = null;
+
+let totalPlanned = 648;
+
+let currentHarness = null;
+
+let currentNamespace = null;
+
+let showOnlyFailed = false;
+
+// ==================================================
+// Utilities
+// ==================================================
+
+function sleep(ms = 0) {
+
+  return new Promise(resolve =>
+    setTimeout(resolve, ms)
+  );
+
+}
+
+function assert(condition, message) {
+
+  if (!condition) {
+
+    throw new Error(
+      message || "Проверка не пройдена."
+    );
+
+  }
+
+}
+
+function equal(actual, expected, message = "") {
+
+  assert(
+
+    JSON.stringify(actual) ===
+    JSON.stringify(expected),
+
+    `${message ? message + ": " : ""}` +
+
+    `Expected ${JSON.stringify(expected)}, ` +
+
+    `received ${JSON.stringify(actual)}`
+
+  );
+
+}
+
+function skip(message) {
+
+  const error = new Error(message);
+
+  error.name = "SkippedTest";
+
+  throw error;
+
+}
+
+function redact(value) {
+
+  return String(value ?? "")
+
+    .replace(
+      /github_pat_[a-zA-Z0-9_]+/g,
+      "[REDACTED_TOKEN]"
+    )
+
+    .replace(
+      /gh[pousr]_[a-zA-Z0-9_]+/g,
+      "[REDACTED_TOKEN]"
+    )
+
+    .replace(
+      /Bearer\s+[^\s"]+/gi,
+      "Bearer [REDACTED]"
+    )
+
+    .slice(0, 12000);
+
+}
+
+async function waitFor(
+
+  predicate,
+
+  message = "Operation timeout.",
+
+  timeout = 8000
+
+) {
+
+  const started = performance.now();
+
+  while (performance.now() - started < timeout) {
+
+    if (await predicate()) return;
+
+    await sleep(30);
+
+  }
+
+  throw new Error(message);
+
+}
+
+async function settle() {
+
+  await sleep(80);
+
+}
+
+function getDocument() {
+
+  return frame.contentDocument;
+
+}
+
+function getWindow() {
+
+  return frame.contentWindow;
+
+}
+
+function find(selector) {
+
+  return getDocument()?.querySelector(selector);
+
+}
+
+function requireNode(selector) {
+
+  const node = find(selector);
+
+  assert(
+    node,
+    `Элемент не найден: ${selector}`
+  );
+
+  return node;
+
+}
+
+function visible(node) {
+
+  if (!node || !node.isConnected) {
+
+    return false;
+
+  }
+
+  const win = getWindow();
+
+  let current = node;
+
+  while (current) {
+
+    const style = win.getComputedStyle(current);
+
+    if (
+
+      current.hidden ||
+
+      style.display === "none" ||
+
+      style.visibility === "hidden" ||
+
+      Number(style.opacity) === 0
+
+    ) {
+
+      return false;
+
+    }
+
+    current = current.parentElement;
+
+  }
+
+  const rect = node.getBoundingClientRect();
+
+  return rect.width > 0 && rect.height > 0;
+
+}
+
+function describeRect(node) {
+
+  if (!node) return null;
+
+  const rect = node.getBoundingClientRect();
+
+  return {
+
+    x: Math.round(rect.x),
+
+    y: Math.round(rect.y),
+
+    width: Math.round(rect.width),
+
+    height: Math.round(rect.height),
+
+    right: Math.round(rect.right),
+
+    bottom: Math.round(rect.bottom)
+
+  };
+
+}
+
+function assertHorizontalBounds(node, label) {
+
+  assert(
+    visible(node),
+    `${label}: элемент скрыт.`
+  );
+
+  const rect = node.getBoundingClientRect();
+
+  const width = getWindow().innerWidth;
+
+  assert(
+
+    rect.left >= -TOLERANCE &&
+
+    rect.right <= width + TOLERANCE,
+
+    `${label}: выход за горизонтальные границы. ` +
+
+    JSON.stringify(describeRect(node))
+
+  );
+
+}
+
+function assertViewportBounds(node, label) {
+
+  assertHorizontalBounds(node, label);
+
+  const rect = node.getBoundingClientRect();
+
+  const height = getWindow().innerHeight;
+
+  assert(
+
+    rect.top >= -TOLERANCE &&
+
+    rect.bottom <= height + TOLERANCE,
+
+    `${label}: выход за вертикальные границы. ` +
+
+    JSON.stringify(describeRect(node))
+
+  );
+
+}
+
+function assertNoHorizontalOverflow(node, label) {
+
+  assert(
+
+    node.scrollWidth <=
+
+      node.clientWidth + TOLERANCE,
+
+    `${label}: scrollWidth=${node.scrollWidth}; ` +
+
+    `clientWidth=${node.clientWidth}`
+
+  );
+
+}
+
+function click(node) {
+
+  assert(
+    node,
+    "Интерактивный элемент отсутствует."
+  );
+
+  assert(
+    !node.disabled,
+    "Интерактивный элемент отключён."
+  );
+
+  node.click();
+
+}
+
+function canHit(node) {
+
+  if (!visible(node)) return false;
+
+  const rect = node.getBoundingClientRect();
+
+  const x = rect.left + rect.width / 2;
+
+  const y = rect.top + rect.height / 2;
+
+  const win = getWindow();
+
+  if (
+
+    x < 0 ||
+
+    y < 0 ||
+
+    x >= win.innerWidth ||
+
+    y >= win.innerHeight
+
+  ) {
+
+    return false;
+
+  }
+
+  const top = getDocument()
+
+    .elementFromPoint(x, y);
+
+  return Boolean(
+
+    top &&
+
+    (top === node || node.contains(top))
+
+  );
+
+}
+
+// ==================================================
+// Isolated frame bootstrap
+//
+// Configuration is changed inside the iframe's
+// own JavaScript realm before loading dependent
+// modules.
+// ==================================================
+
+function frameBootstrap({
+
+  baseUrl,
+
+  namespace,
+
+  appIds
+
+}) {
+
+  const load = path =>
+
+    import(new URL(path, baseUrl).href);
+
+  const errors = [];
+
+  const controllers = {};
+
+  let config;
+
+  let profiles;
+
+  let registry;
+
+  let desktop;
+
+  let windows;
+
+  let themes;
+
+  let notifications;
+
+  let disposed = false;
+
+  const reportError = error => {
+
+    errors.push({
+
+      message: String(
+        error?.message || error
+      ),
+
+      stack: String(
+        error?.stack || ""
+      )
+
+    });
+
+  };
+
+  function handleError(event) {
+
+    reportError(
+
+      event.error ||
+
+      event.message ||
+
+      "Unknown error"
+
+    );
+
+  }
+
+  function handleRejection(event) {
+
+    reportError(event.reason);
+
+  }
+
+  window.addEventListener(
+    "error",
+    handleError
+  );
+
+  window.addEventListener(
+    "unhandledrejection",
+    handleRejection
+  );
+
+  function assert(value, message) {
+
+    if (!value) throw new Error(message);
+
+  }
+
+  function createManifest(
+
+    id,
+
+    name,
+
+    {
+
+      allowedProfiles = ["*"],
+
+      kind = "application",
+
+      status = "available",
+
+      pinned = false,
+
+      dockPinned = false,
+
+      visible = true,
+
+      order = 100
+
+    } = {}
+
+  ) {
+
+    return {
+
+      id,
+
+      name,
+
+      shortName: name,
+
+      description:
+        "Responsive diagnostics fixture",
+
+      category: "utilities",
+
+      version: "1.0.0",
+
+      status,
+
+      profiles: allowedProfiles,
+
+      color: "primary",
+
+      icon: "box",
+
+      entry: `apps/${id}/index.js`,
+
+      desktop: {
+
+        kind,
+
+        visible,
+
+        pinned,
+
+        order
+
+      },
+
+      dock: {
+
+        pinned: dockPinned,
+
+        order
+
+      },
+
+      window: {
+
+        singleton: true,
+
+        minWidth: 320,
+
+        minHeight: 240
+
+      },
+
+      navigation: {
+
+        defaultRoute: "overview",
+
+        routes: [
+
+          {
+
+            id: "overview",
+
+            title: "Overview",
+
+            parameters: []
+
+          },
+
+          {
+
+            id: "detail",
+
+            title: "Detail",
+
+            parameters: []
+
+          }
+
+        ]
+
+      }
+
+    };
+
+  }
+
+  function registerFixtures() {
+
+    registry.registerApps([
+
+      createManifest(
+
+        appIds.MAIN,
+
+        "Тестовое приложение",
+
+        {
+          pinned: true,
+          dockPinned: true,
+          order: 10
+        }
+
+      ),
+
+      createManifest(
+
+        appIds.SECOND,
+
+        "Приложение с очень длинным названием",
+
+        {
+          pinned: true,
+          dockPinned: true,
+          order: 20
+        }
+
+      ),
+
+      createManifest(
+
+        appIds.TOOL,
+
+        "Тестовый инструмент",
+
+        {
+          kind: "tool",
+          visible: false,
+          pinned: false,
+          order: 30
+        }
+
+      ),
+
+      createManifest(
+
+        appIds.PRIVATE,
+
+        "Ananel fixture",
+
+        {
+          allowedProfiles: ["ananel"],
+          pinned: true,
+          order: 40
+        }
+
+      ),
+
+      createManifest(
+
+        appIds.PLANNED,
+
+        "Недоступное приложение",
+
+        {
+          status: "planned",
+          pinned: true,
+          order: 50
+        }
+
+      )
+
+    ]);
+
+  }
+
+  // ------------------------------------------------
+  // Test application module
+  // ------------------------------------------------
+
+  const instances = new Map();
+
+  function createTestModule() {
+
+    return {
+
+      mount(context) {
+
+        const layout =
+          document.createElement("div");
+
+        layout.className =
+          "app-layout responsive-test-layout";
+
+        const sidebar =
+          document.createElement("aside");
+
+        sidebar.className = "app-sidebar";
+
+        const content =
+          document.createElement("section");
+
+        content.className = "app-content";
+
+        const route =
+          document.createElement("h3");
+
+        route.textContent =
+          context.navigation.route;
+
+        const input =
+          document.createElement("input");
+
+        input.type = "text";
+
+        input.placeholder = "Тестовый черновик";
+
+        input.className =
+          "responsive-test-input";
+
+        function createNav(id, title) {
+
+          const button =
+            document.createElement("button");
+
+          button.type = "button";
+
+          button.className = "app-nav-item";
+
+          button.dataset.route = id;
+
+          button.textContent = title;
+
+          button.addEventListener(
+            "click",
+            () => context.navigate({
+              route: id
+            })
+          );
+
+          return button;
+
+        }
+
+        sidebar.append(
+
+          createNav("overview", "Главная"),
+
+          createNav("detail", "Детали")
+
+        );
+
+        const toolbar =
+          document.createElement("div");
+
+        toolbar.className = "app-toolbar";
+
+        toolbar.textContent =
+          "Диагностическое приложение";
+
+        content.append(toolbar, route, input);
+
+        for (let index = 0; index < 12; index++) {
+
+          const block =
+            document.createElement("p");
+
+          block.textContent =
+
+            "Тестовая строка " + (index + 1);
+
+          content.append(block);
+
+        }
+
+        layout.append(sidebar, content);
+
+        function updateRoute(navigation) {
+
+          route.textContent = navigation.route;
+
+          for (const item of
+
+            sidebar.querySelectorAll(
+              ".app-nav-item"
+            )
+
+          ) {
+
+            const active =
+
+              item.dataset.route ===
+              navigation.route;
+
+            item.classList.toggle(
+              "is-active",
+              active
+            );
+
+            if (active) {
+
+              item.setAttribute(
+                "aria-current",
+                "page"
+              );
+
+            } else {
+
+              item.removeAttribute(
+                "aria-current"
+              );
+
+            }
+
+          }
+
+        }
+
+        updateRoute(context.navigation);
+
+        const record = {
+
+          context,
+
+          element: layout,
+
+          sidebar,
+
+          content,
+
+          input,
+
+          route,
+
+          requests: [],
+
+          destroyed: false
+
+        };
+
+        instances.set(
+
+          context.windowId,
+
+          record
+
+        );
+
+        return {
+
+          element: layout,
+
+          destroy() {
+
+            record.destroyed = true;
+
+            instances.delete(
+              context.windowId
+            );
+
+          },
+
+          onNavigationChange(request) {
+
+            if (!request.isCurrent()) {
+
+              return;
+
+            }
+
+            record.requests.push(
+              request.requestRevision
+            );
+
+            updateRoute(
+              request.navigation
+            );
+
+          }
+
+        };
+
+      }
+
+    };
+
+  }
+
+  // ------------------------------------------------
+  // System interface coordination
+  // ------------------------------------------------
+
+  function closeOverlays(except = null) {
+
+    for (const name of [
+
+      "appLibrary",
+
+      "commandCenter",
+
+      "notificationInterface",
+
+      "mobileMenu"
+
+    ]) {
+
+      if (name === except) continue;
+
+      controllers[name]?.close({
+
+        restoreFocus: false,
+
+        force: true
+
+      });
+
+    }
+
+    controllers.systemBar
+
+      ?.closeWorkspaceMenu();
+
+  }
+
+  function openApplication(id, options = {}) {
+
+    closeOverlays();
+
+    return controllers.windowInterface
+
+      .openApplication(id, options);
+
+  }
+
+  function openLibrary(options = {}) {
+
+    closeOverlays("appLibrary");
+
+    controllers.appLibrary.open(options);
+
+  }
+
+  function openCommandCenter() {
+
+    closeOverlays("commandCenter");
+
+    controllers.commandCenter.open();
+
+  }
+
+  function openNotifications() {
+
+    closeOverlays("notificationInterface");
+
+    controllers.notificationInterface.open();
+
+  }
+
+  function openMobileMenu() {
+
+    closeOverlays("mobileMenu");
+
+    controllers.mobileMenu.open();
+
+  }
+
+  function showDesktop() {
+
+    closeOverlays();
+
+    controllers.windowInterface.showDesktop();
+
+  }
+
+  // ------------------------------------------------
+  // Workspace bounds
+  // ------------------------------------------------
+
+  function updateWorkspaceBounds() {
+
+    if (disposed) return;
+
+    if (window.innerWidth <= 600) {
+
+      windows.setWorkspaceBounds(null);
+
+      return;
+
+    }
+
+    const bar = controllers.systemBar
+
+      .element.getBoundingClientRect();
+
+    const dock = controllers.dock
+
+      .element.getBoundingClientRect();
+
+    const left = Math.max(12, bar.left);
+
+    const top = bar.bottom + 12;
+
+    const right = Math.min(
+
+      window.innerWidth - 12,
+
+      bar.right
+
+    );
+
+    const bottom = dock.height > 0
+
+      ? dock.top - 12
+
+      : window.innerHeight - 12;
+
+    if (
+
+      right <= left ||
+
+      bottom <= top
+
+    ) {
+
+      windows.setWorkspaceBounds(null);
+
+      return;
+
+    }
+
+    windows.setWorkspaceBounds({
+
+      x: Math.ceil(left),
+
+      y: Math.ceil(top),
+
+      width: Math.floor(right) -
+        Math.ceil(left),
+
+      height: Math.floor(bottom) -
+        Math.ceil(top)
+
+    });
+
+  }
+
+  // ------------------------------------------------
+  // Profile and window cleanup
+  // ------------------------------------------------
+
+  async function resetWindows() {
+
+    const before = profiles.getActiveId();
+
+    for (const profileId of [
+
+      "ananel",
+
+      "milena"
+
+    ]) {
+
+      await profiles.setActive(
+
+        profileId,
+
+        { persist: false }
+
+      );
+
+      for (const state of
+
+        windows.getAllWindows()
+
+      ) {
+
+        if (state.profileId === profileId) {
+
+          windows.close(state.id);
+
+        }
+
+      }
+
+    }
+
+    await profiles.setActive(
+
+      before,
+
+      { persist: false }
+
+    );
+
+  }
+
+  async function setProfile(profileId) {
+
+    closeOverlays();
+
+    await profiles.setActive(
+
+      profileId,
+
+      { persist: false }
+
+    );
+
+    updateWorkspaceBounds();
+
+  }
+
+  // ------------------------------------------------
+  // Initialization
+  // ------------------------------------------------
+
+  async function initialize() {
+
+    assert(
+
+      /^dual-test-responsive-[a-f0-9-]+$/
+
+        .test(namespace),
+
+      "Unsafe diagnostic namespace."
+
+    );
+
+    config = (await load(
+
+      "core/config.js"
+
+    )).CONFIG;
+
+    assert(
+
+      config?.storage?.local,
+
+      "Storage configuration unavailable."
+
+    );
+
+    // Must precede every dependent import.
+
+    config.storage.local.namespace =
+
+      namespace;
+
+    assert(
+
+      config.storage.local.namespace ===
+
+      namespace,
+
+      "Storage isolation failed."
+
+    );
+
+    profiles = (await load(
+
+      "core/profiles.js"
+
+    )).default;
+
+    registry = (await load(
+
+      "core/registry.js"
+
+    )).default;
+
+    desktop = (await load(
+
+      "core/desktop.js"
+
+    )).default;
+
+    windows = (await load(
+
+      "core/windows.js"
+
+    )).default;
+
+    themes = (await load(
+
+      "core/themes.js"
+
+    )).default;
+
+    notifications = (await load(
+
+      "core/notifications.js"
+
+    )).default;
+
+    const typography = (await load(
+
+      "core/typography.js"
+
+    )).default;
+
+    const time = (await load(
+
+      "core/time.js"
+
+    )).default;
+
+    const createDesktop = (await load(
+
+      "ui/desktop.js"
+
+    )).default;
+
+    const createDock = (await load(
+
+      "ui/dock.js"
+
+    )).default;
+
+    const createSystemBar = (await load(
+
+      "ui/system-bar.js"
+
+    )).default;
+
+    const createWindowInterface = (await load(
+
+      "ui/windows.js"
+
+    )).default;
+
+    const createAppLibrary = (await load(
+
+      "ui/app-library.js"
+
+    )).default;
+
+    const createCommandCenter = (await load(
+
+      "ui/command-center.js"
+
+    )).default;
+
+    const createNotificationInterface =
+
+      (await load(
+
+        "ui/notifications.js"
+
+      )).default;
+
+    const createMobileMenu = (await load(
+
+      "ui/mobile-menu.js"
+
+    )).default;
+
+    await profiles.initialize();
+
+    await profiles.setActive(
+
+      "ananel",
+
+      { persist: false }
+
+    );
+
+    await themes.initialize();
+
+    await typography.initialize();
+
+    registerFixtures();
+
+    await desktop.initialize();
+
+    await windows.initialize();
+
+    await notifications.initialize();
+
+    // Avoid starting unnecessary background
+    // monitoring during isolated diagnostics.
+
+    controllers.desktop = createDesktop({
+
+      onOpenApplication: openApplication,
+
+      onOpenLibrary: openLibrary,
+
+      onError: reportError
+
+    });
+
+    controllers.windowInterface =
+
+      createWindowInterface({
+
+        loadModule: async () =>
+          createTestModule(),
+
+        onOpenApplication: openApplication,
+
+        onError: reportError
+
+      });
+
+    controllers.systemBar = createSystemBar({
+
+      onNotifications: openNotifications,
+
+      onMobileMenu: openMobileMenu,
+
+      onShowDesktop: showDesktop
+
+    });
+
+    controllers.dock = createDock({
+
+      onOpenApplication: openApplication,
+
+      onOpenLibrary: openLibrary,
+
+      onOpenCommandCenter: openCommandCenter,
+
+      onOpenSettings: () => {},
+
+      onError: reportError
+
+    });
+
+    controllers.appLibrary = createAppLibrary({
+
+      onOpenApplication: openApplication,
+
+      onError: reportError
+
+    });
+
+    controllers.commandCenter =
+
+      createCommandCenter({
+
+        onOpenApplication: openApplication,
+
+        onError: reportError
+
+      });
+
+    controllers.notificationInterface =
+
+      createNotificationInterface({
+
+        onOpenSettings: () => {},
+
+        onAction: () => {},
+
+        onError: reportError
+
+      });
+
+    controllers.mobileMenu = createMobileMenu({
+
+      onOpenApplication: openApplication,
+
+      onOpenLibrary: openLibrary,
+
+      onOpenCommandCenter: openCommandCenter,
+
+      onOpenNotifications: openNotifications,
+
+      onOpenSettings: () => {},
+
+      onOpenChange: open => {
+
+        controllers.systemBar
+
+          .setMobileMenuOpen(open);
+
+      },
+
+      onError: reportError
+
+    });
+
+    // Use deterministic mock widget content.
+    // Widget services and real user data are
+    // not required for responsive geometry.
+
+    for (const name of [
+
+      "calendar",
+
+      "notes",
+
+      "ticket",
+
+      "polaroid"
+
+    ]) {
+
+      const widget =
+        document.createElement("div");
+
+      widget.className =
+
+        "desktop-widget-card responsive-widget";
+
+      widget.textContent = {
+
+        calendar: "Календарь",
+
+        notes: "Записки",
+
+        ticket: "Ближайшее событие",
+
+        polaroid: "Фотография"
+
+      }[name];
+
+      controllers.desktop.mountWidget(
+
+        name,
+
+        widget
+
+      );
+
+    }
+
+    controllers.desktop
+
+      .setPolaroidVisible(true);
+
+    controllers.desktop.element.append(
+
+      controllers.systemBar.element,
+
+      controllers.dock.element
+
+    );
+
+    document.getElementById("dual-root")
+
+      .replaceChildren(
+
+        controllers.desktop.element,
+
+        controllers.windowInterface.element,
+
+        controllers.mobileMenu.element,
+
+        controllers.appLibrary.element,
+
+        controllers.commandCenter.element,
+
+        controllers.notificationInterface.element
+
+      );
+
+    await notifications.notify({
+
+      title: "Диагностическое уведомление",
+
+      message:
+        "Проверка длинных сообщений и адаптивности. "
+
+        .repeat(4),
+
+      type: "info",
+
+      source: "diagnostics",
+
+      profileId: "ananel"
+
+    });
+
+    await notifications.notify({
+
+      title: "Диагностическое уведомление Milena",
+
+      message: "Временная тестовая запись.",
+
+      type: "info",
+
+      source: "diagnostics",
+
+      profileId: "milena"
+
+    });
+
+    updateWorkspaceBounds();
+
+    window.addEventListener(
+
+      "resize",
+
+      updateWorkspaceBounds
+
+    );
+
+    window.RESPONSIVE_HARNESS = {
+
+      ready: true,
+
+      namespace,
+
+      profiles,
+
+      registry,
+
+      desktop,
+
+      windows,
+
+      controllers,
+
+      errors,
+
+      instances,
+
+      appIds,
+
+      setProfile,
+
+      resetWindows,
+
+      closeOverlays,
+
+      openApplication,
+
+      openLibrary,
+
+      openCommandCenter,
+
+      openNotifications,
+
+      openMobileMenu,
+
+      showDesktop,
+
+      updateWorkspaceBounds,
+
+      destroy: async () => {
+
+        if (disposed) return;
+
+        closeOverlays();
+
+        await resetWindows();
+
+        for (const profileId of [
+
+          "ananel",
+
+          "milena"
+
+        ]) {
+
+          await profiles.setActive(
+
+            profileId,
+
+            { persist: false }
+
+          );
+
+          if (desktop.isEditing(profileId)) {
+
+            desktop.cancelEdit(profileId);
+
+          }
+
+        }
+
+        disposed = true;
+
+        window.removeEventListener(
+
+          "resize",
+
+          updateWorkspaceBounds
+
+        );
+
+        window.removeEventListener(
+
+          "error",
+
+          handleError
+
+        );
+
+        window.removeEventListener(
+
+          "unhandledrejection",
+
+          handleRejection
+
+        );
+
+        for (const name of [
+
+          "notificationInterface",
+
+          "commandCenter",
+
+          "appLibrary",
+
+          "mobileMenu",
+
+          "dock",
+
+          "systemBar",
+
+          "windowInterface",
+
+          "desktop"
+
+        ]) {
+
+          try {
+
+            controllers[name]?.destroy();
+
+          } catch (error) {
+
+            reportError(error);
+
+          }
+
+        }
+
+        time.stopMonitoring?.();
+
+      }
+
+    };
+
+  }
+
+  initialize().catch(error => {
+
+    reportError(error);
+
+    window.RESPONSIVE_HARNESS = {
+
+      ready: false,
+
+      fatalError: String(
+
+        error?.stack ||
+
+        error?.message ||
+
+        error
+
+      ),
+
+      errors
+
+    };
+
+  });
+
+}
+
+// ==================================================
+// Create isolated iframe
+// ==================================================
+
+async function createHarness(viewport) {
+
+  const namespace =
+
+    PREFIX + crypto.randomUUID();
+
+  currentNamespace = namespace;
+
+  const baseUrl =
+
+    new URL("../../", location.href).href;
+
+  const response = await fetch(
+
+    new URL("index.html", baseUrl),
+
+    { cache: "no-store" }
+
+  );
+
+  assert(
+
+    response.ok,
+
+    "Не удалось загрузить главный index.html."
+
+  );
+
+  const original = new DOMParser()
+
+    .parseFromString(
+
+      await response.text(),
+
+      "text/html"
+
+    );
+
+  // Reuse the actual stylesheet declarations,
+  // but do not execute the production startup.
+
+  const stylesheetLinks = Array.from(
+
+    original.querySelectorAll(
+
+      'link[rel~="stylesheet"]'
+
+    )
+
+  ).map(link => {
+
+    const href = link.getAttribute("href");
+
+    return new URL(href, baseUrl).href;
+
+  });
+
+  assert(
+
+    stylesheetLinks.length > 0,
+
+    "Стили основного приложения не найдены."
+
+  );
+
+  const styleLinks = stylesheetLinks.map(
+
+    href =>
+
+      '<link rel="stylesheet" href="' +
+
+      href.replace(/"/g, "&quot;") +
+
+      '">'
+
+  ).join("\n");
+
+  const args = JSON.stringify({
+
+    baseUrl,
+
+    namespace,
+
+    appIds: TEST_APPS
+
+  }).replace(/</g, "\\u003c");
+
+  const bootstrap =
+
+    `(${frameBootstrap.toString()})(${args});`;
+
+  const documentSource = `
+
+    <!DOCTYPE html>
+
+    <html lang="ru">
+
+    <head>
+
+      <meta charset="UTF-8">
+
+      <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+
+      <base href="${baseUrl}">
+
+      ${styleLinks}
+
+      <style>
+
+        html, body {
+          margin: 0;
+          min-width: 0;
+          min-height: 100%;
+        }
+
+        .responsive-test-layout {
+          display: flex;
+          width: 100%;
+          height: 100%;
+          min-width: 0;
+          min-height: 0;
+        }
+
+        .responsive-test-layout .app-sidebar {
+          width: 180px;
+          flex-shrink: 0;
+          padding: 12px;
+          background: var(--color-surface);
+        }
+
+        .responsive-test-layout .app-nav-item {
+          display: block;
+          width: 100%;
+          min-height: 36px;
+          margin-bottom: 8px;
+          white-space: normal;
+        }
+
+        .responsive-test-layout .app-content {
+          padding: 16px;
+          min-width: 0;
+          min-height: 0;
+          overflow: auto;
+        }
+
+        .responsive-test-input {
+          width: 100%;
+          min-width: 0;
+          font-size: 16px;
+        }
+
+        .responsive-widget {
+          min-height: 100px;
+          overflow-wrap: anywhere;
+        }
+
+      </style>
+
+    </head>
+
+    <body>
+
+      <div id="dual-root"></div>
+
+      <script type="module">
+        ${bootstrap}
+      <\/script>
+
+    </body>
+
+    </html>
+
+  `;
+
+  frame.style.width =
+
+    `${viewport.width}px`;
+
+  frame.style.height =
+
+    `${viewport.height}px`;
+
+  frame.srcdoc = documentSource;
+
+  await waitFor(
+
+    () => {
+
+      const harness = getWindow()
+
+        ?.RESPONSIVE_HARNESS;
+
+      return harness?.ready ||
+
+        harness?.fatalError;
+
+    },
+
+    "Тестовый экземпляр не запустился.",
+
+    20000
+
+  );
+
+  const harness = getWindow()
+
+    .RESPONSIVE_HARNESS;
+
+  assert(
+
+    harness.ready,
+
+    harness.fatalError ||
+
+      "Ошибка инициализации."
+
+  );
+
+  currentHarness = harness;
+
+  await settle();
+
+  return harness;
+
+}
+
+// ==================================================
+// Cleanup
+// ==================================================
+
+function cleanupNamespace(namespace) {
+
+  assert(
+
+    /^dual-test-responsive-[a-f0-9-]+$/
+
+      .test(namespace),
+
+    "Unsafe cleanup namespace."
+
+  );
+
+  const keys = [];
+
+  for (
+
+    let index = 0;
+
+    index < localStorage.length;
+
+    index++
+
+  ) {
+
+    const key = localStorage.key(index);
+
+    if (
+
+      key === namespace ||
+
+      key?.startsWith(`${namespace}:`) ||
+
+      key?.startsWith(`${namespace}.`)
+
+    ) {
+
+      keys.push(key);
+
+    }
+
+  }
+
+  for (const key of keys) {
+
+    localStorage.removeItem(key);
+
+  }
+
+  return keys.length;
+
+}
+
+async function disposeHarness() {
+
+  const harness = currentHarness;
+
+  const namespace = currentNamespace;
+
+  currentHarness = null;
+
+  currentNamespace = null;
+
+  let count = 0;
+
+  let error = null;
+
+  try {
+
+    await harness?.destroy();
+
+  } catch (failure) {
+
+    error = redact(failure.message);
+
+  } finally {
+
+    frame.removeAttribute("srcdoc");
+
+    frame.src = "about:blank";
+
+    if (namespace) {
+
+      try {
+
+        count = cleanupNamespace(namespace);
+
+      } catch (failure) {
+
+        error = redact(failure.message);
+
+      }
+
+    }
+
+    cleanupReports.push({
+
+      namespace,
+
+      removedRecords: count,
+
+      error
+
+    });
+
+  }
+
+  if (error) {
+
+    throw new Error(
+
+      `Ошибка очистки: ${error}`
+
+    );
+
+  }
+
+}
+
+// ==================================================
+// Test registration
+// ==================================================
+
+function createTests(context) {
+
+  const {
+
+    viewport,
+
+    profileId,
+
+    harness
+
+  } = context;
+
+  const mobile = viewport.width <= 600;
+
+  const controllers = harness.controllers;
+
+  const tests = [];
+
+  let windowState = null;
+
+  let windowRecord = null;
+
+  function add(group, name, operation) {
+
+    tests.push({
+
+      group,
+
+      name,
+
+      operation
+
+    });
+
+  }
+
+  function getWindowNode() {
+
+    assert(
+
+      windowState?.id,
+
+      "Тестовое окно не создано."
+
+    );
+
+    const node =
+
+      controllers.windowInterface
+
+        .getView(windowState.id);
+
+    assert(node, "Окно отсутствует.");
+
+    return node;
+
+  }
+
+  // =================================================
+  // 01–02. Startup
+  // =================================================
+
+  add(
+
+    "Startup",
+
+    "Изолированный экземпляр готов",
+
+    () => {
+
+      assert(harness.ready);
+
+      assert(
+
+        harness.namespace.startsWith(PREFIX)
+
+      );
+
+      assert(
+
+        visible(requireNode("#dual-root"))
+
+      );
+
+    }
+
+  );
+
+  add(
+
+    "Startup",
+
+    "Размер экрана и профиль соответствуют конфигурации",
+
+    () => {
+
+      equal(
+
+        getWindow().innerWidth,
+
+        viewport.width
+
+      );
+
+      equal(
+
+        getWindow().innerHeight,
+
+        viewport.height
+
+      );
+
+      equal(
+
+        harness.profiles.getActiveId(),
+
+        profileId
+
+      );
+
+    }
+
+  );
+
+  // =================================================
+  // 03–06. Desktop layout
+  // =================================================
+
+  add(
+
+    "Desktop",
+
+    "Рабочий стол отображается",
+
+    () => {
+
+      assert(
+
+        visible(requireNode(".dual-desktop"))
+
+      );
+
+      assert(
+
+        visible(requireNode(".desktop-content"))
+
+      );
+
+    }
+
+  );
+
+  add(
+
+    "Desktop",
+
+    "Нет горизонтального переполнения страницы",
+
+    () => {
+
+      assertNoHorizontalOverflow(
+
+        getDocument().documentElement,
+
+        "Document"
+
+      );
+
+    }
+
+  );
+
+  add(
+
+    "Desktop",
+
+    "Основной контейнер не выходит за экран",
+
+    () => {
+
+      assertHorizontalBounds(
+
+        requireNode(".desktop-content"),
+
+        "Desktop content"
+
+      );
+
+    }
+
+  );
+
+  add(
+
+    "Desktop",
+
+    "Hero и виджеты укладываются по ширине",
+
+    () => {
+
+      for (const selector of [
+
+        ".desktop-hero",
+
+        ".desktop-ticket",
+
+        ".desktop-calendar",
+
+        ".desktop-notes",
+
+        ".desktop-polaroid"
+
+      ]) {
+
+        const node = requireNode(selector);
+
+        if (visible(node)) {
+
+          assertHorizontalBounds(
+
+            node,
+
+            selector
+
+          );
+
+        }
+
+      }
+
+    }
+
+  );
+
+  // =================================================
+  // 07–09. System bar
+  // =================================================
+
+  add(
+
+    "System Bar",
+
+    "Системная панель находится в границах экрана",
+
+    () => {
+
+      assertViewportBounds(
+
+        requireNode(".system-bar"),
+
+        "System bar"
+
+      );
+
+    }
+
+  );
+
+  add(
+
+    "System Bar",
+
+    "Дата не выходит за пределы панели",
+
+    () => {
+
+      const bar = requireNode(".system-bar")
+
+        .getBoundingClientRect();
+
+      const date = requireNode(".system-bar-date")
+
+        .getBoundingClientRect();
+
+      assert(
+
+        date.left >= bar.left - TOLERANCE &&
+
+        date.right <= bar.right + TOLERANCE,
+
+        "Дата выходит за пределы панели."
+
+      );
+
+    }
+
+  );
+
+  add(
+
+    "System Bar",
+
+    "Элементы управления соответствуют режиму экрана",
+
+    () => {
+
+      const toggle = requireNode(
+
+        ".mobile-menu-toggle"
+
+      );
+
+      const switcher = requireNode(
+
+        ".workspace-switcher"
+
+      );
+
+      equal(
+
+        visible(toggle),
+
+        mobile
+
+      );
+
+      equal(
+
+        visible(switcher),
+
+        !mobile
+
+      );
+
+    }
+
+  );
+
+  // =================================================
+  // 10–12. Dock and mobile menu
+  // =================================================
+
+  add(
+
+    "Dock / Mobile",
+
+    "Dock отображается только в подходящем режиме",
+
+    () => {
+
+      equal(
+
+        visible(requireNode(".desktop-dock")),
+
+        !mobile
+
+      );
+
+    }
+
+  );
+
+  add(
+
+    "Dock / Mobile",
+
+    "Системные кнопки Dock сохранены",
+
+    () => {
+
+      equal(
+
+        getDocument().querySelectorAll(
+
+          ".dock-system-apps button"
+
+        ).length,
+
+        3
+
+      );
+
+      if (!mobile) {
+
+        assertViewportBounds(
+
+          requireNode(".desktop-dock"),
+
+          "Dock"
+
+        );
+
+      }
+
+    }
+
+  );
+
+  add(
+
+    "Dock / Mobile",
+
+    "Мобильное меню открывается и закрывается",
+
+    async () => {
+
+      if (!mobile) {
+
+        skip("Мобильное меню не требуется.");
+
+      }
+
+      try {
+
+        click(requireNode(
+
+          ".mobile-menu-toggle"
+
+        ));
+
+        await settle();
+
+        const menu = requireNode(
+
+          ".mobile-menu"
+
+        );
+
+        assert(visible(menu));
+
+        assertViewportBounds(
+
+          menu,
+
+          "Mobile menu"
+
+        );
+
+      } finally {
+
+        harness.closeOverlays();
+
+      }
+
+      await settle();
+
+      assert(
+
+        !visible(requireNode(".mobile-menu"))
+
+      );
+
+    }
+
+  );
+
+  // =================================================
+  // 13–15. Application panel
+  // =================================================
+
+  add(
+
+    "Applications",
+
+    "Единая плашка приложений отображается",
+
+    () => {
+
+      const panel = requireNode(
+
+        ".desktop-applications-panel"
+
+      );
+
+      assert(visible(panel));
+
+      assertHorizontalBounds(
+
+        panel,
+
+        "Applications panel"
+
+      );
+
+    }
+
+  );
+
+  add(
+
+    "Applications",
+
+    "Ярлыки не переполняют сетку",
+
+    () => {
+
+      for (const grid of
+
+        getDocument().querySelectorAll(
+
+          ".desktop-app-grid"
+
+        )
+
+      ) {
+
+        if (!visible(grid)) continue;
+
+        assertNoHorizontalOverflow(
+
+          grid,
+
+          "Application grid"
+
+        );
+
+      }
+
+    }
+
+  );
+
+  add(
+
+    "Applications",
+
+    "Недоступные приложения не отображаются",
+
+    () => {
+
+      const ids = Array.from(
+
+        getDocument().querySelectorAll(
+
+          ".desktop-applications-panel " +
+
+          "[data-app-id]"
+
+        )
+
+      ).map(node => node.dataset.appId);
+
+      assert(
+
+        !ids.includes(TEST_APPS.PLANNED),
+
+        "Недоступное приложение отображается."
+
+      );
+
+      if (profileId === "milena") {
+
+        assert(
+
+          !ids.includes(TEST_APPS.PRIVATE),
+
+          "Приложение чужого профиля отображается."
+
+        );
+
+      }
+
+      assert(
+
+        ids.includes(TEST_APPS.MAIN),
+
+        "Тестовое приложение отсутствует."
+
+      );
+
+    }
+
+  );
+
+  // =================================================
+  // 16–18. Application library
+  // =================================================
+
+  add(
+
+    "Library",
+
+    "Библиотека открывается и помещается по ширине",
+
+    async () => {
+
+      harness.openLibrary();
+
+      await settle();
+
+      assertHorizontalBounds(
+
+        requireNode(".app-library-panel"),
+
+        "Application library"
+
+      );
+
+    }
+
+  );
+
+  add(
+
+    "Library",
+
+    "Фильтры приложений и инструментов работают",
+
+    async () => {
+
+      const filters = requireNode(
+
+        '.app-library-categories' +
+
+        '[aria-label="Тип ярлыка"]'
+
+      );
+
+      assert(visible(filters));
+
+      const tools = filters.querySelector(
+
+        '[data-kind="tool"]'
+
+      );
+
+      click(tools);
+
+      await settle();
+
+      const cards = Array.from(
+
+        getDocument().querySelectorAll(
+
+          ".app-library-item"
+
+        )
+
+      );
+
+      assert(
+
+        cards.length > 0,
+
+        "Список инструментов пуст."
+
+      );
+
+      assert(
+
+        cards.every(
+
+          card => card.dataset.kind === "tool"
+
+        ),
+
+        "Фильтр пропускает обычные приложения."
+
+      );
+
+    }
+
+  );
+
+  add(
+
+    "Library",
+
+    "Сетка и нижние кнопки доступны",
+
+    async () => {
+
+      try {
+
+        const grid = requireNode(
+
+          ".app-library-grid"
+
+        );
+
+        assertNoHorizontalOverflow(
+
+          grid,
+
+          "Library grid"
+
+        );
+
+        const footer = requireNode(
+
+          ".app-library-footer"
+
+        );
+
+        assertHorizontalBounds(
+
+          footer,
+
+          "Library footer"
+
+        );
+
+        const close = footer.querySelector(
+
+          "button"
+
+        );
+
+        assert(close && !close.disabled);
+
+        click(close);
+
+        await settle();
+
+        assert(
+
+          !visible(
+
+            requireNode(".app-library-overlay")
+
+          )
+
+        );
+
+      } finally {
+
+        harness.closeOverlays();
+
+      }
+
+    }
+
+  );
+
+  // =================================================
+  // 19–21. Command center
+  // =================================================
+
+  add(
+
+    "Command Center",
+
+    "Центр команд открывается",
+
+    async () => {
+
+      harness.openCommandCenter();
+
+      await settle();
+
+      assertHorizontalBounds(
+
+        requireNode(".command-center-panel"),
+
+        "Command center"
+
+      );
+
+    }
+
+  );
+
+  add(
+
+    "Command Center",
+
+    "Поисковое поле не переполняет панель",
+
+    () => {
+
+      assertHorizontalBounds(
+
+        requireNode(".command-center-input"),
+
+        "Command input"
+
+      );
+
+    }
+
+  );
+
+  add(
+
+    "Command Center",
+
+    "Результаты поиска прокручиваются внутри панели",
+
+    async () => {
+
+      try {
+
+        const input = requireNode(
+
+          ".command-center-input"
+
+        );
+
+        input.value = "Тестовое";
+
+        input.dispatchEvent(
+
+          new (getWindow().Event)(
+
+            "input",
+
+            { bubbles: true }
+
+          )
+
+        );
+
+        await settle();
+
+        const list = requireNode(
+
+          ".command-center-results"
+
+        );
+
+        assert(visible(list));
+
+        assertNoHorizontalOverflow(
+
+          list,
+
+          "Command results"
+
+        );
+
+        const style = getWindow()
+
+          .getComputedStyle(list);
+
+        assert(
+
+          ["auto", "scroll"].includes(
+
+            style.overflowY
+
+          ),
+
+          "Список не поддерживает прокрутку."
+
+        );
+
+      } finally {
+
+        harness.closeOverlays();
+
+      }
+
+    }
+
+  );
+
+  // =================================================
+  // 22–24. Notifications
+  // =================================================
+
+  add(
+
+    "Notifications",
+
+    "Центр уведомлений открывается",
+
+    async () => {
+
+      harness.openNotifications();
+
+      await settle();
+
+      assertHorizontalBounds(
+
+        requireNode(".notification-panel"),
+
+        "Notifications"
+
+      );
+
+    }
+
+  );
+
+  add(
+
+    "Notifications",
+
+    "Фильтры не выходят за границы панели",
+
+    () => {
+
+      const filters = requireNode(
+
+        ".notification-filters"
+
+      );
+
+      assertHorizontalBounds(
+
+        filters,
+
+        "Notification filters"
+
+      );
+
+      assertNoHorizontalOverflow(
+
+        filters,
+
+        "Notification filters"
+
+      );
+
+    }
+
+  );
+
+  add(
+
+    "Notifications",
+
+    "Список и закрытие уведомлений доступны",
+
+    async () => {
+
+      try {
+
+        const list = requireNode(
+
+          ".notification-list"
+
+        );
+
+        assert(visible(list));
+
+        assertNoHorizontalOverflow(
+
+          list,
+
+          "Notification list"
+
+        );
+
+        const button = requireNode(
+
+          '.notification-header ' +
+
+          'button[aria-label="Закрыть уведомления"]'
+
+        );
+
+        click(button);
+
+        await settle();
+
+        assert(
+
+          !visible(
+
+            requireNode(".notification-overlay")
+
+          )
+
+        );
+
+      } finally {
+
+        harness.closeOverlays();
+
+      }
+
+    }
+
+  );
+
+  // =================================================
+  // 25–28. Window geometry
+  // =================================================
+
+  add(
+
+    "Windows",
+
+    "Тестовое приложение открывается",
+
+    async () => {
+
+      windowState = harness.openApplication(
+
+        TEST_APPS.MAIN
+
+      );
+
+      assert(
+
+        windowState?.id,
+
+        "Ядро не создало окно."
+
+      );
+
+      await waitFor(
+
+        () => harness.instances.has(
+
+          windowState.id
+
+        ),
+
+        "Приложение не смонтировано."
+
+      );
+
+      windowRecord = harness.instances.get(
+
+        windowState.id
+
+      );
+
+      await settle();
+
+      assert(
+
+        visible(getWindowNode())
+
+      );
+
+    }
+
+  );
+
+  add(
+
+    "Windows",
+
+    "Окно полностью находится в пределах экрана",
+
+    () => {
+
+      assertViewportBounds(
+
+        getWindowNode(),
+
+        "Application window"
+
+      );
+
+    }
+
+  );
+
+  add(
+
+    "Windows",
+
+    "Режим окна соответствует размеру экрана",
+
+    () => {
+
+      const state = harness.windows
+
+        .getWindow(windowState.id);
+
+      if (mobile) {
+
+        equal(
+
+          state.mode,
+
+          "fullscreen"
+
+        );
+
+      } else {
+
+        assert(
+
+          ["normal", "maximized"].includes(
+
+            state.mode
+
+          ),
+
+          `Неожиданный режим: ${state.mode}`
+
+        );
+
+      }
+
+    }
+
+  );
+
+  add(
+
+    "Windows",
+
+    "Кнопки управления не выходят за границы окна",
+
+    () => {
+
+      const node = getWindowNode();
+
+      const bounds =
+
+        node.getBoundingClientRect();
+
+      const buttons = node.querySelectorAll(
+
+        ".window-header button"
+
+      );
+
+      for (const button of buttons) {
+
+        if (!visible(button)) continue;
+
+        const rect =
+
+          button.getBoundingClientRect();
+
+        assert(
+
+          rect.left >=
+
+            bounds.left - TOLERANCE &&
+
+          rect.right <=
+
+            bounds.right + TOLERANCE,
+
+          "Кнопка выходит за пределы окна."
+
+        );
+
+      }
+
+    }
+
+  );
+
+  // =================================================
+  // 29–32. Compact application navigation
+  // =================================================
+
+  add(
+
+    "Window Navigation",
+
+    "Компактная навигация соответствует ширине окна",
+
+    () => {
+
+      const node = getWindowNode();
+
+      const state = harness.windows
+
+        .getWindow(windowState.id);
+
+      const compact =
+
+        mobile ||
+
+        state.bounds.width <= 600;
+
+      equal(
+
+        node.classList.contains(
+
+          "is-compact-navigation"
+
+        ),
+
+        compact
+
+      );
+
+      equal(
+
+        visible(
+
+          node.querySelector(
+
+            ".window-navigation-toggle"
+
+          )
+
+        ),
+
+        compact
+
+      );
+
+    }
+
+  );
+
+  add(
+
+    "Window Navigation",
+
+    "Боковая навигация открывается",
+
+    async () => {
+
+      const node = getWindowNode();
+
+      const compact = node.classList
+
+        .contains("is-compact-navigation");
+
+      if (!compact) {
+
+        assert(
+
+          visible(windowRecord.sidebar),
+
+          "Обычная боковая панель скрыта."
+
+        );
+
+        return;
+
+      }
+
+      click(
+
+        node.querySelector(
+
+          ".window-navigation-toggle"
+
+        )
+
+      );
+
+      await settle();
+
+      assert(
+
+        node.classList.contains(
+
+          "is-navigation-open"
+
+        )
+
+      );
+
+      assert(
+
+        visible(windowRecord.sidebar)
+
+      );
+
+    }
+
+  );
+
+  add(
+
+    "Window Navigation",
+
+    "Подложка не перекрывает боковую панель",
+
+    () => {
+
+      const node = getWindowNode();
+
+      if (!node.classList.contains(
+
+        "is-compact-navigation"
+
+      )) {
+
+        skip(
+
+          "Подложка в широком окне не используется."
+
+        );
+
+      }
+
+      const sidebar = windowRecord.sidebar;
+
+      assert(
+
+        canHit(sidebar),
+
+        "Боковая панель перекрыта другим слоем."
+
+      );
+
+      const backdrop = node.querySelector(
+
+        ".window-navigation-backdrop"
+
+      );
+
+      assert(
+
+        visible(backdrop),
+
+        "Подложка отсутствует."
+
+      );
+
+      assert(
+
+        windowRecord.content.hasAttribute(
+
+          "inert"
+
+        ),
+
+        "Фоновое содержимое не заблокировано."
+
+      );
+
+    }
+
+  );
+
+  add(
+
+    "Window Navigation",
+
+    "Переход сохраняет экземпляр и черновик",
+
+    async () => {
+
+      const node = getWindowNode();
+
+      windowRecord.input.value =
+
+        "Responsive draft";
+
+      const target = windowRecord.sidebar
+
+        .querySelector('[data-route="detail"]');
+
+      click(target);
+
+      await waitFor(
+
+        () =>
+
+          windowRecord.route.textContent ===
+
+          "detail",
+
+        "Маршрут не изменился."
+
+      );
+
+      await settle();
+
+      equal(
+
+        windowRecord.input.value,
+
+        "Responsive draft"
+
+      );
+
+      assert(!windowRecord.destroyed);
+
+      assert(
+
+        !node.classList.contains(
+
+          "is-navigation-open"
+
+        ),
+
+        "Навигация не закрылась после перехода."
+
+      );
+
+      assert(
+
+        !windowRecord.content.hasAttribute(
+
+          "inert"
+
+        ),
+
+        "Блокировка содержимого не снята."
+
+      );
+
+    }
+
+  );
+
+  // =================================================
+  // 33–35. Desktop edit mode
+  // =================================================
+
+  add(
+
+    "Desktop Editing",
+
+    "Режим редактирования и исходный снимок",
+
+    async () => {
+
+      await harness.resetWindows();
+
+      context.originalDesktop =
+
+        harness.desktop.getSaved(profileId);
+
+      controllers.desktop.beginEdit();
+
+      await settle();
+
+      assert(
+
+        harness.desktop.isEditing(profileId)
+
+      );
+
+      assert(
+
+        requireNode(".dual-desktop")
+
+          .classList.contains("is-editing")
+
+      );
+
+      assert(
+
+        visible(requireNode(
+
+          ".desktop-groups-toolbar"
+
+        ))
+
+      );
+
+    }
+
+  );
+
+  add(
+
+    "Desktop Editing",
+
+    "Доступный инструмент можно добавить в черновик",
+
+    async () => {
+
+      const controls = requireNode(
+
+        ".desktop-tools-controls"
+
+      );
+
+      const button = controls.querySelector(
+
+        "button"
+
+      );
+
+      click(button);
+
+      await settle();
+
+      const picker = requireNode(
+
+        ".desktop-tools-picker"
+
+      );
+
+      assert(visible(picker));
+
+      const toolButton = Array.from(
+
+        picker.querySelectorAll("button")
+
+      ).find(
+
+        node => node.textContent.includes(
+
+          "Тестовый инструмент"
+
+        )
+
+      );
+
+      assert(
+
+        toolButton,
+
+        "Скрытый по умолчанию инструмент недоступен."
+
+      );
+
+      click(toolButton);
+
+      await settle();
+
+      assert(
+
+        harness.desktop.isAppPinned(
+
+          TEST_APPS.TOOL,
+
+          profileId
+
+        ),
+
+        "Инструмент не закреплён."
+
+      );
+
+      const tile = requireNode(
+
+        '.desktop-tools-grid ' +
+
+        `[data-app-id="${TEST_APPS.TOOL}"]`
+
+      );
+
+      assertHorizontalBounds(
+
+        tile,
+
+        "Tool tile"
+
+      );
+
+    }
+
+  );
+
+  add(
+
+    "Desktop Editing",
+
+    "Отмена восстанавливает сохранённую конфигурацию",
+
+    async () => {
+
+      controllers.desktop.cancelEdit();
+
+      await settle();
+
+      assert(
+
+        !harness.desktop.isEditing(profileId)
+
+      );
+
+      equal(
+
+        harness.desktop.get(profileId),
+
+        context.originalDesktop
+
+      );
+
+      equal(
+
+        harness.desktop.getSaved(profileId),
+
+        context.originalDesktop
+
+      );
+
+    }
+
+  );
+
+  // =================================================
+  // 36. Runtime errors
+  // =================================================
+
+  add(
+
+    "Runtime",
+
+    "Нет новых ошибок исполнения",
+
+    () => {
+
+      assert(
+
+        harness.errors.length === 0,
+
+        JSON.stringify(
+
+          harness.errors,
+
+          null,
+
+          2
+
+        )
+
+      );
+
+    }
+
+  );
+
+  equal(
+
+    tests.length,
+
+    TESTS_PER_CONFIGURATION,
+
+    "Unexpected test count"
+
+  );
+
+  return tests;
+
+}
+
+// ==================================================
+// Results and matrix
+// ==================================================
+
+function getStatistics(
+
+  items = results
+
+) {
+
+  return {
+
+    passed: items.filter(
+
+      item => item.status === "passed"
+
+    ).length,
+
+    failed: items.filter(
+
+      item => item.status === "failed"
+
+    ).length,
+
+    skipped: items.filter(
+
+      item => item.status === "skipped"
+
+    ).length
+
+  };
+
+}
+
+function updateStatistics() {
+
+  const stats = getStatistics();
+
+  $("passed").textContent = stats.passed;
+
+  $("failed").textContent = stats.failed;
+
+  $("skipped").textContent = stats.skipped;
+
+  $("total").textContent = totalPlanned;
+
+  $("progress").style.width =
+
+    `${Math.min(
+
+      100,
+
+      results.length / totalPlanned * 100
+
+    )}%`;
+
+}
+
+function createNode(tag, className, text) {
+
+  const node = document.createElement(tag);
+
+  if (className) {
+
+    node.className = className;
+
+  }
+
+  if (text !== undefined) {
+
+    node.textContent = text;
+
+  }
+
+  return node;
+
+}
+
+function renderMatrix(configurations) {
+
+  const container = $("matrix");
+
+  container.replaceChildren();
+
+  for (const item of configurations) {
+
+    const matching = results.filter(
+
+      result =>
+
+        result.viewportId === item.viewport.id &&
+
+        result.profileId === item.profileId
+
+    );
+
+    const stats = getStatistics(matching);
+
+    const row = document.createElement("tr");
+
+    const cells = [
+
+      [item.viewport.name, ""],
+
+      [
+        `${item.viewport.width} × ${item.viewport.height}`,
+        ""
+      ],
+
+      [item.profileId, ""],
+
+      [stats.passed, "pass"],
+
+      [stats.failed, "fail"],
+
+      [stats.skipped, "skip"]
+
+    ];
+
+    for (const [value, className] of cells) {
+
+      row.append(
+
+        createNode(
+
+          "td",
+
+          className,
+
+          value
+
+        )
+
+      );
+
+    }
+
+    container.append(row);
+
+  }
+
+}
+
+function renderResults() {
+
+  const container = $("results");
+
+  const opened = new Set(
+
+    Array.from(
+
+      container.querySelectorAll(
+
+        "details[open]"
+
+      )
+
+    ).map(node => node.dataset.key)
+
+  );
+
+  container.replaceChildren();
+
+  const groups = new Map();
+
+  for (const result of results) {
+
+    const key =
+
+      `${result.viewportId}:${result.profileId}`;
+
+    if (!groups.has(key)) {
+
+      groups.set(key, []);
+
+    }
+
+    groups.get(key).push(result);
+
+  }
+
+  for (const [key, items] of groups) {
+
+    const stats = getStatistics(items);
+
+    if (
+
+      showOnlyFailed &&
+
+      stats.failed === 0
+
+    ) {
+
+      continue;
+
+    }
+
+    const first = items[0];
+
+    const section = createNode(
+
+      "details",
+
+      "result-group"
+
+    );
+
+    section.dataset.key = key;
+
+    section.open =
+
+      opened.has(key) ||
+
+      stats.failed > 0;
+
+    section.append(
+
+      createNode(
+
+        "summary",
+
+        "",
+
+        `${first.width} × ${first.height} · ` +
+
+        `${first.profileId} · ` +
+
+        `${stats.passed} PASS / ` +
+
+        `${stats.failed} FAIL / ` +
+
+        `${stats.skipped} SKIP`
+
+      )
+
+    );
+
+    for (const item of items) {
+
+      if (
+
+        showOnlyFailed &&
+
+        item.status !== "failed"
+
+      ) {
+
+        continue;
+
+      }
+
+      const row = createNode(
+
+        "div",
+
+        "result-row" +
+
+        (
+
+          item.status === "failed"
+
+            ? " is-failed"
+
+            : ""
+
+        )
+
+      );
+
+      const label = {
+
+        passed: "PASS",
+
+        failed: "FAIL",
+
+        skipped: "SKIP"
+
+      }[item.status];
+
+      const status = createNode(
+
+        "strong",
+
+        {
+
+          passed: "pass",
+
+          failed: "fail",
+
+          skipped: "skip"
+
+        }[item.status],
+
+        label
+
+      );
+
+      const content = createNode(
+
+        "div",
+
+        "",
+
+        `${String(item.number).padStart(2, "0")}. ` +
+
+        item.name
+
+      );
+
+      if (item.detail) {
+
+        content.append(
+
+          createNode(
+
+            "div",
+
+            "result-detail",
+
+            item.detail
+
+          )
+
+        );
+
+      }
+
+      row.append(status, content);
+
+      section.append(row);
+
+    }
+
+    container.append(section);
+
+  }
+
+}
+
+// ==================================================
+// Diagnostic report
+// ==================================================
+
+function buildReport() {
+
+  return {
+
+    application: "DUAL.",
+
+    suite: "responsive-diagnostics",
+
+    startedAt,
+
+    finishedAt,
+
+    browser: navigator.userAgent,
+
+    stopped: stopRequested,
+
+    fatalError,
+
+    planned: totalPlanned,
+
+    executed: results.length,
+
+    statistics: getStatistics(),
+
+    configurations: configurationReports,
+
+    cleanup: cleanupReports,
+
+    results,
+
+    limitations: [
+
+      "Viewport emulation via iframe.",
+
+      "Real DUAL UI controllers and styles.",
+
+      "Synthetic application modules and widgets.",
+
+      "Production main.js startup is not exercised.",
+
+      "Physical touch gestures are not tested.",
+
+      "Native software keyboard is not tested.",
+
+      "Actual iOS safe-area values are not guaranteed."
+
+    ]
+
+  };
+
+}
+
+function updateReport() {
+
+  $("report").value = JSON.stringify(
+
+    buildReport(),
+
+    null,
+
+    2
+
+  ).replace(
+
+    /github_pat_[a-zA-Z0-9_]+/g,
+
+    "[REDACTED_TOKEN]"
+
+  ).replace(
+
+    /gh[pousr]_[a-zA-Z0-9_]+/g,
+
+    "[REDACTED_TOKEN]"
+
+  ).replace(
+
+    /Bearer\s+[^\s"]+/gi,
+
+    "Bearer [REDACTED]"
+
+  );
+
+}
+
+// ==================================================
+// Execute one test
+// ==================================================
+
+async function executeTest(
+
+  test,
+
+  index,
+
+  context
+
+) {
+
+  const started = performance.now();
+
+  const {
+
+    viewport,
+
+    profileId
+
+  } = context;
+
+  let status = "passed";
+
+  let detail = "";
+
+  try {
+
+    await test.operation();
+
+  } catch (error) {
+
+    status =
+
+      error.name === "SkippedTest"
+
+        ? "skipped"
+
+        : "failed";
+
+    detail = redact(
+
+      error.message || error
+
+    );
+
+  }
+
+  results.push({
+
+    viewportId: viewport.id,
+
+    width: viewport.width,
+
+    height: viewport.height,
+
+    profileId,
+
+    number: index + 1,
+
+    group: test.group,
+
+    name: test.name,
+
+    status,
+
+    detail,
+
+    durationMs: Math.round(
+
+      performance.now() - started
+
+    )
+
+  });
+
+  updateStatistics();
+
+}
+
+// ==================================================
+// Execute configuration
+// ==================================================
+
+async function runConfiguration(
+
+  viewport,
+
+  profileId
+
+) {
+
+  const started = performance.now();
+
+  let context = null;
+
+  const resultStart = results.length;
+
+  let error = null;
+
+  try {
+
+    const harness = await createHarness(viewport);
+
+    await harness.setProfile(profileId);
+
+    harness.updateWorkspaceBounds();
+
+    await settle();
+
+    $("preview-info").textContent =
+
+      `${viewport.name} · ` +
+
+      `${viewport.width} × ${viewport.height} · ` +
+
+      profileId;
+
+    context = {
+
+      viewport,
+
+      profileId,
+
+      harness,
+
+      originalDesktop: null
+
+    };
+
+    const tests = createTests(context);
+
+    for (
+
+      let index = 0;
+
+      index < tests.length;
+
+      index++
+
+    ) {
+
+      if (stopRequested) break;
+
+      const test = tests[index];
+
+      $("status").textContent =
+
+        `${viewport.width} × ${viewport.height} · ` +
+
+        `${profileId} · ` +
+
+        `${index + 1}/${tests.length} · ` +
+
+        test.name;
+
+      await executeTest(
+
+        test,
+
+        index,
+
+        context
+
+      );
+
+    }
+
+  } catch (failure) {
+
+    error = redact(
+
+      failure.message || failure
+
+    );
+
+    const count =
+
+      results.length - resultStart;
+
+    for (
+
+      let index = count;
+
+      index < TESTS_PER_CONFIGURATION;
+
+      index++
+
+    ) {
+
+      results.push({
+
+        viewportId: viewport.id,
+
+        width: viewport.width,
+
+        height: viewport.height,
+
+        profileId,
+
+        number: index + 1,
+
+        group: "Startup",
+
+        name: "Configuration initialization",
+
+        status:
+
+          index === count
+
+            ? "failed"
+
+            : "skipped",
+
+        detail:
+
+          index === count
+
+            ? error
+
+            : "Конфигурация не инициализирована.",
+
+        durationMs: 0
+
+      });
+
+    }
+
+  } finally {
+
+    const harness = currentHarness;
+
+    const runtimeErrors =
+
+      harness?.errors?.map(
+
+        item => ({
+
+          message: redact(item.message),
+
+          stack: redact(item.stack)
+
+        })
+
+      ) || [];
+
+    const details = {
+
+      viewportId: viewport.id,
+
+      width: viewport.width,
+
+      height: viewport.height,
+
+      profileId,
+
+      durationMs: Math.round(
+
+        performance.now() - started
+
+      ),
+
+      runtimeErrors,
+
+      error
+
+    };
+
+    if (harness?.ready) {
+
+      details.actualViewport = {
+
+        width: getWindow().innerWidth,
+
+        height: getWindow().innerHeight
+
+      };
+
+    }
+
+    try {
+
+      await disposeHarness();
+
+    } catch (failure) {
+
+      details.cleanupError = redact(
+
+        failure.message
+
+      );
+
+    }
+
+    configurationReports.push(details);
+
+    renderResults();
+
+    updateStatistics();
+
+  }
+
+}
+
+// ==================================================
+// Main diagnostics runner
+// ==================================================
+
+function createConfigurations(mode) {
+
+  const viewports = mode === "quick"
+
+    ? VIEWPORTS.filter(
+
+        item => [
+
+          "phone",
+
+          "tablet",
+
+          "laptop"
+
+        ].includes(item.id)
+
+      )
+
+    : VIEWPORTS;
+
+  return viewports.flatMap(
+
+    viewport =>
+
+      PROFILES.map(
+
+        profileId => ({
+
+          viewport,
+
+          profileId
+
+        })
+
+      )
+
+  );
+
+}
+
+async function run(mode = "full") {
+
+  if (running) return;
+
+  running = true;
+
+  stopRequested = false;
+
+  results = [];
+
+  configurationReports = [];
+
+  cleanupReports = [];
+
+  fatalError = null;
+
+  startedAt = new Date().toISOString();
+
+  finishedAt = null;
+
+  const configurations =
+
+    createConfigurations(mode);
+
+  totalPlanned =
+
+    configurations.length *
+
+    TESTS_PER_CONFIGURATION;
+
+  $("run").disabled = true;
+
+  $("quick").disabled = true;
+
+  $("stop").disabled = false;
+
+  $("copy").disabled = true;
+
+  $("report").value = "";
+
+  $("results").replaceChildren();
+
+  renderMatrix(configurations);
+
+  updateStatistics();
+
+  try {
+
+    for (const configuration of configurations) {
+
+      if (stopRequested) break;
+
+      await runConfiguration(
+
+        configuration.viewport,
+
+        configuration.profileId
+
+      );
+
+      renderMatrix(configurations);
+
+    }
+
+  } catch (error) {
+
+    fatalError = redact(
+
+      error.message || error
+
+    );
+
+  } finally {
+
+    if (currentNamespace) {
+
+      try {
+
+        await disposeHarness();
+
+      } catch (error) {
+
+        fatalError ||= redact(
+
+          error.message
+
+        );
+
+      }
+
+    }
+
+    finishedAt = new Date().toISOString();
+
+    running = false;
+
+    $("run").disabled = false;
+
+    $("quick").disabled = false;
+
+    $("stop").disabled = true;
+
+    $("copy").disabled = false;
+
+    const stats = getStatistics();
+
+    const runtimeErrorCount =
+
+      configurationReports.reduce(
+
+        (sum, item) =>
+
+          sum + item.runtimeErrors.length,
+
+        0
+
+      );
+
+    const cleanupFailures =
+
+      cleanupReports.filter(
+
+        item => item.error
+
+      ).length;
+
+    $("status").textContent =
+
+      (
+
+        stopRequested
+
+          ? "Диагностика остановлена. "
+
+          : "Диагностика завершена. "
+
+      ) +
+
+      `PASS: ${stats.passed}; ` +
+
+      `FAIL: ${stats.failed}; ` +
+
+      `SKIP: ${stats.skipped}; ` +
+
+      `Выполнено: ${results.length}/${totalPlanned}. ` +
+
+      `Ошибок исполнения: ${runtimeErrorCount}. ` +
+
+      `Ошибок очистки: ${cleanupFailures}.` +
+
+      (
+
+        fatalError
+
+          ? ` Критическая ошибка: ${fatalError}`
+
+          : ""
+
+      );
+
+    $("preview-info").textContent =
+
+      "Тестовый экземпляр остановлен.";
+
+    renderMatrix(configurations);
+
+    renderResults();
+
+    updateStatistics();
+
+    updateReport();
+
+  }
+
+}
+
+// ==================================================
+// Controls
+// ==================================================
+
+$("run").onclick = () => run("full");
+
+$("quick").onclick = () => run("quick");
+
+$("stop").onclick = () => {
+
+  stopRequested = true;
+
+  $("stop").disabled = true;
+
+  $("status").textContent =
+
+    "Остановка после текущей проверки…";
+
+};
+
+$("copy").onclick = async () => {
+
+  try {
+
+    await navigator.clipboard.writeText(
+
+      $("report").value
+
+    );
+
+    $("copy").textContent =
+
+      "Отчёт скопирован";
+
+  } catch {
+
+    $("report").focus();
+
+    $("report").select();
+
+    $("copy").textContent =
+
+      "Отчёт выделен — Cmd+C";
+
+  }
+
+};
+
+$("expand").onclick = () => {
+
+  for (const item of
+
+    $("results").querySelectorAll("details")
+
+  ) {
+
+    item.open = true;
+
+  }
+
+};
+
+$("collapse").onclick = () => {
+
+  for (const item of
+
+    $("results").querySelectorAll("details")
+
+  ) {
+
+    item.open = false;
+
+  }
+
+};
+
+$("only-fail").onclick = () => {
+
+  showOnlyFailed = !showOnlyFailed;
+
+  $("only-fail").textContent =
+
+    showOnlyFailed
+
+      ? "Показать все результаты"
+
+      : "Только ошибки";
+
+  renderResults();
+
+};
+
+renderMatrix(
+
+  createConfigurations("full")
+
+);
+
+updateStatistics();
+
+</script>
+
+</body>
+
+</html>
