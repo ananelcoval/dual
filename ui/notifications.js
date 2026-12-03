@@ -208,13 +208,36 @@ export function createNotificationInterface({
 
   });
 
+  const selectionControls = createElement("div", {
+
+    className: "notification-summary-selection"
+
+  });
+
   const summary = createElement(
+
     "div",
+
     {
+
       className: "notification-summary"
+
     },
+
     countLabel,
-    readAllButton
+
+    createElement("div", {
+
+      className: "notification-summary-actions"
+
+    },
+
+      readAllButton,
+
+      selectionControls
+
+    )
+
   );
 
   // ------------------------------------------------
@@ -267,28 +290,18 @@ export function createNotificationInterface({
 
   });
 
-  const settingsButton = createIconButton(
-    "settings",
-    "Настройки уведомлений",
-    () => {
+   const footer = createElement(
 
-      close({ restoreFocus: false });
-
-      onOpenSettings();
-
-    },
-    {
-      className: "widget-icon-button"
-    }
-  );
-
-  const footer = createElement(
     "footer",
+
     {
+
       className: "notification-footer"
+
     },
-    clearButton,
-    settingsButton
+
+    clearButton
+
   );
 
   // ------------------------------------------------
@@ -1167,19 +1180,15 @@ export function createNotificationInterface({
 
     });
 
+    selectionBar.hidden = !selectionMode;
+
+    replaceChildren(selectionControls, modeButton);
+
+    readAllButton.hidden = selectionMode;
+
     if (!selectionMode) {
 
-      replaceChildren(
-
-        selectionBar,
-
-        createElement("div", {
-
-          className: "notification-selection-summary"
-
-        }, modeButton)
-
-      );
+      selectionBar.replaceChildren();
 
       return;
 
@@ -1347,7 +1356,7 @@ export function createNotificationInterface({
 
         }),
 
-        modeButton
+        null
 
       ),
 
