@@ -1731,12 +1731,14 @@
 
 .desktop-hero-title {
   font-size: var(--font-size-hero, 58px);
-  font-weight: 300;
+  font-weight: var(--hero-title-weight, 300);
   letter-spacing: -0.045em;
   line-height: 1.08;
 }
 
 .desktop-hero-caption {
+  position: relative;
+
   width: max-content;
   max-width: 100%;
 
@@ -1746,11 +1748,14 @@
 
   padding-right: 0;
 
-  font-size: 64px;
+  font-size: var(--hero-caption-size, 64px);
   font-weight: 400;
   line-height: 1;
 
-  transform: rotate(-16deg);
+  transform: rotate(
+    var(--hero-caption-angle, -16deg)
+  );
+
   transform-origin: right center;
 }
 
@@ -1775,6 +1780,13 @@
       calc(var(--font-size-hero, 46px) * 1.26),
       4.5vw
     );
+  }
+
+  .desktop-hero-caption {
+    top: var(--hero-caption-offset-y, 0px);
+
+    margin-right:
+      var(--hero-caption-offset-right, 8px);
   }
 
 }
