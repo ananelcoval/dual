@@ -107,9 +107,28 @@ export function createDesktop({
 
   const hero = createDesktopHero();
 
+  const editButton = createIconButton(
+
+    "edit",
+
+    "Редактировать рабочий стол",
+
+    beginEdit,
+
+    {
+
+      className:
+        "widget-icon-button desktop-edit-button"
+
+    }
+
+  );
+
   const toolbar = createElement("div", {
 
-    className: "desktop-groups-toolbar"
+    className: "desktop-groups-toolbar",
+
+    hidden: true
 
   });
 
@@ -125,15 +144,38 @@ export function createDesktop({
 
     {
 
-      className: "desktop-groups",
+      className:
+        "desktop-groups desktop-applications-panel",
 
       attributes: {
 
-        "aria-label": "Группы приложений"
+        "aria-label": "Приложения и инструменты"
 
       }
 
     },
+
+    createElement(
+
+      "header",
+
+      {
+
+        className: "desktop-applications-header"
+
+      },
+
+      createElement("h2", {
+
+        className: "desktop-applications-title",
+
+        text: "Приложения"
+
+      }),
+
+      editButton
+
+    ),
 
     toolbar,
 
@@ -342,27 +384,11 @@ export function createDesktop({
 
     if (!editing) {
 
-      replaceChildren(
+      replaceChildren(toolbar);
 
-        toolbar,
+      toolbar.hidden = true;
 
-        createElement("span"),
-
-        createIconButton(
-
-          "edit",
-
-          "Редактировать рабочий стол",
-
-          beginEdit,
-
-          {
-            className: "widget-icon-button"
-          }
-
-        )
-
-      );
+      editButton.hidden = false;
 
       return;
 
@@ -436,15 +462,7 @@ export function createDesktop({
 
         {
 
-          style: {
-
-            display: "flex",
-
-            alignItems: "center",
-
-            gap: "6px"
-
-          }
+          className: "desktop-edit-actions"
 
         },
 
@@ -455,6 +473,10 @@ export function createDesktop({
       )
 
     );
+
+    toolbar.hidden = false;
+
+    editButton.hidden = true;
 
   }
 
