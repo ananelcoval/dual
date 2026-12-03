@@ -320,8 +320,9 @@ export const HERO_PRESETS = Object.freeze({
     titleWeight: 400,
     captionSize: 74,
     captionAngle: -16,
-    captionOffsetY: 8,
+    captionOffsetY: -2,
     captionOffsetRight: 10
+    titleOffsetY: 12,
   }),
 
   "editorial-serif": Object.freeze({
@@ -333,6 +334,7 @@ export const HERO_PRESETS = Object.freeze({
     captionAngle: -16,
     captionOffsetY: 0,
     captionOffsetRight: 8
+    titleOffsetY: 0,
   })
 
 });
@@ -367,6 +369,9 @@ export function buildHeroVariables(
   const preset = getHeroPreset(profileId);
 
   return {
+    "--hero-title-offset-y":
+      `${preset.titleOffsetY ?? 0}px`,
+    
     "--hero-title-scale":
       String(preset.titleScale),
     
