@@ -76,7 +76,11 @@ export function createWindowInterface({
 
   onError = error => console.error(error),
 
-  loadModule = loadApplicationModule
+  loadModule = loadApplicationModule,
+
+  onOpenApplication = (appId, options = {}) =>
+
+    windows.open(appId, options)
 
 } = {}) {
 
@@ -489,7 +493,7 @@ export function createWindowInterface({
 
         // Open another application
 
-        openApplication: (appId, options = {}) => {
+        openApplication: async (appId, options = {}) => {
 
           if (
 
@@ -503,11 +507,27 @@ export function createWindowInterface({
 
           }
 
-          return perform(() =>
+          try {
 
-            windows.open(appId, options)
+            return await onOpenApplication(
 
-          );
+              appId,
+
+              options
+
+            );
+
+          } catch (error) {
+
+            if (isCurrent()) {
+
+              onError(error);
+
+            }
+
+            return null;
+
+          }
 
         },
 
@@ -1639,16 +1659,13 @@ export function createWindowInterface({
 
     });
 
-    // Reserve the revision before calling
-    // application code to prevent duplicate delivery.
-
-    view.deliveredRequestRevision = revision;
-
-    try {
+     try {
 
       await handler.call(instance, request);
 
       if (request.isCurrent()) {
+
+        view.deliveredRequestRevision = revision;
 
         view.deliveredNavigation =
 
@@ -1660,15 +1677,18 @@ export function createWindowInterface({
 
     } catch (error) {
 
-      if (
+      if (request.isCurrent()) {
 
-        request.isCurrent() &&
+        // A failed request is acknowledged
+        // to prevent an endless retry loop.
 
-        error?.name !== "AbortError"
+        view.deliveredRequestRevision = revision;
 
-      ) {
+        if (error?.name !== "AbortError") {
 
-        onError(error);
+          onError(error);
+
+        }
 
       }
 
@@ -1701,6 +1721,8 @@ export function createWindowInterface({
         if (
 
           latest &&
+
+          latest.profileId === profiles.getActiveId() &&
 
           latest.requestRevision >
 
