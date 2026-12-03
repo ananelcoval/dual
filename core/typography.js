@@ -318,11 +318,11 @@ export const HERO_PRESETS = Object.freeze({
     name: "Editorial Sans",
     titleScale: 1.14,
     titleWeight: 400,
+    titleOffsetY: 12,
     captionSize: 74,
     captionAngle: -16,
     captionOffsetY: -2,
     captionOffsetRight: 10
-    titleOffsetY: 12,
   }),
 
   "editorial-serif": Object.freeze({
@@ -330,11 +330,11 @@ export const HERO_PRESETS = Object.freeze({
     name: "Editorial Serif",
     titleScale: 1.26,
     titleWeight: 300,
+    titleOffsetY: 0,
     captionSize: 64,
     captionAngle: -16,
     captionOffsetY: 0,
     captionOffsetRight: 8
-    titleOffsetY: 0,
   })
 
 });
