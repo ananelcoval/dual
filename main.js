@@ -5,7 +5,9 @@
 
 import CONFIG from "./core/config.js";
 
-import profiles from "./core/profiles.js";
+import profiles, {
+  isValidProfile
+} from "./core/profiles.js";
 import registry from "./core/registry.js";
 import commands from "./core/commands.js";
 import windows from "./core/windows.js";
@@ -1113,39 +1115,141 @@ function normalizeApplicationNavigation(
 }
 
 async function openApplication(
+
   appId,
+
   options = {}
+
 ) {
+
+  if (destroyed) return null;
+
+  if (
+
+    !options ||
+
+    typeof options !== "object" ||
+
+    Array.isArray(options)
+
+  ) {
+
+    throw new Error(
+      "Некорректные параметры открытия приложения."
+    );
+
+  }
 
   const app = registry.getApp(appId);
 
   if (!app) {
 
     throw new Error(
+
       `Приложение не зарегистрировано: ${appId}`
+
     );
 
   }
 
+  const {
+
+    profileId: targetProfile = profiles.getActiveId(),
+
+    ...applicationOptions
+
+  } = options;
+
+  if (!isValidProfile(targetProfile)) {
+
+    throw new Error(
+      "Выбранное пространство недоступно."
+    );
+
+  }
+
+  const availability = registry.getAppAvailability(
+
+    appId,
+
+    targetProfile
+
+  );
+
+  if (!availability.available) {
+
+    if (
+
+      availability.reason === "APP_NOT_AVAILABLE" &&
+
+      app.status === "development"
+
+    ) {
+
+      closeOverlays();
+
+      await notifyDevelopment(appId);
+
+      return null;
+
+    }
+
+    throw new Error(
+
+      `Приложение недоступно: ${availability.reason}`
+
+    );
+
+  }
+
+  const request = normalizeApplicationNavigation(
+
+    appId,
+
+    applicationOptions
+
+  );
+
+  // Validate navigation before switching workspaces.
+
+  registry.resolveAppNavigation(
+
+    appId,
+
+    {
+
+      profileId: targetProfile,
+
+      route: request.route ?? null,
+
+      parameters: request.parameters ?? {}
+
+    }
+
+  );
+
   closeOverlays();
 
-  if (!registry.canOpenApp(
-    appId,
-    profiles.getActiveId()
-  )) {
+  if (targetProfile !== profiles.getActiveId()) {
 
-    await notifyDevelopment(appId);
+    await profiles.setActive(targetProfile);
+
+  }
+
+  if (
+
+    destroyed ||
+
+    profiles.getActiveId() !== targetProfile
+
+  ) {
 
     return null;
 
   }
 
-  const request = normalizeApplicationNavigation(
-    appId,
-    options
-  );
-
   return controllers.windowInterface
+
     .openApplication(appId, request);
 
 }
@@ -1254,79 +1358,169 @@ async function handleNotificationAction(
 
 ) {
 
-  if (!action || typeof action !== "object") {
-
-    return;
-
-  }
-
   if (
 
-    notification?.profileId &&
+    !action ||
 
-    ["ananel", "milena"].includes(
+    typeof action !== "object" ||
 
-      notification.profileId
-
-    ) &&
-
-    notification.profileId !==
-
-      profiles.getActiveId()
+    Array.isArray(action)
 
   ) {
 
-    profiles.setActive(
-
-      notification.profileId
-
+    throw new Error(
+      "Некорректное действие уведомления."
     );
 
   }
 
-  if (
+  const notificationProfile =
 
-    action.type === "open-app" &&
+    notification?.profileId;
 
-    typeof action.appId === "string"
+  const targetProfile =
 
-  ) {
+    action.profileId ??
 
-    await openApplication(
+    action.options?.profileId ??
 
-      action.appId,
+    (
+      notificationProfile &&
+      notificationProfile !== "shared" &&
+      notificationProfile !== "system"
 
-      action.options || {}
+        ? notificationProfile
 
+        : profiles.getActiveId()
     );
 
-    return;
+  if (!isValidProfile(targetProfile)) {
+
+    throw new Error(
+      "Пространство уведомления недоступно."
+    );
 
   }
 
-  if (
+  switch (action.type) {
 
-    action.type === "command" &&
+    case "open-app": {
 
-    typeof action.commandId === "string"
+      if (
 
-  ) {
+        typeof action.appId !== "string" ||
 
-    await commands.execute(
+        !action.appId.trim()
 
-      action.commandId,
+      ) {
 
-      {
-
-        args: action.args || {},
-
-        confirmed: false,
-
-        source: "notification"
+        throw new Error(
+          "Не указано приложение уведомления."
+        );
 
       }
 
-    );
+      const options = action.options ?? {};
+
+      if (
+
+        typeof options !== "object" ||
+
+        Array.isArray(options)
+
+      ) {
+
+        throw new Error(
+          "Некорректные параметры уведомления."
+        );
+
+      }
+
+      const request = {
+
+        ...options,
+
+        profileId: targetProfile
+
+      };
+
+      if (Object.hasOwn(action, "route")) {
+
+        request.route = action.route;
+
+      }
+
+      if (Object.hasOwn(action, "parameters")) {
+
+        request.parameters = action.parameters;
+
+      }
+
+      return openApplication(
+
+        action.appId,
+
+        request
+
+      );
+
+    }
+
+    case "command": {
+
+      if (
+
+        typeof action.commandId !== "string" ||
+
+        !action.commandId.trim()
+
+      ) {
+
+        throw new Error(
+          "Не указана команда уведомления."
+        );
+
+      }
+
+      if (targetProfile !== profiles.getActiveId()) {
+
+        await profiles.setActive(targetProfile);
+
+      }
+
+      if (profiles.getActiveId() !== targetProfile) {
+
+        throw new Error(
+          "Не удалось переключить пространство."
+        );
+
+      }
+
+      return commands.execute(
+
+        action.commandId,
+
+        {
+
+          args: action.args || {},
+
+          confirmed: false,
+
+          source: "notification"
+
+        }
+
+      );
+
+    }
+
+    default:
+
+      throw new Error(
+
+        `Неизвестное действие уведомления: ${action.type}`
+
+      );
 
   }
 
@@ -1635,6 +1829,8 @@ function initializeInterface(root) {
   controllers.windowInterface =
 
     createWindowInterface({
+
+      onOpenApplication: openApplication,
 
       onError
 
