@@ -1839,3 +1839,96 @@
   }
 
 }
+/* ==================================================
+   DUAL. — Responsive Layout Protection
+   ================================================== */
+
+.desktop-column,
+.desktop-primary-columns,
+.desktop-group-list,
+.desktop-groups-toolbar,
+.desktop-group-header {
+  min-width: 0;
+}
+
+.desktop-groups-toolbar,
+.desktop-group-header {
+  flex-wrap: wrap;
+}
+
+.desktop-groups-toolbar > div {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.desktop-edit-controls {
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.desktop-group .input {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.desktop-hero-title,
+.desktop-hero-caption {
+  overflow-wrap: anywhere;
+}
+
+/* Mobile safe areas */
+
+@media (max-width: 600px) {
+
+  .system-bar {
+    top: max(10px, env(safe-area-inset-top, 0px));
+
+    left: max(
+      var(--desktop-padding),
+      env(safe-area-inset-left, 0px)
+    );
+
+    right: max(
+      var(--desktop-padding),
+      env(safe-area-inset-right, 0px)
+    );
+  }
+
+  .desktop-content {
+
+    padding-top: calc(
+      var(--desktop-top-offset) +
+      max(0px, env(safe-area-inset-top, 0px) - 10px)
+    );
+
+    padding-left: max(
+      var(--desktop-padding),
+      env(safe-area-inset-left, 0px)
+    );
+
+    padding-right: max(
+      var(--desktop-padding),
+      env(safe-area-inset-right, 0px)
+    );
+  }
+
+  .desktop-group-header {
+    row-gap: 12px;
+  }
+
+  .desktop-app-grid {
+    grid-template-columns:
+      repeat(auto-fill, minmax(min(66px, 100%), 1fr));
+  }
+
+  .mobile-menu.is-open {
+
+    padding-right: max(
+      20px,
+      env(safe-area-inset-right, 0px)
+    );
+
+  }
+
+}
