@@ -1065,148 +1065,188 @@ export function createDesktop({
     // Keyboard-accessible reordering
     // ----------------------------------------------
 
-    button.addEventListener(
-
+     button.addEventListener(
       "keydown",
-
       event => {
 
         if (!event.altKey || saving) return;
 
         const directions = [
-
           "ArrowLeft",
-
           "ArrowRight",
-
           "ArrowUp",
-
           "ArrowDown"
-
         ];
 
         if (!directions.includes(event.key)) {
-
           return;
-
         }
 
         event.preventDefault();
 
-        const allGroups = desktop.getGroups(
+        const allGroups =
+          desktop.getResolvedGroups(profileId);
 
-          profileId
-
-        );
-
-        const groupIndex = allGroups.findIndex(
-
+        const currentGroup = allGroups.find(
           item => item.id === group.id
-
         );
 
-        const index = group.appIds.indexOf(app.id);
+        if (!currentGroup) return;
 
-        let targetGroup = group;
+        function matchingApps(item) {
 
-        let targetIndex = index;
-
-        if (event.key === "ArrowLeft") {
-
-          targetIndex = Math.max(0, index - 1);
-
-        }
-
-        if (event.key === "ArrowRight") {
-
-          targetIndex = Math.min(
-
-            group.appIds.length - 1,
-
-            index + 1
-
+          return item.apps.filter(
+            candidate =>
+              (candidate.desktop?.kind === "tool")
+                === isTool
           );
 
         }
 
-        if (event.key === "ArrowUp") {
+        let targetGroup = currentGroup;
+        let targetIndex = null;
 
-          targetGroup = allGroups[
+        if (isTool) {
 
-            Math.max(0, groupIndex - 1)
-
-          ];
-
-          targetIndex = Math.min(
-
-            index,
-
-            targetGroup.appIds.length
-
-          );
-
-        }
-
-        if (event.key === "ArrowDown") {
-
-          targetGroup = allGroups[
-
-            Math.min(
-
-              allGroups.length - 1,
-
-              groupIndex + 1
-
+          const orderedTools = allGroups.flatMap(
+            item => matchingApps(item).map(
+              candidate => ({
+                appId: candidate.id,
+                group: item
+              })
             )
-
-          ];
-
-          targetIndex = Math.min(
-
-            index,
-
-            targetGroup.appIds.length
-
           );
 
+          const position = orderedTools.findIndex(
+            item => item.appId === app.id
+          );
+
+          if (position < 0) return;
+
+          const offset =
+            event.key === "ArrowLeft" ||
+            event.key === "ArrowUp"
+              ? -1
+              : 1;
+
+          const target =
+            orderedTools[position + offset];
+
+          if (!target) return;
+
+          targetGroup = target.group;
+
+          targetIndex =
+            targetGroup.appIds.indexOf(
+              target.appId
+            );
+
+          if (targetIndex < 0) return;
+
+          if (
+            targetGroup.id !== currentGroup.id &&
+            offset > 0
+          ) {
+
+            targetIndex++;
+
+          }
+
+        } else {
+
+          const groupIndex = allGroups.findIndex(
+            item => item.id === group.id
+          );
+
+          const siblings =
+            matchingApps(currentGroup);
+
+          const position = siblings.findIndex(
+            candidate => candidate.id === app.id
+          );
+
+          if (position < 0) return;
+
+          if (
+            event.key === "ArrowLeft" ||
+            event.key === "ArrowRight"
+          ) {
+
+            const offset =
+              event.key === "ArrowLeft"
+                ? -1
+                : 1;
+
+            const target =
+              siblings[position + offset];
+
+            if (!target) return;
+
+            targetIndex =
+              currentGroup.appIds.indexOf(
+                target.id
+              );
+
+          } else {
+
+            const offset =
+              event.key === "ArrowUp"
+                ? -1
+                : 1;
+
+            targetGroup =
+              allGroups[groupIndex + offset];
+
+            if (!targetGroup) return;
+
+            const targetApps =
+              matchingApps(targetGroup);
+
+            const target =
+              targetApps[position];
+
+            targetIndex = target
+
+              ? targetGroup.appIds.indexOf(
+                  target.id
+                )
+
+              : targetGroup.appIds.length;
+
+          }
+
         }
+
+        if (targetIndex === null) return;
 
         perform(() => {
 
           desktop.moveApp(
-
             app.id,
-
             targetGroup.id,
-
             targetIndex,
-
             profileId
-
           );
 
           renderGroups();
 
           const nextTile = Array.from(
 
-            groups.querySelectorAll("[data-app-id]")
+            groups.querySelectorAll(
+              "[data-app-id]"
+            )
 
           ).find(
-
             item => item.dataset.appId === app.id
-
           );
 
           nextTile?.querySelector(
-
             ".desktop-app"
-
           )?.focus();
 
         });
 
       }
-
     );
 
     return tile;
@@ -1578,7 +1618,7 @@ export function createDesktop({
 
         event => {
 
-          if (!canDrop()) return;
+          if (!canDrop("application")) return;
 
           event.preventDefault();
 
@@ -1618,7 +1658,7 @@ export function createDesktop({
 
         event => {
 
-          if (!canDrop()) return;
+          if (!canDrop("application")) return;
 
           event.preventDefault();
 
