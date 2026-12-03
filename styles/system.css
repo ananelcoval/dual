@@ -1623,3 +1623,133 @@
   }
 
 }
+/* ==================================================
+   DUAL. — Notification Center Extensions
+   ================================================== */
+
+.notification-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.notification-filter {
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.notification-filter:last-child {
+  grid-column: 1 / -1;
+}
+
+.notification-selection-bar {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 8px;
+
+  margin: 0 18px 12px;
+  padding: 10px;
+
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md, 10px);
+
+  background: var(--color-background);
+}
+
+.notification-selection-summary,
+.notification-selection-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.notification-selection-summary {
+  justify-content: space-between;
+}
+
+.notification-selection-count {
+  font-size: 11px;
+  color: var(--color-text-muted, var(--color-text));
+}
+
+.notification-selection-actions {
+  justify-content: flex-end;
+}
+
+.notification-selection-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  font-family: var(--font-body);
+  font-size: 11px;
+}
+
+.notification-item.is-selected {
+  border-color: var(--color-accent);
+  background: var(--color-surface-selected);
+}
+
+.notification-item-checkbox {
+  flex-shrink: 0;
+
+  width: 16px;
+  height: 16px;
+
+  margin: 0;
+
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+
+.notification-profile-label {
+  font-weight: 600;
+}
+
+.notification-profile-label[data-profile-id="ananel"] {
+  color: var(--notification-ananel-accent, #94134F);
+}
+
+.notification-profile-label[data-profile-id="milena"] {
+  color: var(--notification-milena-accent, #990C30);
+}
+
+.notification-profile-label[data-profile-id="shared"],
+.notification-profile-label[data-profile-id="system"] {
+  color: var(--color-text-muted, var(--color-text));
+}
+
+.notification-item-checkbox:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+.notification-text-button.is-danger {
+  color: var(--color-danger, #A12640);
+}
+
+.notification-panel[aria-busy="true"] {
+  cursor: progress;
+}
+
+@media (max-width: 600px) {
+
+  .notification-selection-bar {
+    margin-inline: 12px;
+  }
+
+  .notification-selection-actions {
+    gap: 10px;
+  }
+
+  .notification-item-checkbox {
+    width: 20px;
+    height: 20px;
+  }
+
+  .notification-selection-toggle {
+    min-height: 36px;
+  }
+
+}
