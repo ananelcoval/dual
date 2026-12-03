@@ -1753,3 +1753,45 @@
   }
 
 }
+/* --------------------------------------------------
+   Notification summary controls
+   -------------------------------------------------- */
+
+.notification-summary-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.notification-summary-selection {
+  display: flex;
+  align-items: center;
+}
+
+.notification-summary-selection
+.notification-text-button {
+  color: var(--color-accent);
+  font-weight: 500;
+}
+
+.notification-summary {
+  flex-wrap: wrap;
+}
+
+.notification-selection-summary {
+  justify-content: flex-start;
+}
+
+.notification-footer {
+  justify-content: flex-start;
+}
+
+@media (max-width: 600px) {
+
+  .notification-summary-actions {
+    gap: 8px;
+  }
+
+}
