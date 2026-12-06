@@ -17,10 +17,6 @@ import {
 } from "../../core/events.js";
 
 import {
-  TIME_EVENTS
-} from "../../core/time.js";
-
-import {
   createElement,
   createButton,
   createIconButton,
@@ -1555,22 +1551,6 @@ export function createCalendarWidget({
     EVENTS.CALENDAR_EVENT_SELECTED,
 
     renderForProfile
-
-  );
-
-  subscribe(
-
-    TIME_EVENTS.DATE_CHANGED,
-
-    render
-
-  );
-
-  subscribe(
-
-    TIME_EVENTS.TIMEZONE_CHANGED,
-
-    render
 
   );
 
