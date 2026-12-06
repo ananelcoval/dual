@@ -10,7 +10,7 @@ import {
 } from "./profiles.js";
 
 import { storage } from "./storage.js";
-
+import { CONFIG } from "./config.js";
 import {
   emit,
   on,
@@ -53,7 +53,7 @@ export const TIME_CONFIG = Object.freeze({
   clockDiscontinuityThreshold: 60000,
 
   clockDriftThreshold: 5000,
-
+  ...CONFIG.time.clock,
   weekStartsOn: 1
 
 });
