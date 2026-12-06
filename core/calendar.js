@@ -3035,17 +3035,25 @@ export function importCalendar(
 
 }
 
+
 // --------------------------------------------------
 // Date and timezone refresh
 // --------------------------------------------------
 
-export function refreshCalendarDate() {
+export function refreshCalendarDate(
+  profileId = getActiveProfileId()
+) {
+
+  validateProfile(profileId);
 
   if (!initialized) {
     return null;
   }
 
-  const profileId = getActiveProfileId();
+  const now = new Date();
+
+  const timeZone =
+    getEffectiveTimeZone(profileId);
 
   emit(EVENTS.CALENDAR_CHANGED, {
 
@@ -3053,9 +3061,9 @@ export function refreshCalendarDate() {
 
     reason: "date-refreshed",
 
-    today: getToday(),
+    today: getToday(now, timeZone),
 
-    timeZone: getEffectiveTimeZone()
+    timeZone
 
   });
 
@@ -3066,64 +3074,96 @@ export function refreshCalendarDate() {
 
 }
 
-export function refreshCalendarTimeZone() {
+export function refreshCalendarTimeZone(
+  profileId = getActiveProfileId()
+) {
+
+  validateProfile(profileId);
 
   if (!initialized) {
     return null;
   }
 
-  const profileId = getActiveProfileId();
-
   const displayTimeZone =
-    getEffectiveTimeZone();
+    getEffectiveTimeZone(profileId);
 
-  upcomingSelections.delete(profileId);
+  const selection = selections.get(profileId);
 
-  // Update selected event dates without
-  // modifying the stored event records.
+  // Update only the affected workspace.
+  // Preserve stored event records and selection
+  // identity across timezone changes.
 
-  for (const [profile, selection] of selections) {
-
-    if (!selection.eventId) {
-      continue;
-    }
+  if (selection?.eventId) {
 
     const event = getEvent(
       selection.eventId,
       {
-        profileId: profile,
+        profileId,
         eventScope: selection.eventScope
       }
     );
 
     if (!event) {
-      selections.delete(profile);
-      continue;
+
+      selections.delete(profileId);
+
+    } else {
+
+      const startDate =
+        selection.occurrenceDate ||
+        event.startDate;
+
+      const endDate =
+        event.repeat === EVENT_REPEAT.YEARLY
+          ? startDate
+          : event.endDate;
+
+      const occurrence = createOccurrence(
+        event,
+        startDate,
+        endDate,
+        displayTimeZone
+      );
+
+      selections.set(profileId, {
+
+        ...selection,
+
+        date: occurrence.localStartDate
+
+      });
+
     }
 
-    const startDate =
-      selection.occurrenceDate ||
-      event.startDate;
+  }
 
-    const endDate =
-      event.repeat === EVENT_REPEAT.YEARLY
-        ? startDate
-        : event.endDate;
+  // Preserve the selected upcoming occurrence
+  // if it remains available in the new timezone.
 
-    const occurrence = createOccurrence(
-      event,
-      startDate,
-      endDate,
-      getEffectiveTimeZone(profile)
-    );
+  const selectedId =
+    upcomingSelections.get(profileId);
 
-    selections.set(profile, {
+  if (selectedId) {
 
-      ...selection,
+    const events = getUpcomingEvents({
 
-      date: occurrence.localStartDate
+      profileId,
+
+      displayTimeZone,
+
+      limit: null
 
     });
+
+    if (!events.some(event =>
+
+      event.occurrenceId === selectedId
+
+    )) {
+
+      upcomingSelections.delete(profileId);
+
+    }
 
   }
 
@@ -3135,7 +3175,10 @@ export function refreshCalendarTimeZone() {
 
     timeZone: displayTimeZone,
 
-    today: getToday()
+    today: getToday(
+      new Date(),
+      displayTimeZone
+    )
 
   });
 
@@ -3173,26 +3216,56 @@ on(EVENTS.PROFILE_CHANGED, () => {
 
 });
 
-// Time module integration.
-// The event is emitted by core/time.js.
+// --------------------------------------------------
+// Independent profile clock integration
+// --------------------------------------------------
 
-on("dual:timezone-changed", detail => {
+// Time Manager supplies independent observations
+// for both workspaces.
+//
+// The legacy active-profile clock events remain
+// available for existing external consumers.
+//
+// Calendar uses the profile-specific event to
+// avoid treating workspace switches as date changes.
 
-  if (detail?.reason === "profile-changed") {
+on("dual:profile-clock-changed", detail => {
+
+  if (!initialized) {
     return;
   }
 
-  refreshCalendarTimeZone();
+  const profileId = detail?.profileId;
 
-});
-
-on("dual:date-changed", detail => {
-
-  if (detail?.reason === "profile-changed") {
+  if (!isValidProfile(profileId)) {
     return;
   }
 
-  refreshCalendarDate();
+  const changes = detail.changes;
+
+  if (!changes || changes.initial) {
+    return;
+  }
+
+  // Timezone refresh also updates the calendar
+  // date and upcoming events.
+  //
+  // Do not perform a second date refresh when
+  // both changes occur in the same observation.
+
+  if (changes.timezoneChanged) {
+
+    refreshCalendarTimeZone(profileId);
+
+    return;
+
+  }
+
+  if (changes.dateChanged) {
+
+    refreshCalendarDate(profileId);
+
+  }
 
 });
 
