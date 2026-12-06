@@ -3035,6 +3035,138 @@ export function importCalendar(
 
 }
 
+// --------------------------------------------------
+// Legacy clock event compatibility
+// --------------------------------------------------
+
+const lastCalendarClockObservations = new Map();
+
+on("dual:profile-clock-changed", detail => {
+
+  if (
+
+    !initialized ||
+
+    !isValidProfile(detail?.profileId) ||
+
+    !Number.isFinite(detail.timestamp)
+
+  ) {
+    return;
+  }
+
+  lastCalendarClockObservations.set(
+
+    detail.profileId,
+
+    {
+
+      timestamp: detail.timestamp,
+
+      reason: detail.reason,
+
+      changes: detail.changes
+
+    }
+
+  );
+
+});
+
+function isDuplicateCalendarClockEvent(
+  detail,
+  profileId,
+  change
+) {
+
+  const observation =
+    lastCalendarClockObservations.get(profileId);
+
+  return Boolean(
+
+    observation &&
+
+    Number.isFinite(detail?.timestamp) &&
+
+    observation.timestamp === detail.timestamp &&
+
+    observation.reason === detail.reason &&
+
+    observation.changes?.[change]
+
+  );
+
+}
+
+on("dual:date-changed", detail => {
+
+  if (
+
+    !initialized ||
+
+    detail?.reason === "profile-changed"
+
+  ) {
+    return;
+  }
+
+  const profileId =
+    detail?.profileId ?? getActiveProfileId();
+
+  if (!isValidProfile(profileId)) {
+    return;
+  }
+
+  if (
+
+    isDuplicateCalendarClockEvent(
+      detail,
+      profileId,
+      "dateChanged"
+    )
+
+  ) {
+    return;
+  }
+
+  refreshCalendarDate(profileId);
+
+});
+
+on("dual:timezone-changed", detail => {
+
+  if (
+
+    !initialized ||
+
+    detail?.reason === "profile-changed"
+
+  ) {
+    return;
+  }
+
+  const profileId =
+    detail?.profileId ?? getActiveProfileId();
+
+  if (!isValidProfile(profileId)) {
+    return;
+  }
+
+  if (
+
+    isDuplicateCalendarClockEvent(
+      detail,
+      profileId,
+      "timezoneChanged"
+    )
+
+  ) {
+    return;
+  }
+
+  refreshCalendarTimeZone(profileId);
+
+});
 
 // --------------------------------------------------
 // Date and timezone refresh
