@@ -213,7 +213,7 @@
 
       <div class="metric">
         <div class="metric-label">Всего</div>
-        <div class="metric-value" id="total">50</div>
+        <div class="metric-value" id="total">80</div>
       </div>
 
     </div>
@@ -253,11 +253,11 @@
     // ==================================================
 
     const SESSION_KEY =
-      "dual-time-diagnostics-session";
+      "dual-time-diagnostics-session-v2";
 
     const PREFIX = "dual-test-time-";
 
-    const TOTAL_TESTS = 50;
+    const TOTAL_TESTS = 80;
 
     const PHASE_ONE_TESTS = 44;
 
@@ -2869,6 +2869,1111 @@
         }
 
       );
+
+// ==================================================
+// Extended Time Diagnostics — 51–80
+// ==================================================
+
+const extendedClockEvents = timeModule.TIME_EVENTS;
+
+const originalClockProfile =
+  profiles.getActiveProfileId();
+
+const fixedTimestamp =
+  Date.parse("2026-12-31T21:59:30Z");
+
+const clockSnapshot = (profileId, timestamp) =>
+  timeModule.getClockSnapshot(profileId, timestamp);
+
+async function withSimulatedClock(timestamp, operation) {
+
+  const originalNow = Date.now;
+
+  time.stopMonitoring();
+
+  try {
+
+    let current = timestamp;
+
+    Date.now = () => current;
+
+    const advance = value => {
+      current += value;
+    };
+
+    return await operation(advance);
+
+  } finally {
+
+    Date.now = originalNow;
+
+    time.stopMonitoring();
+
+    timeModule.refreshClock({
+      reason: "diagnostics-restore",
+      force: true
+    });
+
+  }
+
+}
+
+function captureClockEvents(eventName) {
+
+  const received = [];
+
+  const dispose = events.on(
+    eventName,
+    detail => received.push(structuredClone(detail))
+  );
+
+  return { received, dispose };
+
+}
+
+// --------------------------------------------------
+// 51–55 — Independent profile observations
+// --------------------------------------------------
+
+await test(
+  "Independent clock snapshots",
+  () => {
+
+    const ananel = clockSnapshot(
+      ANANEL,
+      fixedTimestamp
+    );
+
+    const milena = clockSnapshot(
+      MILENA,
+      fixedTimestamp
+    );
+
+    equal(ananel.profileId, ANANEL);
+    equal(milena.profileId, MILENA);
+
+    assert(ananel !== milena);
+
+    return "Каждый профиль имеет собственный снимок времени.";
+
+  }
+);
+
+await test(
+  "Explicit profile timezone resolution",
+  () => {
+
+    const ananel = clockSnapshot(
+      ANANEL,
+      fixedTimestamp
+    );
+
+    const milena = clockSnapshot(
+      MILENA,
+      fixedTimestamp
+    );
+
+    equal(
+      ananel.timeZone,
+      time.getEffectiveTimeZone(ANANEL)
+    );
+
+    equal(
+      milena.timeZone,
+      time.getEffectiveTimeZone(MILENA)
+    );
+
+    return "Снимки используют часовой пояс соответствующего профиля.";
+
+  }
+);
+
+await test(
+  "Active profile independence",
+  () => {
+
+    const before = clockSnapshot(
+      ANANEL,
+      fixedTimestamp
+    );
+
+    try {
+
+      profiles.setActiveProfile(MILENA);
+
+      const after = clockSnapshot(
+        ANANEL,
+        fixedTimestamp
+      );
+
+      equal(before.date, after.date);
+      equal(before.timeZone, after.timeZone);
+
+    } finally {
+
+      profiles.setActiveProfile(
+        originalClockProfile
+      );
+
+    }
+
+    return "Переключение пространства не меняет время другого профиля.";
+
+  }
+);
+
+await test(
+  "Complete clock snapshot collection",
+  () => {
+
+    assert(
+      typeof timeModule.getClockSnapshots === "function"
+    );
+
+    const collection =
+      timeModule.getClockSnapshots(fixedTimestamp);
+
+    assert(collection);
+
+    const snapshots = Array.isArray(collection)
+      ? collection
+      : Object.values(collection);
+
+    assert(
+      snapshots.some(
+        item => item.profileId === ANANEL
+      )
+    );
+
+    assert(
+      snapshots.some(
+        item => item.profileId === MILENA
+      )
+    );
+
+    return "Доступны независимые наблюдения обоих профилей.";
+
+  }
+);
+
+await test(
+  "Clock snapshot isolation",
+  () => {
+
+    const snapshot = clockSnapshot(
+      ANANEL,
+      fixedTimestamp
+    );
+
+    const originalDate = snapshot.date;
+
+    const modified = {
+      ...snapshot,
+      date: "1900-01-01"
+    };
+
+    assert(modified.date !== originalDate);
+
+    equal(
+      clockSnapshot(
+        ANANEL,
+        fixedTimestamp
+      ).date,
+      originalDate
+    );
+
+    return "Повторный расчёт не зависит от изменённой копии снимка.";
+
+  }
+);
+
+// --------------------------------------------------
+// 56–60 — Calendar boundaries
+// --------------------------------------------------
+
+await test(
+  "Independent midnight boundaries",
+  () => {
+
+    const timestamp =
+      Date.parse("2026-12-31T21:30:00Z");
+
+    equal(
+      clockSnapshot(ANANEL, timestamp).date,
+      "2027-01-01"
+    );
+
+    equal(
+      clockSnapshot(MILENA, timestamp).date,
+      "2026-12-31"
+    );
+
+    return "В разных пространствах одновременно могут быть разные даты.";
+
+  }
+);
+
+await test(
+  "Year boundary transition",
+  () => {
+
+    const before = clockSnapshot(
+      ANANEL,
+      Date.parse("2026-12-31T20:59:59Z")
+    );
+
+    const after = clockSnapshot(
+      ANANEL,
+      Date.parse("2026-12-31T21:00:00Z")
+    );
+
+    equal(before.date, "2026-12-31");
+    equal(after.date, "2027-01-01");
+
+    return "Новый календарный год наступает по локальному поясу.";
+
+  }
+);
+
+await test(
+  "Month boundary transition",
+  () => {
+
+    equal(
+      clockSnapshot(
+        ANANEL,
+        Date.parse("2027-01-31T20:59:59Z")
+      ).date,
+      "2027-01-31"
+    );
+
+    equal(
+      clockSnapshot(
+        ANANEL,
+        Date.parse("2027-01-31T21:00:00Z")
+      ).date,
+      "2027-02-01"
+    );
+
+    return "Граница календарного месяца определяется корректно.";
+
+  }
+);
+
+await test(
+  "Leap day clock observation",
+  () => {
+
+    equal(
+      clockSnapshot(
+        ANANEL,
+        Date.parse("2028-02-28T21:00:00Z")
+      ).date,
+      "2028-02-29"
+    );
+
+    return "Снимки времени учитывают високосный день.";
+
+  }
+);
+
+await test(
+  "Backward calendar observation",
+  () => {
+
+    const later = clockSnapshot(
+      ANANEL,
+      Date.parse("2027-01-01T21:00:00Z")
+    );
+
+    const earlier = clockSnapshot(
+      ANANEL,
+      Date.parse("2026-12-31T20:00:00Z")
+    );
+
+    equal(later.date, "2027-01-02");
+    equal(earlier.date, "2026-12-31");
+
+    return "Обратное перемещение времени не искажает календарную дату.";
+
+  }
+);
+
+// --------------------------------------------------
+// 61–65 — Monitoring lifecycle
+// --------------------------------------------------
+
+await test(
+  "Monitoring state API",
+  () => {
+
+    time.stopMonitoring();
+
+    equal(timeModule.isMonitoring(), false);
+
+    assert(
+      timeModule.getMonitoringState()
+    );
+
+    return "Состояние мониторинга доступно системным модулям.";
+
+  }
+);
+
+await test(
+  "Explicit monitoring start",
+  () => {
+
+    try {
+
+      time.startMonitoring();
+
+      equal(timeModule.isMonitoring(), true);
+
+    } finally {
+
+      time.stopMonitoring();
+
+    }
+
+    return "Мониторинг запускается явно.";
+
+  }
+);
+
+await test(
+  "Repeated monitoring start",
+  () => {
+
+    const capture = captureClockEvents(
+      extendedClockEvents.MONITORING_STARTED
+    );
+
+    try {
+
+      time.startMonitoring();
+      time.startMonitoring();
+
+      equal(capture.received.length, 1);
+
+    } finally {
+
+      capture.dispose();
+      time.stopMonitoring();
+
+    }
+
+    return "Повторный запуск не создаёт второй мониторинг.";
+
+  }
+);
+
+await test(
+  "Repeated monitoring stop",
+  () => {
+
+    time.startMonitoring();
+
+    const capture = captureClockEvents(
+      extendedClockEvents.MONITORING_STOPPED
+    );
+
+    try {
+
+      time.stopMonitoring();
+      time.stopMonitoring();
+
+      equal(timeModule.isMonitoring(), false);
+      equal(capture.received.length, 1);
+
+    } finally {
+
+      capture.dispose();
+      time.stopMonitoring();
+
+    }
+
+    return "Повторная остановка безопасна.";
+
+  }
+);
+
+await test(
+  "Minute boundary scheduling",
+  () => {
+
+    const delay =
+      timeModule.getNextClockRefreshDelay(
+        Date.parse("2027-01-01T10:00:59Z")
+      );
+
+    assert(Number.isFinite(delay));
+    assert(delay > 0);
+    assert(delay <= 1000);
+
+    return "Следующее обновление не пропускает границу минуты.";
+
+  }
+);
+
+// --------------------------------------------------
+// 66–70 — Clock restoration
+// --------------------------------------------------
+
+await test(
+  "Forward clock discontinuity",
+  async () => {
+
+    await withSimulatedClock(
+      fixedTimestamp,
+      async advance => {
+
+        timeModule.refreshClock({
+          force: true,
+          reason: "diagnostics-baseline"
+        });
+
+        const capture = captureClockEvents(
+          extendedClockEvents.CLOCK_DISCONTINUITY
+        );
+
+        try {
+
+          advance(3600000);
+
+          timeModule.refreshClock({
+            reason: "diagnostics-forward"
+          });
+
+          assert(capture.received.length > 0);
+
+        } finally {
+
+          capture.dispose();
+
+        }
+
+      }
+    );
+
+    return "Резкий перевод часов вперёд обнаруживается.";
+
+  }
+);
+
+await test(
+  "Backward clock discontinuity",
+  async () => {
+
+    await withSimulatedClock(
+      fixedTimestamp,
+      async advance => {
+
+        timeModule.refreshClock({
+          force: true,
+          reason: "diagnostics-baseline"
+        });
+
+        const capture = captureClockEvents(
+          extendedClockEvents.CLOCK_DISCONTINUITY
+        );
+
+        try {
+
+          advance(-3600000);
+
+          timeModule.refreshClock({
+            reason: "diagnostics-backward"
+          });
+
+          assert(capture.received.length > 0);
+
+        } finally {
+
+          capture.dispose();
+
+        }
+
+      }
+    );
+
+    return "Резкий перевод часов назад обнаруживается.";
+
+  }
+);
+
+await test(
+  "Multi-day clock recovery",
+  async () => {
+
+    await withSimulatedClock(
+      fixedTimestamp,
+      async advance => {
+
+        const before = clockSnapshot(
+          ANANEL,
+          Date.now()
+        );
+
+        advance(3 * 86400000);
+
+        timeModule.refreshClock({
+          reason: "diagnostics-long-absence",
+          force: true
+        });
+
+        const after =
+          timeModule.getLastClockSnapshot(ANANEL);
+
+        assert(after);
+        assert(after.date !== before.date);
+
+        equal(
+          after.date,
+          clockSnapshot(ANANEL, Date.now()).date
+        );
+
+      }
+    );
+
+    return "После длительного перерыва используется актуальная дата.";
+
+  }
+);
+
+await test(
+  "Focus clock recovery",
+  () => {
+
+    try {
+
+      time.startMonitoring();
+
+      const capture = captureClockEvents(
+        extendedClockEvents.CLOCK_REFRESHED
+      );
+
+      try {
+
+        window.dispatchEvent(
+          new Event("focus")
+        );
+
+        assert(capture.received.length > 0);
+
+      } finally {
+
+        capture.dispose();
+
+      }
+
+    } finally {
+
+      time.stopMonitoring();
+
+    }
+
+    return "Возвращение фокуса инициирует обновление часов.";
+
+  }
+);
+
+await test(
+  "Page restoration clock recovery",
+  () => {
+
+    try {
+
+      time.startMonitoring();
+
+      const capture = captureClockEvents(
+        extendedClockEvents.CLOCK_REFRESHED
+      );
+
+      try {
+
+        window.dispatchEvent(
+          new Event("pageshow")
+        );
+
+        assert(capture.received.length > 0);
+
+      } finally {
+
+        capture.dispose();
+
+      }
+
+    } finally {
+
+      time.stopMonitoring();
+
+    }
+
+    return "Восстановление страницы инициирует обновление часов.";
+
+  }
+);
+
+// --------------------------------------------------
+// 71–75 — Clock event contracts
+// --------------------------------------------------
+
+await test(
+  "Profile clock event delivery",
+  () => {
+
+    const capture = captureClockEvents(
+      extendedClockEvents.PROFILE_CLOCK_CHANGED
+    );
+
+    try {
+
+      timeModule.refreshClock({
+        reason: "diagnostics",
+        force: true
+      });
+
+      assert(
+        capture.received.some(
+          detail => detail.profileId === ANANEL
+        )
+      );
+
+      assert(
+        capture.received.some(
+          detail => detail.profileId === MILENA
+        )
+      );
+
+    } finally {
+
+      capture.dispose();
+
+    }
+
+    return "Принудительное обновление доставляет события обоих профилей.";
+
+  }
+);
+
+await test(
+  "Unchanged clock event suppression",
+  async () => {
+
+    await withSimulatedClock(
+      fixedTimestamp,
+      async () => {
+
+        timeModule.refreshClock({
+          force: true,
+          reason: "diagnostics-baseline"
+        });
+
+        const capture = captureClockEvents(
+          extendedClockEvents.PROFILE_CLOCK_CHANGED
+        );
+
+        try {
+
+          timeModule.refreshClock({
+            reason: "diagnostics-unchanged"
+          });
+
+          equal(capture.received.length, 0);
+
+        } finally {
+
+          capture.dispose();
+
+        }
+
+      }
+    );
+
+    return "Неизменившийся снимок не создаёт лишнее событие.";
+
+  }
+);
+
+await test(
+  "Minute change event isolation",
+  async () => {
+
+    await withSimulatedClock(
+      fixedTimestamp,
+      async advance => {
+
+        timeModule.refreshClock({
+          force: true,
+          reason: "diagnostics-baseline"
+        });
+
+        const capture = captureClockEvents(
+          extendedClockEvents.PROFILE_CLOCK_CHANGED
+        );
+
+        try {
+
+          advance(60000);
+
+          timeModule.refreshClock({
+            reason: "diagnostics-minute"
+          });
+
+          for (const profileId of [
+            ANANEL,
+            MILENA
+          ]) {
+
+            const observations =
+              capture.received.filter(
+                detail =>
+                  detail.profileId === profileId &&
+                  detail.changes?.minuteChanged
+              );
+
+            equal(observations.length, 1);
+
+          }
+
+        } finally {
+
+          capture.dispose();
+
+        }
+
+      }
+    );
+
+    return "Изменение минуты сообщается один раз для каждого профиля.";
+
+  }
+);
+
+await test(
+  "Independent date change delivery",
+  async () => {
+
+    await withSimulatedClock(
+      Date.parse("2026-12-31T20:59:30Z"),
+      async advance => {
+
+        timeModule.refreshClock({
+          force: true,
+          reason: "diagnostics-baseline"
+        });
+
+        const capture = captureClockEvents(
+          extendedClockEvents.PROFILE_CLOCK_CHANGED
+        );
+
+        try {
+
+          advance(60000);
+
+          timeModule.refreshClock({
+            reason: "diagnostics-midnight"
+          });
+
+          const changedProfiles =
+            capture.received
+              .filter(
+                detail => detail.changes?.dateChanged
+              )
+              .map(detail => detail.profileId);
+
+          equal(changedProfiles, [ANANEL]);
+
+        } finally {
+
+          capture.dispose();
+
+        }
+
+      }
+    );
+
+    return "Наступление полуночи одного профиля не меняет дату другого.";
+
+  }
+);
+
+await test(
+  "Legacy clock event compatibility",
+  async () => {
+
+    const previousProfile =
+      profiles.getActiveProfileId();
+
+    try {
+
+      profiles.setActiveProfile(ANANEL);
+
+      await withSimulatedClock(
+        Date.parse("2026-12-31T20:59:30Z"),
+        async advance => {
+
+          timeModule.refreshClock({
+            force: true,
+            reason: "diagnostics-baseline"
+          });
+
+          const capture = captureClockEvents(
+            extendedClockEvents.DATE_CHANGED
+          );
+
+          try {
+
+            advance(60000);
+
+            timeModule.refreshClock({
+              reason: "diagnostics-legacy-date"
+            });
+
+            equal(capture.received.length, 1);
+
+            equal(
+              capture.received[0].profileId,
+              ANANEL
+            );
+
+          } finally {
+
+            capture.dispose();
+
+          }
+
+        }
+      );
+
+    } finally {
+
+      profiles.setActiveProfile(previousProfile);
+
+    }
+
+    return "Прежнее событие смены даты сохраняет совместимость.";
+
+  }
+);
+
+// --------------------------------------------------
+// 76–80 — Configuration and settings integrity
+// --------------------------------------------------
+
+await test(
+  "Centralized clock configuration",
+  () => {
+
+    assert(config.time?.clock);
+
+    assert(
+      config.time.clock.refreshInterval > 0
+    );
+
+    assert(
+      config.time.clock.minimumRefreshDelay > 0
+    );
+
+    return "Параметры мониторинга определены централизованно.";
+
+  }
+);
+
+await test(
+  "Stopped monitoring settings update",
+  async () => {
+
+    time.stopMonitoring();
+
+    const originalFormat =
+      time.getTimeFormat(ANANEL);
+
+    try {
+
+      await time.setTimeFormat(
+        originalFormat === "24h" ? "12h" : "24h",
+        ANANEL
+      );
+
+      equal(timeModule.isMonitoring(), false);
+
+    } finally {
+
+      await time.setTimeFormat(
+        originalFormat,
+        ANANEL
+      );
+
+      time.stopMonitoring();
+
+    }
+
+    return "Изменение настроек не запускает остановленный мониторинг.";
+
+  }
+);
+
+await test(
+  "Inactive profile settings isolation",
+  async () => {
+
+    const activeSettings =
+      structuredClone(time.getSettings(ANANEL));
+
+    const originalFormat =
+      time.getTimeFormat(MILENA);
+
+    try {
+
+      await time.setTimeFormat(
+        originalFormat === "24h" ? "12h" : "24h",
+        MILENA
+      );
+
+      equal(
+        time.getSettings(ANANEL),
+        activeSettings
+      );
+
+    } finally {
+
+      await time.setTimeFormat(
+        originalFormat,
+        MILENA
+      );
+
+    }
+
+    return "Настройки одного профиля не повреждают настройки другого.";
+
+  }
+);
+
+await test(
+  "Unknown settings field preservation",
+  async () => {
+
+    const original =
+      structuredClone(time.getSettings(ANANEL));
+
+    const options = {
+
+      provider: "local",
+
+      scope: ANANEL,
+
+      schemaVersion: 1
+
+    };
+
+    try {
+
+      await storage.write(
+
+        "appearance/time",
+
+        {
+          ...original,
+          diagnosticsExtension: {
+            preserved: true
+          }
+        },
+
+        options
+
+      );
+
+      await time.reload(ANANEL);
+
+      equal(
+
+        time.getSettings(ANANEL)
+          .diagnosticsExtension,
+
+        { preserved: true }
+
+      );
+
+      await time.setTimeFormat(
+        original.timeFormat === "24h"
+          ? "12h"
+          : "24h",
+        ANANEL
+      );
+
+      equal(
+
+        time.getSettings(ANANEL)
+          .diagnosticsExtension,
+
+        { preserved: true }
+
+      );
+
+    } finally {
+
+      await storage.write(
+        "appearance/time",
+        original,
+        options
+      );
+
+      await time.reload(ANANEL);
+
+    }
+
+    return "Дополнительные поля настроек сохраняются при обновлении.";
+
+  }
+);
+
+await test(
+  "Final extended clock consistency",
+  () => {
+
+    time.stopMonitoring();
+
+    profiles.setActiveProfile(
+      originalClockProfile
+    );
+
+    timeModule.refreshClock({
+      reason: "diagnostics-final",
+      force: true
+    });
+
+    for (const profileId of [
+      ANANEL,
+      MILENA
+    ]) {
+
+      const snapshot =
+        timeModule.getLastClockSnapshot(
+          profileId
+        );
+
+      assert(snapshot);
+
+      equal(
+        snapshot.date,
+        time.getLocalDate(profileId)
+      );
+
+      equal(
+        snapshot.timeZone,
+        time.getEffectiveTimeZone(profileId)
+      );
+
+    }
+
+    equal(timeModule.isMonitoring(), false);
+
+    return "После всех имитаций восстановлено согласованное фактическое время.";
+
+  }
+);
 
       finish();
 
