@@ -307,8 +307,6 @@ export function createTicketWidget({
 
       );
 
-      render();
-
     });
 
   }
@@ -322,9 +320,7 @@ export function createTicketWidget({
         activeProfile()
 
       );
-
-      render();
-
+      
     });
 
   }
@@ -1069,13 +1065,6 @@ export function createTicketWidget({
 
   );
 
-  subscribe(
-
-    EVENTS.CALENDAR_CHANGED,
-
-    renderForProfile
-
-  );
 
   subscribe(
 
@@ -1087,33 +1076,51 @@ export function createTicketWidget({
 
   subscribe(
 
-    TIME_EVENTS.DATE_CHANGED,
+    TIME_EVENTS.PROFILE_CLOCK_CHANGED,
 
-    render
+    detail => {
 
-  );
+      if (
 
-  subscribe(
+        detail?.profileId !== activeProfile()
 
-    TIME_EVENTS.TIMEZONE_CHANGED,
+      ) {
 
-    render
+        return;
 
-  );
+      }
 
-  subscribe(
+      const changes = detail.changes;
 
-    TIME_EVENTS.MINUTE_CHANGED,
+      if (
 
-    render
+        !changes ||
 
-  );
+        changes.initial ||
 
-  subscribe(
+        changes.dateChanged ||
 
-    TIME_EVENTS.SETTINGS_CHANGED,
+        changes.timezoneChanged
 
-    renderForProfile
+      ) {
+
+        return;
+
+      }
+
+      if (
+
+        changes.minuteChanged ||
+
+        detail.force
+
+      ) {
+
+        render();
+
+      }
+
+    }
 
   );
 
