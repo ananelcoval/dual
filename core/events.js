@@ -193,6 +193,129 @@ export const EVENTS = Object.freeze({
   WORKING_DAY_FINISHED: "dual:working-day-finished",
   WORKING_DAY_SETTINGS_CHANGED: "dual:working-day-settings-changed",
 
+  // System working day lifecycle
+
+  WORKING_DAY_CHANGED:
+    "dual:working-day-changed",
+
+  WORKING_DAY_RESTORED:
+    "dual:working-day-restored",
+
+  WORKING_DAY_CLOSING:
+    "dual:working-day-closing",
+
+  WORKING_DAY_HISTORY_CHANGED:
+    "dual:working-day-history-changed",
+
+  // System sessions
+  //
+  // Independent of task timers and
+  // application authentication sessions.
+
+  SESSION_STARTED:
+    "dual:session-started",
+
+  SESSION_RESUMED:
+    "dual:session-resumed",
+
+  SESSION_CLOSING:
+    "dual:session-closing",
+
+  SESSION_ENDED:
+    "dual:session-ended",
+
+  SESSION_CHANGED:
+    "dual:session-changed",
+
+  SESSION_HISTORY_CHANGED:
+    "dual:session-history-changed",
+
+  // Durable session transitions
+
+  SESSION_TRANSITION_STARTED:
+    "dual:session-transition-started",
+
+  SESSION_TRANSITION_CHANGED:
+    "dual:session-transition-changed",
+
+  SESSION_TRANSITION_COMPLETED:
+    "dual:session-transition-completed",
+
+  SESSION_TRANSITION_FAILED:
+    "dual:session-transition-failed",
+
+  // Recovery
+
+  SESSION_RECOVERY_REQUIRED:
+    "dual:session-recovery-required",
+
+  SESSION_RECOVERY_STARTED:
+    "dual:session-recovery-started",
+
+  SESSION_RECOVERY_COMPLETED:
+    "dual:session-recovery-completed",
+
+  SESSION_RECOVERY_FAILED:
+    "dual:session-recovery-failed",
+
+  // Cross-tab coordination
+
+  SESSION_STATE_CONFLICT:
+    "dual:session-state-conflict",
+
+  SESSION_EXTERNAL_STATE_CHANGED:
+    "dual:session-external-state-changed",
+
+  // System lifecycle
+  //
+  // Reserved for Foundation 01.8.
+
+  LIFECYCLE_STATE_CHANGED:
+    "dual:lifecycle-state-changed",
+
+  LIFECYCLE_TRANSITION_STARTED:
+    "dual:lifecycle-transition-started",
+
+  LIFECYCLE_TRANSITION_COMPLETED:
+    "dual:lifecycle-transition-completed",
+
+  LIFECYCLE_TRANSITION_FAILED:
+    "dual:lifecycle-transition-failed",
+
+  SESSION_ENTRY_OPENED:
+    "dual:session-entry-opened",
+
+  SESSION_ENTRY_CLOSED:
+    "dual:session-entry-closed",
+
+  SESSION_EXIT_REQUESTED:
+    "dual:session-exit-requested",
+
+  SESSION_EXIT_CANCELLED:
+    "dual:session-exit-cancelled",
+
+  SESSION_SCREEN_APPEARANCE_CHANGED:
+    "dual:session-screen-appearance-changed",
+
+  // Session connectivity
+
+  CONNECTION_MODE_CHANGED:
+    "dual:connection-mode-changed",
+
+  NETWORK_AVAILABILITY_CHANGED:
+    "dual:network-availability-changed",
+
+  // Optional lifecycle integrations
+
+  LIFECYCLE_PARTICIPANT_REGISTERED:
+    "dual:lifecycle-participant-registered",
+
+  LIFECYCLE_PARTICIPANT_COMPLETED:
+    "dual:lifecycle-participant-completed",
+
+  LIFECYCLE_PARTICIPANT_FAILED:
+    "dual:lifecycle-participant-failed",
+
   // Calendar
 
   CALENDAR_CHANGED: "dual:calendar-changed",
