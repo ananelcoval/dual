@@ -966,17 +966,10 @@ const dateDayContainer = createElement(
 
   );
 
+  
   subscribe(
 
-    TIME_EVENTS.DATE_CHANGED,
-
-    renderDate
-
-  );
-
-  subscribe(
-
-    TIME_EVENTS.TIMEZONE_CHANGED,
+    TIME_EVENTS.CLOCK_REFRESHED,
 
     renderDate
 
