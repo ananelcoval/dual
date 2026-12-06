@@ -2887,7 +2887,7 @@ const clockSnapshot = (profileId, timestamp) =>
   timeModule.getClockSnapshot(profileId, timestamp);
 
 const monitoringState = () =>
-  timeModule.getMonitoringState();
+  time.getMonitoringState();
 
 async function withSimulatedClock(timestamp, operation) {
 
