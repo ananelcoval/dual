@@ -18,7 +18,7 @@
  */
 
 export const PATTERN_SCHEMA_VERSION = 1;
-export const PATTERN_LIBRARY_VERSION = "1.0.0";
+export const PATTERN_LIBRARY_VERSION = "1.0.1";
 
 const DEFAULT_COLORS = ["#917D6C", "#A68F7C"];
 const DEFAULT_OPACITY = 0.15;
@@ -1734,13 +1734,13 @@ function normalizeDimensions(options = {}) {
     const hasFixedSize =
         source.width !== undefined &&
         source.height !== undefined;
-
+ 
     if (!hasFixedSize) {
         return {
-            width: "100%",
-            height: "100%",
-            viewBox: "",
-            fixed: false
+            width: 1600,
+            height: 900,
+            viewBox: 'viewBox="0 0 1600 900"',
+            fixed: true
         };
     }
 
