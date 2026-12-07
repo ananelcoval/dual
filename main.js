@@ -30,6 +30,9 @@ import notifications from "./core/notifications.js";
 import systemSettings from "./core/settings-system.js";
 import dataLifecycle from "./core/data-lifecycle.js";
 import trash from "./core/trash.js";
+import {
+  initializeLab
+} from "./apps/foundation-lab/index.js";
 
 import {
   EVENTS,
@@ -692,6 +695,88 @@ function installErrorHandlers() {
 // ==================================================
 
 const APPLICATIONS = [
+
+  // ------------------------------------------------
+  // Foundation Lab — Temporary Integration Application
+  // ------------------------------------------------
+
+  {
+    id: "foundation-lab",
+
+    name: "Foundation Lab",
+
+    category: "system",
+
+    icon: "flask-conical",
+
+    color: "primary",
+
+    profiles: ["ananel", "milena"],
+
+    status: "available",
+
+    entry: "apps/foundation-lab/index.js",
+
+    description:
+      "Временное приложение для интеграционной приёмки Foundation.",
+
+    settings: {
+      entry: "apps/foundation-lab/settings.js"
+    },
+
+    navigation: {
+      defaultRoute: "active",
+
+      routes: [
+        {
+          id: "active",
+          title: "Активные",
+          parameters: []
+        },
+        {
+          id: "archive",
+          title: "Архив",
+          parameters: []
+        },
+        {
+          id: "diagnostics",
+          title: "Диагностика",
+          parameters: []
+        }
+      ]
+    },
+
+    data: {
+      visibility: "private",
+      schemaVersion: 1,
+      lifecycle: true
+    },
+
+    window: {
+      singleton: true,
+      width: 820,
+      height: 680,
+      resizable: true,
+      maximizable: true
+    },
+
+    desktop: {
+      visible: true,
+      pinned: true,
+      order: 990
+    },
+
+    dock: {
+      pinned: false
+    },
+
+    keywords: [
+      "foundation",
+      "lab",
+      "диагностика",
+      "тестирование"
+    ]
+  },
 
   // ------------------------------------------------
   // Settings
@@ -2846,6 +2931,7 @@ async function initializeCore() {
   );
 
   registerApplications();
+    await initializeLab();
 
   setStartupStatus(
 
