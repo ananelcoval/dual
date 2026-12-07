@@ -5069,6 +5069,22 @@ export async function executeLifecycleAction(
 
           preparedWorkingDate,
 
+          requiredParticipantIds:
+
+            [...participants.values()]
+
+              .filter(participant =>
+
+                participant.requiredForLocalSave &&
+
+                participant.actions.has(
+                  normalizedAction
+                )
+
+              )
+
+              .map(participant => participant.id),
+
           beforeState:
 
             clone(persistentState),
