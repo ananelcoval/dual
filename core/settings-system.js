@@ -14,8 +14,8 @@ import storage from "./storage.js";
 import typography from "./typography.js";
 import media from "./media.js";
 import appearance from "./session-appearance.js";
-
-export const SYSTEM_SETTINGS_VERSION = "1.0.1";
+import trash from "./trash.js";
+export const SYSTEM_SETTINGS_VERSION = "1.1.0";
 
 const TYPES = settingsRegistry.types;
 const SCOPES = settingsRegistry.scopes;
@@ -1346,6 +1346,588 @@ function createStorageSection() {
 }
 
 // ==================================================
+// SYSTEM TRASH
+// ==================================================
+
+function createTrashSection() {
+
+  return {
+    id: "trash",
+    name: "Корзина",
+    group: "data",
+    scope: SCOPES.PROFILE,
+    icon: "trash-2",
+    order: 30,
+
+    keywords: [
+      "корзина",
+      "архив",
+      "удаление",
+      "восстановление"
+    ],
+
+    settings: [
+      {
+        id: "trash-objects",
+        name: "Удалённые объекты",
+        type: TYPES.CUSTOM,
+        order: 10,
+
+        description:
+          "Объекты восстанавливаются в архив " +
+          "исходного приложения.",
+
+        mount: mountTrashSettings
+      }
+    ]
+  };
+}
+
+function mountTrashSettings({
+  profileId,
+  container,
+  signal
+}) {
+
+  if (signal?.aborted) return;
+
+  function createElement(tag, className, text) {
+    const element = document.createElement(tag);
+
+    if (className) {
+      element.className = className;
+    }
+
+    if (text !== undefined) {
+      element.textContent = text;
+    }
+
+    return element;
+  }
+
+  function createButton(text, handler) {
+    const button = createElement(
+      "button",
+      "settings-button",
+      text
+    );
+
+    button.type = "button";
+    button.addEventListener("click", handler);
+
+    return button;
+  }
+
+  const root = createElement(
+    "div",
+    "settings-inline-editor"
+  );
+
+  const search = createElement(
+    "input",
+    "settings-input"
+  );
+
+  search.type = "search";
+  search.placeholder = "Поиск объектов";
+  search.setAttribute(
+    "aria-label",
+    "Поиск объектов в корзине"
+  );
+
+  const filter = createElement(
+    "select",
+    "settings-select"
+  );
+
+  filter.setAttribute(
+    "aria-label",
+    "Приложение"
+  );
+
+  const allOption = createElement(
+    "option",
+    null,
+    "Все приложения"
+  );
+
+  allOption.value = "";
+  filter.append(allOption);
+
+  const summary = createElement(
+    "span",
+    "settings-field-message"
+  );
+
+  summary.setAttribute("role", "status");
+
+  const message = createElement(
+    "span",
+    "settings-field-message"
+  );
+
+  message.setAttribute("role", "status");
+  message.setAttribute("aria-live", "polite");
+
+  const list = createElement(
+    "div",
+    "settings-application-list"
+  );
+
+  let disposed = false;
+  let busy = false;
+  let loading = false;
+  let refreshPending = false;
+  let snapshot = null;
+
+  function isActive() {
+    return !disposed && !signal?.aborted;
+  }
+
+  function normalize(value) {
+    return String(value ?? "")
+      .normalize("NFKC")
+      .trim()
+      .toLocaleLowerCase("ru-RU");
+  }
+
+  function formatDate(value) {
+    if (!value) return "Дата не указана";
+
+    const date = new Date(value);
+
+    if (!Number.isFinite(date.getTime())) {
+      return "Дата не указана";
+    }
+
+    return new Intl.DateTimeFormat("ru-RU", {
+      dateStyle: "medium",
+      timeStyle: "short"
+    }).format(date);
+  }
+
+  function getErrorMessage(error) {
+    switch (error?.code) {
+
+      case "REVISION_CONFLICT":
+        return "Объект изменился. Список обновлён.";
+
+      case "OBJECT_NOT_FOUND":
+      case "TRASH_OBJECT_NOT_FOUND":
+        return "Объект больше не находится в корзине.";
+
+      case "OBJECT_IN_USE":
+        return "Удаление невозможно: объект используется.";
+
+      case "DEPENDENCY_CHECK_INCOMPLETE":
+        return "Не удалось проверить все зависимости.";
+
+      case "ADAPTER_UNAVAILABLE":
+        return "Хранилище приложения недоступно.";
+
+      case "DATA_LOCK_UNAVAILABLE":
+        return "Безопасное изменение данных недоступно.";
+
+      case "INVALID_TRANSITION":
+        return "Состояние объекта изменилось.";
+
+      default:
+        return "Не удалось выполнить операцию.";
+    }
+  }
+
+  function updateControls() {
+    const disabled = busy || loading;
+
+    search.disabled = disabled;
+    filter.disabled = disabled;
+    refreshButton.disabled = disabled;
+
+    for (const button of list.querySelectorAll(
+      "button"
+    )) {
+      button.disabled = disabled;
+    }
+  }
+
+  function updateFilter() {
+    const selected = filter.value;
+
+    const applications = new Map();
+
+    for (const item of snapshot.items) {
+      applications.set(
+        item.ref.appId,
+        item.applicationName
+      );
+    }
+
+    filter.replaceChildren(allOption);
+
+    const sorted = [...applications.entries()]
+      .sort((a, b) =>
+        a[1].localeCompare(b[1], "ru")
+      );
+
+    for (const [appId, name] of sorted) {
+      const option = createElement(
+        "option",
+        null,
+        name
+      );
+
+      option.value = appId;
+      filter.append(option);
+    }
+
+    filter.value = applications.has(selected)
+      ? selected
+      : "";
+  }
+
+  async function perform(operation) {
+    if (!isActive() || busy || loading) {
+      return;
+    }
+
+    busy = true;
+    message.textContent = "";
+    updateControls();
+
+    try {
+      const result = await operation();
+
+      if (
+        isActive() &&
+        typeof result === "string"
+      ) {
+        message.textContent = result;
+      }
+
+    } catch (error) {
+      if (isActive()) {
+        message.textContent =
+          getErrorMessage(error);
+      }
+
+    } finally {
+      busy = false;
+
+      if (isActive()) {
+        await refresh();
+      }
+    }
+  }
+
+  function restoreObject(item) {
+    return perform(async () => {
+
+      await trash.restore(item.ref, {
+        profileId,
+        expectedRevision: item.revision
+      });
+
+      return "Объект возвращён в архив приложения.";
+    });
+  }
+
+  function deleteObject(item) {
+    return perform(async () => {
+
+      const inspection =
+        await trash.inspectDeletion(
+          item.ref,
+          { profileId }
+        );
+
+      if (!isActive()) return;
+
+      if (
+        inspection.expectedRevision !==
+        item.revision
+      ) {
+        return "Объект изменился. Повтори операцию.";
+      }
+
+      if (!inspection.complete) {
+        return (
+          "Удаление заблокировано: " +
+          "проверка зависимостей не завершена."
+        );
+      }
+
+      if (!inspection.canDelete) {
+        return (
+          "Удаление заблокировано. " +
+          `Обнаружено связей: ${inspection.referenceCount}.`
+        );
+      }
+
+      const confirmed = window.confirm(
+        `Окончательно удалить «${item.title}»?\n\n` +
+        `Приложение: ${item.applicationName}.\n\n` +
+        "Восстановить объект после удаления " +
+        "будет невозможно."
+      );
+
+      if (!confirmed || !isActive()) {
+        return;
+      }
+
+      await trash.remove(item.ref, {
+        profileId,
+        expectedRevision:
+          inspection.expectedRevision,
+        confirmed: true
+      });
+
+      return "Объект окончательно удалён.";
+    });
+  }
+
+  function render() {
+    if (!isActive() || !snapshot) {
+      return;
+    }
+
+    const query = normalize(search.value);
+
+    const terms = query
+      ? query.split(/\s+/)
+      : [];
+
+    const items = snapshot.items.filter(item => {
+      if (
+        filter.value &&
+        item.ref.appId !== filter.value
+      ) {
+        return false;
+      }
+
+      const searchable = normalize([
+        item.title,
+        item.applicationName,
+        item.ref.type,
+        item.ref.id
+      ].join(" "));
+
+      return terms.every(term =>
+        searchable.includes(term)
+      );
+    });
+
+    summary.textContent =
+      `Показано: ${items.length}. ` +
+      `Всего доступных: ${snapshot.total}.`;
+
+    if (!snapshot.complete) {
+      summary.textContent +=
+        " Некоторые хранилища недоступны. " +
+        "Список может быть неполным.";
+    }
+
+    list.replaceChildren();
+
+    if (!items.length) {
+      list.append(
+        createElement(
+          "span",
+          "settings-field-message",
+
+          !snapshot.complete
+            ? "Не удалось подтвердить полный состав корзины."
+            : snapshot.total === 0
+              ? "Корзина пуста."
+              : "По заданным параметрам ничего не найдено."
+        )
+      );
+    }
+
+    for (const item of items) {
+
+      const row = createElement(
+        "div",
+        "settings-application-row"
+      );
+
+      row.style.flexWrap = "wrap";
+
+      const details = createElement("div");
+
+      details.style.flex = "1 1 180px";
+      details.style.minWidth = "0";
+      details.style.overflowWrap = "anywhere";
+
+      const name = createElement(
+        "span",
+        null,
+        item.title
+      );
+
+      const metadata = createElement(
+        "small",
+        null,
+        `${item.applicationName} · ` +
+        `${formatDate(item.trashedAt)}`
+      );
+
+      metadata.style.display = "block";
+
+      details.append(name, metadata);
+
+      const controls = createElement("div");
+
+      controls.style.display = "flex";
+      controls.style.flexWrap = "wrap";
+      controls.style.gap = "8px";
+
+      const restore = createButton(
+        "Восстановить",
+        () => restoreObject(item)
+      );
+
+      const remove = createButton(
+        "Удалить навсегда",
+        () => deleteObject(item)
+      );
+
+      restore.setAttribute(
+        "aria-label",
+        `Восстановить ${item.title}`
+      );
+
+      remove.setAttribute(
+        "aria-label",
+        `Окончательно удалить ${item.title}`
+      );
+
+      controls.append(restore, remove);
+
+      row.append(details, controls);
+      list.append(row);
+    }
+
+    updateControls();
+  }
+
+  async function refresh() {
+    if (!isActive()) return;
+
+    if (loading || busy) {
+      refreshPending = true;
+      return;
+    }
+
+    loading = true;
+    refreshPending = false;
+
+    summary.textContent = "Загрузка корзины…";
+
+    updateControls();
+
+    try {
+      const result = await trash.list({
+        profileId
+      });
+
+      if (!isActive()) return;
+
+      snapshot = result;
+
+      updateFilter();
+      render();
+
+    } catch {
+
+      if (isActive()) {
+        snapshot = null;
+
+        list.replaceChildren();
+
+        summary.textContent =
+          "Не удалось получить содержимое корзины.";
+
+        message.textContent =
+          "Попробуй обновить список.";
+      }
+
+    } finally {
+
+      loading = false;
+
+      if (isActive()) {
+        updateControls();
+
+        if (refreshPending) {
+          refreshPending = false;
+          void refresh();
+        }
+      }
+    }
+  }
+
+  const refreshButton = createButton(
+    "Обновить",
+    () => refresh()
+  );
+
+  const policy = createElement(
+    "small",
+    null,
+    "Автоматическая очистка не производится. " +
+    "Окончательное удаление требует подтверждения " +
+    "и проверки зависимостей."
+  );
+
+  search.addEventListener("input", render);
+  filter.addEventListener("change", render);
+
+  const unsubscribe = trash.subscribe(() => {
+    void refresh();
+  });
+
+  root.append(
+    search,
+    filter,
+    refreshButton,
+    summary,
+    list,
+    message,
+    policy
+  );
+
+  container.append(root);
+
+  void refresh();
+
+  function dispose() {
+    if (disposed) return;
+
+    disposed = true;
+
+    unsubscribe();
+
+    search.removeEventListener("input", render);
+    filter.removeEventListener("change", render);
+
+    signal?.removeEventListener(
+      "abort",
+      dispose
+    );
+
+    root.remove();
+  }
+
+  signal?.addEventListener(
+    "abort",
+    dispose,
+    { once: true }
+  );
+
+  return dispose;
+}
+
+// ==================================================
 // 13. DIAGNOSTICS
 // ==================================================
 
@@ -1529,6 +2111,8 @@ export function initializeSystemSettings({
     createConnectionSection(),
 
     createStorageSection(),
+
+    createTrashSection(),
 
     createDiagnosticsSection(navigation),
 
