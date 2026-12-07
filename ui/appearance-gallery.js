@@ -18,7 +18,17 @@ import sessionAppearance
 
 import illustrationResolver
   from "../core/illustration-resolver.js";
+import {
+  getPolaroidPreset,
+  DEFAULT_SYSTEM_ILLUSTRATION
+} from "../core/appearance-presets.js";
 
+import {
+  getAppearanceIcons,
+  getAppearanceIcon,
+  getAppearanceIconGroups,
+  createAppearanceIcon
+} from "../core/appearance-icons.js";
 import {
   getPatterns,
   getPatternGroups,
@@ -39,7 +49,7 @@ import {
 // Configuration
 // ==================================================
 
-export const APPEARANCE_GALLERY_VERSION = "1.0.0";
+export const APPEARANCE_GALLERY_VERSION = "1.1.0";
 
 const SCOPES = Object.freeze([
 
@@ -1167,6 +1177,244 @@ function iconButton(
 
 }
 
+// ==================================================
+// System polaroid visual preview
+// ==================================================
+
+function createPolaroidPreview(
+  appearance,
+  {
+    compact = false
+  } = {}
+) {
+
+  const presentation =
+    sessionAppearance.resolvePolaroidPresentation(
+      appearance
+    );
+
+  const frame = element(
+    "figure",
+    "appearance-polaroid-preview"
+  );
+
+  frame.dataset.compact =
+    String(compact);
+
+  frame.dataset.enabled =
+    String(presentation.enabled);
+
+  frame.dataset.footer =
+    String(presentation.showFooter);
+
+  for (const [key, value] of
+    Object.entries(presentation.variables)
+  ) {
+
+    frame.style.setProperty(key, value);
+
+  }
+
+  const photograph = element(
+    "div",
+    "appearance-polaroid-photo"
+  );
+
+  const image = element(
+    "img",
+    "appearance-polaroid-photo-image"
+  );
+
+  image.alt =
+    "Предпросмотр системной иллюстрации";
+
+  image.loading = "lazy";
+
+  image.decoding = "async";
+
+  const fallback = element(
+    "div",
+    "appearance-polaroid-photo-placeholder"
+  );
+
+  fallback.append(
+    createAppearanceIcon(
+      "camera",
+      {
+        size: compact ? 16 : 34
+      }
+    )
+  );
+
+  const defaultSource =
+    DEFAULT_SYSTEM_ILLUSTRATION;
+
+  const illustration =
+    appearance.illustrations?.system;
+
+  const requestedSource =
+    illustration?.automatic === false
+      ? defaultSource
+      : illustration?.source || defaultSource;
+
+  function resolveLocalAsset(reference) {
+
+    if (
+      typeof reference !== "string" ||
+      !/^assets\/[a-zA-Z0-9_./-]+\.(png|jpe?g|webp|avif)$/i
+        .test(reference) ||
+      reference.includes("..") ||
+      reference.includes("//")
+    ) {
+
+      return null;
+
+    }
+
+    return new URL(
+      `../${reference}`,
+      import.meta.url
+    ).href;
+
+  }
+
+  const defaultURL =
+    resolveLocalAsset(defaultSource);
+
+  const requestedURL =
+    resolveLocalAsset(requestedSource);
+
+  const sourceURL =
+    requestedURL || defaultURL;
+
+  image.hidden = true;
+
+  fallback.hidden = false;
+
+  image.addEventListener("load", () => {
+
+    image.hidden = false;
+
+    fallback.hidden = true;
+
+  });
+
+  image.addEventListener("error", () => {
+
+    if (
+      defaultURL &&
+      image.src !== defaultURL
+    ) {
+
+      image.src = defaultURL;
+
+      return;
+
+    }
+
+    image.hidden = true;
+
+    fallback.hidden = false;
+
+  });
+
+  photograph.append(
+    fallback,
+    image
+  );
+
+  frame.append(photograph);
+
+  if (sourceURL) {
+
+    image.src = sourceURL;
+
+  }
+
+  if (!presentation.enabled ||
+      !presentation.showFooter) {
+
+    return frame;
+
+  }
+
+  const footer = element(
+    "figcaption",
+    "appearance-polaroid-preview-footer"
+  );
+
+  footer.append(
+    element(
+      "span",
+      "appearance-polaroid-preview-year",
+      presentation.yearLabel
+    )
+  );
+
+  if (presentation.showDivider) {
+
+    const divider = element(
+      "span",
+      "appearance-polaroid-preview-divider"
+    );
+
+    divider.setAttribute(
+      "aria-hidden",
+      "true"
+    );
+
+    footer.append(divider);
+
+  }
+
+  const caption = element(
+    "span",
+    "appearance-polaroid-preview-text"
+  );
+
+  caption.hidden =
+    !presentation.showText;
+
+  caption.textContent =
+    presentation.text;
+
+  caption.title =
+    presentation.text;
+
+  footer.append(caption);
+
+  if (presentation.showIcon) {
+
+    const symbol =
+      createAppearanceIcon(
+        presentation.iconId,
+        {
+          size: presentation.geometry.iconSize,
+          strokeWidth: 1.25,
+          decorative: true
+        }
+      );
+
+    if (symbol) {
+
+      const wrapper = element(
+        "span",
+        "appearance-polaroid-preview-symbol"
+      );
+
+      wrapper.append(symbol);
+
+      footer.append(wrapper);
+
+    }
+
+  }
+
+  frame.append(footer);
+
+  return frame;
+
+}
 
 // ==================================================
 // Visual appearance preview
@@ -1389,7 +1637,12 @@ export function createAppearancePreview(
       )
 
     );
-
+    left.append(
+      createPolaroidPreview(
+        appearance,
+        { compact: true }
+      )
+    );
     const panel =
       element(
 
@@ -2194,7 +2447,7 @@ export function createAppearanceGallery({
         renderFeedback();
 
         if (refresh) {
-
+          renderHeader();
           renderContent();
 
         }
@@ -3327,13 +3580,22 @@ export function createAppearanceGallery({
 
       );
 
+      const manualMode =
+      sessionAppearance
+        .getScopeSettings(scope)
+        .mode === "manual";
+
     activate.disabled =
-
       busy ||
-
       entry.available !== true ||
+      (entry.active === true && manualMode);
 
-      entry.active === true;
+    if (entry.active && !manualMode) {
+
+      activate.textContent =
+        "Закрепить вручную";
+
+    }
 
     actions.append(
 
@@ -5790,7 +6052,7 @@ export function createAppearanceGallery({
         draft.name = name.value;
 
         draft.label = name.value;
-
+        updateEditorPreview();
       }
 
     );
@@ -5962,7 +6224,7 @@ export function createAppearanceGallery({
 
             {
 
-              value: "solid",
+              value: "plain",
 
               label: "Однотонный фон"
 
@@ -6015,7 +6277,7 @@ export function createAppearanceGallery({
 
     }
 
-    if (draft.background.type === "solid") {
+      if (draft.background.type === "plain") {
 
       return section;
 
@@ -7219,6 +7481,759 @@ export function createAppearanceGallery({
 
   }
 
+  // =================================================
+  // System polaroid editor
+  // ==================================================
+
+  function createPolaroidEditor(draft) {
+
+    const section = element(
+      "div",
+      "appearance-polaroid-editor"
+    );
+
+    draft.polaroid =
+      sessionAppearance.normalizePolaroidSettings(
+        draft.polaroid,
+        getPolaroidPreset(draft.id, draft.name)
+      );
+
+    const settings = draft.polaroid;
+
+    const previewHost = element(
+      "div",
+      "appearance-polaroid-editor-preview"
+    );
+
+    const contrastNotice = element(
+      "p",
+      "appearance-polaroid-contrast-notice"
+    );
+
+    function refreshPreview() {
+
+      const presentation =
+        sessionAppearance.resolvePolaroidPresentation(
+          draft
+        );
+
+      previewHost.replaceChildren(
+        createPolaroidPreview(draft)
+      );
+
+      contrastNotice.hidden =
+        !presentation.contrast.adjusted;
+
+      contrastNotice.textContent =
+        presentation.contrast.adjusted
+          ? "Некоторые цвета автоматически скорректированы для читаемости."
+          : "";
+
+      updateEditorPreview();
+
+    }
+
+    section.append(
+      element(
+        "h3",
+        "",
+        "Системный полароид"
+      ),
+
+      element(
+        "p",
+        "appearance-muted",
+        "Горизонтальная фотография системного экрана. Полароиды рабочего стола не изменяются."
+      ),
+
+      previewHost,
+
+      contrastNotice
+    );
+
+
+    // -------------------------------------------------
+    // 01. Visibility
+    // -------------------------------------------------
+
+    const visibility = element(
+      "section",
+      "appearance-polaroid-section"
+    );
+
+    visibility.append(
+      element("h4", "", "Отображение")
+    );
+
+    const visibilityFields = [
+      ["enabled", "Использовать рамку полароида"],
+      ["showFooter", "Показывать нижнее поле"],
+      ["showText", "Показывать подпись"],
+      ["showDivider", "Показывать разделитель"],
+      ["showIcon", "Показывать иконку"]
+    ];
+
+    for (const [key, title] of visibilityFields) {
+
+      visibility.append(
+        checkbox(
+          title,
+          settings[key],
+          value => {
+
+            settings[key] = value;
+
+            refreshPreview();
+
+          }
+        )
+      );
+
+    }
+
+    section.append(visibility);
+
+
+    // -------------------------------------------------
+    // 02. Year and caption
+    // -------------------------------------------------
+
+    const captionSection = element(
+      "section",
+      "appearance-polaroid-section"
+    );
+
+    captionSection.append(
+      element("h4", "", "Подпись")
+    );
+
+    const yearRow = element(
+      "div",
+      "appearance-polaroid-year-info"
+    );
+
+    yearRow.append(
+      element(
+        "span",
+        "appearance-polaroid-readonly-year",
+        `${new Date().getFullYear()}.`
+      ),
+
+      element(
+        "span",
+        "appearance-muted",
+        "Год определяется автоматически"
+      )
+    );
+
+    const caption = textInput(
+      settings.text,
+      "Текст полароида"
+    );
+
+    caption.maxLength = 80;
+
+    const characterCount = element(
+      "span",
+      "appearance-polaroid-character-count",
+      `${settings.text.length} / 80`
+    );
+
+    caption.addEventListener("input", () => {
+
+      settings.text = caption.value;
+
+      characterCount.textContent =
+        `${caption.value.length} / 80`;
+
+      refreshPreview();
+
+    });
+
+    captionSection.append(
+      yearRow,
+
+      label("Текст полароида", caption),
+
+      characterCount,
+
+      checkbox(
+        "Прописные буквы",
+        settings.uppercase,
+        value => {
+
+          settings.uppercase = value;
+
+          refreshPreview();
+
+        }
+      )
+    );
+
+    section.append(captionSection);
+
+
+    // -------------------------------------------------
+    // 03. Visual icon library
+    // -------------------------------------------------
+
+    const iconSection = element(
+      "section",
+      "appearance-polaroid-section"
+    );
+
+    iconSection.append(
+      element("h4", "", "Тематическая иконка")
+    );
+
+    const selectedIcon = element(
+      "div",
+      "appearance-polaroid-selected-icon"
+    );
+
+    const iconToolbar = element(
+      "div",
+      "appearance-polaroid-icon-toolbar"
+    );
+
+    const search = textInput(
+      "",
+      "Найти иконку"
+    );
+
+    search.type = "search";
+
+    search.setAttribute(
+      "aria-label",
+      "Поиск иконок"
+    );
+
+    let groupId = "all";
+
+    const groups = [
+      {
+        value: "all",
+        label: "Все категории"
+      },
+      ...getAppearanceIconGroups().map(group => ({
+        value: group.id,
+        label: `${group.name} · ${group.count}`
+      }))
+    ];
+
+    const groupSelect = select(
+      groups,
+      groupId,
+      value => {
+
+        groupId = value;
+
+        renderIconGrid();
+
+      }
+    );
+
+    groupSelect.setAttribute(
+      "aria-label",
+      "Категория иконок"
+    );
+
+    const iconGrid = element(
+      "div",
+      "appearance-polaroid-icon-grid"
+    );
+
+    const iconCount = element(
+      "span",
+      "appearance-muted"
+    );
+
+    function renderSelectedIcon() {
+
+      selectedIcon.replaceChildren();
+
+      const definition =
+        getAppearanceIcon(settings.iconId);
+
+      const symbol =
+        createAppearanceIcon(
+          settings.iconId,
+          {
+            size: 30,
+            strokeWidth: 1.25
+          }
+        );
+
+      if (symbol) {
+
+        selectedIcon.append(symbol);
+
+      }
+
+      selectedIcon.append(
+        element(
+          "span",
+          "",
+          definition?.name || "Без иконки"
+        )
+      );
+
+    }
+
+    function updateIconSelection() {
+
+      for (const control of
+        iconGrid.querySelectorAll("[data-icon-id]")
+      ) {
+
+        const selected =
+          control.dataset.iconId === settings.iconId;
+
+        control.dataset.selected =
+          String(selected);
+
+        control.setAttribute(
+          "aria-pressed",
+          String(selected)
+        );
+
+      }
+
+      renderSelectedIcon();
+
+    }
+
+    function renderIconGrid() {
+
+      const icons = getAppearanceIcons({
+        groupId,
+        query: search.value,
+        includeNone: true
+      });
+
+      iconGrid.replaceChildren();
+
+      for (const item of icons) {
+
+        const control = button(
+          "",
+          "appearance-polaroid-icon-card",
+          () => {
+
+            settings.iconId = item.id;
+
+            updateIconSelection();
+
+            refreshPreview();
+
+          }
+        );
+
+        control.dataset.iconId = item.id;
+
+        control.title = item.name;
+
+        control.setAttribute(
+          "aria-label",
+          item.name
+        );
+
+        const sample = element(
+          "span",
+          "appearance-polaroid-icon-sample"
+        );
+
+        const symbol = createAppearanceIcon(
+          item.id,
+          {
+            size: 30,
+            strokeWidth: 1.25
+          }
+        );
+
+        if (symbol) {
+
+          sample.append(symbol);
+
+        } else {
+
+          sample.textContent = "—";
+
+        }
+
+        control.append(
+          sample,
+
+          element(
+            "span",
+            "appearance-polaroid-icon-name",
+            item.name
+          )
+        );
+
+        iconGrid.append(control);
+
+      }
+
+      iconCount.textContent =
+        `Вариантов: ${icons.length}`;
+
+      if (!icons.length) {
+
+        iconGrid.append(
+          element(
+            "p",
+            "appearance-polaroid-empty",
+            "Иконки не найдены."
+          )
+        );
+
+      }
+
+      updateIconSelection();
+
+    }
+
+    search.addEventListener(
+      "input",
+      renderIconGrid
+    );
+
+    iconToolbar.append(
+      search,
+      groupSelect
+    );
+
+    iconSection.append(
+      selectedIcon,
+      iconToolbar,
+      iconCount,
+      iconGrid,
+
+      button(
+        "Убрать иконку",
+        "appearance-text-button",
+        () => {
+
+          settings.iconId = "none";
+
+          updateIconSelection();
+
+          refreshPreview();
+
+        }
+      )
+    );
+
+    renderIconGrid();
+
+    section.append(iconSection);
+
+
+    // -------------------------------------------------
+    // 04. Paper and decorative colors
+    // -------------------------------------------------
+
+    const colorSection = element(
+      "section",
+      "appearance-polaroid-section"
+    );
+
+    colorSection.append(
+      element("h4", "", "Цвета")
+    );
+
+    const colorFields = element(
+      "div",
+      "appearance-polaroid-color-grid"
+    );
+
+    const colorMode = select(
+      [
+        {
+          value: "auto",
+          label: "Цвета оформления"
+        },
+        {
+          value: "custom",
+          label: "Индивидуальные цвета"
+        }
+      ],
+
+      settings.colorMode,
+
+      value => {
+
+        settings.colorMode = value;
+
+        renderColorFields();
+
+        refreshPreview();
+
+      }
+    );
+
+    const colorDefinitions = [
+      ["paper", "Цвет бумаги", "panel"],
+      ["year", "Цвет года", "accent"],
+      ["text", "Цвет подписи", "accent"],
+      ["divider", "Цвет разделителя", "border"],
+      ["icon", "Цвет иконки", "accent"]
+    ];
+
+    function renderColorFields() {
+
+      colorFields.replaceChildren();
+
+      colorFields.hidden =
+        settings.colorMode !== "custom";
+
+      if (colorFields.hidden) {
+
+        return;
+
+      }
+
+      for (const [key, title, paletteKey]
+        of colorDefinitions
+      ) {
+
+        const field = element(
+          "div",
+          "appearance-polaroid-color-field"
+        );
+
+        const inherited =
+          settings.colors[key] === null;
+
+        const control = colorInput(
+          settings.colors[key] ??
+          draft.palette[paletteKey],
+
+          value => {
+
+            settings.colors[key] = value;
+
+            inheritCheckbox
+              .querySelector("input")
+              .checked = false;
+
+            refreshPreview();
+
+          }
+        );
+
+        const inheritCheckbox = checkbox(
+          "Из палитры оформления",
+          inherited,
+          value => {
+
+            settings.colors[key] = value
+              ? null
+              : normalizeHex(
+                  draft.palette[paletteKey]
+                );
+
+            renderColorFields();
+
+            refreshPreview();
+
+          }
+        );
+
+        field.append(
+          label(title, control),
+          inheritCheckbox
+        );
+
+        colorFields.append(field);
+
+      }
+
+    }
+
+    colorSection.append(
+      label("Источник цветов", colorMode),
+
+      colorFields,
+
+      button(
+        "Вернуть автоматические цвета",
+        "appearance-text-button",
+        () => {
+
+          settings.colorMode = "auto";
+
+          for (const key of
+            Object.keys(settings.colors)
+          ) {
+
+            settings.colors[key] = null;
+
+          }
+
+          colorMode.value = "auto";
+
+          renderColorFields();
+
+          refreshPreview();
+
+        }
+      )
+    );
+
+    renderColorFields();
+
+    section.append(colorSection);
+
+
+    // -------------------------------------------------
+    // 05. Frame geometry
+    // -------------------------------------------------
+
+    const geometrySection = element(
+      "section",
+      "appearance-polaroid-section"
+    );
+
+    geometrySection.append(
+      element("h4", "", "Размеры и пропорции")
+    );
+
+    const geometryFields = [
+      {
+        key: "frameWidth",
+        title: "Толщина рамки",
+        min: 4,
+        max: 18,
+        step: 1,
+        format: value => `${value} px`
+      },
+      {
+        key: "footerHeight",
+        title: "Высота нижнего поля",
+        min: 30,
+        max: 60,
+        step: 1,
+        format: value => `${value} px`
+      },
+      {
+        key: "iconSize",
+        title: "Размер иконки",
+        min: 16,
+        max: 40,
+        step: 1,
+        format: value => `${value} px`
+      },
+      {
+        key: "dividerHeight",
+        title: "Высота разделителя",
+        min: 18,
+        max: 40,
+        step: 1,
+        format: value => `${value} px`
+      },
+      {
+        key: "shadowOpacity",
+        title: "Интенсивность тени",
+        min: 0,
+        max: 0.25,
+        step: 0.01,
+        format: value =>
+          `${Math.round(value * 100)}%`
+      }
+    ];
+
+    for (const field of geometryFields) {
+
+      geometrySection.append(
+        label(
+          field.title,
+
+          rangeInput({
+            value: settings[field.key],
+            min: field.min,
+            max: field.max,
+            step: field.step,
+            format: field.format,
+
+            onChange: value => {
+
+              settings[field.key] = value;
+
+              refreshPreview();
+
+            }
+          })
+        )
+      );
+
+    }
+
+    section.append(geometrySection);
+
+
+    // -------------------------------------------------
+    // 06. Restoration
+    // -------------------------------------------------
+
+    section.append(
+      button(
+        "Восстановить исходный полароид",
+        "appearance-secondary-button",
+        () => askConfirmation({
+
+          title:
+            "Восстановить полароид?",
+
+          description:
+            "Будут сброшены только параметры рамки, подписи и иконки. Изменения вступят в силу после сохранения оформления.",
+
+          action: () => {
+
+            draft.polaroid =
+              getPolaroidPreset(
+                draft.id,
+                draft.name
+              );
+
+            renderEditor();
+
+          }
+
+        })
+      ),
+
+      element(
+        "p",
+        "appearance-muted",
+        "Настройки применяются только после сохранения оформления. Год определяется календарной датой устройства."
+      )
+    );
+
+    // Populate the detailed preview without
+    // rebuilding the entire editor.
+
+    const initialPresentation =
+      sessionAppearance.resolvePolaroidPresentation(
+        draft
+      );
+
+    previewHost.append(
+      createPolaroidPreview(draft)
+    );
+
+    contrastNotice.hidden =
+      !initialPresentation.contrast.adjusted;
+
+    contrastNotice.textContent =
+      initialPresentation.contrast.adjusted
+        ? "Некоторые цвета автоматически скорректированы для читаемости."
+        : "";
+
+    return section;
+
+  }
 
   // =================================================
   // Validate appearance draft
@@ -7313,7 +8328,21 @@ export function createAppearanceGallery({
       }
 
     }
+    if (draft.polaroid !== undefined) {
 
+      draft.polaroid =
+        sessionAppearance.normalizePolaroidSettings(
+
+          draft.polaroid,
+
+          getPolaroidPreset(
+            draft.id,
+            draft.name
+          )
+
+        );
+
+    }
     return true;
 
   }
@@ -8074,6 +9103,8 @@ export function createAppearanceGallery({
 
         ["illustrations", "Иллюстрации"],
 
+        ["polaroid", "Полароид"],
+        
         ["desktop", "Рабочий стол"]
 
       ]) {
@@ -8136,7 +9167,12 @@ export function createAppearanceGallery({
             createIllustrationsEditor(draft);
 
           break;
+        case "polaroid":
 
+          fields =
+            createPolaroidEditor(draft);
+
+          break;
         case "desktop":
 
           fields =
@@ -9147,7 +10183,16 @@ export function createAppearanceGallery({
       patternCount:
 
         getPatterns().length,
+      appearanceIconCount:
+        getAppearanceIcons().length,
 
+      polaroidEditorAvailable: true,
+
+      polaroidIconSearchAvailable: true,
+
+      polaroidLivePreviewAvailable: true,
+
+      polaroidYearEditable: false,
       collectionCount:
 
         getCollections().length,
