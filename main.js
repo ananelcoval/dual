@@ -27,6 +27,7 @@ import appearanceMedia from "./core/appearance-media.js";
 import calendar from "./core/calendar.js";
 import notes from "./core/notes.js";
 import notifications from "./core/notifications.js";
+import systemSettings from "./core/settings-system.js";
 
 import {
   EVENTS,
@@ -700,7 +701,7 @@ const APPLICATIONS = [
 
     profiles: ["*"],
 
-    status: "development",
+    status: "available",
 
     entry: "apps/settings/index.js",
 
@@ -1792,24 +1793,6 @@ async function openApplication(
 function openSettings(options = {}) {
   if (!canUseWorkspaceNavigation()) {
     return null;
-  }
-
-  // Appearance remains an independent interface.
-  // The future Settings application will use
-  // the same navigation contract.
-
-  if (
-    options.section === "appearance" &&
-    controllers.appearanceGallery
-  ) {
-    const scope = isValidProfile(options.profileId)
-      ? options.profileId
-      : profiles.getActiveId();
-
-    return openAppearanceGallery({
-      scope,
-      tab: "settings"
-    });
   }
 
   return openApplication(
@@ -4857,7 +4840,11 @@ function exposePublicInterface() {
     openApplication,
 
     openSettings,
-
+    
+    settings: Object.freeze({
+      getDiagnostics: systemSettings.getDiagnostics
+    }),
+    
     openCalendar,
 
     openNotes,
@@ -5146,6 +5133,35 @@ async function performInitialization() {
 
     initializeIdleMonitor();
 
+    setStartupStatus(
+      "Подключение системных настроек…"
+    );
+
+    systemSettings.initialize({
+      navigation: {
+        ...(controllers.appearanceGallery
+          ? {
+              openAppearance: openAppearanceGallery
+            }
+          : {}),
+
+        openDesktopSettings: ({ profileId }) => {
+          if (
+            !canUseWorkspaceNavigation() ||
+            profiles.getActiveId() !== profileId
+          ) {
+            return false;
+          }
+
+          showDesktop();
+
+          return controllers.desktop.beginEdit();
+        }
+      }
+    });
+
+    ensureStartupActive();
+
     installResponsiveHandlers();
 
     installSystemSubscriptions();
@@ -5326,7 +5342,9 @@ export function destroy() {
 
   // Stop runtime controllers without ending
   // the persistent working day or session.
-
+  
+  systemSettings.destroy();
+  
   lifecycle.destroy();
 
   appearanceMedia.destroy();
