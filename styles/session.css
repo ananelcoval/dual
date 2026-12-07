@@ -416,7 +416,7 @@
   padding-block-start:
     max(
       var(--dual-session-page-padding),
-      env(safe-area-inset-top)
+      var(--dual-safe-area-top, 0px)
     );
 
   padding-block-end:
@@ -1603,7 +1603,7 @@
   padding-block-start:
     max(
       30px,
-      env(safe-area-inset-top)
+      var(--dual-safe-area-top, 0px)
     );
 
   padding-block-end:
@@ -1887,7 +1887,7 @@
   padding-block-start:
     max(
       28px,
-      env(safe-area-inset-top)
+      var(--dual-safe-area-top, 0px)
     );
 
   padding-block-end:
@@ -2442,7 +2442,7 @@
   padding-block-start:
     max(
       28px,
-      env(safe-area-inset-top)
+      var(--dual-safe-area-top, 0px)
     );
 
   padding-block-end:
@@ -2583,7 +2583,7 @@
   padding-block-start:
     max(
       30px,
-      env(safe-area-inset-top)
+      var(--dual-safe-area-top, 0px)
     );
 
   padding-block-end:
@@ -3154,7 +3154,7 @@
 
     align-items: center;
 
-    justify-content: center;
+    justify-content: flex-start;
 
     gap: 25px;
 
@@ -3168,7 +3168,7 @@
 
       calc(
         24px +
-        env(safe-area-inset-top, 0px)
+        var(--dual-safe-area-top, 0px)
       );
 
     padding-block-end:
@@ -3478,7 +3478,7 @@
 
       calc(
         23px +
-        env(safe-area-inset-top, 0px)
+        var(--dual-safe-area-top, 0px)
       );
 
     padding-block-end:
@@ -3581,7 +3581,7 @@
 
       calc(
         20px +
-        env(safe-area-inset-top, 0px)
+        var(--dual-safe-area-top, 0px)
       );
 
     padding-block-end:
@@ -3867,7 +3867,7 @@
     padding-block-start:
       max(
         16px,
-        env(safe-area-inset-top)
+        var(--dual-safe-area-top, 0px)
       );
 
     padding-block-end:
