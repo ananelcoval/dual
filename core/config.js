@@ -1,15 +1,17 @@
-
 // ==================================================
 // DUAL. — System Configuration
 // Architecture 2.0.0
-// Foundation — Temporal Architecture
+// Foundation — 01.8
+// Session Interface & Lifecycle
 // ==================================================
+
 
 // --------------------------------------------------
 // Deployment resolution
 // --------------------------------------------------
 
-const APPLICATION_URL = new URL("../", import.meta.url);
+const APPLICATION_URL =
+  new URL("../", import.meta.url);
 
 const DEPLOYMENT_DEFAULTS = {
   owner: "ananelcoval",
@@ -21,15 +23,18 @@ const LEGACY_STORAGE = {
   owner: "ananelcoval",
   repository: "ananel-hosting",
   branch: "main",
+
   publicUrl:
     "https://ananelcoval.github.io/ananel-hosting/"
 };
 
-// --------------------------------------------------
-// System configuration
-// --------------------------------------------------
+
+// ==================================================
+// SYSTEM CONFIGURATION
+// ==================================================
 
 export const CONFIG = {
+
 
   // ------------------------------------------------
   // Application identity
@@ -46,12 +51,10 @@ export const CONFIG = {
     defaultProfile: "ananel"
   },
 
+
   // ------------------------------------------------
   // Deployment
   // ------------------------------------------------
-
-  // Runtime paths are resolved independently
-  // of the current hosting provider.
 
   deployment: {
     ...DEPLOYMENT_DEFAULTS,
@@ -63,6 +66,7 @@ export const CONFIG = {
 
     portable: true
   },
+
 
   // ------------------------------------------------
   // Project constraints
@@ -77,19 +81,22 @@ export const CONFIG = {
     requireApprovalForPaidDependencies: true
   },
 
+
   // ------------------------------------------------
-  // GitHub connection
+  // Legacy GitHub connection
   // ------------------------------------------------
 
-  // Legacy compatibility configuration.
-  // New applications must use Storage providers.
+  // Existing compatibility configuration.
+  // New applications use Storage providers.
 
   github: {
     apiUrl: "https://api.github.com",
+
     owner: LEGACY_STORAGE.owner,
     repository: LEGACY_STORAGE.repository,
     branch: LEGACY_STORAGE.branch
   },
+
 
   // ------------------------------------------------
   // Storage configuration
@@ -100,7 +107,8 @@ export const CONFIG = {
     local: {
       enabled: true,
 
-      // Preserve existing user data.
+      // Never change the existing namespace
+      // without a controlled data migration.
 
       namespace: "dual",
       schemaVersion: 1
@@ -108,6 +116,7 @@ export const CONFIG = {
 
     github: {
       enabled: true,
+
       owner: LEGACY_STORAGE.owner,
       repository: LEGACY_STORAGE.repository,
       branch: LEGACY_STORAGE.branch,
@@ -119,14 +128,13 @@ export const CONFIG = {
       provider: null
     },
 
-    // Provider-independent architecture.
-    // Reserved until Storage integration.
-
     policy: {
       localFirst: true,
+
       defaultVisibility: "private",
 
       allowPublicFallbackForPrivateData: false,
+
       requireConfirmedWrites: true,
       preserveUnknownData: true,
       preservePendingOperations: true,
@@ -161,11 +169,10 @@ export const CONFIG = {
     }
   },
 
+
   // ------------------------------------------------
   // Storage paths
   // ------------------------------------------------
-
-  // Existing paths remain unchanged.
 
   paths: {
     data: "data",
@@ -174,6 +181,7 @@ export const CONFIG = {
     sole: "data/sole",
     extra: "data/extra"
   },
+
 
   // ------------------------------------------------
   // System resources
@@ -186,6 +194,7 @@ export const CONFIG = {
     graphics: "assets/graphics/",
     fonts: "assets/fonts/"
   },
+
 
   // ------------------------------------------------
   // Workspace architecture
@@ -214,12 +223,10 @@ export const CONFIG = {
     allowArchive: false
   },
 
+
   // ------------------------------------------------
   // Data compatibility
   // ------------------------------------------------
-
-  // Individual modules retain their own
-  // schema versions.
 
   data: {
     requireStableIds: true,
@@ -231,11 +238,13 @@ export const CONFIG = {
     preserveUnknownFields: true,
 
     rejectUnsupportedNewerSchemas: true,
+
     requireBackupBeforeMigration: true,
     requireMigrationValidation: true,
 
     allowSilentDataLoss: false
   },
+
 
   // ------------------------------------------------
   // History and retrospective processing
@@ -254,17 +263,16 @@ export const CONFIG = {
     collectBehavioralObservationsByDefault: false
   },
 
+
   // ------------------------------------------------
   // Synchronization
   // ------------------------------------------------
-
-  // No cloud operations until implementation
-  // and explicit provider configuration.
 
   sync: {
     enabled: false,
 
     localFirst: true,
+
     resumeOnStartup: true,
     resumeOnReconnect: true,
 
@@ -273,6 +281,7 @@ export const CONFIG = {
     requireRemoteConfirmation: true,
 
     preserveConflictingVersions: true,
+
     allowBlindOverwrite: false,
 
     statuses: {
@@ -285,9 +294,16 @@ export const CONFIG = {
     }
   },
 
+
   // ------------------------------------------------
   // Offline architecture
   // ------------------------------------------------
+
+  // Forced local-only connection mode is separate
+  // from complete offline application startup.
+  //
+  // Application caching and durable remote queues
+  // remain future capabilities.
 
   offline: {
     enabled: false,
@@ -306,13 +322,9 @@ export const CONFIG = {
 
     requireCoherentResourceVersions: true,
 
-    // Session entry may select a local-only mode
-    // after offline support is implemented.
-
     allowOfflineSessionEntry: true,
 
     requireLocalResourcesForOfflineStartup: true,
-
     requireDurableStorageForPendingMedia: true,
 
     preserveSessionOnConnectionLoss: true,
@@ -323,20 +335,19 @@ export const CONFIG = {
     allowSilentSaveFailure: false
   },
 
+
   // ------------------------------------------------
   // Connectivity architecture
   // ------------------------------------------------
 
-  // Connectivity is independent of the session,
-  // working day and active workspace.
+  // Connectivity is independent of the active
+  // profile, working day and system session.
   //
-  // AUTO and OFFLINE are the only user modes.
-  //
-  // Network availability and user permission
-  // to use the network are different concepts.
+  // Network availability does not imply
+  // permission to execute remote operations.
 
   connectivity: {
-    enabled: false,
+    enabled: true,
 
     schemaVersion: 1,
 
@@ -360,13 +371,11 @@ export const CONFIG = {
     persistSelectedMode: true,
 
     allowSelectionAtSessionEntry: true,
-
     allowChangeThroughSessionScreen: true,
 
     preserveModeOnUnexpectedClosure: true,
 
     preserveSessionOnModeChange: true,
-
     preserveWorkingDayOnModeChange: true,
 
     auto: {
@@ -385,9 +394,7 @@ export const CONFIG = {
       allowLocalOperations: true,
 
       allowRemoteOperations: false,
-
       allowBackgroundSync: false,
-
       allowAutomaticRemoteRetries: false,
 
       preservePendingOperations: true,
@@ -402,8 +409,21 @@ export const CONFIG = {
       distinguishNetworkAvailability: true,
       distinguishLocalSaveState: true,
       distinguishSynchronizationState: true
+    },
+
+    integration: {
+      requireRemoteProviderGuard: true,
+
+      automaticExternalProbes: false,
+
+      durableSynchronizationImplemented: false,
+
+      completeOfflineStartupImplemented: false,
+
+      globalRemoteOperationGuardVerified: false
     }
   },
+
 
   // ------------------------------------------------
   // Backup and recovery
@@ -424,6 +444,7 @@ export const CONFIG = {
 
     requireIntegrityChecks: true,
     requireRestoreValidation: true,
+
     requireConfirmationForReplacement: true,
 
     allowSelectiveExport: true,
@@ -433,6 +454,7 @@ export const CONFIG = {
     automaticLocalFileWrites: false
   },
 
+
   // ------------------------------------------------
   // Application updates
   // ------------------------------------------------
@@ -441,6 +463,7 @@ export const CONFIG = {
     automaticResourceVersioning: false,
 
     requireCompatibleResources: true,
+
     preserveUserData: true,
     preservePendingOperations: true,
 
@@ -449,21 +472,18 @@ export const CONFIG = {
 
     preserveActiveWorkingDay: true,
     preserveActiveSession: true,
+    preserveUnfinishedLifecycleOperations: true,
 
-    preserveUnfinishedLifecycleOperations: true
+    preserveAppearanceOverrides: true,
+    preserveUserCollections: true,
+    preserveDeletedAppearanceSeeds: true,
+    preservePersonalPhotographs: true
   },
+
 
   // ------------------------------------------------
   // Time architecture
   // ------------------------------------------------
-
-  // Time Manager remains authoritative for
-  // actual timestamps and calendar time.
-  //
-  // Working dates never replace actual timestamps.
-  //
-  // Calendar events and deadlines retain
-  // their original temporal meaning.
 
   time: {
 
@@ -471,11 +491,9 @@ export const CONFIG = {
       source: "device",
 
       timestampFormat: "unix-milliseconds",
-
       serializationFormat: "iso-8601-utc",
 
       preserveOriginalTimestamp: true,
-
       preserveOriginalTimeZone: true,
 
       allowAutomaticTimestampRewriting: false
@@ -487,18 +505,10 @@ export const CONFIG = {
       useEffectiveProfileTimeZone: true,
 
       independentOfWorkingDay: true,
-
       independentOfSession: true
     },
 
     clock: {
-
-      // Reference configuration for the
-      // existing Time Manager.
-      //
-      // Runtime scheduling remains owned
-      // by core/time.js until integration.
-
       refreshInterval: 15000,
 
       minimumRefreshDelay: 25,
@@ -512,34 +522,28 @@ export const CONFIG = {
       clockDriftThreshold: 5000,
 
       refreshOnVisibilityChange: true,
-
       refreshOnWindowFocus: true,
-
       refreshOnPageShow: true,
-
       refreshOnProfileChange: true,
 
       detectDeviceTimeZoneChanges: true,
-
       detectEffectiveTimeZoneChanges: true,
 
       detectClockDiscontinuities: true,
 
       inferSessionEndFromClockGap: false,
-
       inferActivityFromClockGap: false
     },
+
 
     // ----------------------------------------------
     // Working day
     // ----------------------------------------------
 
-    // A working day is explicitly controlled
-    // by the user.
+    // A working day is controlled explicitly.
+    // Midnight does not terminate the working day.
     //
-    // A working day may contain multiple sessions.
-    //
-    // Crossing midnight does not close it.
+    // Multiple working days may share a date.
 
     workingDay: {
       enabled: true,
@@ -550,14 +554,14 @@ export const CONFIG = {
 
       storageKey: "system/working-day",
 
-      historyStorageKey: "system/working-day-history",
+      historyStorageKey:
+        "system/working-day-history",
 
       mode: "manual",
 
       boundary: null,
 
       preserveActualDeadlines: true,
-
       preserveActualTimestamps: true,
 
       supportedModes: [
@@ -566,9 +570,6 @@ export const CONFIG = {
         "session",
         "combined"
       ],
-
-      // Only manual mode is planned
-      // for the initial implementation.
 
       initialAvailableModes: [
         "manual"
@@ -583,7 +584,6 @@ export const CONFIG = {
       requireStableId: true,
 
       requireExplicitStart: true,
-
       requireExplicitEnd: true,
 
       allowMultipleSessions: true,
@@ -591,37 +591,27 @@ export const CONFIG = {
       allowMultipleWorkingDaysPerCalendarDate: true,
 
       allowCrossMidnight: true,
-
       allowMultipleCalendarDays: true,
 
       allowContinuationAfterSessionEnd: true,
 
       preserveOnApplicationClose: true,
-
       preserveOnDeviceRestart: true,
-
       preserveOnUnexpectedClosure: true,
 
       preserveOnProfileChange: true,
-
       preserveOnTimeZoneChange: true,
-
       preserveOnConnectionModeChange: true,
-
       preserveOnApplicationUpdate: true,
 
       autoEndAtMidnight: false,
-
       autoEndOnInactivity: false,
 
       autoEndOnSessionEnd: false,
-
       autoEndOnApplicationClose: false,
 
       autoEndOnProfileChange: false,
-
       autoEndOnTimeZoneChange: false,
-
       autoEndOnConnectionLoss: false,
 
       dateAssignment: {
@@ -630,7 +620,6 @@ export const CONFIG = {
         persistAssignedDate: true,
 
         preserveDateAcrossMidnight: true,
-
         preserveDateAcrossTimeZones: true,
 
         allowExplicitDateSelection: true,
@@ -640,7 +629,6 @@ export const CONFIG = {
 
       transitions: {
         requireOperationId: true,
-
         requireRevisionCheck: true,
 
         preventDuplicateTransitions: true,
@@ -654,7 +642,6 @@ export const CONFIG = {
         enabled: false,
 
         preserveOriginalRecord: true,
-
         distinguishCorrectedValues: true,
 
         requireCorrectionHistory: true
@@ -672,18 +659,17 @@ export const CONFIG = {
     }
   },
 
+
   // ------------------------------------------------
   // System sessions
   // ------------------------------------------------
 
-  // A system session represents a continuous
-  // user-defined working period.
+  // A system session is a user-defined period.
   //
-  // It is not a browser session, authentication
-  // session, task timer or activity measurement.
+  // It is not an authentication session,
+  // task timer or activity measurement.
   //
-  // A single session may span multiple launches
-  // and multiple calendar dates.
+  // Switching profiles never creates a new session.
 
   sessions: {
     enabled: true,
@@ -694,16 +680,16 @@ export const CONFIG = {
 
     storageKey: "system/session",
 
-    historyStorageKey: "system/session-history",
+    historyStorageKey:
+      "system/session-history",
 
-    transitionStorageKey: "system/session-transition",
+    transitionStorageKey:
+      "system/session-transition",
 
     requireStableId: true,
-
     requireWorkingDayId: true,
 
     requireRevision: true,
-
     requireOperationId: true,
 
     states: {
@@ -712,11 +698,6 @@ export const CONFIG = {
       closed: "closed"
     },
 
-    // System-wide session.
-    //
-    // Switching between Ananel and Milena
-    // does not create another session.
-
     sharedAcrossWorkspaces: true,
 
     allowMultipleActiveSessions: false,
@@ -724,7 +705,6 @@ export const CONFIG = {
     allowMultipleSessionsPerWorkingDay: true,
 
     allowCrossMidnight: true,
-
     allowMultipleCalendarDays: true,
 
     start: {
@@ -741,7 +721,6 @@ export const CONFIG = {
       allowConnectionModeSelection: true,
 
       requireTaskPlanning: false,
-
       requireCompassAvailability: false
     },
 
@@ -749,23 +728,18 @@ export const CONFIG = {
       localFirst: true,
 
       persistOnCreation: true,
-
       persistTransitionsImmediately: true,
 
       preserveOnApplicationClose: true,
-
       preserveOnBrowserReload: true,
 
       preserveOnDeviceRestart: true,
-
       preserveOnUnexpectedClosure: true,
 
       preserveOnProfileChange: true,
-
       preserveOnTimeZoneChange: true,
 
       preserveOnConnectionLoss: true,
-
       preserveOnConnectionModeChange: true,
 
       preserveOnApplicationUpdate: true
@@ -787,23 +761,18 @@ export const CONFIG = {
       returnToEntryScreen: true,
 
       closeBrowserTab: false,
-
       closeApplicationProcess: false,
 
       autoEndAtMidnight: false,
-
       autoEndOnInactivity: false,
 
       autoEndOnBrowserClose: false,
-
       autoEndOnDeviceShutdown: false,
 
       autoEndOnProfileChange: false,
-
       autoEndOnTimeZoneChange: false,
 
       autoEndOnConnectionLoss: false,
-
       autoEndOnConnectionModeChange: false,
 
       autoEndOnScreenLock: false,
@@ -815,7 +784,6 @@ export const CONFIG = {
       preserveCompletedSessions: true,
 
       preserveActualStartTime: true,
-
       preserveActualEndTime: true,
 
       preserveWorkingDayId: true,
@@ -823,7 +791,6 @@ export const CONFIG = {
       preserveTemporalContext: true,
 
       preserveStartTimeZone: true,
-
       preserveEndTimeZone: true,
 
       preserveTransitionReasons: true,
@@ -841,7 +808,6 @@ export const CONFIG = {
       distinguishUnexpectedClosure: true,
 
       preventDuplicateSessionCreation: true,
-
       preventDuplicateSessionCompletion: true,
 
       allowResumeAfterLongAbsence: true,
@@ -866,17 +832,10 @@ export const CONFIG = {
 
       preserveConflictingVersions: true,
 
-      // Cross-device coordination requires
-      // the future synchronization layer.
-
       crossDeviceCoordinationEnabled: false
     },
 
     activity: {
-
-      // System session duration is not
-      // equivalent to actual work duration.
-
       trackingEnabled: false,
 
       countOpenApplicationAsWork: false,
@@ -889,28 +848,29 @@ export const CONFIG = {
     }
   },
 
+
   // ------------------------------------------------
   // System lifecycle
   // ------------------------------------------------
 
-  // Lifecycle controls application state.
+  // Lifecycle owns system-level transitions.
   //
-  // It does not replace Session Manager,
-  // Time Manager or authentication.
-  //
-  // Screen locking and ending a session
-  // are independent operations.
+  // Visual locking does not terminate a session.
+  // Recoverable replacement operations use the
+  // existing Session Lifecycle domain controller.
 
   lifecycle: {
-    enabled: false,
+    enabled: true,
 
     schemaVersion: 1,
 
     scope: "system",
 
-    storageKey: "system/lifecycle",
+    storageKey:
+      "system/lifecycle",
 
-    transitionStorageKey: "system/lifecycle-transition",
+    transitionStorageKey:
+      "system/lifecycle-transition",
 
     states: {
       starting: "starting",
@@ -933,7 +893,12 @@ export const CONFIG = {
 
       endWorkingDay: "end-working-day",
 
-      changeConnectionMode: "change-connection-mode"
+      replaceSession: "replace-session",
+
+      replaceWorkingDay: "replace-working-day",
+
+      changeConnectionMode:
+        "change-connection-mode"
     },
 
     startup: {
@@ -959,7 +924,13 @@ export const CONFIG = {
 
       preserveLocalDrafts: true,
 
-      preservePendingOperations: true
+      preservePendingOperations: true,
+
+      visualLockOnly: true,
+
+      requireAuthentication: false,
+
+      triggerTaskReview: false
     },
 
     transitions: {
@@ -978,6 +949,32 @@ export const CONFIG = {
       preventConcurrentTransitions: true
     },
 
+    replacement: {
+      allowSessionReplacement: true,
+
+      allowWorkingDayReplacement: true,
+
+      requireExplicitConfirmation: true,
+
+      requireOriginalRecordIds: true,
+
+      requireOriginalRecordRevisions: true,
+
+      preserveOriginalHistory: true,
+
+      persistPreparedWorkingDate: true,
+
+      useDeterministicChildOperationIds: true,
+
+      verifyCompletedChildOperations: true,
+
+      recoverInterruptedReplacement: true,
+
+      automaticallyCloseOldSessions: false,
+
+      automaticallyCloseOldWorkingDays: false
+    },
+
     persistence: {
       saveBeforeExplicitExit: true,
 
@@ -991,7 +988,9 @@ export const CONFIG = {
 
       relyOnUnloadEventForPersistence: false,
 
-      allowSilentSaveFailure: false
+      allowSilentSaveFailure: false,
+
+      persistRequiredParticipantIds: true
     },
 
     failureHandling: {
@@ -1007,7 +1006,7 @@ export const CONFIG = {
     },
 
     recovery: {
-      enabled: false,
+      enabled: true,
 
       restoreLastValidState: true,
 
@@ -1025,28 +1024,37 @@ export const CONFIG = {
     }
   },
 
+
   // ------------------------------------------------
   // Session interface
   // ------------------------------------------------
 
-  // The entry screen is system-wide.
+  // The system screen remains independent
+  // of Ananel and Milena workspace themes.
   //
-  // It does not belong to the Ananel
-  // or Milena workspace theme.
-  //
-  // Authentication will be attached later.
-  //
-  // A visual entry screen is not a
-  // security boundary.
+  // Initial entry is a visual access gate,
+  // not an authentication boundary.
 
   sessionInterface: {
-    enabled: false,
+    enabled: true,
 
     schemaVersion: 1,
 
     scope: "system",
 
     storageKey: "appearance/session-screen",
+
+    design: {
+      entry: "personal-suite",
+
+      lock: "coffee-break",
+
+      exit: "minimal",
+
+      loading: "signature",
+
+      defaultAppearanceId: "coffee"
+    },
 
     entry: {
       showOnApplicationStartup: true,
@@ -1067,15 +1075,106 @@ export const CONFIG = {
 
       allowStartWorkingDay: true,
 
+      allowReplaceSession: true,
+
+      allowReplaceWorkingDay: true,
+
+      allowEditableWorkingDate: true,
+
       allowConnectionModeSelection: true,
 
       requireExplicitNewDaySelection: true,
+
+      requireReplacementConfirmation: true,
 
       requireTaskPlanning: false,
 
       requireDailyReview: false,
 
       requireCompassReview: false
+    },
+
+    clock: {
+      timeZoneSource: "device",
+
+      refreshIntervalMs: 1000,
+
+      defaultFormat: "24h",
+
+      defaultPosition: "left",
+
+      defaultSize: "large",
+
+      defaultDateLayout: "two-lines",
+
+      showSecondsByDefault: false,
+
+      showWeekdayByDefault: true,
+
+      greetings: {
+        morningStartsAt: 5,
+
+        afternoonStartsAt: 12,
+
+        eveningStartsAt: 18,
+
+        nightStartsAt: 23
+      }
+    },
+
+    breakScreen: {
+      enabled: true,
+
+      title: "На обеде!",
+
+      actionLabel: "Перерыв",
+
+      resumeLabel: "Вернуться к работе",
+
+      preserveSession: true,
+
+      preserveWorkingDay: true,
+
+      preserveWorkspaceLayout: true,
+
+      preserveOpenWindows: true,
+
+      preserveDrafts: true,
+
+      requestTaskReview: false,
+
+      phrases: {
+        enabled: true,
+
+        schemaVersion: 1,
+
+        scope: "system",
+
+        storageKey:
+          "appearance/break-phrases",
+
+        allowAdd: true,
+        allowEdit: true,
+        allowDelete: true,
+
+        allowDisableIndividual: true,
+
+        allowDisableAll: true,
+
+        allowFactoryReset: true,
+
+        randomSelection: true,
+
+        preventImmediateRepeat: true,
+
+        preservePhraseDuringBreak: true,
+
+        persistLastSelectedPhrase: false,
+
+        maxPhrases: 500,
+
+        maxPhraseLength: 240
+      }
     },
 
     exit: {
@@ -1093,7 +1192,21 @@ export const CONFIG = {
 
       showSaveFailure: true,
 
-      returnToEntryScreen: true
+      returnToEntryScreen: true,
+
+      displaySessionDuration: true,
+
+      displayWorkingDayDuration: true,
+
+      displaySessionCount: true,
+
+      includeActiveSessionInDayCount: true,
+
+      distinguishDurationFromActivity: true,
+
+      respectClockDiscontinuity: true,
+
+      requireRemoteSyncBeforeExit: false
     },
 
     controls: {
@@ -1123,7 +1236,7 @@ export const CONFIG = {
 
       defaultTheme: null,
 
-      customizationEnabled: false,
+      customizationEnabled: true,
 
       supportWallpaper: true,
 
@@ -1135,7 +1248,29 @@ export const CONFIG = {
 
       supportDateLayout: true,
 
-      supportBranding: true
+      supportBranding: true,
+
+      supportCalendarAppearance: true,
+
+      supportManualAppearance: true,
+
+      supportTemporaryPreview: true
+    },
+
+    responsive: {
+      mobileMaxWidth: 600,
+
+      hideSystemIllustrationOnMobile: true,
+
+      loadSystemIllustrationOnMobile: false,
+
+      centerClockOnMobile: true,
+
+      preserveAllSessionActionsOnMobile: true,
+
+      respectSafeAreaInsets: true,
+
+      supportReducedMotion: true
     },
 
     privacy: {
@@ -1151,19 +1286,479 @@ export const CONFIG = {
     }
   },
 
+
+  // ------------------------------------------------
+  // Universal appearance architecture
+  // ------------------------------------------------
+
+  // Appearance is a temporary presentation layer.
+  //
+  // Factory presets are owned by:
+  // core/appearance-presets.js
+  //
+  // Pattern definitions are owned by:
+  // core/appearance-patterns.js
+  //
+  // User overrides are owned by:
+  // core/session-appearance.js
+  //
+  // Do not duplicate mutable appearance records
+  // or holiday dates in this configuration.
+
+  appearance: {
+    enabled: true,
+
+    schemaVersion: 1,
+
+    storageProvider: "local",
+
+    storageScope: "system",
+
+    storageKey: "appearance/session-screen",
+
+    defaultAppearanceId: "coffee",
+
+    scopes: [
+      "system",
+      "ananel",
+      "milena"
+    ],
+
+    modes: {
+      automatic: "auto",
+
+      manual: "manual"
+    },
+
+    registry: {
+      preserveFactoryDefinitions: true,
+
+      installUserSeedsOnce: true,
+
+      preserveDeletedUserSeeds: true,
+
+      preserveStableIds: true,
+
+      allowUserOverrides: true,
+
+      allowCustomAppearances: true,
+
+      allowCustomCollections: true,
+
+      allowDisableWithoutDelete: true,
+
+      protectBuiltinAppearancesFromDeletion: true,
+
+      protectBuiltinCollectionsFromDeletion: true,
+
+      requireName: true,
+
+      requireCollection: true,
+
+      requireDeleteConfirmation: true,
+
+      requireResetConfirmation: true
+    },
+
+    collections: {
+      independentScopeAvailability: true,
+
+      allowCollectionDisable: true,
+
+      allowCollectionReordering: true,
+
+      allowAppearanceReordering: true,
+
+      allowMoveBetweenCollections: true,
+
+      preserveContentsOnDisable: true,
+
+      preserveCalendarRulesOnDisable: true
+    },
+
+    scheduling: {
+      enabled: true,
+
+      calendarDateSource: "device",
+
+      useWorkingDayDate: false,
+
+      refreshIntervalMs: 30000,
+
+      refreshOnVisibilityChange: true,
+
+      refreshOnWindowFocus: true,
+
+      refreshOnPageShow: true,
+
+      manualOverridesCalendar: true,
+
+      manualSelectionRestrictedByDate: false,
+
+      manualSelectionPersists: true,
+
+      allowReturnToAutomaticMode: true,
+
+      allowAnnualDateRules: true,
+
+      allowAnnualRangeRules: true,
+
+      allowOneTimeDateRules: true,
+
+      allowOneTimeRangeRules: true,
+
+      allowCrossYearRanges: true,
+
+      supportLeapYears: true,
+
+      rangeBoundariesInclusive: true,
+
+      ignoreDisabledCollections: true,
+
+      ignoreDisabledAppearances: true,
+
+      fallbackToAvailableAppearance: true,
+
+      fallbackToNeutralSystemStyles: true,
+
+      preserveBaseProfileTheme: true,
+
+      allowDateSimulation: true,
+
+      changeSystemClockForTests: false
+    },
+
+    patterns: {
+      procedural: true,
+
+      externalDependencies: false,
+
+      animated: false,
+
+      supportMultipleColors: true,
+
+      supportOpacity: true,
+
+      supportScale: true,
+
+      supportDensity: true,
+
+      supportRotation: true,
+
+      defaultSeasonalOpacity: 0.15,
+
+      defaultDesktopOpacity: 0.15,
+
+      applyOpacityToPatternOnly: true
+    },
+
+    gallery: {
+      enabled: true,
+
+      visualPreviews: true,
+
+      collectionFilters: true,
+
+      scopeFilters: true,
+
+      showDisabledOnRequest: true,
+
+      allowManualActivation: true,
+
+      allowTemporaryPreview: true,
+
+      persistPreview: false,
+
+      allowCreate: true,
+
+      allowEdit: true,
+
+      allowDuplicate: true,
+
+      allowMove: true,
+
+      allowImport: true,
+
+      allowExport: true,
+
+      allowFactoryReset: true,
+
+      allowDisable: true,
+
+      allowDeleteUserAppearances: true
+    },
+
+    desktop: {
+      enabled: true,
+
+      defaultLevel: "medium",
+
+      defaultPatternOpacity: 0.15,
+
+      levels: [
+        "none",
+        "light",
+        "medium",
+        "full",
+        "custom"
+      ],
+
+      defaultDecoration: {
+        pattern: true,
+
+        background: false,
+
+        systemBar: false,
+
+        signature: true,
+
+        widgetAccents: true,
+
+        systemIcons: false
+      },
+
+      preserveProfileTheme: true,
+
+      preserveProfileTypography: true,
+
+      preserveProfileLayout: true,
+
+      preserveDock: true,
+
+      preserveApplicationBranding: true,
+
+      preserveUserPhotographs: true,
+
+      separateTemporaryOverlay: true,
+
+      writeCalendarColorsToProfileTheme: false,
+
+      respectUserDefinedWidgetColors: true,
+
+      respectUserWallpaper: true,
+
+      removeTemporaryVariablesOnDeactivate: true,
+
+      independentProfileSettings: true,
+
+      independentAppearanceSettings: true,
+
+      applyToApplicationWindowsByDefault: false
+    },
+
+    persistence: {
+      localFirst: true,
+
+      requireRevisionChecks: true,
+
+      requireVerifiedWrites: true,
+
+      requireCrossTabLock: true,
+
+      preservePersonalPhotographsOnReset: true,
+
+      preserveUserSettingsOnApplicationUpdate: true,
+
+      persistManualActivation: true,
+
+      persistDisabledCollections: true,
+
+      persistDisabledAppearances: true,
+
+      persistUserCalendarRules: true,
+
+      persistCustomCollectionOrder: true,
+
+      persistCustomAppearanceOrder: true
+    },
+
+    integration: {
+
+      // Integration readiness is separate
+      // from available configuration.
+
+      workspaceOverlayVerified: false,
+
+      browserVisualTestsCompleted: false,
+
+      privateMediaUploadImplemented: false,
+
+      crossDeviceSynchronizationImplemented: false
+    }
+  },
+
+
+  // ------------------------------------------------
+  // Illustration architecture
+  // ------------------------------------------------
+
+  // Images belong to independent display scopes.
+  //
+  // Horizontal system images follow appearances.
+  //
+  // Square workspace images follow both
+  // the active appearance and the profile.
+  //
+  // Existing personal photographs always win.
+  //
+  // Do not persist temporary object URLs.
+
+  illustrations: {
+    enabled: true,
+
+    schemaVersion: 1,
+
+    supportedMimeTypes: [
+      "image/png",
+      "image/jpeg",
+      "image/webp",
+      "image/avif"
+    ],
+
+    allowExternalImageURLs: false,
+
+    allowSVGUploads: false,
+
+    allowPrivateMediaReferences: true,
+
+    persistTemporaryObjectURLs: false,
+
+    requireLoadVerification: true,
+
+    loadTimeoutMs: 8000,
+
+    priority: [
+      "user-photograph",
+      "active-appearance",
+      "base-appearance",
+      "profile-placeholder",
+      "neutral-default"
+    ],
+
+    personalPhotographs: {
+      highestPriority: true,
+
+      allowCalendarReplacement: false,
+
+      preserveOnAppearanceChange: true,
+
+      preserveOnCollectionDisable: true,
+
+      preserveOnProfileThemeChange: true,
+
+      preserveOnSettingsReset: true,
+
+      preserveDisplayOnReadFailure: true,
+
+      preserveDisplayOnLoadFailure: true
+    },
+
+    system: {
+      enabled: true,
+
+      automaticReplacement: true,
+
+      defaultSource:
+        "assets/graphics/session/default.png",
+
+      baseIllustrationsFollowPalette: true,
+
+      inheritActiveProfileImage: false,
+
+      aspectRatio: "16:9",
+
+      recommendedWidth: 1600,
+
+      recommendedHeight: 900,
+
+      fit: "contain",
+
+      mobileMaxWidth: 600,
+
+      hideOnMobile: true,
+
+      loadOnMobile: false,
+
+      allowSeasonalIllustrations: true,
+
+      allowHolidayIllustrations: true,
+
+      allowHogwartsIllustrations: true
+    },
+
+    desktop: {
+      enabled: true,
+
+      automaticReplacement: true,
+
+      independentProfileImages: true,
+
+      useExistingPolaroidPlaceholders: true,
+
+      allowCrossProfileFallback: false,
+
+      aspectRatio: "1:1",
+
+      recommendedWidth: 1000,
+
+      recommendedHeight: 1000,
+
+      fit: "contain",
+
+      allowSeasonalIllustrations: false,
+
+      allowHolidayIllustrations: true,
+
+      allowHogwartsIllustrations: true,
+
+      ananel: {
+        useExistingPlaceholder: true,
+
+        allowHogwartsCollectionByDefault: true
+      },
+
+      milena: {
+        useExistingPlaceholder: true,
+
+        allowHogwartsCollectionByDefault: false
+      }
+    },
+
+    assetReadiness: {
+
+      // The initial implementation uses
+      // the neutral system image and existing
+      // workspace polaroid placeholders.
+
+      neutralSystemIllustrationExpected: true,
+
+      existingProfilePlaceholdersExpected: true,
+
+      fullIllustrationLibraryCompleted: false
+    },
+
+    privateMedia: {
+      uploadEnabled: false,
+
+      provider: null,
+
+      requireLocalPrivateStorage: true,
+
+      allowPublicHostingFallback: false,
+
+      synchronizeBetweenDevices: false
+    }
+  },
+
+
   // ------------------------------------------------
   // Lifecycle integrations
   // ------------------------------------------------
 
-  // Foundation provides lifecycle contracts.
+  // Daily and Compass will be implemented later.
   //
-  // Daily owns tasks, recurrence and planning.
-  //
-  // Compass owns intelligent review, attention
-  // management and retrospective recommendations.
-  //
-  // Neither module is required for a system
-  // session to start or end.
+  // Foundation exposes optional contracts only.
+  // Core lifecycle must remain independently usable.
 
   lifecycleIntegrations: {
     enabled: false,
@@ -1179,6 +1774,55 @@ export const CONFIG = {
     preserveUnfinishedIntegrationOperations: true,
 
     allowMissingOptionalParticipants: true,
+
+    hooks: {
+
+      sessionResume: {
+        enabled: false,
+
+        phase: "after-workspace-entry",
+
+        optional: true
+      },
+
+      sessionEntry: {
+        enabled: false,
+
+        phase: "after-workspace-entry",
+
+        optional: true
+      },
+
+      workingDayEntry: {
+        enabled: false,
+
+        phase: "after-workspace-entry",
+
+        optional: true
+      },
+
+      sessionExit: {
+        enabled: false,
+
+        phase: "before-final-confirmation",
+
+        optional: true
+      },
+
+      workingDayExit: {
+        enabled: false,
+
+        phase: "before-final-confirmation",
+
+        optional: true,
+
+        includeUnreviewedActiveSession: true
+      },
+
+      visualLock: {
+        triggerReview: false
+      }
+    },
 
     daily: {
       enabled: false,
@@ -1231,14 +1875,13 @@ export const CONFIG = {
     }
   },
 
+
   // ------------------------------------------------
   // Working sessions / task timers
   // ------------------------------------------------
 
-  // Existing timer configuration is retained.
-  //
-  // Task timers are independent of the
-  // system-wide session defined above.
+  // Task timers remain independent
+  // of system sessions.
 
   timers: {
     enabled: false,
@@ -1255,6 +1898,7 @@ export const CONFIG = {
 
     allowStatisticsExclusion: true
   },
+
 
   // ------------------------------------------------
   // Quick Capture
@@ -1274,9 +1918,13 @@ export const CONFIG = {
     allowUnconfirmedAmbiguousMatches: false
   },
 
+
   // ------------------------------------------------
   // Security
   // ------------------------------------------------
+
+  // Visual session locking does not constitute
+  // implemented authentication or encryption.
 
   security: {
     rememberTokenByDefault: false,
@@ -1301,10 +1949,6 @@ export const CONFIG = {
       allowManualLock: true,
 
       allowOfflineUnlock: true,
-
-      // Automatic locking remains disabled
-      // until its behavior is implemented
-      // and explicitly approved.
 
       automaticLockEnabled: false,
 
@@ -1339,9 +1983,11 @@ export const CONFIG = {
 
     encryption: {
       enabled: false,
+
       provider: null
     }
   },
+
 
   // ------------------------------------------------
   // Diagnostics
@@ -1425,7 +2071,21 @@ export const CONFIG = {
 
         verifyLockIndependence: true,
 
-        verifyTransitionRecovery: true
+        verifyTransitionRecovery: true,
+
+        verifySessionReplacement: true,
+
+        verifyWorkingDayReplacement: true,
+
+        verifyPreparedWorkingDate: true,
+
+        verifyRequiredParticipantRecovery: true,
+
+        verifyExplicitCancellation: true,
+
+        verifyCrossTabCoordination: true,
+
+        verifyWorkspaceAccessGate: true
       },
 
       connectivity: {
@@ -1437,108 +2097,260 @@ export const CONFIG = {
 
         verifySessionPreservation: true,
 
-        verifyPendingOperationPreservation: true
+        verifyPendingOperationPreservation: true,
+
+        verifyModePersistence: true,
+
+        verifyProviderGuards: true,
+
+        verifyNoAutomaticOfflineExit: true
+      },
+
+      sessionAppearance: {
+        enabled: false,
+
+        verifyFactoryRegistry: true,
+
+        verifyAllPatternRenderers: true,
+
+        verifyCalendarRules: true,
+
+        verifyAllManualActivations: true,
+
+        verifyIndependentScopes: true,
+
+        verifyCollectionAvailability: true,
+
+        verifyDisabledAppearanceFallback: true,
+
+        verifyUserOverridePersistence: true,
+
+        verifyDeletedSeedPersistence: true,
+
+        verifyPreviewIsolation: true,
+
+        verifyDesktopThemePreservation: true,
+
+        verifyTemporaryVariableCleanup: true,
+
+        verifyCrossTabWrites: true
+      },
+
+      illustrations: {
+        enabled: false,
+
+        verifyPersonalPhotographPriority: true,
+
+        verifySystemBaseFallback: true,
+
+        verifyProfilePlaceholderFallback: true,
+
+        verifyMissingImageHandling: true,
+
+        verifyPrivateMediaReferences: true,
+
+        verifyMobileLoadSuppression: true,
+
+        verifyStaleRequestCancellation: true,
+
+        verifyObjectURLCleanup: true
+      },
+
+      sessionInterface: {
+        enabled: false,
+
+        verifyEntryModels: true,
+
+        verifyGreetingBoundaries: true,
+
+        verifyConnectionSelection: true,
+
+        verifyWorkingDateEditing: true,
+
+        verifyLockScreen: true,
+
+        verifyBreakPhraseManagement: true,
+
+        verifySessionExitDialog: true,
+
+        verifyWorkingDayExitDialog: true,
+
+        verifyReplacementDialogs: true,
+
+        verifyRecoveryScreen: true,
+
+        verifyKeyboardFocus: true,
+
+        verifyMobileLayout: true,
+
+        verifyNoWorkspaceFlash: true
       }
     }
   },
+
 
   // ------------------------------------------------
   // System features
   // ------------------------------------------------
 
-  // Flags describe actual availability.
+  // Existing features remain unchanged.
   //
-  // Reserved features remain disabled.
-  // Architectural policies do not imply
-  // implemented functionality.
+  // Session features are enabled for integration.
+  // Features that still require implementation
+  // remain disabled.
 
   features: {
 
     profileSwitching: true,
+
     appRegistry: true,
+
     desktopWidgets: true,
+
     commandCenter: true,
+
     notifications: true,
 
     cloudSync: false,
+
     webPush: false,
+
     automation: false,
+
     aiAssistant: false,
 
     workspaceManagement: false,
+
     applicationLifecycle: false,
+
 
     // Temporal features
 
     workingDate: true,
+
     workingSessions: false,
 
     systemSessions: true,
-    workingDayManagement: true,
-    systemLifecycle: false,
 
-    sessionEntryScreen: false,
-    sessionExitScreen: false,
+    workingDayManagement: true,
+
+    systemLifecycle: true,
+
+    sessionEntryScreen: true,
+
+    sessionExitScreen: true,
 
     sessionRecovery: true,
 
-    sessionConnectionMode: false,
+    sessionConnectionMode: true,
 
-    sessionScreenAppearance: false,
+    sessionScreenAppearance: true,
+
+    sessionReplacement: true,
+
+    workingDayReplacement: true,
+
+    visualSessionLock: true,
+
+
+    // Appearance features
+
+    calendarAppearance: true,
+
+    manualAppearanceActivation: true,
+
+    appearanceGallery: false,
+
+    customAppearanceEditor: false,
+
+    desktopCalendarAppearance: false,
+
+    automaticIllustrationSelection: true,
+
+    desktopIllustrationIntegration: false,
+
+    breakPhraseCustomization: false,
+
+    privateIllustrationUpload: false,
+
 
     // Planning and navigation
 
     quickCapture: false,
+
     contextualNavigation: false,
 
     compass: false,
+
     adaptivePlanning: false,
+
     personalAdaptation: false,
+
     crossWorkspaceAttention: false,
 
     sessionReview: false,
+
     workingDayReview: false,
+
     longAbsenceReview: false,
+
 
     // Data architecture
 
     historicalProcessing: false,
+
     dataMigrations: false,
 
     storageRegistry: false,
+
     providerAdapters: false,
+
     durableSyncQueue: false,
 
     offlineMode: false,
+
     automaticResourceUpdates: false,
+
 
     // Security
 
     lockScreen: false,
+
     dataEncryption: false,
 
     sessionAuthentication: false,
 
+
     // Backup and export
 
     backupRecovery: false,
+
     fullSystemExport: false,
+
     mediaExport: false,
+
 
     // Atelier
 
     hostingEngine: false,
+
     productCatalog: false,
+
     orderProcessing: false,
+
     bbcodeEngine: false,
+
     deliveryProcessing: false,
+
 
     // Additional modules
 
     lifeLab: false,
+
     utilityLab: false,
 
     universalSearch: false,
+
     sessionRestore: false,
 
     advancedDiagnostics: false
