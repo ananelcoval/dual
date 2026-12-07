@@ -76,6 +76,10 @@ export const LIFECYCLE_ACTIONS = Object.freeze({
 
   END_WORKING_DAY: "end-working-day",
 
+  REPLACE_SESSION: "replace-session",
+
+  REPLACE_WORKING_DAY: "replace-working-day",
+
   CHANGE_CONNECTION_MODE: "change-connection-mode"
 
 });
@@ -451,6 +455,119 @@ function normalizeWorkingDate(value) {
   }
 
   return value;
+
+}
+function getLocalCalendarDate(
+
+  value = new Date()
+
+) {
+
+  const date =
+
+    value instanceof Date
+
+      ? value
+
+      : new Date(value);
+
+  if (
+
+    !Number.isFinite(date.getTime())
+
+  ) {
+
+    throw fail(
+
+      "Не удалось определить календарную дату.",
+
+      "INVALID_CALENDAR_DATE"
+
+    );
+
+  }
+
+  const year =
+
+    String(date.getFullYear())
+
+      .padStart(4, "0");
+
+  const month =
+
+    String(date.getMonth() + 1)
+
+      .padStart(2, "0");
+
+  const day =
+
+    String(date.getDate())
+
+      .padStart(2, "0");
+
+  return normalizeWorkingDate(
+
+    `${year}-${month}-${day}`
+
+  );
+
+}
+
+function normalizeRequiredParticipantIds(
+
+  value
+
+) {
+
+  if (value == null) {
+
+    return [];
+
+  }
+
+  if (!Array.isArray(value)) {
+
+    throw fail(
+
+      "Некорректный список обязательных участников.",
+
+      "INVALID_REQUIRED_PARTICIPANTS"
+
+    );
+
+  }
+
+  const ids =
+
+    value.map(
+
+      item => normalizeId(
+
+        item,
+
+        "participantId"
+
+      )
+
+    );
+
+  if (
+
+    new Set(ids).size !== ids.length
+
+  ) {
+
+    throw fail(
+
+      "Обязательные участники повторяются.",
+
+      "DUPLICATE_REQUIRED_PARTICIPANT"
+
+    );
+
+  }
+
+  return ids;
 
 }
 
@@ -960,7 +1077,170 @@ function normalizeRequest(
           )
 
       };
+    case LIFECYCLE_ACTIONS.REPLACE_SESSION:
 
+      return {
+
+        workingDayId:
+
+          normalizeId(
+
+            value.workingDayId,
+
+            "workingDayId"
+
+          ),
+
+        sessionId:
+
+          normalizeId(
+
+            value.sessionId,
+
+            "sessionId"
+
+          ),
+
+        expectedWorkingDayRevision:
+
+          normalizeRevision(
+
+            value.expectedWorkingDayRevision
+
+          ),
+
+        expectedSessionRevision:
+
+          normalizeRevision(
+
+            value.expectedSessionRevision
+
+          ),
+
+        connectionMode:
+
+          normalizeConnectionMode(
+
+            value.connectionMode
+
+          )
+
+      };
+
+    case LIFECYCLE_ACTIONS.REPLACE_WORKING_DAY: {
+
+      const workingDate =
+
+        normalizeWorkingDate(
+
+          value.workingDate
+
+        );
+
+      if (workingDate === null) {
+
+        throw fail(
+
+          "Для нового рабочего дня необходимо указать дату.",
+
+          "WORKING_DATE_REQUIRED"
+
+        );
+
+      }
+
+      const sessionId =
+
+        normalizeOptionalId(
+
+          value.sessionId,
+
+          "sessionId"
+
+        );
+
+      const expectedSessionRevision =
+
+        normalizeOptionalRevision(
+
+          value.expectedSessionRevision
+
+        );
+
+      if (
+
+        sessionId !== null &&
+
+        expectedSessionRevision === null
+
+      ) {
+
+        throw fail(
+
+          "Необходимо указать ревизию исходной сессии.",
+
+          "SESSION_REVISION_REQUIRED"
+
+        );
+
+      }
+
+      if (
+
+        sessionId === null &&
+
+        expectedSessionRevision !== null
+
+      ) {
+
+        throw fail(
+
+          "Ревизия указана для отсутствующей сессии.",
+
+          "INVALID_SESSION_CONTEXT"
+
+        );
+
+      }
+
+      return {
+
+        workingDayId:
+
+          normalizeId(
+
+            value.workingDayId,
+
+            "workingDayId"
+
+          ),
+
+        sessionId,
+
+        expectedWorkingDayRevision:
+
+          normalizeRevision(
+
+            value.expectedWorkingDayRevision
+
+          ),
+
+        expectedSessionRevision,
+
+        workingDate,
+
+        connectionMode:
+
+          normalizeConnectionMode(
+
+            value.connectionMode
+
+          )
+
+      };
+
+    }
+      
     case LIFECYCLE_ACTIONS.CHANGE_CONNECTION_MODE:
 
       return {
@@ -1217,7 +1497,23 @@ function normalizeTransition(value) {
     createdAt:
 
       normalizeTimestamp(value.createdAt),
+    
+    preparedWorkingDate:
 
+      normalizeWorkingDate(
+
+        value.preparedWorkingDate
+
+      ),
+
+    requiredParticipantIds:
+
+      normalizeRequiredParticipantIds(
+
+        value.requiredParticipantIds
+
+      ),
+    
     request:
 
       normalizeRequest(
@@ -2264,6 +2560,148 @@ function validateActionAgainstSession(
       }
 
       break;
+    case LIFECYCLE_ACTIONS.REPLACE_SESSION:
+
+      if (
+
+        !day ||
+
+        day.id !== request.workingDayId
+
+      ) {
+
+        throw fail(
+
+          "Исходный рабочий день изменился.",
+
+          "STALE_WORKING_DAY"
+
+        );
+
+      }
+
+      if (
+
+        !session ||
+
+        session.id !== request.sessionId ||
+
+        session.workingDayId !== day.id
+
+      ) {
+
+        throw fail(
+
+          "Исходная сессия изменилась.",
+
+          "STALE_SESSION"
+
+        );
+
+      }
+
+      assertRecordRevision(
+
+        day,
+
+        request.expectedWorkingDayRevision,
+
+        "WORKING_DAY_REVISION_CONFLICT"
+
+      );
+
+      assertRecordRevision(
+
+        session,
+
+        request.expectedSessionRevision,
+
+        "SESSION_REVISION_CONFLICT"
+
+      );
+
+      break;
+
+    case LIFECYCLE_ACTIONS.REPLACE_WORKING_DAY:
+
+      if (
+
+        !day ||
+
+        day.id !== request.workingDayId
+
+      ) {
+
+        throw fail(
+
+          "Исходный рабочий день изменился.",
+
+          "STALE_WORKING_DAY"
+
+        );
+
+      }
+
+      if (
+
+        (session?.id ?? null) !==
+          request.sessionId
+
+      ) {
+
+        throw fail(
+
+          "Исходная сессия изменилась.",
+
+          "STALE_SESSION"
+
+        );
+
+      }
+
+      assertRecordRevision(
+
+        day,
+
+        request.expectedWorkingDayRevision,
+
+        "WORKING_DAY_REVISION_CONFLICT"
+
+      );
+
+      if (session) {
+
+        if (
+
+          session.workingDayId !==
+            day.id
+
+        ) {
+
+          throw fail(
+
+            "Нарушена связь сессии с рабочим днём.",
+
+            "INVALID_SESSION_RELATIONSHIP"
+
+          );
+
+        }
+
+        assertRecordRevision(
+
+          session,
+
+          request.expectedSessionRevision,
+
+          "SESSION_REVISION_CONFLICT"
+
+        );
+
+      }
+
+      break;
+
 
     case LIFECYCLE_ACTIONS.CHANGE_CONNECTION_MODE:
 
@@ -2471,11 +2909,18 @@ async function applyEntry(transition) {
 
       };
 
-      if (request.workingDate !== null) {
+      const workingDate =
+
+        request.workingDate ??
+
+        transition.preparedWorkingDate ??
+
+        null;
+
+      if (workingDate !== null) {
 
         options.workingDate =
-
-          request.workingDate;
+          workingDate;
 
       }
 
@@ -2979,6 +3424,781 @@ async function applyConnectionChange(
 }
 
 // ==================================================
+// Replacement recovery helpers
+// ==================================================
+
+async function recoverSessionDomain() {
+
+  await sessionLifecycle.recover();
+
+  return sessionLifecycle.getState();
+
+}
+
+function assertRecordRevision(
+
+  record,
+
+  expectedRevision,
+
+  code
+
+) {
+
+  if (
+
+    !record ||
+
+    record.revision !== expectedRevision
+
+  ) {
+
+    throw fail(
+
+      "Исходная ревизия записи изменилась.",
+
+      code
+
+    );
+
+  }
+
+}
+
+function findCompletedSession(
+
+  state,
+
+  sessionId,
+
+  operationId
+
+) {
+
+  return state.sessionHistory.find(
+
+    item =>
+
+      item.id === sessionId &&
+
+      item.endOperationId === operationId
+
+  ) ?? null;
+
+}
+
+function findCompletedWorkingDay(
+
+  state,
+
+  workingDayId,
+
+  operationId
+
+) {
+
+  return state.workingDayHistory.find(
+
+    item =>
+
+      item.id === workingDayId &&
+
+      item.endOperationId === operationId
+
+  ) ?? null;
+
+}
+
+function assertSessionNotAlreadyConsumed(
+
+  state,
+
+  operationId
+
+) {
+
+  const completed = state.sessionHistory.find(
+
+    item =>
+
+      item.startOperationId === operationId
+
+  );
+
+  if (completed) {
+
+    throw fail(
+
+      "Новая сессия уже была создана и завершена другой операцией.",
+
+      "REPLACEMENT_SESSION_ALREADY_CONSUMED"
+
+    );
+
+  }
+
+}
+
+function assertDayNotAlreadyConsumed(
+
+  state,
+
+  operationId
+
+) {
+
+  const completed = state.workingDayHistory.find(
+
+    item =>
+
+      item.startOperationId === operationId
+
+  );
+
+  if (completed) {
+
+    throw fail(
+
+      "Новый рабочий день уже был создан и завершён другой операцией.",
+
+      "REPLACEMENT_DAY_ALREADY_CONSUMED"
+
+    );
+
+  }
+
+}
+
+// ==================================================
+// Replace active session
+// ==================================================
+
+async function applySessionReplacement(
+
+  transition
+
+) {
+
+  const request = transition.request;
+
+  const closeOperationId =
+    createChildOperationId(
+
+      transition.operationId,
+
+      "replace-close-session"
+
+    );
+
+  const startOperationId =
+    createChildOperationId(
+
+      transition.operationId,
+
+      "replace-start-session"
+
+    );
+
+  let state = await recoverSessionDomain();
+
+  // A replacement session must stay
+  // inside the original working day.
+
+  assertSameDay(
+
+    state,
+
+    request.workingDayId
+
+  );
+
+  assertRecordRevision(
+
+    state.workingDay,
+
+    request.expectedWorkingDayRevision,
+
+    "WORKING_DAY_REVISION_CONFLICT"
+
+  );
+
+  // First close the original session,
+  // or verify that this exact operation
+  // has already closed it.
+
+  if (
+
+    state.session?.id === request.sessionId
+
+  ) {
+
+    assertRecordRevision(
+
+      state.session,
+
+      request.expectedSessionRevision,
+
+      "SESSION_REVISION_CONFLICT"
+
+    );
+
+    await applyConnectionStep(
+
+      transition,
+
+      request.connectionMode
+
+    );
+
+    await sessionLifecycle.endSession({
+
+      operationId: closeOperationId,
+
+      sessionId: request.sessionId,
+
+      expectedRevision:
+        request.expectedSessionRevision,
+
+      confirmed: true
+
+    });
+
+    state = await recoverSessionDomain();
+
+  }
+
+  const closedSession =
+
+    findCompletedSession(
+
+      state,
+
+      request.sessionId,
+
+      closeOperationId
+
+    );
+
+  if (!closedSession) {
+
+    throw fail(
+
+      "Завершение предыдущей сессии не подтверждено.",
+
+      "REPLACEMENT_SESSION_CLOSE_CONFLICT"
+
+    );
+
+  }
+
+  assertSameDay(
+
+    state,
+
+    request.workingDayId
+
+  );
+
+  assertRecordRevision(
+
+    state.workingDay,
+
+    request.expectedWorkingDayRevision,
+
+    "WORKING_DAY_REVISION_CONFLICT"
+
+  );
+
+  // The new session may already exist
+  // after recovery from an interrupted write.
+
+  if (state.session) {
+
+    if (
+
+      state.session.startOperationId !==
+        startOperationId ||
+
+      state.session.workingDayId !==
+        request.workingDayId
+
+    ) {
+
+      throw fail(
+
+        "Обнаружена другая активная сессия.",
+
+        "REPLACEMENT_SESSION_START_CONFLICT"
+
+      );
+
+    }
+
+  } else {
+
+    assertSessionNotAlreadyConsumed(
+
+      state,
+
+      startOperationId
+
+    );
+
+    await applyConnectionStep(
+
+      transition,
+
+      request.connectionMode
+
+    );
+
+    await sessionLifecycle.startSession({
+
+      operationId: startOperationId,
+
+      workingDayId: request.workingDayId
+
+    });
+
+  }
+
+  const snapshot =
+    await readSessionState();
+
+  assertSameDay(
+
+    snapshot,
+
+    request.workingDayId
+
+  );
+
+  if (
+
+    !snapshot.session ||
+
+    snapshot.session.startOperationId !==
+      startOperationId ||
+
+    snapshot.session.workingDayId !==
+      request.workingDayId
+
+  ) {
+
+    throw fail(
+
+      "Создание новой сессии не подтверждено.",
+
+      "REPLACEMENT_SESSION_UNCONFIRMED"
+
+    );
+
+  }
+
+  return {
+
+    state: LIFECYCLE_STATES.ACTIVE,
+
+    snapshot
+
+  };
+
+}
+
+// ==================================================
+// Replace active working day
+// ==================================================
+
+async function applyWorkingDayReplacement(
+
+  transition
+
+) {
+
+  const request = transition.request;
+
+  const closeDayOperationId =
+    createChildOperationId(
+
+      transition.operationId,
+
+      "replace-close-day"
+
+    );
+
+  const startDayOperationId =
+    createChildOperationId(
+
+      transition.operationId,
+
+      "replace-start-day"
+
+    );
+
+  const startSessionOperationId =
+    createChildOperationId(
+
+      transition.operationId,
+
+      "replace-start-session"
+
+    );
+
+  let state =
+    await recoverSessionDomain();
+
+  // Complete the original working day.
+  //
+  // Session Lifecycle owns the actual day
+  // and session termination transaction.
+
+  if (
+
+    state.workingDay?.id ===
+      request.workingDayId
+
+  ) {
+
+    assertRecordRevision(
+
+      state.workingDay,
+
+      request.expectedWorkingDayRevision,
+
+      "WORKING_DAY_REVISION_CONFLICT"
+
+    );
+
+    if (
+
+      (state.session?.id ?? null) !==
+        request.sessionId
+
+    ) {
+
+      throw fail(
+
+        "Состояние исходной сессии изменилось.",
+
+        "REPLACEMENT_SESSION_CONTEXT_CONFLICT"
+
+      );
+
+    }
+
+    if (state.session) {
+
+      assertRecordRevision(
+
+        state.session,
+
+        request.expectedSessionRevision,
+
+        "SESSION_REVISION_CONFLICT"
+
+      );
+
+    }
+
+    await applyConnectionStep(
+
+      transition,
+
+      request.connectionMode
+
+    );
+
+    const options = {
+
+      operationId:
+        closeDayOperationId,
+
+      workingDayId:
+        request.workingDayId,
+
+      expectedRevision:
+        request.expectedWorkingDayRevision,
+
+      endActiveSession:
+        request.sessionId !== null,
+
+      confirmed: true
+
+    };
+
+    if (request.sessionId !== null) {
+
+      options.sessionId =
+        request.sessionId;
+
+    }
+
+    await sessionLifecycle.endWorkingDay(
+
+      options
+
+    );
+
+    state =
+      await recoverSessionDomain();
+
+  }
+
+  // The original day must be present
+  // in history under the exact child operation.
+
+  const closedDay =
+
+    findCompletedWorkingDay(
+
+      state,
+
+      request.workingDayId,
+
+      closeDayOperationId
+
+    );
+
+  if (!closedDay) {
+
+    throw fail(
+
+      "Завершение предыдущего рабочего дня не подтверждено.",
+
+      "REPLACEMENT_DAY_CLOSE_CONFLICT"
+
+    );
+
+  }
+
+  // If the old day contained an active
+  // session, verify that it is also closed.
+  //
+  // The child endWorkingDay transaction
+  // determines its session end operation ID.
+
+  if (request.sessionId !== null) {
+
+    const closedSession =
+
+      state.sessionHistory.find(
+
+        item =>
+
+          item.id === request.sessionId &&
+
+          item.workingDayId ===
+            request.workingDayId &&
+
+          item.status === "closed" &&
+
+          item.endReason === "working-day-end"
+
+      );
+
+    if (!closedSession) {
+
+      throw fail(
+
+        "Завершение сессии предыдущего дня не подтверждено.",
+
+        "REPLACEMENT_OLD_SESSION_UNCONFIRMED"
+
+      );
+
+    }
+
+  }
+
+  // Start the new working day,
+  // unless this operation already created it.
+
+  if (state.workingDay) {
+
+    if (
+
+      state.workingDay.startOperationId !==
+        startDayOperationId ||
+
+      state.workingDay.workingDate !==
+        request.workingDate
+
+    ) {
+
+      throw fail(
+
+        "Обнаружен другой активный рабочий день.",
+
+        "REPLACEMENT_DAY_START_CONFLICT"
+
+      );
+
+    }
+
+  } else {
+
+    if (state.session) {
+
+      throw fail(
+
+        "Обнаружена сессия без рабочего дня.",
+
+        "INVALID_SESSION_RELATIONSHIP"
+
+      );
+
+    }
+
+    assertDayNotAlreadyConsumed(
+
+      state,
+
+      startDayOperationId
+
+    );
+
+    await applyConnectionStep(
+
+      transition,
+
+      request.connectionMode
+
+    );
+
+    await sessionLifecycle.startWorkingDay({
+
+      operationId:
+        startDayOperationId,
+
+      workingDate:
+        request.workingDate
+
+    });
+
+    state =
+      await recoverSessionDomain();
+
+  }
+
+  if (
+
+    !state.workingDay ||
+
+    state.workingDay.startOperationId !==
+      startDayOperationId ||
+
+    state.workingDay.workingDate !==
+      request.workingDate
+
+  ) {
+
+    throw fail(
+
+      "Создание нового рабочего дня не подтверждено.",
+
+      "REPLACEMENT_DAY_UNCONFIRMED"
+
+    );
+
+  }
+
+  const newWorkingDayId =
+    state.workingDay.id;
+
+  // Start the first session of the new day.
+
+  if (state.session) {
+
+    if (
+
+      state.session.startOperationId !==
+        startSessionOperationId ||
+
+      state.session.workingDayId !==
+        newWorkingDayId
+
+    ) {
+
+      throw fail(
+
+        "Обнаружена другая активная сессия нового дня.",
+
+        "REPLACEMENT_NEW_SESSION_CONFLICT"
+
+      );
+
+    }
+
+  } else {
+
+    assertSessionNotAlreadyConsumed(
+
+      state,
+
+      startSessionOperationId
+
+    );
+
+    await applyConnectionStep(
+
+      transition,
+
+      request.connectionMode
+
+    );
+
+    await sessionLifecycle.startSession({
+
+      operationId:
+        startSessionOperationId,
+
+      workingDayId:
+        newWorkingDayId
+
+    });
+
+  }
+
+  const snapshot =
+    await readSessionState();
+
+  if (
+
+    snapshot.workingDay?.id !==
+      newWorkingDayId ||
+
+    snapshot.workingDay.startOperationId !==
+      startDayOperationId ||
+
+    snapshot.session?.startOperationId !==
+      startSessionOperationId ||
+
+    snapshot.session.workingDayId !==
+      newWorkingDayId
+
+  ) {
+
+    throw fail(
+
+      "Новый рабочий цикл не подтверждён.",
+
+      "REPLACEMENT_WORKING_CYCLE_UNCONFIRMED"
+
+    );
+
+  }
+
+  return {
+
+    state: LIFECYCLE_STATES.ACTIVE,
+
+    snapshot
+
+  };
+
+}
+
+// ==================================================
 // Dispatch persistent action
 // ==================================================
 
@@ -3005,7 +4225,15 @@ async function applyAction(transition) {
     case LIFECYCLE_ACTIONS.END_WORKING_DAY:
 
       return applyEndWorkingDay(transition);
+      
+    case LIFECYCLE_ACTIONS.REPLACE_SESSION:
 
+      return applySessionReplacement(transition);
+
+    case LIFECYCLE_ACTIONS.REPLACE_WORKING_DAY:
+
+      return applyWorkingDayReplacement(transition);
+      
     case LIFECYCLE_ACTIONS.CHANGE_CONNECTION_MODE:
 
       return applyConnectionChange(transition);
@@ -3265,6 +4493,90 @@ async function completeTransition(
         TRANSITION_STATES.PREPARED
 
     ) {
+      const currentSnapshot =
+        await readSessionState();
+
+      if (
+
+        !equals(
+
+          createSessionContext(currentSnapshot),
+
+          journal.beforeSession
+
+        )
+
+      ) {
+
+        throw fail(
+
+          "Исходная сессия или рабочий день изменились.",
+
+          "PREPARED_SESSION_CONTEXT_CONFLICT"
+
+        );
+
+      }
+
+      await connectivity.reload();
+
+      const currentConnection =
+        connectivity.getState();
+
+      if (
+
+        currentConnection.revision !==
+          journal.beforeConnectionRevision ||
+
+        currentConnection.mode !==
+          journal.beforeConnectionMode
+
+      ) {
+
+        throw fail(
+
+          "Исходный режим подключения изменился.",
+
+          "PREPARED_CONNECTION_CONFLICT"
+
+        );
+
+      }
+
+      for (const participantId of
+
+        journal.requiredParticipantIds ?? []
+
+      ) {
+
+        const participant =
+          participants.get(participantId);
+
+        if (
+
+          !participant ||
+
+          participant.requiredForLocalSave !== true ||
+
+          !participant.actions.has(journal.action) ||
+
+          typeof participant.prepare !== "function"
+
+        ) {
+
+          throw fail(
+
+            "Обязательный участник сохранения недоступен.",
+
+            "REQUIRED_PARTICIPANT_UNAVAILABLE"
+
+          );
+
+        }
+
+      }
+
+      assertGeneration(expectedGeneration);
 
       // Save participants before any persistent
       // changes to the working day or session.
@@ -3719,7 +5031,24 @@ export async function executeLifecycleAction(
         );
 
       }
+    const preparedWorkingDate =
 
+        normalizedAction ===
+          LIFECYCLE_ACTIONS.ENTER &&
+
+        normalizedRequest.startNewWorkingDay
+
+          ? normalizedRequest.workingDate ??
+
+            getLocalCalendarDate()
+
+          : normalizedAction ===
+              LIFECYCLE_ACTIONS.REPLACE_WORKING_DAY
+
+            ? normalizedRequest.workingDate
+
+            : null;
+      
       const transition =
 
         normalizeTransition({
@@ -3737,6 +5066,8 @@ export async function executeLifecycleAction(
             TRANSITION_STATES.PREPARED,
 
           createdAt: now(),
+
+          preparedWorkingDate,
 
           beforeState:
 
@@ -3870,7 +5201,21 @@ export async function executeLifecycleAction(
         activeOperationCount - 1
 
       );
+  if (
 
+    generation === expectedGeneration &&
+
+    refreshRequested &&
+
+    initialized &&
+
+    activeOperationCount === 0
+
+  ) {
+
+    void requestExternalRefresh();
+
+  }
     }
 
   }
@@ -4342,6 +5687,86 @@ export function changeConnectionMode({
     LIFECYCLE_ACTIONS.CHANGE_CONNECTION_MODE,
 
     { connectionMode },
+
+    { confirmed, operationId }
+
+  );
+
+}
+// ==================================================
+// Explicit session and working day replacement
+// ==================================================
+
+export function replaceWorkspaceSession({
+
+  sessionId,
+
+  workingDayId,
+
+  expectedSessionRevision,
+
+  expectedWorkingDayRevision,
+
+  connectionMode,
+
+  confirmed = false,
+
+  operationId =
+    createLifecycleOperationId()
+
+} = {}) {
+
+  return executeLifecycleAction(
+
+    LIFECYCLE_ACTIONS.REPLACE_SESSION,
+
+    {
+      sessionId,
+      workingDayId,
+      expectedSessionRevision,
+      expectedWorkingDayRevision,
+      connectionMode
+    },
+
+    { confirmed, operationId }
+
+  );
+
+}
+
+export function replaceWorkspaceWorkingDay({
+
+  workingDayId,
+
+  sessionId = null,
+
+  expectedWorkingDayRevision,
+
+  expectedSessionRevision = null,
+
+  workingDate,
+
+  connectionMode,
+
+  confirmed = false,
+
+  operationId =
+    createLifecycleOperationId()
+
+} = {}) {
+
+  return executeLifecycleAction(
+
+    LIFECYCLE_ACTIONS.REPLACE_WORKING_DAY,
+
+    {
+      workingDayId,
+      sessionId,
+      expectedWorkingDayRevision,
+      expectedSessionRevision,
+      workingDate,
+      connectionMode
+    },
 
     { confirmed, operationId }
 
@@ -5122,7 +6547,19 @@ export function getLifecycleDiagnostics() {
 
       dailyRequired: false,
 
-      compassRequired: false
+      compassRequired: false,
+
+      recoverableSessionReplacement: true,
+
+      recoverableWorkingDayReplacement: true,
+
+      explicitReplacementConfirmation: true,
+
+      deterministicReplacementOperationIds: true,
+
+      replacementHistoryVerification: true,
+
+      automaticOldSessionCompletion: false
 
     }
 
@@ -5218,6 +6655,10 @@ export const lifecycle = Object.freeze({
   endSession: finishSession,
 
   endWorkingDay: finishWorkingDay,
+
+  replaceSession: replaceWorkspaceSession,
+
+  replaceWorkingDay: replaceWorkspaceWorkingDay,
 
   changeConnectionMode,
 
