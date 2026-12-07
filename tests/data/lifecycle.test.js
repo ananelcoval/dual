@@ -762,7 +762,20 @@ export async function runDataLifecycleTests() {
         });
 
         equal(result.complete, false);
-        equal(result.errors.length, 1);
+        equal(result.errors.length, 2);
+
+        assert(result.errors.every(error =>
+          error.appId === APP_B &&
+          error.code === "ADAPTER_LIST_FAILED"
+        ));
+
+        assert(result.errors.some(error =>
+          error.scope === "ananel"
+        ));
+
+        assert(result.errors.some(error =>
+          error.scope === "shared"
+        ));
 
         failListing = false;
       }
