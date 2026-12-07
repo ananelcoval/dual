@@ -1,0 +1,1994 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, viewport-fit=cover"
+  >
+  <meta name="robots" content="noindex, nofollow">
+  <title>DUAL. — Diagnostics Center</title>
+  <link rel="stylesheet" href="./diagnostics.css">
+</head>
+
+<body>
+
+  <main class="diagnostics-shell">
+
+    <header class="diagnostics-header">
+
+      <div>
+        <div class="brand">DUAL.</div>
+        <div class="eyebrow">
+          Foundation / Diagnostics Center
+        </div>
+        <h1 class="diagnostics-title">
+          Диагностика системы
+        </h1>
+        <p class="diagnostics-subtitle">
+          Проверка компонентов, интеграций
+          и целостности данных.
+        </p>
+      </div>
+
+      <div class="header-meta" id="headerMeta">
+        Инициализация...
+      </div>
+
+    </header>
+
+    <!-- SUMMARY -->
+
+    <section class="summary" aria-label="Результаты">
+
+      <div class="metric is-passed">
+        <div class="metric-label">Пройдено</div>
+        <div class="metric-value" id="passed">—</div>
+        <div class="metric-note" id="passedNote">
+          Успешные проверки
+        </div>
+      </div>
+
+      <div class="metric is-failed">
+        <div class="metric-label">Ошибок</div>
+        <div class="metric-value" id="failed">—</div>
+        <div class="metric-note" id="failedNote">
+          Неуспешные проверки
+        </div>
+      </div>
+
+      <div class="metric is-skipped">
+        <div class="metric-label">Пропущено</div>
+        <div class="metric-value" id="skipped">—</div>
+        <div class="metric-note" id="skippedNote">
+          Отдельные проверки
+        </div>
+      </div>
+
+      <div class="metric">
+        <div class="metric-label">Время выполнения</div>
+        <div class="metric-value" id="duration">—</div>
+        <div class="metric-note" id="durationNote">
+          Текущий запуск
+        </div>
+      </div>
+
+    </section>
+
+    <!-- PROGRESS -->
+
+    <section class="progress-section">
+
+      <div class="progress-caption">
+
+        <span id="progressLabel">
+          Ожидает запуска
+        </span>
+
+        <span id="progressValue">0%</span>
+
+      </div>
+
+      <div
+        class="progress"
+        id="progressTrack"
+        role="progressbar"
+        aria-label="Выполнение диагностики"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow="0"
+      >
+        <div
+          class="progress-fill"
+          id="progressFill"
+        ></div>
+      </div>
+
+    </section>
+
+    <!-- CONTROLS -->
+
+    <section class="control-panel">
+
+      <div class="actions">
+
+        <button
+          class="button"
+          id="runAll"
+          disabled
+        >
+          Запустить всё
+        </button>
+
+        <button
+          class="button secondary"
+          id="runSelected"
+          disabled
+        >
+          Запустить выбранное
+        </button>
+
+        <button
+          class="button danger"
+          id="stop"
+          hidden
+        >
+          Остановить
+        </button>
+
+        <div class="actions-spacer"></div>
+
+        <button
+          class="button secondary"
+          id="copyReport"
+          disabled
+        >
+          Скопировать отчёт
+        </button>
+
+        <button
+          class="button secondary"
+          id="reset"
+          disabled
+        >
+          Сбросить
+        </button>
+
+      </div>
+
+      <div class="filters">
+
+        <label class="field">
+
+          <span class="field-label">
+            Категория
+          </span>
+
+          <select
+            class="field-select"
+            id="groupFilter"
+          >
+            <option value="">
+              Все категории
+            </option>
+          </select>
+
+        </label>
+
+        <label class="field">
+
+          <span class="field-label">
+            Foundation
+          </span>
+
+          <select
+            class="field-select"
+            id="foundationFilter"
+          >
+            <option value="">
+              Все этапы
+            </option>
+          </select>
+
+        </label>
+
+        <label class="checkbox-field">
+
+          <input
+            type="checkbox"
+            id="failedOnly"
+          >
+
+          Только ошибки
+
+        </label>
+
+      </div>
+
+    </section>
+
+    <div
+      class="message"
+      id="message"
+      role="status"
+      aria-live="polite"
+    >
+      Подготовка центра диагностики...
+    </div>
+
+    <!-- SUITES -->
+
+    <section class="section">
+
+      <div class="section-header">
+
+        <div>
+
+          <h2 class="section-title">
+            Диагностические наборы
+          </h2>
+
+          <p class="section-description" id="registrySummary">
+            Загрузка реестра...
+          </p>
+
+        </div>
+
+      </div>
+
+      <div class="groups" id="groups"></div>
+
+    </section>
+
+    <!-- REPORT -->
+
+    <section
+      class="section"
+      id="reportSection"
+      hidden
+    >
+
+      <div class="section-header">
+
+        <h2 class="section-title">
+          Сводный отчёт
+        </h2>
+
+        <button
+          class="button secondary small"
+          id="hideReport"
+        >
+          Скрыть
+        </button>
+
+      </div>
+
+      <div class="report-panel">
+
+        <textarea
+          class="report-output"
+          id="reportOutput"
+          aria-label="Сводный отчёт диагностики"
+          readonly
+        ></textarea>
+
+      </div>
+
+    </section>
+
+    <footer class="diagnostics-footer">
+
+      <span>
+        DUAL. / Foundation / Diagnostics
+      </span>
+
+      <span id="footerVersion">
+        Version 1.0.0
+      </span>
+
+    </footer>
+
+  </main>
+
+  <script type="module">
+
+    // ==================================================
+    // DUAL. — Diagnostics Center
+    // Foundation
+    // Version: 1.0.0
+    // ==================================================
+
+    import registry from "./registry.js";
+
+    import createDiagnosticsRunner from "./runner.js";
+
+    const CENTER_VERSION = "1.0.0";
+
+    const $ = id => document.getElementById(id);
+
+    const runner = createDiagnosticsRunner();
+
+    const expandedDetails = new Set();
+
+    let initialized = false;
+    let executionPending = false;
+    let fatalError = null;
+
+    // ==================================================
+    // 01. DISPLAY CONSTANTS
+    // ==================================================
+
+    const STATUS_LABELS = Object.freeze({
+      pending: "Ожидает",
+      running: "Выполняется",
+      passed: "PASS",
+      failed: "FAIL",
+      skipped: "SKIP",
+      error: "ERROR",
+      manual: "Ручной запуск",
+      disabled: "Отключено"
+    });
+
+    const REASON_LABELS = Object.freeze({
+      disabled: "Набор отключён.",
+      cancelled: "Выполнение остановлено.",
+      "manual-execution-required":
+        "Требуется запуск отдельной страницы.",
+      "not-executed":
+        "Набор не был выполнен.",
+      "execution-error":
+        "Ошибка выполнения диагностики.",
+      DIAGNOSTIC_TIMEOUT:
+        "Превышено время выполнения."
+    });
+
+    // ==================================================
+    // 02. DOM UTILITIES
+    // ==================================================
+
+    function createElement(
+      tag,
+      className = "",
+      content = null
+    ) {
+
+      const element =
+        document.createElement(tag);
+
+      if (className) {
+        element.className = className;
+      }
+
+      if (content !== null) {
+        element.textContent = String(content);
+      }
+
+      return element;
+
+    }
+
+    function createButton(
+      label,
+      action,
+      {
+        className = "button secondary small",
+        disabled = false
+      } = {}
+    ) {
+
+      const button = createElement(
+        "button",
+        className,
+        label
+      );
+
+      button.type = "button";
+      button.disabled = disabled;
+
+      button.addEventListener(
+        "click",
+        action
+      );
+
+      return button;
+
+    }
+
+    function setMessage(text, status = "") {
+
+      $("message").textContent = text;
+
+      $("message").className =
+        status
+          ? `message is-${status}`
+          : "message";
+
+    }
+
+    function formatDuration(value) {
+
+      return `${(
+        Math.max(0, Number(value) || 0) / 1000
+      ).toFixed(2)} с`;
+
+    }
+
+    function getState() {
+      return runner.getState();
+    }
+
+    function isBusy() {
+
+      return executionPending ||
+        getState().running;
+
+    }
+
+    // ==================================================
+    // 03. FILTERS
+    // ==================================================
+
+    function appendOption(
+      select,
+      value,
+      label
+    ) {
+
+      const option =
+        document.createElement("option");
+
+      option.value = value;
+      option.textContent = label;
+
+      select.append(option);
+
+    }
+
+    function initializeFilters() {
+
+      for (const group of registry.getGroups()) {
+
+        appendOption(
+          $("groupFilter"),
+          group.id,
+          group.name
+        );
+
+      }
+
+      const foundations = [
+
+        ...new Set(
+
+          registry.getSuites({
+            includeDisabled: true
+          }).map(suite => suite.foundation)
+
+        )
+
+      ].sort((a, b) =>
+
+        a.localeCompare(
+          b,
+          undefined,
+          { numeric: true }
+        )
+
+      );
+
+      for (const foundation of foundations) {
+
+        appendOption(
+
+          $("foundationFilter"),
+
+          foundation,
+
+          foundation
+
+        );
+
+      }
+
+    }
+
+    function getFilters() {
+
+      return {
+
+        group:
+          $("groupFilter").value || null,
+
+        foundation:
+          $("foundationFilter").value || null
+
+      };
+
+    }
+
+    function getVisibleSuites() {
+
+      return registry.getSuites({
+
+        ...getFilters(),
+
+        includeDisabled: true
+
+      });
+
+    }
+
+    // ==================================================
+    // 04. SUMMARY
+    // ==================================================
+
+    function renderSummary(state) {
+
+      const statistics = state.statistics;
+
+      const hasRun =
+        state.runId !== null;
+
+      const tests = statistics.tests;
+      const suites = statistics.suites;
+
+      $("passed").textContent =
+        hasRun ? tests.passed : "—";
+
+      $("failed").textContent =
+        hasRun ? tests.failed : "—";
+
+      $("skipped").textContent =
+        hasRun ? tests.skipped : "—";
+
+      $("duration").textContent =
+        hasRun
+          ? formatDuration(state.duration)
+          : "—";
+
+      $("passedNote").textContent =
+        hasRun
+          ? `${suites.passed} успешных наборов`
+          : "Успешные проверки";
+
+      $("failedNote").textContent =
+        hasRun
+          ? `${suites.failed} наборов FAIL · ` +
+            `${suites.error} ошибок запуска`
+          : "Неуспешные проверки";
+
+      $("skippedNote").textContent =
+        hasRun
+          ? `${suites.skipped} пропущенных наборов`
+          : "Отдельные проверки";
+
+      $("durationNote").textContent =
+        state.running
+          ? "Выполняется"
+          : "Последний запуск";
+
+      const progress = Math.round(
+        statistics.progress * 100
+      );
+
+      $("progressFill").style.width =
+        `${progress}%`;
+
+      $("progressValue").textContent =
+        `${progress}%`;
+
+      $("progressTrack").setAttribute(
+
+        "aria-valuenow",
+
+        String(progress)
+
+      );
+
+      const errors =
+
+        suites.failed +
+
+        suites.error +
+
+        statistics.runtimeErrors +
+
+        statistics.storageViolations;
+
+      $("progressFill").className =
+
+        "progress-fill" +
+
+        (
+
+          errors > 0
+
+            ? " is-failed"
+
+            : state.running
+
+              ? " is-running"
+
+              : hasRun && suites.skipped === 0
+
+                ? " is-passed"
+
+                : ""
+
+        );
+
+      if (state.running) {
+
+        const currentSuite =
+          registry.getSuite(
+            state.currentSuiteId
+          );
+
+        $("progressLabel").textContent =
+
+          currentSuite
+
+            ? currentSuite.name
+
+            : "Подготовка набора...";
+
+      } else if (hasRun) {
+
+        $("progressLabel").textContent =
+
+          `${statistics.completed}/${suites.total} ` +
+
+          "наборов обработано";
+
+      } else {
+
+        $("progressLabel").textContent =
+          "Ожидает запуска";
+
+      }
+
+    }
+
+    // ==================================================
+    // 05. STATUS COMPONENT
+    // ==================================================
+
+    function createStatus(status) {
+
+      const cssStatus =
+
+        status === "manual" ||
+        status === "disabled"
+
+          ? "skipped"
+
+          : status;
+
+      const element = createElement(
+
+        "span",
+
+        `status is-${cssStatus}`
+
+      );
+
+      element.append(
+
+        createElement(
+          "span",
+          "status-dot"
+        ),
+
+        document.createTextNode(
+
+          STATUS_LABELS[status] || status
+
+        )
+
+      );
+
+      return element;
+
+    }
+
+    // ==================================================
+    // 06. EXPANDABLE DETAILS
+    // ==================================================
+
+    function createDetails(
+      id,
+      label,
+      content,
+      defaultOpen = false
+    ) {
+
+      const details =
+        createElement("details", "details");
+
+      const summary =
+        createElement(
+          "summary",
+          "",
+          label
+        );
+
+      const body =
+        createElement("div", "details-body");
+
+      body.append(content);
+
+      details.append(summary, body);
+
+      details.open =
+
+        expandedDetails.has(id) ||
+
+        defaultOpen;
+
+      details.addEventListener("toggle", () => {
+
+        if (details.open) {
+
+          expandedDetails.add(id);
+
+        } else {
+
+          expandedDetails.delete(id);
+
+        }
+
+      });
+
+      return details;
+
+    }
+
+    // ==================================================
+    // 07. INDIVIDUAL TEST RESULTS
+    // ==================================================
+
+    function createResults(suite, report) {
+
+      const container =
+        createElement("div", "results");
+
+      const fragment =
+        document.createDocumentFragment();
+
+      const failedOnly =
+        $("failedOnly").checked;
+
+      for (
+        const [index, item]
+        of report.results.entries()
+      ) {
+
+        if (
+
+          failedOnly &&
+
+          item.status === "PASS"
+
+        ) {
+
+          continue;
+
+        }
+
+        const cssStatus = {
+
+          PASS: "passed",
+
+          FAIL: "failed",
+
+          SKIP: "skipped"
+
+        }[item.status] || "pending";
+
+        const row = createElement(
+
+          "div",
+
+          `result is-${cssStatus}`
+
+        );
+
+        const status = createElement(
+
+          "span",
+
+          "result-status",
+
+          item.status
+
+        );
+
+        const content =
+          createElement("div");
+
+        content.append(
+
+          createElement(
+
+            "div",
+
+            "result-name",
+
+            `${String(index + 1).padStart(3, "0")}. ` +
+
+            `${item.group} / ${item.name}`
+
+          )
+
+        );
+
+        if (item.error) {
+
+          content.append(
+
+            createElement(
+
+              "div",
+
+              "result-error",
+
+              item.error
+
+            )
+
+          );
+
+        }
+
+        const duration = createElement(
+
+          "span",
+
+          "result-duration",
+
+          `${Number(item.duration || 0).toFixed(1)} ms`
+
+        );
+
+        row.append(
+
+          status,
+
+          content,
+
+          duration
+
+        );
+
+        fragment.append(row);
+
+      }
+
+      if (!fragment.childNodes.length) {
+
+        fragment.append(
+
+          createElement(
+
+            "div",
+
+            "empty-state",
+
+            "Подходящих результатов нет."
+
+          )
+
+        );
+
+      }
+
+      container.append(fragment);
+
+      return createDetails(
+
+        `${suite.id}:results`,
+
+        `Подробные результаты · ${report.total}`,
+
+        container,
+
+        report.failed > 0
+
+      );
+
+    }
+
+    // ==================================================
+    // 08. COVERAGE
+    // ==================================================
+
+    function createCoverage(suite, report) {
+
+      const coverage =
+        report.coverage || {};
+
+      const entries =
+        Object.entries(coverage);
+
+      if (!entries.length) {
+        return null;
+      }
+
+      const container =
+        createElement("div", "coverage");
+
+      for (const [key, value] of entries) {
+
+        const row = createElement(
+
+          "div",
+
+          "coverage-row"
+
+        );
+
+        row.append(
+
+          createElement(
+
+            "span",
+
+            "coverage-label",
+
+            key
+
+          ),
+
+          createElement(
+
+            "span",
+
+            `coverage-value is-${
+
+              value === true
+
+                ? "tested"
+
+                : "untested"
+
+            }`,
+
+            value === true
+
+              ? "TESTED"
+
+              : "NOT TESTED"
+
+          )
+
+        );
+
+        container.append(row);
+
+      }
+
+      return createDetails(
+
+        `${suite.id}:coverage`,
+
+        "Покрытие диагностики",
+
+        container
+
+      );
+
+    }
+
+    // ==================================================
+    // 09. SUITE RENDERING
+    // ==================================================
+
+    function renderSuite(suite, result, busy) {
+
+      const status =
+
+        result?.status ||
+
+        (
+
+          !suite.enabled
+
+            ? "disabled"
+
+            : !suite.automated
+
+              ? "manual"
+
+              : "pending"
+
+        );
+
+      const element = createElement(
+
+        "article",
+
+        `suite is-${status}`
+
+      );
+
+      const header =
+        createElement("div", "suite-header");
+
+      const content =
+        createElement("div");
+
+      content.append(
+
+        createElement(
+
+          "h3",
+
+          "suite-title",
+
+          suite.name
+
+        ),
+
+        createElement(
+
+          "p",
+
+          "suite-description",
+
+          suite.description
+
+        )
+
+      );
+
+      const meta =
+        createElement("div", "suite-meta");
+
+      meta.append(
+
+        createElement(
+          "span",
+          "",
+          `Foundation ${suite.foundation}`
+        ),
+
+        createElement(
+          "span",
+          "",
+          suite.type.toUpperCase()
+        ),
+
+        createElement(
+          "span",
+          "",
+          suite.isolation
+            ? "Изолированный контекст"
+            : "Общий контекст"
+        )
+
+      );
+
+      content.append(meta);
+
+      const actions =
+        createElement("div", "suite-actions");
+
+      actions.append(
+        createStatus(status)
+      );
+
+      if (suite.automated) {
+
+        actions.append(
+
+          createButton(
+
+            "Запустить",
+
+            () => execute({
+
+              ids: [suite.id]
+
+            }),
+
+            {
+
+              disabled:
+                busy || !suite.enabled
+
+            }
+
+          )
+
+        );
+
+      } else {
+
+        const link = createElement(
+
+          "a",
+
+          "button secondary small",
+
+          "Открыть"
+
+        );
+
+        link.href = new URL(
+
+          suite.path,
+
+          import.meta.url
+
+        ).href;
+
+        link.target = "_blank";
+
+        link.rel = "noopener noreferrer";
+
+        if (busy || !suite.enabled) {
+
+          link.removeAttribute("href");
+
+          link.setAttribute(
+            "aria-disabled",
+            "true"
+          );
+
+        }
+
+        actions.append(link);
+
+      }
+
+      header.append(content, actions);
+
+      element.append(header);
+
+      if (result?.reason) {
+
+        element.append(
+
+          createElement(
+
+            "div",
+
+            "suite-meta",
+
+            REASON_LABELS[result.reason] ||
+
+            result.reason
+
+          )
+
+        );
+
+      }
+
+      if (result?.error) {
+
+        element.append(
+
+          createElement(
+
+            "div",
+
+            "suite-error",
+
+            result.error
+
+          )
+
+        );
+
+      }
+
+      if (result?.report) {
+
+        const report = result.report;
+
+        const stats = createElement(
+
+          "div",
+
+          "suite-statistics"
+
+        );
+
+        stats.append(
+
+          createElement(
+
+            "span",
+
+            "stat-passed",
+
+            `${report.passed} PASS`
+
+          ),
+
+          createElement(
+
+            "span",
+
+            "stat-failed",
+
+            `${report.failed} FAIL`
+
+          ),
+
+          createElement(
+
+            "span",
+
+            "stat-skipped",
+
+            `${report.skipped || 0} SKIP`
+
+          ),
+
+          createElement(
+
+            "span",
+
+            "stat-muted",
+
+            formatDuration(result.duration)
+
+          )
+
+        );
+
+        element.append(stats);
+
+        element.append(
+
+          createResults(suite, report)
+
+        );
+
+        const coverage =
+          createCoverage(suite, report);
+
+        if (coverage) {
+
+          element.append(coverage);
+
+        }
+
+      }
+
+      if (result?.storageIntegrity) {
+
+        element.append(
+
+          createElement(
+
+            "div",
+
+            "integrity",
+
+            result.storageIntegrity.unchanged
+
+              ? "Целостность localStorage: PASS"
+
+              : "Целостность localStorage: FAIL"
+
+          )
+
+        );
+
+      }
+
+      for (
+        const error
+        of result?.runtimeErrors || []
+      ) {
+
+        element.append(
+
+          createElement(
+
+            "div",
+
+            "suite-error",
+
+            `Runtime: ${error}`
+
+          )
+
+        );
+
+      }
+
+      return element;
+
+    }
+
+    // ==================================================
+    // 10. GROUP RENDERING
+    // ==================================================
+
+    function renderGroups(state) {
+
+      const container = $("groups");
+
+      container.replaceChildren();
+
+      const resultMap = new Map(
+
+        state.results.map(item => [
+
+          item.id,
+
+          item
+
+        ])
+
+      );
+
+      const failedOnly =
+        $("failedOnly").checked;
+
+      const visible = getVisibleSuites()
+        .filter(suite => {
+
+          if (!failedOnly) {
+
+            return true;
+
+          }
+
+          const result =
+            resultMap.get(suite.id);
+
+          return (
+
+            result?.status === "failed" ||
+
+            result?.status === "error"
+
+          );
+
+        });
+
+      const busy =
+
+        executionPending ||
+
+        state.running;
+
+      for (const group of registry.getGroups()) {
+
+        const suites = visible.filter(
+
+          suite => suite.group === group.id
+
+        );
+
+        if (!suites.length) {
+          continue;
+        }
+
+        const section =
+          createElement("section", "group");
+
+        const header =
+          createElement("header", "group-header");
+
+        const heading =
+          createElement("div", "group-heading");
+
+        heading.append(
+
+          createElement(
+
+            "h3",
+
+            "group-title",
+
+            group.name
+
+          ),
+
+          createElement(
+
+            "p",
+
+            "group-description",
+
+            `Наборов: ${suites.length}`
+
+          )
+
+        );
+
+        const actions =
+          createElement("div", "actions");
+
+        actions.append(
+
+          createButton(
+
+            "Запустить группу",
+
+            () => execute({
+
+              ids: suites.map(
+                suite => suite.id
+              )
+
+            }),
+
+            {
+
+              disabled:
+
+                busy ||
+
+                !suites.some(suite =>
+
+                  suite.enabled &&
+
+                  suite.automated
+
+                )
+
+            }
+
+          )
+
+        );
+
+        header.append(heading, actions);
+
+        const body =
+          createElement("div", "group-body");
+
+        for (const suite of suites) {
+
+          body.append(
+
+            renderSuite(
+
+              suite,
+
+              resultMap.get(suite.id),
+
+              busy
+
+            )
+
+          );
+
+        }
+
+        section.append(header, body);
+
+        container.append(section);
+
+      }
+
+      if (!container.childNodes.length) {
+
+        container.append(
+
+          createElement(
+
+            "div",
+
+            "empty-state",
+
+            failedOnly
+
+              ? "Ошибок среди отображаемых наборов нет."
+
+              : "Нет зарегистрированных наборов."
+
+          )
+
+        );
+
+      }
+
+    }
+
+    // ==================================================
+    // 11. CONTROL STATE
+    // ==================================================
+
+    function renderControls(state) {
+
+      const busy =
+
+        executionPending ||
+
+        state.running;
+
+      const hasRun =
+        state.runId !== null;
+
+      const available =
+        initialized && !fatalError;
+
+      $("runAll").disabled =
+
+        !available ||
+
+        busy ||
+
+        !registry.getSuites({
+
+          automatedOnly: true
+
+        }).length;
+
+      $("runSelected").disabled =
+
+        !available ||
+
+        busy ||
+
+        !getVisibleSuites().some(suite =>
+
+          suite.enabled &&
+
+          suite.automated
+
+        );
+
+      $("stop").hidden = !state.running;
+
+      $("stop").disabled =
+
+        state.state === "stopping";
+
+      $("copyReport").disabled =
+
+        busy || !hasRun;
+
+      $("reset").disabled =
+
+        busy || !hasRun;
+
+      $("groupFilter").disabled = busy;
+
+      $("foundationFilter").disabled = busy;
+
+    }
+
+    function renderAll() {
+
+      const state = getState();
+
+      renderSummary(state);
+
+      renderGroups(state);
+
+      renderControls(state);
+
+    }
+
+    // ==================================================
+    // 12. EXECUTION
+    // ==================================================
+
+    async function execute(options = {}) {
+
+      if (
+
+        !initialized ||
+
+        fatalError ||
+
+        isBusy()
+
+      ) {
+
+        return;
+
+      }
+
+      executionPending = true;
+
+      $("reportSection").hidden = true;
+
+      $("copyReport").textContent =
+        "Скопировать отчёт";
+
+      expandedDetails.clear();
+
+      setMessage(
+
+        "Подготовка диагностического запуска...",
+
+        "running"
+
+      );
+
+      renderAll();
+
+      try {
+
+        const report =
+          await runner.run(options);
+
+        const stats =
+          report.statistics;
+
+        const summary =
+
+          `${stats.tests.passed} PASS · ` +
+
+          `${stats.tests.failed} FAIL · ` +
+
+          `${stats.tests.skipped} SKIP. ` +
+
+          `Ошибок выполнения: ${stats.runtimeErrors}. ` +
+
+          `Пропущено наборов: ${stats.suites.skipped}.`;
+
+        if (!report.valid) {
+
+          setMessage(
+
+            `${summary} Необходимо проверить результаты.`,
+
+            "failed"
+
+          );
+
+        } else if (!report.fullCoverage) {
+
+          setMessage(
+
+            `${summary} Выполненные наборы прошли, ` +
+
+            "но полное покрытие не подтверждено.",
+
+            "warning"
+
+          );
+
+        } else {
+
+          setMessage(
+
+            `${summary} Диагностика завершена.`,
+
+            "passed"
+
+          );
+
+        }
+
+      } catch (error) {
+
+        setMessage(
+
+          error.message || String(error),
+
+          "failed"
+
+        );
+
+      } finally {
+
+        executionPending = false;
+
+        renderAll();
+
+      }
+
+    }
+
+    // ==================================================
+    // 13. RUNNER SUBSCRIPTION
+    // ==================================================
+
+    const unsubscribe = runner.subscribe(event => {
+
+      if (event.type === "suite-started") {
+
+        const suite = registry.getSuite(
+
+          event.detail.suiteId
+
+        );
+
+        setMessage(
+
+          `Выполняется: ${
+
+            suite?.name ||
+
+            event.detail.suiteId
+
+          }`,
+
+          "running"
+
+        );
+
+      }
+
+      if (event.type === "run-stopping") {
+
+        setMessage(
+
+          "Остановка диагностического запуска...",
+
+          "warning"
+
+        );
+
+      }
+
+      renderSummary(event.state);
+
+      renderGroups(event.state);
+
+      renderControls(event.state);
+
+    });
+
+    // ==================================================
+    // 14. REPORT ACTIONS
+    // ==================================================
+
+    async function copyReport() {
+
+      const report = runner.createTextReport({
+
+        failedOnly: $("failedOnly").checked
+
+      });
+
+      $("reportOutput").value = report;
+
+      try {
+
+        await navigator.clipboard.writeText(
+          report
+        );
+
+        $("copyReport").textContent =
+          "Скопировано";
+
+      } catch {
+
+        $("reportSection").hidden = false;
+
+        $("reportOutput").focus();
+
+        $("reportOutput").select();
+
+      }
+
+    }
+
+    // ==================================================
+    // 15. UI EVENTS
+    // ==================================================
+
+    $("runAll").addEventListener(
+
+      "click",
+
+      () => execute()
+
+    );
+
+    $("runSelected").addEventListener(
+
+      "click",
+
+      () => execute(getFilters())
+
+    );
+
+    $("stop").addEventListener(
+
+      "click",
+
+      () => runner.stop()
+
+    );
+
+    $("copyReport").addEventListener(
+
+      "click",
+
+      copyReport
+
+    );
+
+    $("reset").addEventListener(
+
+      "click",
+
+      () => {
+
+        if (!runner.reset()) return;
+
+        expandedDetails.clear();
+
+        $("failedOnly").checked = false;
+
+        $("reportSection").hidden = true;
+
+        $("copyReport").textContent =
+          "Скопировать отчёт";
+
+        setMessage(
+          "Готово к новому диагностическому запуску."
+        );
+
+        renderAll();
+
+      }
+
+    );
+
+    $("hideReport").addEventListener(
+
+      "click",
+
+      () => {
+
+        $("reportSection").hidden = true;
+
+      }
+
+    );
+
+    for (const id of [
+
+      "groupFilter",
+
+      "foundationFilter",
+
+      "failedOnly"
+
+    ]) {
+
+      $(id).addEventListener(
+
+        "change",
+
+        renderAll
+
+      );
+
+    }
+
+    // Update elapsed time without rebuilding
+    // the full diagnostic interface.
+
+    const displayTimer = setInterval(() => {
+
+      const state = getState();
+
+      if (state.running) {
+
+        $("duration").textContent =
+          formatDuration(state.duration);
+
+      }
+
+    }, 250);
+
+    // ==================================================
+    // 16. INITIALIZATION
+    // ==================================================
+
+    function initialize() {
+
+      try {
+
+        const validation =
+          registry.validate();
+
+        if (!validation.valid) {
+
+          throw new Error(
+
+            validation.errors.join("\n")
+
+          );
+
+        }
+
+        const summary =
+          registry.getSummary();
+
+        initializeFilters();
+
+        $("headerMeta").textContent =
+
+          `Center ${CENTER_VERSION} · ` +
+
+          `Runner ${runner.version}`;
+
+        $("footerVersion").textContent =
+
+          `Center ${CENTER_VERSION} / ` +
+
+          `Registry ${registry.version}`;
+
+        $("registrySummary").textContent =
+
+          `Зарегистрировано: ${summary.totalSuites}. ` +
+
+          `Автоматических: ${summary.automatedSuites}. ` +
+
+          `Ручных: ${summary.manualSuites}.`;
+
+        initialized = true;
+
+        setMessage(
+
+          "Центр диагностики готов. " +
+
+          (
+
+            summary.manualSuites > 0
+
+              ? "Часть наборов пока запускается отдельно."
+
+              : "Выберите диагностические наборы."
+
+          )
+
+        );
+
+        renderAll();
+
+      } catch (error) {
+
+        fatalError =
+          error.message || String(error);
+
+        setMessage(
+
+          `Ошибка инициализации: ${fatalError}`,
+
+          "failed"
+
+        );
+
+        renderControls(getState());
+
+      }
+
+    }
+
+    // ==================================================
+    // 17. RESOURCE CLEANUP
+    // ==================================================
+
+    window.addEventListener(
+
+      "pagehide",
+
+      event => {
+
+        if (event.persisted) return;
+
+        clearInterval(displayTimer);
+
+        unsubscribe();
+
+        runner.destroy();
+
+      }
+
+    );
+
+    initialize();
+
+  </script>
+
+</body>
+</html>
