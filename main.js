@@ -3844,30 +3844,21 @@ function initializeInterface(root) {
   // Mount desktop components
   // ------------------------------------------------
 
+  
   controllers.desktop.element.append(
-
-    controllers.systemBar.element,
-
     controllers.dock.element
-
   );
 
-  // System layers remain outside the desktop.
+  // Independent system interface layers.
 
   root.replaceChildren(
-
     controllers.desktop.element,
-
     controllers.windowInterface.element,
-
+    controllers.systemBar.element,
     controllers.mobileMenu.element,
-
     controllers.appLibrary.element,
-
     controllers.commandCenter.element,
-
     controllers.notificationInterface.element
-
   );
 
 
