@@ -24,7 +24,7 @@
 
 export const APPEARANCE_SCHEMA_VERSION = 1;
 
-export const APPEARANCE_REGISTRY_VERSION = "1.0.0";
+export const APPEARANCE_REGISTRY_VERSION = "1.1.0";
 
 /* =========================================================
    01. IMMUTABILITY
@@ -346,6 +346,336 @@ function createIllustrations({
 }
 
 /* =========================================================
+   05A. SYSTEM POLAROID
+   ========================================================= */
+
+/**
+ * The system illustration uses a horizontal
+ * collectible polaroid frame.
+ *
+ * Footer composition:
+ *
+ * YEAR. | APPEARANCE TEXT       ICON
+ *
+ * Year is derived from the current calendar date.
+ * It is not a user-editable or persisted value.
+ *
+ * The system polaroid is independent of existing
+ * Ananel and Milena desktop polaroid widgets.
+ */
+
+export const DEFAULT_POLAROID_SETTINGS = deepFreeze({
+
+    enabled: true,
+
+    // Footer visibility
+
+    showFooter: true,
+
+    showText: true,
+
+    showIcon: true,
+
+    showDivider: true,
+
+    // The year is always dynamic.
+
+    yearMode: "calendar",
+
+    // User-editable appearance caption.
+
+    text: "",
+
+    uppercase: true,
+
+    // Icon registry identifier.
+
+    iconId: "none",
+
+    // Automatic colors are resolved from
+    // the current appearance palette.
+
+    colorMode: "auto",
+
+    colors: {
+
+        paper: null,
+
+        year: null,
+
+        text: null,
+
+        divider: null,
+
+        icon: null
+
+    },
+
+    // Geometry
+
+    frameWidth: 9,
+
+    footerHeight: 42,
+
+    iconSize: 28,
+
+    dividerHeight: 26,
+
+    shadowOpacity: 0.08
+
+});
+
+
+/* =========================================================
+   05B. COLLECTIBLE POLAROID PRESETS
+   ========================================================= */
+
+export const POLAROID_PRESETS = deepFreeze({
+
+    // -----------------------------------------------------
+    // Basic Collection
+    // -----------------------------------------------------
+
+    coffee: {
+
+        text: "Coffee & Bordeaux",
+
+        iconId: "coffee"
+
+    },
+
+    ivory: {
+
+        text: "Ivory",
+
+        iconId: "sparkles"
+
+    },
+
+    sage: {
+
+        text: "Sage",
+
+        iconId: "botanical"
+
+    },
+
+    "dusty-rose": {
+
+        text: "Dusty Rose",
+
+        iconId: "rose"
+
+    },
+
+    stone: {
+
+        text: "Stone",
+
+        iconId: "stones"
+
+    },
+
+
+    // -----------------------------------------------------
+    // Seasonal Collection
+    // -----------------------------------------------------
+
+    spring: {
+
+        text: "Spring",
+
+        iconId: "flower"
+
+    },
+
+    summer: {
+
+        text: "Summer",
+
+        iconId: "sun"
+
+    },
+
+    autumn: {
+
+        text: "Autumn",
+
+        iconId: "maple-leaf"
+
+    },
+
+    winter: {
+
+        text: "Winter",
+
+        iconId: "snowflake"
+
+    },
+
+
+    // -----------------------------------------------------
+    // Holiday Collection
+    // -----------------------------------------------------
+
+    valentine: {
+
+        text: "Saint Valentine",
+
+        iconId: "heart"
+
+    },
+
+    birthday: {
+
+        text: "Birthday",
+
+        iconId: "birthday-cake"
+
+    },
+
+    halloween: {
+
+        text: "Halloween",
+
+        iconId: "pumpkin"
+
+    },
+
+    "new-year": {
+
+        text: "New Year",
+
+        iconId: "fireworks"
+
+    },
+
+    christmas: {
+
+        text: "Christmas",
+
+        iconId: "christmas-tree"
+
+    },
+
+
+    // -----------------------------------------------------
+    // Hogwarts Collection
+    // -----------------------------------------------------
+
+    "slytherin-day": {
+
+        text: "Slytherin",
+
+        iconId: "snake"
+
+    },
+
+    "gryffindor-day": {
+
+        text: "Gryffindor",
+
+        iconId: "lion"
+
+    },
+
+    "ravenclaw-day": {
+
+        text: "Ravenclaw",
+
+        iconId: "eagle"
+
+    },
+
+    "hufflepuff-day": {
+
+        text: "Hufflepuff",
+
+        iconId: "badger"
+
+    },
+
+    "hogwarts-day": {
+
+        text: "Hogwarts",
+
+        iconId: "castle"
+
+    }
+
+});
+
+
+/* =========================================================
+   05C. POLAROID PRESET ACCESS
+   ========================================================= */
+
+export function getDefaultPolaroidSettings() {
+
+    return clone(
+
+        DEFAULT_POLAROID_SETTINGS
+
+    );
+
+}
+
+
+export function getPolaroidPreset(
+
+    appearanceId,
+
+    fallbackName = ""
+
+) {
+
+    const defaults =
+
+        getDefaultPolaroidSettings();
+
+    const preset =
+
+        Object.hasOwn(
+
+            POLAROID_PRESETS,
+
+            appearanceId
+
+        )
+
+            ? POLAROID_PRESETS[appearanceId]
+
+            : null;
+
+    const safeFallback =
+
+        typeof fallbackName === "string"
+
+            ? fallbackName.trim().slice(0, 80)
+
+            : "";
+
+    return {
+
+        ...defaults,
+
+        text:
+
+            preset?.text ??
+
+            safeFallback,
+
+        iconId:
+
+            preset?.iconId ??
+
+            "none"
+
+    };
+
+}
+
+/* =========================================================
    06. CALENDAR RULE DEFINITIONS
    ========================================================= */
 
@@ -499,7 +829,7 @@ function createAppearance({
                 ...clone(desktop)
             }
         },
-
+        polaroid: getPolaroidPreset(id, name),
         illustrations: createIllustrations({
             system: isBasic
                 ? DEFAULT_SYSTEM_ILLUSTRATION
@@ -1666,6 +1996,136 @@ export function validateAppearanceRegistry() {
                 );
             }
         }
+        // System polaroid validation
+
+        const polaroid = appearance.polaroid;
+
+        if (!polaroid) {
+
+            errors.push(
+                `Missing polaroid settings: ${id}`
+            );
+
+        } else {
+
+            for (const key of [
+                "enabled",
+                "showFooter",
+                "showText",
+                "showIcon",
+                "showDivider",
+                "uppercase"
+            ]) {
+
+                if (
+                    typeof polaroid[key] !== "boolean"
+                ) {
+
+                    errors.push(
+                        `Invalid polaroid flag: ${id}/${key}`
+                    );
+
+                }
+
+            }
+
+            if (
+                typeof polaroid.text !== "string" ||
+                polaroid.text.length > 80
+            ) {
+
+                errors.push(
+                    `Invalid polaroid text: ${id}`
+                );
+
+            }
+
+            if (
+                typeof polaroid.iconId !== "string" ||
+                !/^[a-z][a-z0-9-]{0,63}$/.test(
+                    polaroid.iconId
+                )
+            ) {
+
+                errors.push(
+                    `Invalid polaroid icon: ${id}`
+                );
+
+            }
+
+            if (
+                !["auto", "custom"].includes(
+                    polaroid.colorMode
+                )
+            ) {
+
+                errors.push(
+                    `Invalid polaroid color mode: ${id}`
+                );
+
+            }
+
+            for (const key of [
+                "paper",
+                "year",
+                "text",
+                "divider",
+                "icon"
+            ]) {
+
+                const value =
+                    polaroid.colors?.[key];
+
+                if (
+                    value !== null &&
+                    !isHexColor(value)
+                ) {
+
+                    errors.push(
+                        `Invalid polaroid color: ${id}/${key}`
+                    );
+
+                }
+
+            }
+
+            for (const [key, min, max] of [
+                ["frameWidth", 4, 18],
+                ["footerHeight", 30, 60],
+                ["iconSize", 16, 40],
+                ["dividerHeight", 18, 40],
+                ["shadowOpacity", 0, 0.25]
+            ]) {
+
+                const value =
+                    polaroid[key];
+
+                if (
+                    !Number.isFinite(value) ||
+                    value < min ||
+                    value > max
+                ) {
+
+                    errors.push(
+                        `Invalid polaroid geometry: ${id}/${key}`
+                    );
+
+                }
+
+            }
+
+            if (
+                polaroid.yearMode !== "calendar" ||
+                Object.hasOwn(polaroid, "year")
+            ) {
+
+                errors.push(
+                    `Protected polaroid year: ${id}`
+                );
+
+            }
+
+        }
 
         for (const scope of ["ananel", "milena"]) {
             const desktop = appearance.desktop[scope];
@@ -1778,7 +2238,27 @@ export function getAppearanceRegistryInfo() {
 
         defaultDesktopPatternOpacity:
             DEFAULT_PATTERN_OPACITY,
+        systemPolaroid: {
+            enabled: true,
 
+            totalPresets:
+                Object.keys(POLAROID_PRESETS).length,
+
+            defaultSettings:
+                getDefaultPolaroidSettings(),
+
+            dynamicYear: true,
+
+            editableYear: false,
+
+            editableText: true,
+
+            selectableIcon: true,
+
+            inheritsAppearancePalette: true,
+
+            independentDesktopPolaroids: true
+        },
         persistenceImplemented: false,
         schedulerImplemented: false,
         patternRenderingImplemented: false,
@@ -1813,7 +2293,15 @@ const appearancePresets = Object.freeze({
 
     illustrationPolicy:
         DEFAULT_ILLUSTRATION_POLICY,
+    defaultPolaroidSettings:
+        DEFAULT_POLAROID_SETTINGS,
 
+    polaroidPresets:
+        POLAROID_PRESETS,
+
+    getDefaultPolaroidSettings,
+
+    getPolaroidPreset,
     isAppearanceScope,
     hasAppearancePreset,
 
