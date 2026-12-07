@@ -2502,6 +2502,7 @@ function registerSystemCommands() {
       execute: copyDiagnosticReport
 
     }
+  ];
 
   definitions.push({
     id: "system.cleanup-foundation-lab",
@@ -2548,7 +2549,6 @@ function registerSystemCommands() {
       return result;
     }
   });
-  ];
 
   if (
     CONFIG.appearance.enabled &&
