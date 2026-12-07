@@ -542,7 +542,7 @@ export const CONFIG = {
     // Crossing midnight does not close it.
 
     workingDay: {
-      enabled: false,
+      enabled: true,
 
       schemaVersion: 1,
 
@@ -686,7 +686,7 @@ export const CONFIG = {
   // and multiple calendar dates.
 
   sessions: {
-    enabled: false,
+    enabled: true,
 
     schemaVersion: 1,
 
@@ -1377,7 +1377,7 @@ export const CONFIG = {
       },
 
       clockLifecycle: {
-        enabled: false,
+        enabled: true,
 
         verifyIndependentProfileSnapshots: true,
 
@@ -1393,7 +1393,7 @@ export const CONFIG = {
       },
 
       workingDay: {
-        enabled: false,
+        enabled: true,
 
         verifyCrossMidnightContinuation: true,
 
@@ -1403,7 +1403,7 @@ export const CONFIG = {
       },
 
       sessions: {
-        enabled: false,
+        enabled: true,
 
         verifyPersistentSessionIdentity: true,
 
@@ -1470,17 +1470,17 @@ export const CONFIG = {
 
     // Temporal features
 
-    workingDate: false,
+    workingDate: true,
     workingSessions: false,
 
-    systemSessions: false,
-    workingDayManagement: false,
+    systemSessions: true,
+    workingDayManagement: true,
     systemLifecycle: false,
 
     sessionEntryScreen: false,
     sessionExitScreen: false,
 
-    sessionRecovery: false,
+    sessionRecovery: true,
 
     sessionConnectionMode: false,
 
