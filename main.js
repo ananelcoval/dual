@@ -28,6 +28,8 @@ import calendar from "./core/calendar.js";
 import notes from "./core/notes.js";
 import notifications from "./core/notifications.js";
 import systemSettings from "./core/settings-system.js";
+import dataLifecycle from "./core/data-lifecycle.js";
+import trash from "./core/trash.js";
 
 import {
   EVENTS,
@@ -546,6 +548,14 @@ function createDiagnosticReport() {
     idleMonitor:
       controllers.idleMonitor
         ?.getDiagnostics() ?? null,
+    
+    dataLifecycle:
+      dataLifecycle.getDiagnostics(),
+
+    trash: {
+      version: trash.version,
+      independentStorage: false
+    },
 
     appearancePatterns: {
       scopes: ["system", "ananel", "milena"]
@@ -3359,6 +3369,8 @@ function initializeIdleMonitor() {
         !controllers.desktop?.element
           ?.classList.contains("is-editing") &&
         sessionAppearance.getState()
+          .pendingOperations === 0 &&
+        dataLifecycle.getDiagnostics()
           .pendingOperations === 0
       );
     },
@@ -3375,6 +3387,8 @@ function initializeIdleMonitor() {
         controllers.desktop?.element
           ?.classList.contains("is-editing") ||
         sessionAppearance.getState()
+          .pendingOperations > 0 ||
+        dataLifecycle.getDiagnostics()
           .pendingOperations > 0
       ) {
         return false;
@@ -4843,6 +4857,20 @@ function exposePublicInterface() {
     
     settings: Object.freeze({
       getDiagnostics: systemSettings.getDiagnostics
+    }),
+
+    dataLifecycle: Object.freeze({
+      getDiagnostics:
+        dataLifecycle.getDiagnostics
+    }),
+
+    trash: Object.freeze({
+      open: () => openSettings({
+        section: "trash"
+      }),
+
+      getDiagnostics:
+        trash.getDiagnostics
     }),
     
     openCalendar,
