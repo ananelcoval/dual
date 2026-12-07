@@ -1,0 +1,4497 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  >
+
+  <title>DUAL. — Session Diagnostics</title>
+
+  <style>
+
+    :root {
+      color-scheme: light;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #F5F0E5;
+      color: #342720;
+      font: 14px/1.5 Arial, sans-serif;
+    }
+
+    main {
+      max-width: 1000px;
+      margin: auto;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      color: #102E22;
+      font-size: 28px;
+      font-weight: 500;
+    }
+
+    .subtitle {
+      margin-bottom: 24px;
+      color: #706B60;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .metric {
+      padding: 16px;
+      background: #FAF9F6;
+      border: 1px solid #DAD4C9;
+      border-radius: 14px;
+    }
+
+    .metric-label {
+      color: #706B60;
+      font-size: 12px;
+    }
+
+    .metric-value {
+      margin-top: 5px;
+      color: #102E22;
+      font-size: 28px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress {
+      height: 7px;
+      overflow: hidden;
+      margin-bottom: 20px;
+      background: #DED8CE;
+      border-radius: 999px;
+    }
+
+    .progress-fill {
+      width: 0;
+      height: 100%;
+      background: #286344;
+      transition: width .2s;
+    }
+
+    .results {
+      display: grid;
+      gap: 6px;
+    }
+
+    .result {
+      display: grid;
+      grid-template-columns: 54px 1fr;
+      gap: 12px;
+      padding: 12px 14px;
+      background: #FAF9F6;
+      border: 1px solid #DAD4C9;
+      border-radius: 8px;
+    }
+
+    .status {
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    .pass .status {
+      color: #286344;
+    }
+
+    .fail .status {
+      color: #A12640;
+    }
+
+    .fail {
+      border-color: #A12640;
+      background: #F4DCE2;
+    }
+
+    .description {
+      margin-top: 3px;
+      color: #706B60;
+      overflow-wrap: anywhere;
+    }
+
+    .message {
+      margin: 18px 0;
+      padding: 16px;
+      background: #FAF9F6;
+      border: 1px solid #DAD4C9;
+      border-radius: 10px;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 18px 0;
+    }
+
+    button {
+      padding: 10px 16px;
+      border: 0;
+      border-radius: 8px;
+      background: #102E22;
+      color: white;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: #FAF9F6;
+      color: #102E22;
+      border: 1px solid #DAD4C9;
+    }
+
+    button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 240px;
+      margin-top: 16px;
+    }
+
+    @media (max-width: 600px) {
+
+      body {
+        padding: 14px;
+      }
+
+      .summary {
+        gap: 6px;
+      }
+
+      .metric {
+        padding: 10px;
+      }
+
+      .metric-value {
+        font-size: 22px;
+      }
+
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+  <main>
+
+    <h1>DUAL. — Session Diagnostics</h1>
+
+    <div class="subtitle">
+      Рабочий день, системные сессии,
+      сохранение и восстановление операций
+    </div>
+
+    <div class="summary">
+
+      <div class="metric">
+        <div class="metric-label">Пройдено</div>
+        <div class="metric-value" id="passed">0</div>
+      </div>
+
+      <div class="metric">
+        <div class="metric-label">Ошибок</div>
+        <div class="metric-value" id="failed">0</div>
+      </div>
+
+      <div class="metric">
+        <div class="metric-label">Всего</div>
+        <div class="metric-value" id="total">80</div>
+      </div>
+
+    </div>
+
+    <div class="progress">
+      <div class="progress-fill" id="progress"></div>
+    </div>
+
+    <div class="message" id="message">
+      Подготовка диагностики...
+    </div>
+
+    <div class="actions">
+
+      <button id="copy" disabled>
+        Скопировать отчёт
+      </button>
+
+      <button id="restart" class="secondary" disabled>
+        Запустить заново
+      </button>
+
+      <button id="cleanup" class="secondary" disabled>
+        Очистить тестовые данные
+      </button>
+
+    </div>
+
+    <div class="results" id="results"></div>
+
+  </main>
+
+  <script type="module">
+
+    // ==================================================
+    // DUAL. — Session Diagnostics
+    // ==================================================
+
+    const SESSION_KEY =
+      "dual-session-diagnostics-v1";
+
+    const PREFIX =
+      "dual-test-sessions-";
+
+    const TOTAL_TESTS = 80;
+
+    const PHASE_ONE_TESTS = 70;
+
+    const ANANEL = "ananel";
+
+    const MILENA = "milena";
+
+    const MOSCOW = "Europe/Moscow";
+
+    const GENEVA = "Europe/Zurich";
+
+    const NEW_YORK = "America/New_York";
+
+    const $ = id =>
+      document.getElementById(id);
+
+    const fixture = {};
+
+    const runtimeErrors = [];
+
+    let testSession;
+
+    let results = [];
+
+    let config;
+
+    let profiles;
+
+    let events;
+
+    let storage;
+
+    let time;
+
+    let workingDay;
+
+    let sessions;
+
+    let lifecycle;
+
+    // --------------------------------------------------
+    // Runtime errors
+    // --------------------------------------------------
+
+    window.addEventListener(
+      "error",
+      event => {
+
+        runtimeErrors.push(
+          event.error?.message ||
+          event.message
+        );
+
+      }
+    );
+
+    window.addEventListener(
+      "unhandledrejection",
+      event => {
+
+        runtimeErrors.push(
+          event.reason?.message ||
+          String(event.reason)
+        );
+
+      }
+    );
+
+    // --------------------------------------------------
+    // Diagnostic session
+    // --------------------------------------------------
+
+    function createTestSession() {
+
+      return {
+
+        namespace:
+          `${PREFIX}${crypto.randomUUID()}`,
+
+        phase: 1,
+
+        startedAt:
+          new Date().toISOString(),
+
+        results: [],
+
+        expected: null
+
+      };
+
+    }
+
+    function loadTestSession() {
+
+      try {
+
+        const raw =
+          sessionStorage.getItem(SESSION_KEY);
+
+        if (raw) {
+
+          const value = JSON.parse(raw);
+
+          if (
+
+            typeof value.namespace === "string" &&
+
+            value.namespace.startsWith(PREFIX) &&
+
+            [1, 2, 3].includes(value.phase) &&
+
+            Array.isArray(value.results)
+
+          ) {
+
+            return value;
+
+          }
+
+        }
+
+      } catch {}
+
+      return createTestSession();
+
+    }
+
+    function saveTestSession() {
+
+      testSession.results = results;
+
+      sessionStorage.setItem(
+
+        SESSION_KEY,
+
+        JSON.stringify(testSession)
+
+      );
+
+    }
+
+    // --------------------------------------------------
+    // Assertions
+    // --------------------------------------------------
+
+    function assert(condition, message) {
+
+      if (!condition) {
+
+        throw new Error(
+          message || "Assertion failed."
+        );
+
+      }
+
+    }
+
+    function canonicalize(value) {
+
+      if (Array.isArray(value)) {
+
+        return value.map(canonicalize);
+
+      }
+
+      if (
+
+        value !== null &&
+
+        typeof value === "object"
+
+      ) {
+
+        return Object.fromEntries(
+
+          Object.keys(value)
+
+            .sort()
+
+            .map(key => [
+
+              key,
+
+              canonicalize(value[key])
+
+            ])
+
+        );
+
+      }
+
+      return value;
+
+    }
+
+    function equal(actual, expected, message) {
+
+      assert(
+
+        JSON.stringify(canonicalize(actual)) ===
+
+        JSON.stringify(canonicalize(expected)),
+
+        message ||
+
+        `Expected ${JSON.stringify(expected)}, ` +
+
+        `received ${JSON.stringify(actual)}.`
+
+      );
+
+    }
+
+    async function expectError(action, code) {
+
+      let caught = null;
+
+      try {
+
+        await action();
+
+      } catch (error) {
+
+        caught = error;
+
+      }
+
+      assert(
+
+        caught !== null,
+
+        `Expected error: ${code || "any error"}`
+
+      );
+
+      if (code !== undefined) {
+
+        equal(
+
+          caught.code,
+
+          code,
+
+          `Unexpected error code: ${caught.code}`
+
+        );
+
+      }
+
+      return caught;
+
+    }
+
+    function clone(value) {
+
+      return structuredClone(value);
+
+    }
+
+    function operationId() {
+
+      return lifecycle.createOperationId();
+
+    }
+
+    // --------------------------------------------------
+    // Results
+    // --------------------------------------------------
+
+    function renderResults() {
+
+      $("results").replaceChildren();
+
+      for (const result of results) {
+
+        const row =
+          document.createElement("div");
+
+        row.className =
+
+          `result ${result.passed ? "pass" : "fail"}`;
+
+        const status =
+          document.createElement("div");
+
+        status.className = "status";
+
+        status.textContent =
+
+          result.passed ? "PASS" : "FAIL";
+
+        const content =
+          document.createElement("div");
+
+        const title =
+          document.createElement("strong");
+
+        title.textContent =
+
+          `${String(result.number).padStart(2, "0")}. ` +
+
+          result.name;
+
+        const description =
+          document.createElement("div");
+
+        description.className =
+          "description";
+
+        description.textContent =
+          result.description;
+
+        content.append(
+          title,
+          description
+        );
+
+        row.append(status, content);
+
+        $("results").append(row);
+
+      }
+
+      const passed =
+        results.filter(item => item.passed).length;
+
+      $("passed").textContent =
+        passed;
+
+      $("failed").textContent =
+        results.length - passed;
+
+      $("total").textContent =
+        TOTAL_TESTS;
+
+      $("progress").style.width =
+
+        `${Math.min(
+          100,
+          results.length / TOTAL_TESTS * 100
+        )}%`;
+
+    }
+
+    async function test(name, action) {
+
+      const number =
+        results.length + 1;
+
+      try {
+
+        const description =
+          await action();
+
+        results.push({
+
+          number,
+
+          name,
+
+          passed: true,
+
+          description:
+
+            description ||
+
+            "Проверка пройдена."
+
+        });
+
+      } catch (error) {
+
+        results.push({
+
+          number,
+
+          name,
+
+          passed: false,
+
+          description:
+
+            `${error.code ? error.code + ": " : ""}` +
+
+            error.message
+
+        });
+
+        console.error(
+          name,
+          error
+        );
+
+      }
+
+      saveTestSession();
+
+      renderResults();
+
+    }
+
+    // --------------------------------------------------
+    // Isolated module initialization
+    // --------------------------------------------------
+
+    async function loadModules() {
+
+      const configModule =
+        await import("../../core/config.js");
+
+      config =
+        configModule.CONFIG;
+
+      assert(
+
+        testSession.namespace.startsWith(PREFIX),
+
+        "Unsafe diagnostic namespace."
+
+      );
+
+      config.storage.local.namespace =
+        testSession.namespace;
+
+      profiles =
+        await import("../../core/profiles.js");
+
+      events =
+        await import("../../core/events.js");
+
+      const storageModule =
+        await import("../../core/storage.js");
+
+      storage =
+        storageModule.storage;
+
+      const timeModule =
+        await import("../../core/time.js");
+
+      time =
+        timeModule.timeManager;
+
+      const workingDayModule =
+        await import("../../core/working-day.js");
+
+      workingDay =
+        workingDayModule.default;
+
+      const sessionsModule =
+        await import("../../core/sessions.js");
+
+      sessions =
+        sessionsModule.default;
+
+      const lifecycleModule =
+        await import("../../core/session-lifecycle.js");
+
+      lifecycle =
+        lifecycleModule.default;
+
+      await profiles.initializeProfiles();
+
+      await time.initialize({
+
+        monitor: false
+
+      });
+
+      time.stopMonitoring();
+
+      await lifecycle.initialize();
+
+    }
+
+    // --------------------------------------------------
+    // Common operations
+    // --------------------------------------------------
+
+    async function startDay(options = {}) {
+
+      return lifecycle.startWorkingDay({
+
+        operationId: operationId(),
+
+        ...options
+
+      });
+
+    }
+
+    async function startSession(options = {}) {
+
+      const current =
+        await lifecycle.getState();
+
+      assert(
+        current.workingDay,
+        "Working day is required."
+      );
+
+      return lifecycle.startSession({
+
+        operationId: operationId(),
+
+        workingDayId:
+          current.workingDay.id,
+
+        ...options
+
+      });
+
+    }
+
+    async function endSession(options = {}) {
+
+      const current =
+        await lifecycle.getState();
+
+      assert(
+        current.session,
+        "Session is required."
+      );
+
+      return lifecycle.endSession({
+
+        operationId: operationId(),
+
+        sessionId:
+          current.session.id,
+
+        confirmed: true,
+
+        ...options
+
+      });
+
+    }
+
+    async function endDay(options = {}) {
+
+      const current =
+        await lifecycle.getState();
+
+      assert(
+        current.workingDay,
+        "Working day is required."
+      );
+
+      return lifecycle.endWorkingDay({
+
+        operationId: operationId(),
+
+        workingDayId:
+          current.workingDay.id,
+
+        endActiveSession:
+          current.session !== null,
+
+        sessionId:
+          current.session?.id,
+
+        confirmed: true,
+
+        ...options
+
+      });
+
+    }
+
+    async function closeEverything() {
+
+      const current =
+        await lifecycle.getState();
+
+      if (current.workingDay) {
+
+        await endDay();
+
+      }
+
+    }
+
+    async function freshDay() {
+
+      await closeEverything();
+
+      return startDay();
+
+    }
+
+    async function freshSession() {
+
+      await freshDay();
+
+      return startSession();
+
+    }
+
+    // --------------------------------------------------
+    // Event observation
+    // --------------------------------------------------
+
+    function captureEvent(name) {
+
+      const received = [];
+
+      const dispose = events.on(
+
+        name,
+
+        detail => {
+
+          received.push(
+            clone(detail)
+          );
+
+        }
+
+      );
+
+      return {
+
+        received,
+
+        dispose
+
+      };
+
+    }
+
+    // --------------------------------------------------
+    // Simulated device time
+    // --------------------------------------------------
+
+    async function withClock(timestamp, action) {
+
+      const originalNow =
+        Date.now;
+
+      let current =
+        timestamp;
+
+      Date.now =
+        () => current;
+
+      try {
+
+        return await action({
+
+          advance(value) {
+
+            current += value;
+
+          },
+
+          set(value) {
+
+            current = value;
+
+          }
+
+        });
+
+      } finally {
+
+        Date.now =
+          originalNow;
+
+        time.refreshClock({
+
+          reason:
+            "session-diagnostics-restore",
+
+          force: true
+
+        });
+
+      }
+
+    }
+
+    // --------------------------------------------------
+    // Safe fault injection
+    // --------------------------------------------------
+
+    function physicalKey(relativeKey) {
+
+      return (
+
+        `${testSession.namespace}:system/` +
+
+        relativeKey
+
+      );
+
+    }
+
+    function readPhysical(relativeKey) {
+
+      const raw =
+        localStorage.getItem(
+
+          physicalKey(relativeKey)
+
+        );
+
+      return raw === null
+
+        ? null
+
+        : JSON.parse(raw);
+
+    }
+
+    async function withWriteFailure({
+
+      key,
+
+      occurrence = 1,
+
+      afterWrite = false
+
+    }, action) {
+
+      assert(
+
+        testSession.namespace.startsWith(PREFIX),
+
+        "Unsafe failure injection namespace."
+
+      );
+
+      const target =
+        physicalKey(key);
+
+      const original =
+        Storage.prototype.setItem;
+
+      let matched = 0;
+
+      let triggered = false;
+
+      Storage.prototype.setItem = function(
+
+        name,
+
+        value
+
+      ) {
+
+        if (
+
+          this === localStorage &&
+
+          String(name) === target
+
+        ) {
+
+          matched++;
+
+          if (matched === occurrence) {
+
+            triggered = true;
+
+            if (afterWrite) {
+
+              original.call(
+
+                this,
+
+                name,
+
+                value
+
+              );
+
+            }
+
+            throw new DOMException(
+
+              "Simulated diagnostic write failure.",
+
+              "QuotaExceededError"
+
+            );
+
+          }
+
+        }
+
+        return original.call(
+
+          this,
+
+          name,
+
+          value
+
+        );
+
+      };
+
+      try {
+
+        await action();
+
+        assert(
+
+          triggered,
+
+          "Requested write failure was not reached."
+
+        );
+
+      } finally {
+
+        Storage.prototype.setItem =
+          original;
+
+      }
+
+    }
+
+    async function assertEmptyJournal() {
+
+      const journal =
+        await lifecycle.inspectTransition();
+
+      equal(journal.data, null);
+
+    }
+
+    // ==================================================
+    // PHASE ONE — Tests 01–70
+    // ==================================================
+
+    async function runPhaseOne() {
+
+      // ------------------------------------------------
+      // 01–05 — Initialization
+      // ------------------------------------------------
+
+      // 01
+
+      await test(
+        "Module initialization",
+        async () => {
+
+          await loadModules();
+
+          assert(workingDay);
+          assert(sessions);
+          assert(lifecycle);
+
+          equal(
+            lifecycle.getStatus().initialized,
+            true
+          );
+
+          return "Модули рабочего дня и системных сессий загружены.";
+
+        }
+      );
+
+      if (!results[0].passed) {
+
+        finish();
+
+        return;
+
+      }
+
+      // 02
+
+      await test(
+        "Isolated storage namespace",
+        async () => {
+
+          const status =
+            await storage.getStorageStatus();
+
+          equal(
+
+            status.namespace,
+
+            testSession.namespace
+
+          );
+
+          return "Производственные данные DUAL не затрагиваются.";
+
+        }
+      );
+
+      // 03
+
+      await test(
+        "Cross-tab lock availability",
+        () => {
+
+          equal(
+            lifecycle.isLockAvailable(),
+            true
+          );
+
+          equal(
+
+            lifecycle.getStatus()
+              .crossTabLockAvailable,
+
+            true
+
+          );
+
+          return "Эксклюзивные межвкладочные блокировки доступны.";
+
+        }
+      );
+
+      // 04
+
+      await test(
+        "Empty initial lifecycle state",
+        async () => {
+
+          const state =
+            await lifecycle.getState();
+
+          equal(state.workingDay, null);
+          equal(state.session, null);
+          equal(state.workingDayHistory, []);
+          equal(state.sessionHistory, []);
+
+          equal(
+            state.activityTrackingEnabled,
+            false
+          );
+
+          return "Инициализация не создаёт рабочий день или сессию автоматически.";
+
+        }
+      );
+
+      // 05
+
+      await test(
+        "Centralized storage keys",
+        () => {
+
+          equal(
+            lifecycle.keys.workingDay,
+            "working-day"
+          );
+
+          equal(
+            lifecycle.keys.workingDayHistory,
+            "working-day-history"
+          );
+
+          equal(
+            lifecycle.keys.session,
+            "session"
+          );
+
+          equal(
+            lifecycle.keys.sessionHistory,
+            "session-history"
+          );
+
+          equal(
+            lifecycle.keys.transition,
+            "session-transition"
+          );
+
+          equal(
+            lifecycle.getStatus().storageScope,
+            "system"
+          );
+
+          return "Используется системная область без двойного префикса.";
+
+        }
+      );
+
+      // ------------------------------------------------
+      // 06–15 — Working day
+      // ------------------------------------------------
+
+      // 06
+
+      await test(
+        "Working date validation",
+        async () => {
+
+          equal(
+
+            workingDay.validateDate(
+              "2028-02-29"
+            ),
+
+            "2028-02-29"
+
+          );
+
+          for (const date of [
+
+            "2026-02-29",
+
+            "2026-04-31",
+
+            "2026-13-01",
+
+            "invalid"
+
+          ]) {
+
+            await expectError(
+
+              () => workingDay.validateDate(date),
+
+              "INVALID_WORKING_DATE"
+
+            );
+
+          }
+
+          return "Рабочая дата должна быть действительной календарной датой.";
+
+        }
+      );
+
+      // 07
+
+      await test(
+        "Temporal context contract",
+        () => {
+
+          const timestamp =
+            Date.parse("2026-12-07T12:00:00Z");
+
+          const context =
+            workingDay.createContext({
+
+              profileId: ANANEL,
+
+              timestamp
+
+            });
+
+          equal(context.profileId, ANANEL);
+          equal(context.timestamp, timestamp);
+
+          equal(
+
+            context.iso,
+
+            "2026-12-07T12:00:00.000Z"
+
+          );
+
+          equal(
+
+            workingDay.normalizeContext(context),
+
+            context
+
+          );
+
+          return "Фактическое время и исходный временной контекст согласованы.";
+
+        }
+      );
+
+      // 08
+
+      await test(
+        "Explicit working day start",
+        async () => {
+
+          fixture.day =
+            await startDay();
+
+          const record =
+            fixture.day.record;
+
+          equal(record.status, "active");
+          equal(record.revision, 1);
+          equal(record.endedAt, null);
+
+          equal(
+
+            record.workingDate,
+
+            record.startContext.date
+
+          );
+
+          return "Рабочий день создаётся только по явному запросу.";
+
+        }
+      );
+
+      // 09
+
+      await test(
+        "Working day persistence",
+        async () => {
+
+          const record =
+            await storage.readRecord(
+
+              lifecycle.keys.workingDay,
+
+              {
+
+                scope: "system",
+
+                provider: "local"
+
+              }
+
+            );
+
+          assert(record);
+
+          equal(
+
+            record.data.current,
+
+            fixture.day.record
+
+          );
+
+          equal(record.scope, "system");
+
+          return "Рабочий день подтверждён в локальном системном хранилище.";
+
+        }
+      );
+
+      // 10
+
+      await test(
+        "No implicit session creation",
+        async () => {
+
+          const state =
+            await lifecycle.getState();
+
+          equal(
+            state.workingDay.id,
+            fixture.day.record.id
+          );
+
+          equal(state.session, null);
+
+          return "Начало рабочего дня не создаёт сессию автоматически.";
+
+        }
+      );
+
+      // 11
+
+      await test(
+        "Duplicate active working day rejection",
+        async () => {
+
+          await expectError(
+
+            () => startDay(),
+
+            "ACTIVE_WORKING_DAY_EXISTS"
+
+          );
+
+          equal(
+
+            await lifecycle.getCurrentWorkingDay(),
+
+            fixture.day.record
+
+          );
+
+          return "Второй активный рабочий день не создаётся.";
+
+        }
+      );
+
+      // 12
+
+      await test(
+        "Working day start replay",
+        async () => {
+
+          const replay =
+            await startDay({
+
+              operationId:
+                fixture.day.operationId
+
+            });
+
+          equal(replay.replayed, true);
+
+          equal(
+            replay.record,
+            fixture.day.record
+          );
+
+          return "Повтор той же операции возвращает исходную запись.";
+
+        }
+      );
+
+      // 13
+
+      await test(
+        "Working day snapshot isolation",
+        async () => {
+
+          const state =
+            await lifecycle.getState();
+
+          state.workingDay.workingDate =
+            "1900-01-01";
+
+          equal(
+
+            await lifecycle.getCurrentWorkingDay(),
+
+            fixture.day.record
+
+          );
+
+          return "Изменение полученной копии не повреждает рабочий день.";
+
+        }
+      );
+
+      // 14
+
+      await test(
+        "Explicit working date assignment",
+        async () => {
+
+          await endDay();
+
+          fixture.day =
+            await startDay({
+
+              workingDate:
+                "2026-12-01"
+
+            });
+
+          equal(
+
+            fixture.day.record.workingDate,
+
+            "2026-12-01"
+
+          );
+
+          equal(
+
+            fixture.day.record.dateSource,
+
+            "explicit"
+
+          );
+
+          return "Ручная рабочая дата не заменяется фактической датой.";
+
+        }
+      );
+
+      // 15
+
+      await test(
+        "Working day information",
+        async () => {
+
+          const info =
+            await lifecycle.getInfo();
+
+          equal(
+
+            info.workingDay.hasWorkingDay,
+
+            true
+
+          );
+
+          equal(
+
+            info.workingDay.workingDate,
+
+            "2026-12-01"
+
+          );
+
+          equal(
+
+            info.session.hasSession,
+
+            false
+
+          );
+
+          assert(
+            info.workingDay.actualDate
+          );
+
+          return "Логическая и фактическая даты доступны независимо.";
+
+        }
+      );
+
+      // ------------------------------------------------
+      // 16–25 — System sessions
+      // ------------------------------------------------
+
+      // 16
+
+      await test(
+        "Session requires working day",
+        async () => {
+
+          await endDay();
+
+          await expectError(
+
+            () => lifecycle.startSession({
+
+              operationId: operationId(),
+
+              workingDayId:
+                fixture.day.record.id
+
+            }),
+
+            "ACTIVE_WORKING_DAY_REQUIRED"
+
+          );
+
+          fixture.day =
+            await startDay();
+
+          return "Сессия не создаёт новый рабочий день автоматически.";
+
+        }
+      );
+
+      // 17
+
+      await test(
+        "Explicit session creation",
+        async () => {
+
+          fixture.session =
+            await startSession();
+
+          const record =
+            fixture.session.record;
+
+          equal(record.status, "active");
+          equal(record.revision, 1);
+          equal(record.endedAt, null);
+
+          equal(
+
+            record.workingDayId,
+
+            fixture.day.record.id
+
+          );
+
+          return "Создана отдельная системная сессия.";
+
+        }
+      );
+
+      // 18
+
+      await test(
+        "Session working date inheritance",
+        () => {
+
+          equal(
+
+            fixture.session.record.workingDate,
+
+            fixture.day.record.workingDate
+
+          );
+
+          return "Сессия наследует зафиксированную рабочую дату.";
+
+        }
+      );
+
+      // 19
+
+      await test(
+        "Session persistence",
+        async () => {
+
+          const record =
+            await storage.readRecord(
+
+              lifecycle.keys.session,
+
+              {
+
+                scope: "system",
+
+                provider: "local"
+
+              }
+
+            );
+
+          equal(
+
+            record.data.current,
+
+            fixture.session.record
+
+          );
+
+          equal(record.scope, "system");
+
+          return "Активная сессия сохранена в системном хранилище.";
+
+        }
+      );
+
+      // 20
+
+      await test(
+        "Duplicate active session rejection",
+        async () => {
+
+          await expectError(
+
+            () => startSession(),
+
+            "ACTIVE_SESSION_EXISTS"
+
+          );
+
+          equal(
+
+            await lifecycle.getCurrentSession(),
+
+            fixture.session.record
+
+          );
+
+          return "Вторая активная сессия не создаётся.";
+
+        }
+      );
+
+      // 21
+
+      await test(
+        "Session start replay",
+        async () => {
+
+          const replay =
+            await startSession({
+
+              operationId:
+                fixture.session.operationId
+
+            });
+
+          equal(replay.replayed, true);
+
+          equal(
+            replay.record,
+            fixture.session.record
+          );
+
+          return "Повтор создания сессии сохраняет исходный ID.";
+
+        }
+      );
+
+      // 22
+
+      await test(
+        "Resume existing session",
+        async () => {
+
+          const before =
+            await lifecycle.getState();
+
+          const resumed =
+            await lifecycle.resumeSession({
+
+              sessionId:
+                fixture.session.record.id
+
+            });
+
+          equal(
+
+            resumed.record,
+
+            fixture.session.record
+
+          );
+
+          equal(
+
+            resumed.state.revisions,
+
+            before.revisions
+
+          );
+
+          return "Возобновление не изменяет начало и ревизию сессии.";
+
+        }
+      );
+
+      // 23
+
+      await test(
+        "Session snapshot isolation",
+        async () => {
+
+          const state =
+            await lifecycle.getState();
+
+          state.session.id =
+            "session-modified";
+
+          equal(
+
+            await lifecycle.getCurrentSession(),
+
+            fixture.session.record
+
+          );
+
+          return "Полученные снимки сессии независимы от сохранённых данных.";
+
+        }
+      );
+
+      // 24
+
+      await test(
+        "Session working day relationship",
+        async () => {
+
+          const invalid = {
+
+            ...fixture.session.record,
+
+            workingDayId:
+              workingDay.createId()
+
+          };
+
+          await expectError(
+
+            () => sessions.validateWorkingDay(
+
+              invalid,
+
+              fixture.day.record
+
+            ),
+
+            "WORKING_DAY_MISMATCH"
+
+          );
+
+          return "Сессия не может принадлежать произвольному рабочему дню.";
+
+        }
+      );
+
+      // 25
+
+      await test(
+        "Session information contract",
+        async () => {
+
+          const info =
+            await lifecycle.getInfo();
+
+          equal(info.session.active, true);
+          equal(info.session.canResume, true);
+
+          equal(
+
+            info.session.sessionId,
+
+            fixture.session.record.id
+
+          );
+
+          equal(
+
+            info.session.activityTrackingEnabled,
+
+            false
+
+          );
+
+          return "Состояние сессии доступно без измерения активности.";
+
+        }
+      );
+
+      // ------------------------------------------------
+      // 26–35 — Closure and history
+      // ------------------------------------------------
+
+      // 26
+
+      await test(
+        "Session closure confirmation",
+        async () => {
+
+          await expectError(
+
+            () => endSession({
+
+              confirmed: false
+
+            }),
+
+            "CONFIRMATION_REQUIRED"
+
+          );
+
+          equal(
+
+            await lifecycle.getCurrentSession(),
+
+            fixture.session.record
+
+          );
+
+          return "Неподтверждённое завершение отклоняется.";
+
+        }
+      );
+
+      // 27
+
+      await test(
+        "Explicit session closure",
+        async () => {
+
+          fixture.endedSession =
+            await endSession();
+
+          const record =
+            fixture.endedSession.record;
+
+          equal(record.status, "closed");
+          equal(record.revision, 3);
+          equal(record.endReason, "manual");
+
+          assert(record.endedAt);
+
+          equal(
+
+            await lifecycle.getCurrentSession(),
+
+            null
+
+          );
+
+          return "Сессия завершена и исключена из текущего состояния.";
+
+        }
+      );
+
+      // 28
+
+      await test(
+        "Working day survives session closure",
+        async () => {
+
+          equal(
+
+            await lifecycle.getCurrentWorkingDay(),
+
+            fixture.day.record
+
+          );
+
+          return "Завершение сессии не завершает рабочий день.";
+
+        }
+      );
+
+      // 29
+
+      await test(
+        "Closed session history",
+        async () => {
+
+          const history =
+            await lifecycle.getSessionHistory();
+
+          const matching =
+            history.filter(
+
+              item =>
+
+                item.id ===
+                  fixture.endedSession.record.id
+
+            );
+
+          equal(matching.length, 1);
+
+          equal(
+
+            matching[0],
+
+            fixture.endedSession.record
+
+          );
+
+          return "Завершённая сессия сохранена в истории один раз.";
+
+        }
+      );
+
+      // 30
+
+      await test(
+        "Session closure replay",
+        async () => {
+
+          const replay =
+            await lifecycle.endSession({
+
+              operationId:
+
+                fixture.endedSession.operationId,
+
+              sessionId:
+
+                fixture.endedSession.record.id,
+
+              confirmed: true
+
+            });
+
+          equal(replay.replayed, true);
+
+          equal(
+
+            replay.record,
+
+            fixture.endedSession.record
+
+          );
+
+          return "Повтор завершения не дублирует историческую запись.";
+
+        }
+      );
+
+      // 31
+
+      await test(
+        "Multiple sessions per working day",
+        async () => {
+
+          fixture.session =
+            await startSession();
+
+          assert(
+
+            fixture.session.record.id !==
+
+            fixture.endedSession.record.id
+
+          );
+
+          equal(
+
+            fixture.session.record.workingDayId,
+
+            fixture.day.record.id
+
+          );
+
+          const records =
+            await lifecycle.getSessionsForDay(
+
+              fixture.day.record.id
+
+            );
+
+          equal(records.length, 2);
+
+          return "Один рабочий день содержит несколько независимых сессий.";
+
+        }
+      );
+
+      // 32
+
+      await test(
+        "Working day active session protection",
+        async () => {
+
+          await expectError(
+
+            () => endDay({
+
+              endActiveSession: false
+
+            }),
+
+            "ACTIVE_SESSION_CONFIRMATION_REQUIRED"
+
+          );
+
+          assert(
+
+            await lifecycle.getCurrentSession()
+
+          );
+
+          return "Рабочий день не закрывает активную сессию без подтверждения.";
+
+        }
+      );
+
+      // 33
+
+      await test(
+        "Combined working day closure",
+        async () => {
+
+          fixture.endedDay =
+            await endDay();
+
+          equal(
+
+            fixture.endedDay.record.status,
+
+            "closed"
+
+          );
+
+          equal(
+
+            fixture.endedDay.affectedSession.status,
+
+            "closed"
+
+          );
+
+          equal(
+
+            fixture.endedDay.affectedSession.endReason,
+
+            "working-day-end"
+
+          );
+
+          const state =
+            await lifecycle.getState();
+
+          equal(state.workingDay, null);
+          equal(state.session, null);
+
+          return "Сессия завершается до закрытия рабочего дня.";
+
+        }
+      );
+
+      // 34
+
+      await test(
+        "Working day history persistence",
+        async () => {
+
+          const history =
+            await lifecycle.getWorkingDayHistory();
+
+          const matching =
+            history.filter(
+
+              item =>
+
+                item.id ===
+                  fixture.endedDay.record.id
+
+            );
+
+          equal(matching.length, 1);
+
+          equal(
+
+            matching[0],
+
+            fixture.endedDay.record
+
+          );
+
+          equal(
+
+            matching[0].endOperationId,
+
+            fixture.endedDay
+              .affectedSession.endOperationId
+
+          );
+
+          return "История рабочего дня и сессии связана общей операцией.";
+
+        }
+      );
+
+      // 35
+
+      await test(
+        "Multiple working days on same date",
+        async () => {
+
+          fixture.day =
+            await startDay({
+
+              workingDate:
+
+                fixture.endedDay.record.workingDate
+
+            });
+
+          assert(
+
+            fixture.day.record.id !==
+
+            fixture.endedDay.record.id
+
+          );
+
+          equal(
+
+            fixture.day.record.workingDate,
+
+            fixture.endedDay.record.workingDate
+
+          );
+
+          return "Одна календарная дата может содержать несколько рабочих дней.";
+
+        }
+      );
+
+      // ------------------------------------------------
+      // 36–45 — Operation protection
+      // ------------------------------------------------
+
+      // 36
+
+      await test(
+        "Invalid operation ID rejection",
+        async () => {
+
+          await expectError(
+
+            () => lifecycle.startSession({
+
+              operationId: "",
+
+              workingDayId:
+                fixture.day.record.id
+
+            }),
+
+            "INVALID_OPERATION_ID"
+
+          );
+
+          return "Пустые идентификаторы операций отклоняются.";
+
+        }
+      );
+
+      // 37
+
+      await test(
+        "Cross-action operation collision",
+        async () => {
+
+          await expectError(
+
+            () => startSession({
+
+              operationId:
+                fixture.day.operationId
+
+            }),
+
+            "OPERATION_ID_CONFLICT"
+
+          );
+
+          return "Идентификатор другой операции не используется повторно.";
+
+        }
+      );
+
+      // 38
+
+      await test(
+        "Stale working day identity",
+        async () => {
+
+          await expectError(
+
+            () => startSession({
+
+              workingDayId:
+                fixture.endedDay.record.id
+
+            }),
+
+            "STALE_WORKING_DAY"
+
+          );
+
+          return "Устаревшее обращение к другому рабочему дню отклоняется.";
+
+        }
+      );
+
+      // 39
+
+      await test(
+        "Concurrent session creation",
+        async () => {
+
+          const outcomes =
+            await Promise.allSettled([
+
+              lifecycle.startSession({
+
+                operationId: operationId(),
+
+                workingDayId:
+                  fixture.day.record.id
+
+              }),
+
+              lifecycle.startSession({
+
+                operationId: operationId(),
+
+                workingDayId:
+                  fixture.day.record.id
+
+              })
+
+            ]);
+
+          const successful =
+            outcomes.filter(
+
+              item => item.status === "fulfilled"
+
+            );
+
+          const failed =
+            outcomes.filter(
+
+              item => item.status === "rejected"
+
+            );
+
+          equal(successful.length, 1);
+          equal(failed.length, 1);
+
+          equal(
+
+            failed[0].reason.code,
+
+            "ACTIVE_SESSION_EXISTS"
+
+          );
+
+          fixture.session =
+            successful[0].value;
+
+          return "Конкурирующие запросы не создают две активные сессии.";
+
+        }
+      );
+
+      // 40
+
+      await test(
+        "Stale session identity",
+        async () => {
+
+          await expectError(
+
+            () => endSession({
+
+              sessionId:
+                fixture.endedSession.record.id
+
+            }),
+
+            "STALE_SESSION"
+
+          );
+
+          return "Устаревшая кнопка не завершает другую активную сессию.";
+
+        }
+      );
+
+      // 41
+
+      await test(
+        "Session revision conflict",
+        async () => {
+
+          await expectError(
+
+            () => endSession({
+
+              expectedRevision: 999
+
+            }),
+
+            "REVISION_CONFLICT"
+
+          );
+
+          equal(
+
+            await lifecycle.getCurrentSession(),
+
+            fixture.session.record
+
+          );
+
+          return "Неверная ревизия не изменяет сессию.";
+
+        }
+      );
+
+      // 42
+
+      await test(
+        "Working day revision conflict",
+        async () => {
+
+          await expectError(
+
+            () => endDay({
+
+              expectedRevision: 999
+
+            }),
+
+            "REVISION_CONFLICT"
+
+          );
+
+          equal(
+
+            await lifecycle.getCurrentWorkingDay(),
+
+            fixture.day.record
+
+          );
+
+          return "Устаревшая ревизия рабочего дня отклоняется.";
+
+        }
+      );
+
+      // 43
+
+      await test(
+        "Concurrent identical closure requests",
+        async () => {
+
+          const id =
+            operationId();
+
+          const options = {
+
+            operationId: id,
+
+            sessionId:
+              fixture.session.record.id,
+
+            confirmed: true
+
+          };
+
+          const completed =
+            await Promise.all([
+
+              lifecycle.endSession(options),
+
+              lifecycle.endSession(options)
+
+            ]);
+
+          equal(
+
+            completed[0].record,
+
+            completed[1].record
+
+          );
+
+          equal(
+
+            completed.filter(
+              item => item.replayed
+            ).length,
+
+            1
+
+          );
+
+          return "Двойное подтверждение завершает сессию только один раз.";
+
+        }
+      );
+
+      // 44
+
+      await test(
+        "History conflict protection",
+        async () => {
+
+          const history =
+            await lifecycle.getSessionHistory();
+
+          const record =
+            history.at(-1);
+
+          const container = {
+
+            schemaVersion: 1,
+
+            records: history
+
+          };
+
+          const modified = {
+
+            ...record,
+
+            diagnosticsExtension: true
+
+          };
+
+          await expectError(
+
+            () => sessions.appendHistory(
+
+              container,
+
+              modified
+
+            ),
+
+            "HISTORY_CONFLICT"
+
+          );
+
+          return "Конфликтующая историческая запись не заменяет оригинал.";
+
+        }
+      );
+
+      // 45
+
+      await test(
+        "Committed journal cleanup",
+        async () => {
+
+          const journal =
+            await lifecycle.inspectTransition();
+
+          equal(journal.data, null);
+
+          assert(journal.revision > 0);
+
+          return "Подтверждённые переходы очищаются с сохранением ревизии.";
+
+        }
+      );
+
+      // ------------------------------------------------
+      // 46–55 — Time and profile independence
+      // ------------------------------------------------
+
+      // 46
+
+      await test(
+        "Independent profile timezone setup",
+        async () => {
+
+          await time.setManualTimeZone(
+
+            MOSCOW,
+
+            ANANEL
+
+          );
+
+          await time.setManualTimeZone(
+
+            NEW_YORK,
+
+            MILENA
+
+          );
+
+          await profiles.setActiveProfile(
+            ANANEL
+          );
+
+          equal(
+
+            time.getEffectiveTimeZone(ANANEL),
+
+            MOSCOW
+
+          );
+
+          equal(
+
+            time.getEffectiveTimeZone(MILENA),
+
+            NEW_YORK
+
+          );
+
+          return "Профили используют разные часовые пояса.";
+
+        }
+      );
+
+      // 47
+
+      await test(
+        "Working day across midnight",
+        async () => {
+
+          await closeEverything();
+
+          await withClock(
+
+            Date.parse("2026-12-31T20:50:00Z"),
+
+            async clock => {
+
+              fixture.day =
+                await startDay();
+
+              equal(
+
+                fixture.day.record.workingDate,
+
+                "2026-12-31"
+
+              );
+
+              clock.advance(20 * 60000);
+
+              const info =
+                await lifecycle.getInfo({
+
+                  profileId: ANANEL
+
+                });
+
+              equal(
+
+                info.workingDay.actualDate,
+
+                "2027-01-01"
+
+              );
+
+              equal(
+
+                info.workingDay.workingDate,
+
+                "2026-12-31"
+
+              );
+
+            }
+
+          );
+
+          return "Полночь не изменяет рабочую дату.";
+
+        }
+      );
+
+      // 48
+
+      await test(
+        "Session across midnight",
+        async () => {
+
+          await closeEverything();
+
+          await withClock(
+
+            Date.parse("2026-12-31T20:50:00Z"),
+
+            async clock => {
+
+              fixture.day =
+                await startDay();
+
+              fixture.session =
+                await startSession();
+
+              clock.advance(20 * 60000);
+
+              time.refreshClock({
+
+                reason:
+                  "diagnostics-midnight",
+
+                force: true
+
+              });
+
+              equal(
+
+                await lifecycle.getCurrentSession(),
+
+                fixture.session.record
+
+              );
+
+            }
+
+          );
+
+          return "Наступление нового года не завершает активную сессию.";
+
+        }
+      );
+
+      // 49
+
+      await test(
+        "Session across multiple calendar days",
+        async () => {
+
+          await withClock(
+
+            Date.parse("2027-01-04T12:00:00Z"),
+
+            async () => {
+
+              const info =
+                await lifecycle.getInfo();
+
+              equal(
+
+                info.session.active,
+
+                true
+
+              );
+
+              equal(
+
+                info.session.sessionId,
+
+                fixture.session.record.id
+
+              );
+
+              equal(
+
+                info.session.workingDate,
+
+                "2026-12-31"
+
+              );
+
+            }
+
+          );
+
+          return "Несколько прошедших суток не завершают сессию автоматически.";
+
+        }
+      );
+
+      // 50
+
+      await test(
+        "Session profile independence",
+        async () => {
+
+          const previous =
+            await lifecycle.getState();
+
+          await profiles.setActiveProfile(
+            MILENA
+          );
+
+          const current =
+            await lifecycle.getState();
+
+          equal(
+
+            current.session,
+
+            previous.session
+
+          );
+
+          equal(
+
+            current.workingDay,
+
+            previous.workingDay
+
+          );
+
+          equal(
+
+            current.revisions,
+
+            previous.revisions
+
+          );
+
+          return "Переключение пространства не изменяет рабочий цикл.";
+
+        }
+      );
+
+      // 51
+
+      await test(
+        "Timezone changes preserve working date",
+        async () => {
+
+          await time.setManualTimeZone(
+
+            GENEVA,
+
+            MILENA
+
+          );
+
+          equal(
+
+            await lifecycle.getCurrentSession(),
+
+            fixture.session.record
+
+          );
+
+          equal(
+
+            await lifecycle.getCurrentWorkingDay(),
+
+            fixture.day.record
+
+          );
+
+          return "Изменение часового пояса не переписывает рабочую дату.";
+
+        }
+      );
+
+      // 52
+
+      await test(
+        "Backward device clock protection",
+        async () => {
+
+          await withClock(
+
+            Date.parse("2026-01-01T00:00:00Z"),
+
+            async () => {
+
+              const info =
+                await lifecycle.getInfo();
+
+              equal(
+
+                info.session.clockOrderUncertain,
+
+                true
+
+              );
+
+              equal(
+
+                info.session.active,
+
+                true
+
+              );
+
+              equal(
+
+                info.state.session,
+
+                fixture.session.record
+
+              );
+
+            }
+
+          );
+
+          return "Обратный скачок часов отмечается без изменения записи.";
+
+        }
+      );
+
+      // 53
+
+      await test(
+        "Network event independence",
+        async () => {
+
+          const before =
+            await lifecycle.getState();
+
+          window.dispatchEvent(
+            new Event("offline")
+          );
+
+          window.dispatchEvent(
+            new Event("online")
+          );
+
+          equal(
+
+            await lifecycle.getState(),
+
+            before
+
+          );
+
+          return "События потери и восстановления сети не завершают сессию.";
+
+        }
+      );
+
+      // 54
+
+      await test(
+        "Runtime destruction preserves state",
+        async () => {
+
+          const before =
+            await lifecycle.getState();
+
+          lifecycle.destroy();
+
+          equal(
+
+            lifecycle.getStatus().initialized,
+
+            false
+
+          );
+
+          const restored =
+            await lifecycle.initialize();
+
+          equal(restored, before);
+
+          return "Остановка и повторная инициализация не завершают работу.";
+
+        }
+      );
+
+      // 55
+
+      await test(
+        "Historical temporal context preservation",
+        async () => {
+
+          const original =
+            await lifecycle.getCurrentSession();
+
+          await time.setManualTimeZone(
+
+            NEW_YORK,
+
+            ANANEL
+
+          );
+
+          const current =
+            await lifecycle.getCurrentSession();
+
+          equal(
+
+            current.startContext,
+
+            original.startContext
+
+          );
+
+          return "Первоначальный пояс и время начала сохраняются.";
+
+        }
+      );
+
+      // ------------------------------------------------
+      // 56–70 — Failure and recovery
+      // ------------------------------------------------
+
+      // 56
+
+      await test(
+        "Failed journal preparation",
+        async () => {
+
+          await closeEverything();
+
+          const before =
+            await lifecycle.getState();
+
+          await withWriteFailure({
+
+            key: lifecycle.keys.transition
+
+          }, async () => {
+
+            await expectError(
+
+              () => startDay(),
+
+              "QUOTA_EXCEEDED"
+
+            );
+
+          });
+
+          equal(
+
+            await lifecycle.getState(),
+
+            before
+
+          );
+
+          await assertEmptyJournal();
+
+          return "Ошибка записи журнала не изменяет рабочий день.";
+
+        }
+      );
+
+      // 57
+
+      await test(
+        "Interrupted working day creation",
+        async () => {
+
+          const id =
+            operationId();
+
+          await withWriteFailure({
+
+            key: lifecycle.keys.workingDay
+
+          }, async () => {
+
+            await expectError(
+
+              () => startDay({
+
+                operationId: id
+
+              }),
+
+              "QUOTA_EXCEEDED"
+
+            );
+
+          });
+
+          const journal =
+            await lifecycle.inspectTransition();
+
+          assert(journal.data);
+
+          equal(
+
+            journal.data.operationId,
+
+            id
+
+          );
+
+          equal(
+
+            journal.data.completedSteps,
+
+            0
+
+          );
+
+          fixture.pendingDay =
+            clone(journal.data.result);
+
+          return "Прерванное создание рабочего дня сохраняет журнал.";
+
+        }
+      );
+
+      // 58
+
+      await test(
+        "Working day creation recovery",
+        async () => {
+
+          const result =
+            await lifecycle.recover();
+
+          equal(result.recovered, true);
+
+          equal(
+
+            result.state.workingDay,
+
+            fixture.pendingDay
+
+          );
+
+          await assertEmptyJournal();
+
+          return "Рабочий день восстанавливается с первоначальным ID.";
+
+        }
+      );
+
+      // 59
+
+      await test(
+        "Interrupted session creation",
+        async () => {
+
+          const state =
+            await lifecycle.getState();
+
+          const id =
+            operationId();
+
+          await withWriteFailure({
+
+            key: lifecycle.keys.session
+
+          }, async () => {
+
+            await expectError(
+
+              () => lifecycle.startSession({
+
+                operationId: id,
+
+                workingDayId:
+                  state.workingDay.id
+
+              }),
+
+              "QUOTA_EXCEEDED"
+
+            );
+
+          });
+
+          const journal =
+            await lifecycle.inspectTransition();
+
+          equal(
+
+            journal.data.operationId,
+
+            id
+
+          );
+
+          fixture.pendingSession =
+            clone(journal.data.result);
+
+          return "Ошибка создания сессии не теряет исходный запрос.";
+
+        }
+      );
+
+      // 60
+
+      await test(
+        "Session creation recovery",
+        async () => {
+
+          const result =
+            await lifecycle.recover();
+
+          equal(result.recovered, true);
+
+          equal(
+
+            result.state.session,
+
+            fixture.pendingSession
+
+          );
+
+          await assertEmptyJournal();
+
+          return "Сессия восстанавливается без повторного создания.";
+
+        }
+      );
+
+      // 61
+
+      await test(
+        "Failure after committed state write",
+        async () => {
+
+          await freshSession();
+
+          const state =
+            await lifecycle.getState();
+
+          const id =
+            operationId();
+
+          await withWriteFailure({
+
+            key: lifecycle.keys.session,
+
+            afterWrite: true
+
+          }, async () => {
+
+            await expectError(
+
+              () => lifecycle.endSession({
+
+                operationId: id,
+
+                sessionId:
+                  state.session.id,
+
+                confirmed: true
+
+              }),
+
+              "QUOTA_EXCEEDED"
+
+            );
+
+          });
+
+          const journal =
+            await lifecycle.inspectTransition();
+
+          equal(
+
+            journal.data.completedSteps,
+
+            0
+
+          );
+
+          const physical =
+            readPhysical(
+              lifecycle.keys.session
+            );
+
+          equal(
+
+            physical.data.current.status,
+
+            "closing"
+
+          );
+
+          fixture.pendingClosure =
+            clone(journal.data.result);
+
+          return "Распознаётся запись, сохранённая до фиксации прогресса.";
+
+        }
+      );
+
+      // 62
+
+      await test(
+        "Recovery of already applied step",
+        async () => {
+
+          const result =
+            await lifecycle.recover();
+
+          equal(result.recovered, true);
+          equal(result.state.session, null);
+
+          equal(
+
+            result.transition.record,
+
+            fixture.pendingClosure
+
+          );
+
+          equal(
+
+            result.state.sessionHistory.filter(
+
+              item =>
+
+                item.id ===
+                  fixture.pendingClosure.id
+
+            ).length,
+
+            1
+
+          );
+
+          await assertEmptyJournal();
+
+          return "Уже выполненный шаг не применяется повторно.";
+
+        }
+      );
+
+      // 63
+
+      await test(
+        "Interrupted session history write",
+        async () => {
+
+          await freshSession();
+
+          const state =
+            await lifecycle.getState();
+
+          await withWriteFailure({
+
+            key: lifecycle.keys.sessionHistory
+
+          }, async () => {
+
+            await expectError(
+
+              () => lifecycle.endSession({
+
+                operationId: operationId(),
+
+                sessionId:
+                  state.session.id,
+
+                confirmed: true
+
+              }),
+
+              "QUOTA_EXCEEDED"
+
+            );
+
+          });
+
+          const journal =
+            await lifecycle.inspectTransition();
+
+          equal(
+
+            journal.data.completedSteps,
+
+            1
+
+          );
+
+          fixture.pendingHistory =
+            clone(journal.data.result);
+
+          return "Незавершённая запись истории сохраняет состояние CLOSING.";
+
+        }
+      );
+
+      // 64
+
+      await test(
+        "Session history recovery",
+        async () => {
+
+          const recovered =
+            await lifecycle.recover();
+
+          equal(recovered.recovered, true);
+
+          const history =
+            recovered.state.sessionHistory;
+
+          const matching =
+            history.filter(
+
+              item =>
+
+                item.id ===
+                  fixture.pendingHistory.id
+
+            );
+
+          equal(matching.length, 1);
+
+          equal(
+
+            matching[0],
+
+            fixture.pendingHistory
+
+          );
+
+          equal(
+            recovered.state.session,
+            null
+          );
+
+          return "История восстанавливается без дубликатов и изменения времени завершения.";
+
+        }
+      );
+
+      // 65
+
+      await test(
+        "Interrupted session state clearing",
+        async () => {
+
+          await freshSession();
+
+          const state =
+            await lifecycle.getState();
+
+          await withWriteFailure({
+
+            key: lifecycle.keys.session,
+
+            occurrence: 2
+
+          }, async () => {
+
+            await expectError(
+
+              () => lifecycle.endSession({
+
+                operationId: operationId(),
+
+                sessionId:
+                  state.session.id,
+
+                confirmed: true
+
+              }),
+
+              "QUOTA_EXCEEDED"
+
+            );
+
+          });
+
+          const journal =
+            await lifecycle.inspectTransition();
+
+          equal(
+
+            journal.data.completedSteps,
+
+            2
+
+          );
+
+          const recovered =
+            await lifecycle.recover();
+
+          equal(
+            recovered.state.session,
+            null
+          );
+
+          equal(
+
+            recovered.state.sessionHistory.filter(
+
+              item => item.id === state.session.id
+
+            ).length,
+
+            1
+
+          );
+
+          return "Прерывание очистки текущей сессии корректно восстанавливается.";
+
+        }
+      );
+
+      // 66
+
+      await test(
+        "Interrupted combined day closure",
+        async () => {
+
+          await freshSession();
+
+          const state =
+            await lifecycle.getState();
+
+          await withWriteFailure({
+
+            key:
+              lifecycle.keys.workingDayHistory
+
+          }, async () => {
+
+            await expectError(
+
+              () => lifecycle.endWorkingDay({
+
+                operationId: operationId(),
+
+                workingDayId:
+                  state.workingDay.id,
+
+                sessionId:
+                  state.session.id,
+
+                endActiveSession: true,
+
+                confirmed: true
+
+              }),
+
+              "QUOTA_EXCEEDED"
+
+            );
+
+          });
+
+          const journal =
+            await lifecycle.inspectTransition();
+
+          equal(
+
+            journal.data.completedSteps,
+
+            4
+
+          );
+
+          fixture.pendingCombined =
+
+            clone(journal.data);
+
+          return "Прерванное совместное завершение сохраняет обе связанные записи.";
+
+        }
+      );
+
+      // 67
+
+      await test(
+        "Combined working day recovery",
+        async () => {
+
+          const result =
+            await lifecycle.recover();
+
+          equal(result.recovered, true);
+          equal(result.state.workingDay, null);
+          equal(result.state.session, null);
+
+          equal(
+
+            result.transition.record,
+
+            fixture.pendingCombined.result
+
+          );
+
+          equal(
+
+            result.transition.affectedSession,
+
+            fixture.pendingCombined.affectedSession
+
+          );
+
+          await assertEmptyJournal();
+
+          return "Рабочий день и сессия завершаются согласованно после восстановления.";
+
+        }
+      );
+
+      // 68
+
+      await test(
+        "Committed journal clearing recovery",
+        async () => {
+
+          await freshSession();
+
+          const state =
+            await lifecycle.getState();
+
+          // Session closure:
+          // 1 journal preparation
+          // 2–4 step progress
+          // 5 committed marker
+          // 6 journal clearing
+
+          await withWriteFailure({
+
+            key: lifecycle.keys.transition,
+
+            occurrence: 6
+
+          }, async () => {
+
+            await expectError(
+
+              () => lifecycle.endSession({
+
+                operationId: operationId(),
+
+                sessionId:
+                  state.session.id,
+
+                confirmed: true
+
+              }),
+
+              "QUOTA_EXCEEDED"
+
+            );
+
+          });
+
+          const journal =
+            await lifecycle.inspectTransition();
+
+          equal(
+
+            journal.data.status,
+
+            "committed"
+
+          );
+
+          const result =
+            await lifecycle.recover();
+
+          equal(result.recovered, true);
+
+          equal(
+
+            result.state.sessionHistory.filter(
+
+              item =>
+
+                item.id === state.session.id
+
+            ).length,
+
+            1
+
+          );
+
+          await assertEmptyJournal();
+
+          return "Фиксированная операция восстанавливается без повторной записи истории.";
+
+        }
+      );
+
+      // 69
+
+      await test(
+        "Committed lifecycle event delivery",
+        async () => {
+
+          await freshSession();
+
+          const capture =
+            captureEvent(
+              events.EVENTS.SESSION_ENDED
+            );
+
+          try {
+
+            const completed =
+              await endSession();
+
+            equal(
+              capture.received.length,
+              1
+            );
+
+            equal(
+
+              capture.received[0].operationId,
+
+              completed.operationId
+
+            );
+
+            equal(
+
+              capture.received[0].endedSession,
+
+              completed.record
+
+            );
+
+            equal(
+
+              capture.received[0].session,
+
+              null
+
+            );
+
+          } finally {
+
+            capture.dispose();
+
+          }
+
+          return "Событие завершения сообщает о подтверждённой записи.";
+
+        }
+      );
+
+      // 70
+
+      await test(
+        "Prepare real reload recovery",
+        async () => {
+
+          await closeEverything();
+
+          await profiles.setActiveProfile(
+            ANANEL
+          );
+
+          const day =
+            await startDay({
+
+              workingDate:
+                "2026-12-06"
+
+            });
+
+          const first =
+            await startSession();
+
+          const ended =
+            await endSession();
+
+          const second =
+            await startSession();
+
+          assert(
+
+            first.record.id !==
+              second.record.id
+
+          );
+
+          const state =
+            await lifecycle.getState();
+
+          testSession.expected = {
+
+            state:
+              clone(state),
+
+            day:
+              clone(day.record),
+
+            activeSession:
+              clone(second.record),
+
+            completedSession:
+              clone(ended.record),
+
+            activeProfile:
+              profiles.getActiveProfileId()
+
+          };
+
+          await assertEmptyJournal();
+
+          return "Активный рабочий день, сессия и история подготовлены к перезагрузке.";
+
+        }
+      );
+
+      time.stopMonitoring();
+
+      lifecycle.destroy();
+
+      if (
+
+        results.length !== PHASE_ONE_TESTS ||
+
+        results.some(item => !item.passed)
+
+      ) {
+
+        finish();
+
+        return;
+
+      }
+
+      testSession.phase = 2;
+
+      saveTestSession();
+
+      $("message").textContent =
+
+        "Первый этап пройден. " +
+
+        "Автоматическая перезагрузка через 1 секунду...";
+
+      setTimeout(
+
+        () => location.reload(),
+
+        1000
+
+      );
+
+    }
+
+    // ==================================================
+    // PHASE TWO — Real reload — Tests 71–80
+    // ==================================================
+
+    async function runPhaseTwo() {
+
+      // 71
+
+      await test(
+        "Reload initialization",
+        async () => {
+
+          await loadModules();
+
+          equal(
+
+            lifecycle.getStatus().initialized,
+
+            true
+
+          );
+
+          return "Системные модули повторно загружены после перезагрузки.";
+
+        }
+      );
+
+      if (!results.at(-1).passed) {
+
+        finish();
+
+        return;
+
+      }
+
+      // 72
+
+      await test(
+        "Restore active working day",
+        async () => {
+
+          equal(
+
+            await lifecycle.getCurrentWorkingDay(),
+
+            testSession.expected.day
+
+          );
+
+          return "Исходный рабочий день восстановлен без изменений.";
+
+        }
+      );
+
+      // 73
+
+      await test(
+        "Restore active session identity",
+        async () => {
+
+          equal(
+
+            await lifecycle.getCurrentSession(),
+
+            testSession.expected.activeSession
+
+          );
+
+          return "Сессия продолжает существовать с первоначальным ID и временем начала.";
+
+        }
+      );
+
+      // 74
+
+      await test(
+        "Restore working day history",
+        async () => {
+
+          equal(
+
+            await lifecycle.getWorkingDayHistory(),
+
+            testSession.expected.state
+              .workingDayHistory
+
+          );
+
+          return "История рабочих дней полностью восстановлена.";
+
+        }
+      );
+
+      // 75
+
+      await test(
+        "Restore session history",
+        async () => {
+
+          equal(
+
+            await lifecycle.getSessionHistory(),
+
+            testSession.expected.state
+              .sessionHistory
+
+          );
+
+          return "История завершённых сессий полностью восстановлена.";
+
+        }
+      );
+
+      // 76
+
+      await test(
+        "Restore storage revisions",
+        async () => {
+
+          const state =
+            await lifecycle.getState();
+
+          equal(
+
+            state.revisions,
+
+            testSession.expected.state.revisions
+
+          );
+
+          equal(
+
+            profiles.getActiveProfileId(),
+
+            testSession.expected.activeProfile
+
+          );
+
+          return "Инициализация не создаёт лишних записей и ревизий.";
+
+        }
+      );
+
+      // 77
+
+      await test(
+        "Resume restored session",
+        async () => {
+
+          const result =
+            await lifecycle.resumeSession({
+
+              sessionId:
+
+                testSession.expected.activeSession.id
+
+            });
+
+          equal(
+
+            result.record,
+
+            testSession.expected.activeSession
+
+          );
+
+          equal(
+
+            result.state.revisions,
+
+            testSession.expected.state.revisions
+
+          );
+
+          return "Восстановленная сессия возобновляется без изменения истории.";
+
+        }
+      );
+
+      // 78
+
+      await test(
+        "Restored session closure",
+        async () => {
+
+          const completed =
+            await endSession();
+
+          equal(
+
+            completed.record.id,
+
+            testSession.expected.activeSession.id
+
+          );
+
+          equal(
+
+            completed.record.startedAt,
+
+            testSession.expected.activeSession.startedAt
+
+          );
+
+          equal(
+
+            completed.record.status,
+
+            "closed"
+
+          );
+
+          equal(
+
+            await lifecycle.getCurrentWorkingDay(),
+
+            testSession.expected.day
+
+          );
+
+          return "Восстановленная сессия завершается без потери исходного времени.";
+
+        }
+      );
+
+      // 79
+
+      await test(
+        "Restored working day closure",
+        async () => {
+
+          const completed =
+            await endDay();
+
+          equal(
+
+            completed.record.id,
+
+            testSession.expected.day.id
+
+          );
+
+          equal(
+
+            completed.record.workingDate,
+
+            testSession.expected.day.workingDate
+
+          );
+
+          equal(
+            completed.record.status,
+            "closed"
+          );
+
+          const state =
+            await lifecycle.getState();
+
+          equal(state.workingDay, null);
+          equal(state.session, null);
+
+          return "Восстановленный рабочий день корректно завершается.";
+
+        }
+      );
+
+      // 80
+
+      await test(
+        "Final lifecycle consistency",
+        async () => {
+
+          const state =
+            await lifecycle.getState();
+
+          equal(state.workingDay, null);
+          equal(state.session, null);
+
+          sessions.validateStateRelationships({
+
+            sessionState: {
+
+              schemaVersion: 1,
+
+              current: null
+
+            },
+
+            sessionHistory: {
+
+              schemaVersion: 1,
+
+              records: state.sessionHistory
+
+            },
+
+            workingDayState: {
+
+              schemaVersion: 1,
+
+              current: null
+
+            },
+
+            workingDayHistory: {
+
+              schemaVersion: 1,
+
+              records: state.workingDayHistory
+
+            }
+
+          });
+
+          await assertEmptyJournal();
+
+          equal(
+
+            lifecycle.getStatus().recovering,
+
+            false
+
+          );
+
+          equal(
+
+            lifecycle.getStatus().transitioning,
+
+            false
+
+          );
+
+          equal(
+
+            time.isMonitoring(),
+
+            false
+
+          );
+
+          equal(runtimeErrors, []);
+
+          return "История, рабочие дни и сессии согласованы; незавершённых переходов нет.";
+
+        }
+      );
+
+      finish();
+
+    }
+
+    // --------------------------------------------------
+    // Final report
+    // --------------------------------------------------
+
+    function finish() {
+
+      time?.stopMonitoring();
+
+      lifecycle?.destroy();
+
+      testSession.phase = 3;
+
+      saveTestSession();
+
+      renderResults();
+
+      const passed =
+        results.filter(item => item.passed).length;
+
+      const failed =
+        results.length - passed;
+
+      const complete =
+
+        results.length === TOTAL_TESTS &&
+
+        failed === 0;
+
+      $("message").textContent =
+
+        `Общий результат: ${passed}/${TOTAL_TESTS}. ` +
+
+        `Ошибок: ${failed}. ` +
+
+        (
+
+          complete
+
+            ? "Диагностика рабочего дня и сессий завершена. " +
+
+              "Можно очистить тестовые данные."
+
+            : "Диагностика требует проверки ошибок."
+
+        );
+
+      $("copy").disabled = false;
+
+      $("restart").disabled = false;
+
+      $("cleanup").disabled = false;
+
+    }
+
+    function buildReport() {
+
+      return [
+
+        "DUAL. — Session Diagnostics",
+
+        testSession.startedAt,
+
+        "",
+
+        ...results.map(result =>
+
+          `${result.passed ? "PASS" : "FAIL"} ` +
+
+          `${String(result.number).padStart(2, "0")}. ` +
+
+          `${result.name} — ${result.description}`
+
+        ),
+
+        "",
+
+        $("message").textContent
+
+      ].join("\n");
+
+    }
+
+    // --------------------------------------------------
+    // Isolated cleanup
+    // --------------------------------------------------
+
+    function cleanupTestData() {
+
+      time?.stopMonitoring();
+
+      lifecycle?.destroy();
+
+      const namespace =
+        testSession?.namespace;
+
+      assert(
+
+        typeof namespace === "string" &&
+
+        namespace.startsWith(PREFIX),
+
+        "Unsafe cleanup namespace."
+
+      );
+
+      const keys = [];
+
+      for (
+
+        let index = 0;
+
+        index < localStorage.length;
+
+        index++
+
+      ) {
+
+        const key =
+          localStorage.key(index);
+
+        if (
+
+          key &&
+
+          (
+
+            key === namespace ||
+
+            key.startsWith(`${namespace}:`) ||
+
+            key.startsWith(`${namespace}.`)
+
+          )
+
+        ) {
+
+          keys.push(key);
+
+        }
+
+      }
+
+      for (const key of keys) {
+
+        localStorage.removeItem(key);
+
+      }
+
+      sessionStorage.removeItem(
+        SESSION_KEY
+      );
+
+      return keys.length;
+
+    }
+
+    // --------------------------------------------------
+    // Actions
+    // --------------------------------------------------
+
+    $("copy").addEventListener(
+
+      "click",
+
+      async () => {
+
+        try {
+
+          await navigator.clipboard.writeText(
+
+            buildReport()
+
+          );
+
+          $("copy").textContent =
+            "Скопировано";
+
+        } catch {
+
+          const report =
+            document.createElement("textarea");
+
+          report.value =
+            buildReport();
+
+          document.querySelector("main")
+            .append(report);
+
+          report.select();
+
+        }
+
+      }
+
+    );
+
+    $("cleanup").addEventListener(
+
+      "click",
+
+      () => {
+
+        const count =
+          cleanupTestData();
+
+        $("cleanup").disabled =
+          true;
+
+        $("message").textContent +=
+
+          ` Тестовые записи очищены: ${count}.`;
+
+      }
+
+    );
+
+    $("restart").addEventListener(
+
+      "click",
+
+      () => {
+
+        cleanupTestData();
+
+        location.reload();
+
+      }
+
+    );
+
+    // --------------------------------------------------
+    // Start
+    // --------------------------------------------------
+
+    async function run() {
+
+      testSession =
+        loadTestSession();
+
+      results =
+        testSession.results || [];
+
+      saveTestSession();
+
+      renderResults();
+
+      if (testSession.phase === 3) {
+
+        finish();
+
+        return;
+
+      }
+
+      if (testSession.phase === 2) {
+
+        results =
+          results.slice(
+
+            0,
+
+            PHASE_ONE_TESTS
+
+          );
+
+        saveTestSession();
+
+        await runPhaseTwo();
+
+        return;
+
+      }
+
+      results = [];
+
+      saveTestSession();
+
+      await runPhaseOne();
+
+    }
+
+    run().catch(error => {
+
+      console.error(error);
+
+      time?.stopMonitoring();
+
+      lifecycle?.destroy();
+
+      $("message").textContent =
+
+        `Критическая ошибка: ${error.message}`;
+
+      $("copy").disabled = false;
+
+      $("restart").disabled = false;
+
+      $("cleanup").disabled = false;
+
+    });
+
+  </script>
+
+</body>
+
+</html>
