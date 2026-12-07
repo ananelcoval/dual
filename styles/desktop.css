@@ -3552,6 +3552,564 @@
 /* ==================================================
    END — SESSION CONTROLS
    ================================================== */
+/* ==================================================
+   DUAL. — Calendar Desktop Appearance
+   Foundation 01.8
+   Version 1.0.0
+   ================================================== */
+
+
+/* ==================================================
+   01. Calendar appearance isolation
+   ================================================== */
+
+.dual-desktop.has-calendar-appearance {
+
+  position: relative;
+
+  isolation: isolate;
+
+}
+
+
+/* ==================================================
+   02. Independent decorative pattern
+   ================================================== */
+
+.desktop-calendar-pattern-layer {
+
+  position: absolute;
+
+  inset: 0;
+
+  z-index: 0;
+
+  width: 100%;
+
+  height: 100%;
+
+  overflow: hidden;
+
+  pointer-events: none;
+
+  user-select: none;
+
+  -webkit-user-select: none;
+
+  background-color: transparent;
+
+  background-repeat: no-repeat;
+
+  background-position: center;
+
+  background-size: 100% 100%;
+
+}
+
+.desktop-calendar-pattern-layer[hidden] {
+
+  display: none !important;
+
+}
+
+.dual-desktop.has-calendar-pattern
+
+> .desktop-content {
+
+  position: relative;
+
+  z-index: 1;
+
+}
+
+
+/* ==================================================
+   03. Base pattern replacement
+   ================================================== */
+
+/*
+   Replace the base procedural pattern only when
+   the calendar pattern has been successfully applied.
+
+   The profile's background color is preserved.
+*/
+
+:root[data-desktop-pattern="dots"]
+
+.dual-desktop.has-calendar-pattern,
+
+:root[data-desktop-pattern="grid"]
+
+.dual-desktop.has-calendar-pattern,
+
+:root[data-desktop-pattern="plain"]
+
+.dual-desktop.has-calendar-pattern {
+
+  background-image: none;
+
+}
+
+
+/* ==================================================
+   04. Optional calendar background
+   ================================================== */
+
+/*
+   Background replacement is available only when
+   explicitly enabled by the decoration controller.
+
+   Medium does not enable this option.
+*/
+
+.dual-desktop.has-calendar-background {
+
+  background-color: var(
+
+    --dual-calendar-background,
+
+    var(--color-background)
+
+  );
+
+}
+
+
+/* ==================================================
+   05. Editorial desktop signature
+   ================================================== */
+
+.dual-desktop.has-calendar-signature
+
+.desktop-hero-title {
+
+  color: var(
+
+    --dual-calendar-signature,
+
+    var(--color-primary)
+
+  );
+
+}
+
+.dual-desktop.has-calendar-signature
+
+.desktop-hero-dot,
+
+.dual-desktop.has-calendar-signature
+
+.desktop-hero-caption {
+
+  color: var(
+
+    --dual-calendar-signature,
+
+    var(--color-accent)
+
+  );
+
+}
+
+
+/* ==================================================
+   06. Widget accent variables
+   ================================================== */
+
+/*
+   Do not replace global theme variables.
+
+   Calendar colors are restricted to the
+   dedicated widget accent selectors.
+*/
+
+.dual-desktop.has-calendar-widget-accents {
+
+  --desktop-calendar-widget-accent:
+
+    var(
+
+      --dual-calendar-widget-accent,
+
+      var(--color-primary)
+
+    );
+
+  --desktop-calendar-widget-on-accent:
+
+    var(
+
+      --dual-calendar-widget-on-accent,
+
+      var(--color-primary-contrast, #FFFFFF)
+
+    );
+
+}
+
+
+/* ==================================================
+   07. Calendar widget
+   ================================================== */
+
+.dual-desktop.has-calendar-widget-accents
+
+.desktop-calendar
+
+.desktop-widget-title {
+
+  color: var(
+
+    --desktop-calendar-widget-accent
+
+  );
+
+}
+
+
+/* ==================================================
+   08. Notes widget
+   ================================================== */
+
+.dual-desktop.has-calendar-widget-accents
+
+.desktop-notes
+
+.desktop-widget-title {
+
+  color: var(
+
+    --desktop-calendar-widget-accent
+
+  );
+
+}
+
+
+/* ==================================================
+   09. Ticket widget
+   ================================================== */
+
+.dual-desktop.has-calendar-widget-accents
+
+.desktop-ticket
+
+.desktop-widget-title {
+
+  color: var(
+
+    --desktop-calendar-widget-accent
+
+  );
+
+}
+
+
+/* ==================================================
+   10. Explicit widget accent targets
+   ================================================== */
+
+/*
+   Additional widget-specific elements can opt in
+   without overriding individually configured colors.
+*/
+
+.dual-desktop.has-calendar-widget-accents
+
+[data-calendar-accent="text"] {
+
+  color: var(
+
+    --desktop-calendar-widget-accent
+
+  );
+
+}
+
+.dual-desktop.has-calendar-widget-accents
+
+[data-calendar-accent="border"] {
+
+  border-color: var(
+
+    --desktop-calendar-widget-accent
+
+  );
+
+}
+
+.dual-desktop.has-calendar-widget-accents
+
+[data-calendar-accent="surface"] {
+
+  color: var(
+
+    --desktop-calendar-widget-on-accent
+
+  );
+
+  background-color: var(
+
+    --desktop-calendar-widget-accent
+
+  );
+
+}
+
+
+/* ==================================================
+   11. Individual widget color protection
+   ================================================== */
+
+.dual-desktop.has-calendar-widget-accents
+
+[data-calendar-accent="preserve"],
+
+.dual-desktop.has-calendar-widget-accents
+
+[data-calendar-accent="preserve"]
+
+.desktop-widget-title {
+
+  color: revert-layer;
+
+}
+
+
+/* ==================================================
+   12. Optional desktop system icons
+   ================================================== */
+
+/*
+   Only explicitly designated system controls.
+
+   Application icons and their brand colors
+   must never inherit calendar icon colors.
+*/
+
+.dual-desktop.has-calendar-system-icons
+
+.desktop-edit-button,
+
+.dual-desktop.has-calendar-system-icons
+
+[data-calendar-system-icon="true"] {
+
+  color: var(
+
+    --dual-calendar-system-icon,
+
+    var(--color-primary)
+
+  );
+
+}
+
+
+/* ==================================================
+   13. System bar appearance
+   ================================================== */
+
+/*
+   The system bar is a sibling of the desktop.
+
+   main.js will transfer the resolved calendar
+   variables and flags directly to the system bar.
+
+   No global theme variables are modified.
+*/
+
+.system-bar.has-calendar-system-bar {
+
+  background: var(
+
+    --dual-calendar-system-bar,
+
+    var(--system-bar-background)
+
+  );
+
+  color: var(
+
+    --dual-calendar-system-bar-text,
+
+    var(--system-bar-text, #FFFFFF)
+
+  );
+
+}
+
+.system-bar.has-calendar-system-bar
+
+.system-date-day {
+
+  color: var(
+
+    --dual-calendar-system-bar,
+
+    var(--system-bar-background)
+
+  );
+
+}
+
+.system-bar.has-calendar-system-icons
+
+.system-bar-button {
+
+  color: var(
+
+    --dual-calendar-system-icon,
+
+    inherit
+
+  );
+
+}
+
+
+/* ==================================================
+   14. Protected desktop areas
+   ================================================== */
+
+/*
+   Intentionally no calendar overrides for:
+
+   - .desktop-dock
+   - .desktop-app-icon
+   - .desktop-tool-icon
+   - .desktop-polaroid
+   - application branding
+   - profile typography
+   - desktop grid geometry
+   - personal photographs
+
+   Existing styles remain authoritative.
+*/
+
+
+/* ==================================================
+   15. Responsive calendar appearance
+   ================================================== */
+
+@media (max-width: 600px) {
+
+  .desktop-calendar-pattern-layer {
+
+    min-height: 100%;
+
+  }
+
+  .dual-desktop.has-calendar-pattern {
+
+    min-height: 100dvh;
+
+  }
+
+}
+
+
+/* ==================================================
+   16. Increased contrast
+   ================================================== */
+
+@media (prefers-contrast: more) {
+
+  .dual-desktop.has-calendar-pattern
+
+  .desktop-calendar-pattern-layer {
+
+    opacity: 0.5 !important;
+
+  }
+
+}
+
+
+/* ==================================================
+   17. Reduced motion
+   ================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .desktop-calendar-pattern-layer {
+
+    animation: none !important;
+
+    transition: none !important;
+
+  }
+
+}
+
+
+/* ==================================================
+   18. Forced system colors
+   ================================================== */
+
+@media (forced-colors: active) {
+
+  .desktop-calendar-pattern-layer {
+
+    display: none !important;
+
+  }
+
+  .dual-desktop.has-calendar-background {
+
+    background-color: Canvas;
+
+  }
+
+  .dual-desktop.has-calendar-signature
+
+  .desktop-hero-title,
+
+  .dual-desktop.has-calendar-signature
+
+  .desktop-hero-dot,
+
+  .dual-desktop.has-calendar-signature
+
+  .desktop-hero-caption,
+
+  .dual-desktop.has-calendar-widget-accents
+
+  .desktop-widget-title {
+
+    color: CanvasText;
+
+  }
+
+  .system-bar.has-calendar-system-bar {
+
+    color: CanvasText;
+
+    background: Canvas;
+
+  }
+
+}
+
+
+/* ==================================================
+   19. Print appearance
+   ================================================== */
+
+@media print {
+
+  .desktop-calendar-pattern-layer {
+
+    display: none !important;
+
+  }
+
+}
+
+
+/* ==================================================
+   END — CALENDAR DESKTOP APPEARANCE
+   ================================================== */
 
 /* ==================================================
    End of Desktop Interface
