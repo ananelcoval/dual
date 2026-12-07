@@ -909,6 +909,43 @@ function safeEmit(event, detail) {
 // Serialized operations
 // --------------------------------------------------
 
+// --------------------------------------------------
+// Cross-tab storage coordination
+// --------------------------------------------------
+
+async function withStorageLock(
+  provider,
+  fullKey,
+  operation
+) {
+  // Remote providers must implement their own
+  // atomic revision checks.
+
+  if (provider !== "local") {
+    return operation();
+  }
+
+  const locks = globalThis.navigator?.locks;
+
+  if (typeof locks?.request !== "function") {
+    // Compatibility fallback.
+    // In-memory serialization and revision checks
+    // remain available, but cross-tab atomicity
+    // is not guaranteed.
+
+    return operation();
+  }
+
+  const lockName =
+    `${NAMESPACE}:storage:${provider}:${fullKey}`;
+
+  return locks.request(
+    lockName,
+    { mode: "exclusive" },
+    operation
+  );
+}
+
 function enqueueOperation(
   provider,
   fullKey,
@@ -924,8 +961,12 @@ function enqueueOperation(
 
     Promise.resolve();
 
-  const result = previous.then(
-    operation
+  const result = previous.then(() =>
+    withStorageLock(
+      provider,
+      fullKey,
+      operation
+    )
   );
 
   const tail = result.catch(
@@ -2530,6 +2571,15 @@ export async function getStorageStatus() {
 
     registeredSchemas:
       schemaRegistry.size,
+    
+    concurrency: {
+      serializedOperations: true,
+      crossTabLockAvailable:
+        typeof globalThis.navigator?.locks?.request ===
+        "function",
+      lockScope: "provider-record",
+      crossDeviceCoordination: false
+    },
 
     browserStorage: {
 
@@ -2589,7 +2639,9 @@ if (CONFIG.storage.local.enabled) {
 
         binary: false,
 
-        atomicRevisionCheck: false
+        atomicRevisionCheck:
+          typeof globalThis.navigator?.locks?.request ===
+          "function"
 
       }
 
