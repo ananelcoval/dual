@@ -1,7 +1,7 @@
 /* ==================================================
    DUAL. — Appearance Gallery
    Foundation 01.8
-   Version: 1.0.0
+   Version: 1.1.0
    ==================================================
 
    - Appearance gallery
@@ -4842,7 +4842,948 @@ textarea.appearance-input {
 
 }
 
+/* ==================================================
+   52. SYSTEM POLAROID — VISUAL EDITOR
+   Version: 1.1.0
+   ================================================== */
 
+
+/* --------------------------------------------------
+   Editor structure
+   -------------------------------------------------- */
+
+.appearance-polaroid-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  min-width: 0;
+}
+
+.appearance-polaroid-editor > h3 {
+  color: var(--appearance-primary);
+  font-family: var(--appearance-font-editorial);
+  font-size: 27px;
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+
+.appearance-polaroid-editor > .appearance-muted {
+  margin-top: -12px;
+}
+
+.appearance-polaroid-section {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  width: 100%;
+  min-width: 0;
+  padding: 17px;
+  border: 1px solid var(--appearance-border);
+  border-radius: var(--appearance-control-radius);
+  background: var(--appearance-background);
+}
+
+.appearance-polaroid-section > h4 {
+  color: var(--appearance-primary);
+  font-family: var(--appearance-font-editorial);
+  font-size: 21px;
+  font-weight: 400;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+
+.appearance-polaroid-section > .appearance-text-button {
+  align-self: flex-start;
+}
+
+
+/* ==================================================
+   53. DETAILED POLAROID PREVIEW
+   ================================================== */
+
+.appearance-polaroid-editor-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--appearance-border);
+  border-radius: var(--appearance-radius);
+  background: var(--appearance-muted-surface);
+}
+
+
+/* --------------------------------------------------
+   Paper frame
+   -------------------------------------------------- */
+
+.appearance-polaroid-preview {
+  --dual-polaroid-paper: #F8F2EA;
+  --dual-polaroid-year-color: #722D38;
+  --dual-polaroid-text-color: #722D38;
+  --dual-polaroid-divider-color: #A68F7C;
+  --dual-polaroid-icon-color: #722D38;
+
+  --dual-polaroid-frame-width: 9px;
+  --dual-polaroid-footer-height: 42px;
+  --dual-polaroid-icon-size: 28px;
+  --dual-polaroid-divider-height: 26px;
+  --dual-polaroid-shadow-opacity: 0.08;
+
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: 100%;
+  max-width: 430px;
+  min-width: 0;
+  margin: 0;
+  padding: var(--dual-polaroid-frame-width);
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: var(--dual-polaroid-paper);
+  box-shadow:
+    0 5px 18px
+    rgba(31, 27, 24, var(--dual-polaroid-shadow-opacity));
+  container-type: inline-size;
+  isolation: isolate;
+}
+
+
+/* --------------------------------------------------
+   Photograph
+   -------------------------------------------------- */
+
+.appearance-polaroid-photo {
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+}
+
+.appearance-polaroid-photo-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+  object-position: center;
+  border: 0;
+  border-radius: 0;
+}
+
+.appearance-polaroid-photo-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--dual-polaroid-icon-color);
+  background: var(--dual-polaroid-paper);
+  background: color-mix(
+    in srgb,
+    var(--dual-polaroid-icon-color) 9%,
+    var(--dual-polaroid-paper)
+  );
+}
+
+.appearance-polaroid-photo-placeholder svg {
+  opacity: 0.55;
+}
+
+
+/* --------------------------------------------------
+   Footer
+   -------------------------------------------------- */
+
+.appearance-polaroid-preview-footer {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--dual-polaroid-footer-height);
+  padding: 9px 4px 0;
+  overflow: hidden;
+}
+
+
+/* --------------------------------------------------
+   Dynamic year
+   -------------------------------------------------- */
+
+.appearance-polaroid-preview-year {
+  display: block;
+  flex: 0 0 auto;
+  color: var(--dual-polaroid-year-color);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 32px;
+  font-size: clamp(23px, 8.5cqw, 38px);
+  font-weight: 400;
+  font-style: normal;
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.065em;
+  white-space: nowrap;
+}
+
+
+/* --------------------------------------------------
+   Divider
+   -------------------------------------------------- */
+
+.appearance-polaroid-preview-divider {
+  display: block;
+  flex: 0 0 1px;
+  width: 1px;
+  height: var(--dual-polaroid-divider-height);
+  max-height: var(--dual-polaroid-footer-height);
+  background: var(--dual-polaroid-divider-color);
+}
+
+
+/* --------------------------------------------------
+   Editable caption
+   -------------------------------------------------- */
+
+.appearance-polaroid-preview-text {
+  display: -webkit-box;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--dual-polaroid-text-color);
+  font-family: Arial, sans-serif;
+  font-size: 11px;
+  font-size: clamp(9px, 2.7cqw, 12px);
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: 0.13em;
+  text-align: left;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+
+/* --------------------------------------------------
+   Thematic symbol
+   -------------------------------------------------- */
+
+.appearance-polaroid-preview-symbol {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--dual-polaroid-icon-size);
+  height: var(--dual-polaroid-icon-size);
+  margin-inline-start: auto;
+  color: var(--dual-polaroid-icon-color);
+}
+
+.appearance-polaroid-preview-symbol svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  stroke: currentColor;
+}
+
+
+/* --------------------------------------------------
+   Disabled frame
+   -------------------------------------------------- */
+
+.appearance-polaroid-preview[data-enabled="false"] {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 5px;
+}
+
+.appearance-polaroid-preview[data-enabled="false"]
+.appearance-polaroid-preview-footer {
+  display: none;
+}
+
+.appearance-polaroid-preview[data-footer="false"]
+.appearance-polaroid-preview-footer {
+  display: none;
+}
+
+
+/* ==================================================
+   54. COMPACT GALLERY POLAROID
+   ================================================== */
+
+/*
+   The miniature system screen uses a scaled
+   version of the same collectible composition.
+   The full-size preview preserves actual geometry.
+*/
+
+.appearance-polaroid-preview[data-compact="true"] {
+  width: 100%;
+  max-width: 100%;
+  margin-top: 5%;
+  padding: calc(var(--dual-polaroid-frame-width) * 0.3);
+  box-shadow:
+    0 2px 6px
+    rgba(31, 27, 24, var(--dual-polaroid-shadow-opacity));
+}
+
+.appearance-polaroid-preview[data-compact="true"]
+.appearance-polaroid-preview-footer {
+  gap: 3px;
+  min-height:
+    calc(var(--dual-polaroid-footer-height) * 0.3);
+  padding: 3px 1px 0;
+}
+
+.appearance-polaroid-preview[data-compact="true"]
+.appearance-polaroid-preview-year {
+  font-size: 10px;
+  font-size: clamp(7px, 8.5cqw, 20px);
+  letter-spacing: -0.055em;
+}
+
+.appearance-polaroid-preview[data-compact="true"]
+.appearance-polaroid-preview-divider {
+  width: 1px;
+  flex-basis: 1px;
+  height:
+    calc(var(--dual-polaroid-divider-height) * 0.3);
+}
+
+.appearance-polaroid-preview[data-compact="true"]
+.appearance-polaroid-preview-text {
+  font-size: 4px;
+  font-size: clamp(3px, 2.7cqw, 8px);
+  line-height: 1.3;
+  letter-spacing: 0.06em;
+  -webkit-line-clamp: 2;
+}
+
+.appearance-polaroid-preview[data-compact="true"]
+.appearance-polaroid-preview-symbol {
+  width:
+    calc(var(--dual-polaroid-icon-size) * 0.3);
+  height:
+    calc(var(--dual-polaroid-icon-size) * 0.3);
+}
+
+.appearance-polaroid-preview[data-compact="true"]
+.appearance-polaroid-photo-placeholder svg {
+  width: 12px;
+  height: 12px;
+}
+
+.appearance-polaroid-preview[data-compact="true"]
+[data-enabled="false"] {
+  padding: 0;
+}
+
+
+/* --------------------------------------------------
+   Balance the miniature system screen
+   -------------------------------------------------- */
+
+.appearance-preview-system {
+  gap: 7%;
+  padding: 6%;
+}
+
+.appearance-preview-system-left {
+  gap: 3px;
+  gap: 0.8cqw;
+}
+
+.appearance-preview-system-left
+.appearance-preview-brand {
+  margin-bottom: 5%;
+  font-size: 15px;
+  font-size: 5.5cqw;
+}
+
+.appearance-preview-system-left
+.appearance-preview-clock {
+  font-size: 30px;
+  font-size: 13.2cqw;
+}
+
+.appearance-preview-system-left
+.appearance-preview-date {
+  margin-top: 3%;
+  padding-top: 4%;
+  font-size: 6px;
+  font-size: 1.85cqw;
+}
+
+.appearance-preview-system-left
+.appearance-preview-weekday {
+  font-size: 7px;
+  font-size: 2.3cqw;
+}
+
+
+/* ==================================================
+   55. READ-ONLY YEAR AND CAPTION CONTROLS
+   ================================================== */
+
+.appearance-polaroid-year-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: var(--appearance-control-radius);
+  background: var(--appearance-surface);
+}
+
+.appearance-polaroid-readonly-year {
+  flex-shrink: 0;
+  color: var(--appearance-primary);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 32px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.06em;
+}
+
+.appearance-polaroid-year-info > .appearance-muted {
+  flex: 1;
+  min-width: 100px;
+  font-size: 11px;
+}
+
+.appearance-polaroid-character-count {
+  align-self: flex-end;
+  margin-top: -8px;
+  color: var(--appearance-muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+
+/* ==================================================
+   56. THEMATIC SVG ICON LIBRARY
+   ================================================== */
+
+
+/* --------------------------------------------------
+   Current selection
+   -------------------------------------------------- */
+
+.appearance-polaroid-selected-icon {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 58px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--appearance-border);
+  border-radius: var(--appearance-control-radius);
+  color: var(--appearance-primary);
+  background: var(--appearance-surface);
+}
+
+.appearance-polaroid-selected-icon svg {
+  display: block;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  overflow: visible;
+}
+
+.appearance-polaroid-selected-icon > span {
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+
+/* --------------------------------------------------
+   Search and categories
+   -------------------------------------------------- */
+
+.appearance-polaroid-icon-toolbar {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1.2fr)
+    minmax(0, 1fr);
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-width: 0;
+}
+
+
+/* --------------------------------------------------
+   Icon grid
+   -------------------------------------------------- */
+
+.appearance-polaroid-icon-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(
+      auto-fill,
+      minmax(min(82px, 100%), 1fr)
+    );
+  align-items: stretch;
+  gap: 9px;
+  width: 100%;
+  min-width: 0;
+  max-height: 340px;
+  padding: 4px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+
+.appearance-polaroid-icon-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
+  min-height: 84px;
+  padding: 11px 6px 8px;
+  border: 1px solid var(--appearance-border);
+  border-radius: 9px;
+  color: var(--appearance-text);
+  background: var(--appearance-surface);
+  cursor: pointer;
+  transition:
+    border-color var(--appearance-transition),
+    background-color var(--appearance-transition),
+    box-shadow var(--appearance-transition);
+}
+
+.appearance-polaroid-icon-sample {
+  display: flex;
+  flex: 0 0 32px;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  color: var(--appearance-primary);
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.appearance-polaroid-icon-sample svg {
+  display: block;
+  width: 28px;
+  height: 28px;
+  max-width: 100%;
+  max-height: 100%;
+  overflow: visible;
+  stroke: currentColor;
+}
+
+.appearance-polaroid-icon-name {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  color: var(--appearance-muted);
+  font-size: 10px;
+  line-height: 1.35;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+
+/* --------------------------------------------------
+   Selected icon
+   -------------------------------------------------- */
+
+.appearance-polaroid-icon-card[data-selected="true"] {
+  border-color: var(--appearance-primary);
+  background: var(--appearance-muted-surface);
+  background: color-mix(
+    in srgb,
+    var(--appearance-primary) 6%,
+    var(--appearance-surface)
+  );
+  box-shadow: 0 0 0 1px var(--appearance-primary);
+}
+
+.appearance-polaroid-icon-card[data-selected="true"]::after {
+  content: "";
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--appearance-primary);
+}
+
+.appearance-polaroid-icon-card[data-selected="true"]
+.appearance-polaroid-icon-name {
+  color: var(--appearance-primary);
+  font-weight: 500;
+}
+
+.appearance-polaroid-icon-card:focus-visible {
+  outline-offset: -3px;
+}
+
+.appearance-polaroid-empty {
+  grid-column: 1 / -1;
+  padding: 25px 12px;
+  color: var(--appearance-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+
+/* ==================================================
+   57. POLAROID COLOR CUSTOMIZATION
+   ================================================== */
+
+.appearance-polaroid-color-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+
+.appearance-polaroid-color-field {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--appearance-border);
+  border-radius: var(--appearance-control-radius);
+  background: var(--appearance-surface);
+}
+
+.appearance-polaroid-color-field
+.appearance-checkbox {
+  font-size: 10px;
+}
+
+.appearance-polaroid-color-field
+.appearance-color-control {
+  gap: 6px;
+}
+
+.appearance-polaroid-color-field
+.appearance-color-picker {
+  flex-basis: 32px;
+  width: 32px;
+  height: 34px;
+}
+
+.appearance-polaroid-color-field
+.appearance-input {
+  min-height: 34px;
+  padding-inline: 6px;
+  font-size: 11px;
+}
+
+
+/* --------------------------------------------------
+   Contrast information
+   -------------------------------------------------- */
+
+.appearance-polaroid-contrast-notice {
+  padding: 10px 12px;
+  border: 1px solid var(--appearance-border);
+  border-radius: var(--appearance-control-radius);
+  color: var(--appearance-muted);
+  background: var(--appearance-surface);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+
+/* ==================================================
+   58. POLAROID GEOMETRY CONTROLS
+   ================================================== */
+
+.appearance-polaroid-section
+.appearance-range-control {
+  min-height: 30px;
+}
+
+.appearance-polaroid-section
+.appearance-range-value {
+  min-width: 48px;
+  font-variant-numeric: tabular-nums;
+}
+
+.appearance-polaroid-section
+.appearance-range-control input[type="range"] {
+  accent-color: var(--appearance-primary);
+}
+
+
+/* ==================================================
+   59. POINTER AND KEYBOARD INTERACTIONS
+   ================================================== */
+
+@media (hover: hover) and (pointer: fine) {
+
+  .appearance-polaroid-icon-card:hover {
+    border-color: var(--appearance-primary);
+    background: var(--appearance-hover);
+  }
+
+  .appearance-polaroid-icon-card[data-selected="true"]:hover {
+    background: color-mix(
+      in srgb,
+      var(--appearance-primary) 9%,
+      var(--appearance-surface)
+    );
+  }
+
+}
+
+
+/* ==================================================
+   60. RESPONSIVE POLAROID EDITOR
+   ================================================== */
+
+@media (min-width: 601px) and (max-width: 900px) {
+
+  .appearance-polaroid-editor-preview {
+    padding: 22px;
+  }
+
+  .appearance-polaroid-icon-grid {
+    grid-template-columns:
+      repeat(
+        auto-fill,
+        minmax(min(90px, 100%), 1fr)
+      );
+    max-height: 360px;
+  }
+
+}
+
+@media (max-width: 600px) {
+
+  .appearance-polaroid-editor {
+    gap: 16px;
+  }
+
+  .appearance-polaroid-editor > h3 {
+    font-size: 25px;
+  }
+
+  .appearance-polaroid-section {
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .appearance-polaroid-section > h4 {
+    font-size: 20px;
+  }
+
+  .appearance-polaroid-editor-preview {
+    padding: 12px;
+  }
+
+  .appearance-polaroid-icon-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .appearance-polaroid-icon-grid {
+    grid-template-columns:
+      repeat(
+        auto-fill,
+        minmax(min(72px, 100%), 1fr)
+      );
+    gap: 8px;
+    max-height: 300px;
+  }
+
+  .appearance-polaroid-icon-card {
+    min-height: 80px;
+  }
+
+  .appearance-polaroid-color-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .appearance-polaroid-color-field
+  .appearance-input {
+    font-size: 16px;
+  }
+
+  .appearance-polaroid-color-field
+  .appearance-color-picker {
+    flex-basis: 38px;
+    width: 38px;
+    height: 38px;
+  }
+
+  .appearance-polaroid-preview-footer {
+    gap: 8px;
+    padding-inline: 2px;
+  }
+
+  .appearance-polaroid-preview-text {
+    letter-spacing: 0.08em;
+  }
+
+  .appearance-polaroid-preview[data-compact="true"]
+  .appearance-polaroid-preview-footer {
+    gap: 2px;
+    padding-inline: 0;
+  }
+
+  .appearance-polaroid-preview[data-compact="true"]
+  .appearance-polaroid-preview-symbol {
+    max-width: 10px;
+    max-height: 10px;
+  }
+
+}
+
+@media (max-width: 360px) {
+
+  .appearance-polaroid-section {
+    padding: 11px;
+  }
+
+  .appearance-polaroid-icon-grid {
+    grid-template-columns:
+      repeat(3, minmax(0, 1fr));
+  }
+
+  .appearance-polaroid-preview-year {
+    font-size: 23px;
+  }
+
+  .appearance-polaroid-preview[data-compact="true"]
+  .appearance-polaroid-preview-year {
+    font-size: 7px;
+  }
+
+}
+
+@media (pointer: coarse) {
+
+  .appearance-polaroid-icon-card {
+    min-height: 84px;
+  }
+
+  .appearance-polaroid-section
+  .appearance-range-control {
+    min-height: 44px;
+  }
+
+}
+
+
+/* ==================================================
+   61. ACCESSIBILITY
+   ================================================== */
+
+@media (prefers-contrast: more) {
+
+  .appearance-polaroid-section,
+  .appearance-polaroid-icon-card,
+  .appearance-polaroid-color-field {
+    border-color: var(--appearance-text);
+  }
+
+  .appearance-polaroid-icon-card[data-selected="true"] {
+    outline: 2px solid var(--appearance-primary);
+    outline-offset: -2px;
+  }
+
+}
+
+@media (forced-colors: active) {
+
+  .appearance-polaroid-section,
+  .appearance-polaroid-icon-card,
+  .appearance-polaroid-selected-icon,
+  .appearance-polaroid-color-field {
+    color: CanvasText;
+    background: Canvas;
+    border-color: CanvasText;
+  }
+
+  .appearance-polaroid-icon-card[data-selected="true"] {
+    border-color: Highlight;
+    outline: 2px solid Highlight;
+    box-shadow: none;
+  }
+
+  .appearance-polaroid-icon-card[data-selected="true"]::after {
+    background: Highlight;
+  }
+
+  .appearance-polaroid-icon-name,
+  .appearance-polaroid-icon-sample,
+  .appearance-polaroid-readonly-year {
+    color: CanvasText;
+  }
+
+  .appearance-polaroid-preview,
+  .appearance-polaroid-preview * {
+    forced-color-adjust: none;
+  }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .appearance-polaroid-icon-card,
+  .appearance-polaroid-preview {
+    animation: none !important;
+    transition: none !important;
+  }
+
+}
+
+
+/* ==================================================
+   62. FINAL VISIBILITY PROTECTION
+   ================================================== */
+
+.appearance-polaroid-preview[data-compact="true"]
+.appearance-polaroid-preview-text[hidden],
+
+.appearance-polaroid-preview [hidden],
+
+.appearance-polaroid-editor [hidden] {
+  display: none !important;
+}
+
+.appearance-polaroid-preview[data-compact="true"][data-enabled="false"] {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+
+/* ==================================================
+   END — SYSTEM POLAROID EDITOR
+   ================================================== */
 /* ==================================================
    END — DUAL. APPEARANCE GALLERY
    ================================================== */
