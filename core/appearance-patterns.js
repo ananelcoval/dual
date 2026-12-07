@@ -18,7 +18,7 @@
  */
 
 export const PATTERN_SCHEMA_VERSION = 1;
-export const PATTERN_LIBRARY_VERSION = "1.0.1";
+export const PATTERN_LIBRARY_VERSION = "1.0.2";
 
 const DEFAULT_COLORS = ["#917D6C", "#A68F7C"];
 const DEFAULT_OPACITY = 0.15;
@@ -1947,6 +1947,7 @@ export function renderPatternDataURL(
  * The SVG already contains the intended opacity.
  */
 
+
 export function createPatternBackgroundStyle(
     input,
     options = {}
@@ -1962,20 +1963,65 @@ export function createPatternBackgroundStyle(
             backgroundImage: "none",
             backgroundRepeat: "no-repeat",
             backgroundPosition: "center",
-            backgroundSize: "100% 100%"
+            backgroundSize: "auto"
         };
     }
 
-    const dataURL = renderPatternDataURL(
-        settings,
-        options
-    );
+    const definition = getPattern(settings.id);
+
+    const tileWidth = definition.tile.width;
+    const tileHeight = definition.tile.height;
+
+    const isMotifPattern =
+        tileWidth === 160 &&
+        tileHeight === 160;
+
+    const tileScale = isMotifPattern
+        ? 1 / settings.density
+        : settings.scale / settings.density;
+
+    const width = round(tileWidth * tileScale);
+    const height = round(tileHeight * tileScale);
+
+    // Rotated patterns retain the full SVG canvas
+    // to avoid discontinuities between tiles.
+
+    if (settings.rotation !== 0) {
+        const dataURL = renderPatternDataURL(
+            settings,
+            options
+        );
+
+        return {
+            backgroundImage: `url("${dataURL}")`,
+            backgroundRepeat: "no-repeat",
+            backgroundPosition: "center",
+            backgroundSize: "cover"
+        };
+    }
+
+    const content = RENDERERS[settings.id](settings);
+
+    const svg = `
+        <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="${width}"
+            height="${height}"
+            viewBox="0 0 ${tileWidth} ${tileHeight}"
+        >
+            <g opacity="${settings.opacity}">
+                ${content}
+            </g>
+        </svg>
+    `.trim();
+
+    const dataURL = svgToPatternDataURL(svg);
 
     return {
         backgroundImage: `url("${dataURL}")`,
-        backgroundRepeat: "no-repeat",
-        backgroundPosition: "center",
-        backgroundSize: "100% 100%"
+        backgroundRepeat: "repeat",
+        backgroundPosition: "0 0",
+        backgroundSize: `${width}px ${height}px`
     };
 }
 
