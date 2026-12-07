@@ -2,10 +2,10 @@
 // ==================================================
 // DUAL. — Idle Monitor
 // Foundation 01.8
-// Version: 1.0.0
+// Version: 1.0.1
 // ==================================================
 
-export const IDLE_MONITOR_VERSION = "1.0.0";
+export const IDLE_MONITOR_VERSION = "1.0.1";
 
 export const IDLE_DEFAULTS = Object.freeze({
   enabled: true,
@@ -48,6 +48,7 @@ export function createIdleMonitor({
   let timer = null;
   let lastActivityAt = null;
   let generation = 0;
+  let runGeneration = 0;
 
   let automaticBreaks = 0;
 
@@ -139,6 +140,7 @@ export function createIdleMonitor({
     }
 
     const requestGeneration = generation;
+    const requestRunGeneration = runGeneration;
 
     requesting = true;
 
@@ -179,12 +181,26 @@ export function createIdleMonitor({
 
       const result = await onIdle();
 
+      if (
+        destroyed ||
+        !enabled ||
+        requestRunGeneration !== runGeneration
+      ) {
+        return false;
+      }
+
       if (result === true) {
         automaticBreaks++;
 
-        pause();
+        if (running) {
+          pause();
+        }
 
         return true;
+      }
+
+      if (requestGeneration !== generation) {
+        return false;
       }
 
       schedule(
@@ -193,17 +209,46 @@ export function createIdleMonitor({
 
       return false;
 
+    
     } catch (error) {
-      onError(error);
+      if (
+        !destroyed &&
+        requestGeneration === generation
+      ) {
+        onError(error);
 
-      schedule(
-        IDLE_DEFAULTS.retryIntervalMs
-      );
+        schedule(
+          IDLE_DEFAULTS.retryIntervalMs
+        );
+      }
 
       return false;
 
     } finally {
       requesting = false;
+
+      if (
+        !destroyed &&
+        started &&
+        running &&
+        enabled &&
+        timer === null
+      ) {
+        const remaining =
+          lastActivityAt === null
+            ? getTimeoutMs()
+            : getTimeoutMs() -
+              Math.max(
+                0,
+                Date.now() - lastActivityAt
+              );
+
+        schedule(
+          remaining > 0
+            ? remaining
+            : IDLE_DEFAULTS.retryIntervalMs
+        );
+      }
     }
   }
 
@@ -278,6 +323,7 @@ export function createIdleMonitor({
     }
 
     generation++;
+    runGeneration++;
 
     running = true;
 
