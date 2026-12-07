@@ -17,6 +17,7 @@ import themes from "./core/themes.js";
 import typography from "./core/typography.js";
 import media from "./core/media.js";
 import time from "./core/time.js";
+import sessionLifecycle from "./core/session-lifecycle.js";
 import calendar from "./core/calendar.js";
 import notes from "./core/notes.js";
 import notifications from "./core/notifications.js";
@@ -2265,6 +2266,31 @@ async function initializeCore() {
 
   ensureStartupActive();
 
+  // Restore the persistent working cycle.
+  //
+  // Initialization must not implicitly create
+  // or terminate working days and sessions.
+
+  if (
+
+    CONFIG.time.workingDay.enabled &&
+
+    CONFIG.sessions.enabled
+
+  ) {
+
+    setStartupStatus(
+
+      "Восстановление рабочего дня и сессии…"
+
+    );
+
+    await sessionLifecycle.initialize();
+
+    ensureStartupActive();
+
+  }
+
   setStartupStatus(
 
     "Загрузка реестра приложений…"
@@ -3623,7 +3649,47 @@ function exposePublicInterface() {
 
     openNotifications,
 
+    
     showDesktop,
+
+    // Working day and system session interface.
+    //
+    // User-facing controls will be connected
+    // during Foundation 01.8.
+
+    sessionLifecycle: Object.freeze({
+
+      createOperationId:
+        sessionLifecycle.createOperationId,
+
+      startWorkingDay:
+        sessionLifecycle.startWorkingDay,
+
+      startSession:
+        sessionLifecycle.startSession,
+
+      resumeSession:
+        sessionLifecycle.resumeSession,
+
+      endSession:
+        sessionLifecycle.endSession,
+
+      endWorkingDay:
+        sessionLifecycle.endWorkingDay,
+
+      getState:
+        sessionLifecycle.getState,
+
+      getInfo:
+        sessionLifecycle.getInfo,
+
+      getStatus:
+        sessionLifecycle.getStatus,
+
+      recover:
+        sessionLifecycle.recover
+
+    }),
 
     diagnostics: Object.freeze({
 
@@ -3633,7 +3699,16 @@ function exposePublicInterface() {
 
       createReport: createDiagnosticReport,
 
-      getResponsiveState
+      getResponsiveState,
+
+      getSessionLifecycleStatus:
+        sessionLifecycle.getStatus,
+
+      getSessionLifecycleState:
+        sessionLifecycle.getState,
+
+      inspectSessionTransition:
+        sessionLifecycle.inspectTransition
 
     }),
 
@@ -3848,6 +3923,12 @@ export function destroy() {
     delete controllers[name];
 
   }
+
+
+  // Stop runtime controllers without ending
+  // the persistent working day or session.
+
+  sessionLifecycle.destroy();
 
   time.stopMonitoring?.();
 
