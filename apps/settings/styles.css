@@ -1,0 +1,1152 @@
+
+/* ==================================================
+   DUAL. — Settings Application
+   Foundation 01.9
+   Version: 1.0.0
+   ================================================== */
+
+/* ==================================================
+   01. DESIGN TOKENS
+   ================================================== */
+
+.settings-app {
+  --settings-background:
+    var(--color-background, #F5F0E5);
+
+  --settings-surface:
+    var(--color-surface, #FAF9F6);
+
+  --settings-primary:
+    var(--color-primary, #102E22);
+
+  --settings-accent:
+    var(--color-accent, #722D38);
+
+  --settings-text:
+    var(--color-text, #342720);
+
+  --settings-muted:
+    var(--color-text-muted, #706B60);
+
+  --settings-border:
+    var(--color-border, #DAD4C9);
+
+  --settings-error: #A12640;
+  --settings-success: #286344;
+
+  --settings-radius: 12px;
+  --settings-control-radius: 8px;
+  --settings-sidebar-width: 244px;
+
+  --settings-hover:
+    color-mix(
+      in srgb,
+      var(--settings-primary) 6%,
+      var(--settings-surface)
+    );
+
+  --settings-selected:
+    color-mix(
+      in srgb,
+      var(--settings-primary) 11%,
+      var(--settings-surface)
+    );
+
+  display: grid;
+  grid-template-columns:
+    var(--settings-sidebar-width)
+    minmax(0, 1fr);
+
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+
+  background: var(--settings-background);
+  color: var(--settings-text);
+
+  overflow: hidden;
+  isolation: isolate;
+
+  container-name: dual-settings;
+  container-type: inline-size;
+}
+
+.settings-app,
+.settings-app * {
+  box-sizing: border-box;
+}
+
+.settings-app [hidden] {
+  display: none !important;
+}
+
+.settings-app button,
+.settings-app input,
+.settings-app select {
+  font-family: inherit;
+}
+
+.settings-app button {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.settings-app button:disabled,
+.settings-app input:disabled,
+.settings-app select:disabled {
+  cursor: not-allowed;
+  opacity: .5;
+}
+
+.settings-app button:focus-visible,
+.settings-app input:focus-visible,
+.settings-app select:focus-visible {
+  outline: 2px solid var(--settings-primary);
+  outline-offset: 3px;
+}
+
+/* ==================================================
+   02. SIDEBAR
+   ================================================== */
+
+.settings-sidebar {
+  display: flex;
+  flex-direction: column;
+
+  min-width: 0;
+  min-height: 0;
+
+  padding: 24px 14px 16px;
+
+  border-right:
+    1px solid var(--settings-border);
+
+  background: var(--settings-surface);
+
+  overflow: hidden;
+}
+
+.settings-sidebar-header {
+  padding: 0 10px;
+  margin-bottom: 20px;
+}
+
+.settings-sidebar-title {
+  margin: 0;
+
+  color: var(--settings-primary);
+
+  font-family:
+    var(--font-family-heading, Georgia, serif);
+
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.settings-profile {
+  margin-top: 5px;
+
+  color: var(--settings-muted);
+
+  font-size: 11px;
+  letter-spacing: .05em;
+}
+
+/* ==================================================
+   03. SEARCH
+   ================================================== */
+
+.settings-search {
+  display: block;
+  flex-shrink: 0;
+
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+
+  margin: 0 0 18px;
+  padding: 8px 12px;
+
+  border:
+    1px solid var(--settings-border);
+
+  border-radius:
+    var(--settings-control-radius);
+
+  background: var(--settings-background);
+  color: var(--settings-text);
+
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.settings-search::placeholder {
+  color: var(--settings-muted);
+}
+
+/* ==================================================
+   04. NAVIGATION
+   ================================================== */
+
+.settings-navigation {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+
+  flex: 1;
+
+  min-width: 0;
+  min-height: 0;
+
+  padding-bottom: 12px;
+
+  overflow-x: hidden;
+  overflow-y: auto;
+
+  overscroll-behavior: contain;
+
+  scrollbar-width: thin;
+  scrollbar-color:
+    var(--settings-border)
+    transparent;
+}
+
+.settings-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.settings-nav-group-title {
+  padding: 0 10px;
+  margin-bottom: 5px;
+
+  color: var(--settings-muted);
+
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.settings-nav-item {
+  display: flex;
+  align-items: center;
+
+  width: 100%;
+  min-height: 36px;
+
+  padding: 9px 10px;
+
+  border: 0;
+  border-radius:
+    var(--settings-control-radius);
+
+  background: transparent;
+  color: var(--settings-text);
+
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+  text-align: left;
+
+  overflow-wrap: anywhere;
+
+  transition:
+    background 140ms ease,
+    color 140ms ease;
+}
+
+.settings-nav-item:hover {
+  background: var(--settings-hover);
+}
+
+.settings-nav-item.is-active {
+  background: var(--settings-selected);
+  color: var(--settings-primary);
+
+  font-weight: 600;
+}
+
+/* ==================================================
+   05. MAIN CONTENT
+   ================================================== */
+
+.settings-main {
+  display: flex;
+  flex-direction: column;
+
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+
+  overflow: hidden;
+}
+
+.settings-main-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+
+  flex-shrink: 0;
+
+  min-width: 0;
+
+  padding: 28px 28px 20px;
+}
+
+.settings-heading-group {
+  min-width: 0;
+}
+
+.settings-main-title {
+  margin: 0;
+
+  color: var(--settings-primary);
+
+  font-family:
+    var(--font-family-heading, Georgia, serif);
+
+  font-size: 27px;
+  font-weight: 400;
+  line-height: 1.25;
+
+  overflow-wrap: anywhere;
+}
+
+.settings-main-description {
+  margin: 7px 0 0;
+
+  color: var(--settings-muted);
+
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.settings-content {
+  flex: 1;
+
+  min-width: 0;
+  min-height: 0;
+
+  padding: 0 28px 28px;
+
+  overflow-x: hidden;
+  overflow-y: auto;
+
+  overscroll-behavior: contain;
+
+  scrollbar-width: thin;
+  scrollbar-color:
+    var(--settings-border)
+    transparent;
+}
+
+.settings-back {
+  display: none;
+
+  flex-shrink: 0;
+
+  padding: 8px 0;
+
+  border: 0;
+
+  background: transparent;
+  color: var(--settings-primary);
+
+  font-size: 12px;
+  text-align: left;
+}
+
+/* ==================================================
+   06. SETTINGS CARDS
+   ================================================== */
+
+.settings-card {
+  width: 100%;
+
+  border:
+    1px solid var(--settings-border);
+
+  border-radius: var(--settings-radius);
+
+  background: var(--settings-surface);
+}
+
+.settings-card + .settings-card {
+  margin-top: 16px;
+}
+
+.settings-row {
+  display: grid;
+
+  grid-template-columns:
+    minmax(0, 1fr)
+    minmax(0, auto);
+
+  align-items: center;
+
+  gap: 6px 20px;
+
+  min-width: 0;
+  min-height: 58px;
+
+  padding: 15px 18px;
+
+  border-bottom:
+    1px solid var(--settings-border);
+}
+
+.settings-row:first-child {
+  border-radius:
+    var(--settings-radius)
+    var(--settings-radius)
+    0 0;
+}
+
+.settings-row:last-child {
+  border-bottom: 0;
+
+  border-radius:
+    0 0
+    var(--settings-radius)
+    var(--settings-radius);
+}
+
+.settings-row:only-child {
+  border-radius: var(--settings-radius);
+}
+
+.settings-row-label {
+  min-width: 0;
+}
+
+.settings-row-name {
+  color: var(--settings-text);
+
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+
+  overflow-wrap: anywhere;
+}
+
+.settings-row-description {
+  margin: 5px 0 0;
+
+  color: var(--settings-muted);
+
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.settings-row-control {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+
+  min-width: 0;
+  max-width: 100%;
+}
+
+.settings-row.is-disabled {
+  opacity: .6;
+}
+
+.settings-row.is-highlighted {
+  background: var(--settings-selected);
+}
+
+.settings-row.is-custom {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+
+.settings-row.is-custom
+.settings-row-control {
+  justify-content: flex-start;
+}
+
+/* ==================================================
+   07. INFORMATION
+   ================================================== */
+
+.settings-information {
+  max-width: 240px;
+
+  color: var(--settings-muted);
+
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: right;
+
+  font-variant-numeric: tabular-nums;
+
+  overflow-wrap: anywhere;
+}
+
+/* ==================================================
+   08. BUTTONS
+   ================================================== */
+
+.settings-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 76px;
+  min-height: 34px;
+
+  padding: 7px 13px;
+
+  border:
+    1px solid var(--settings-border);
+
+  border-radius:
+    var(--settings-control-radius);
+
+  background: var(--settings-surface);
+  color: var(--settings-primary);
+
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: center;
+
+  transition:
+    background 140ms ease,
+    border-color 140ms ease;
+}
+
+.settings-button:hover:not(:disabled) {
+  background: var(--settings-hover);
+
+  border-color: var(--settings-primary);
+}
+
+.settings-button.is-confirmed-action {
+  color: var(--settings-accent);
+}
+
+.settings-button.is-confirmed-action:hover:not(:disabled) {
+  border-color: var(--settings-accent);
+}
+
+/* ==================================================
+   09. INPUTS AND SELECTS
+   ================================================== */
+
+.settings-input,
+.settings-select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+
+  min-height: 34px;
+
+  padding: 7px 10px;
+
+  border:
+    1px solid var(--settings-border);
+
+  border-radius:
+    var(--settings-control-radius);
+
+  background: var(--settings-background);
+  color: var(--settings-text);
+
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.settings-input::placeholder {
+  color: var(--settings-muted);
+}
+
+.settings-row-control > .settings-select {
+  width: auto;
+  max-width: 200px;
+}
+
+.settings-input[type="number"] {
+  width: 90px;
+}
+
+.settings-input-unit {
+  flex-shrink: 0;
+
+  color: var(--settings-muted);
+
+  font-size: 11px;
+}
+
+.settings-inline-editor {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+
+  gap: 8px;
+
+  width: 100%;
+  min-width: 0;
+}
+
+.settings-inline-editor .settings-input {
+  flex: 1 1 110px;
+}
+
+.settings-inline-editor
+.settings-input[type="number"] {
+  flex: 0 1 90px;
+}
+
+.settings-inline-editor .settings-select {
+  flex: 1 1 110px;
+}
+
+.settings-inline-editor .settings-button {
+  flex-shrink: 0;
+}
+
+.settings-inline-editor
+.settings-field-message {
+  flex-basis: 100%;
+}
+
+/* ==================================================
+   10. TOGGLE
+   ================================================== */
+
+.settings-toggle {
+  position: relative;
+
+  display: inline-flex;
+  align-items: center;
+
+  flex-shrink: 0;
+
+  width: 38px;
+  height: 24px;
+
+  cursor: pointer;
+}
+
+.settings-toggle-input {
+  position: absolute;
+  inset: 0;
+
+  z-index: 1;
+
+  width: 100%;
+  height: 100%;
+
+  margin: 0;
+
+  opacity: 0;
+
+  cursor: pointer;
+}
+
+.settings-toggle-track {
+  position: absolute;
+
+  inset: 1px 0;
+
+  border:
+    1px solid var(--settings-border);
+
+  border-radius: 999px;
+
+  background: var(--settings-border);
+
+  transition:
+    background 160ms ease,
+    border-color 160ms ease;
+}
+
+.settings-toggle-track::after {
+  position: absolute;
+
+  top: 2px;
+  left: 2px;
+
+  width: 16px;
+  height: 16px;
+
+  border-radius: 50%;
+
+  background: #FFFFFF;
+
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, .14);
+
+  content: "";
+
+  transition: transform 160ms ease;
+}
+
+.settings-toggle-input:checked
++ .settings-toggle-track {
+  border-color: var(--settings-primary);
+  background: var(--settings-primary);
+}
+
+.settings-toggle-input:checked
++ .settings-toggle-track::after {
+  transform: translateX(16px);
+}
+
+.settings-toggle-input:focus-visible
++ .settings-toggle-track {
+  outline: 2px solid var(--settings-primary);
+  outline-offset: 3px;
+}
+
+.settings-toggle-input:disabled
++ .settings-toggle-track {
+  opacity: .5;
+}
+
+/* ==================================================
+   11. STATUS AND VALIDATION
+   ================================================== */
+
+.settings-status {
+  flex-shrink: 0;
+
+  margin: 0 28px 14px;
+  padding: 10px 12px;
+
+  border:
+    1px solid var(--settings-border);
+
+  border-radius:
+    var(--settings-control-radius);
+
+  background: var(--settings-surface);
+  color: var(--settings-success);
+
+  font-size: 11px;
+  line-height: 1.5;
+
+  overflow-wrap: anywhere;
+}
+
+.settings-status.is-error {
+  color: var(--settings-error);
+
+  border-color:
+    color-mix(
+      in srgb,
+      var(--settings-error) 35%,
+      var(--settings-border)
+    );
+}
+
+.settings-field-message {
+  grid-column: 1 / -1;
+
+  color: var(--settings-success);
+
+  font-size: 11px;
+  line-height: 1.45;
+
+  overflow-wrap: anywhere;
+}
+
+.settings-field-message.is-error {
+  color: var(--settings-error);
+}
+
+.settings-field-message:empty {
+  display: none;
+}
+
+/* ==================================================
+   12. CUSTOM SETTINGS
+   ================================================== */
+
+.settings-custom-container {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.settings-application-list {
+  display: grid;
+  gap: 0;
+
+  width: 100%;
+}
+
+.settings-application-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 12px;
+
+  min-width: 0;
+
+  padding: 12px 0;
+
+  border-bottom:
+    1px solid var(--settings-border);
+
+  font-size: 12px;
+}
+
+.settings-application-row:first-child {
+  padding-top: 0;
+}
+
+.settings-application-row:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.settings-application-row span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings-application-row small {
+  flex-shrink: 0;
+
+  color: var(--settings-muted);
+
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==================================================
+   13. SEARCH RESULTS
+   ================================================== */
+
+.settings-search-result {
+  display: block;
+
+  width: 100%;
+  min-height: 58px;
+
+  padding: 14px 18px;
+
+  border: 0;
+
+  border-bottom:
+    1px solid var(--settings-border);
+
+  background: transparent;
+  color: var(--settings-text);
+
+  text-align: left;
+}
+
+.settings-search-result:first-child {
+  border-radius:
+    var(--settings-radius)
+    var(--settings-radius)
+    0 0;
+}
+
+.settings-search-result:last-child {
+  border-bottom: 0;
+
+  border-radius:
+    0 0
+    var(--settings-radius)
+    var(--settings-radius);
+}
+
+.settings-search-result:only-child {
+  border-radius: var(--settings-radius);
+}
+
+.settings-search-result:hover {
+  background: var(--settings-hover);
+}
+
+.settings-search-result-title {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.settings-search-result-path {
+  margin-top: 4px;
+
+  color: var(--settings-muted);
+
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+/* ==================================================
+   14. EMPTY STATES
+   ================================================== */
+
+.settings-empty {
+  padding: 24px 14px;
+
+  color: var(--settings-muted);
+
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.settings-empty.is-error {
+  color: var(--settings-error);
+}
+
+/* ==================================================
+   15. COMPACT WINDOW
+   ================================================== */
+
+@container dual-settings (max-width: 800px) {
+
+  .settings-sidebar {
+    padding: 20px 12px 14px;
+  }
+
+  .settings-main-header {
+    padding: 24px 20px 18px;
+  }
+
+  .settings-main-title {
+    font-size: 24px;
+  }
+
+  .settings-content {
+    padding: 0 20px 20px;
+  }
+
+  .settings-status {
+    margin-right: 20px;
+    margin-left: 20px;
+  }
+
+  .settings-row {
+    padding: 14px;
+    column-gap: 12px;
+  }
+
+  .settings-information {
+    max-width: 160px;
+  }
+
+}
+
+/* ==================================================
+   16. MOBILE AND NARROW WINDOWS
+   ================================================== */
+
+@container dual-settings (max-width: 600px) {
+
+  .settings-sidebar {
+    grid-column: 1 / -1;
+
+    width: 100%;
+
+    padding: 20px 16px 16px;
+
+    border-right: 0;
+  }
+
+  .settings-main {
+    display: none;
+
+    grid-column: 1 / -1;
+
+    width: 100%;
+  }
+
+  .settings-sidebar-title {
+    font-size: 25px;
+  }
+
+  .settings-nav-item {
+    min-height: 44px;
+
+    padding: 10px 12px;
+
+    font-size: 13px;
+  }
+
+  .settings-nav-group-title {
+    padding-left: 12px;
+  }
+
+  .settings-search {
+    min-height: 40px;
+
+    font-size: 16px;
+  }
+
+  .settings-back {
+    display: inline-flex;
+    align-items: center;
+
+    min-height: 34px;
+
+    font-size: 12px;
+  }
+
+  .settings-main-header {
+    flex-direction: column;
+    align-items: flex-start;
+
+    gap: 8px;
+
+    padding: 12px 16px 18px;
+  }
+
+  .settings-main-title {
+    font-size: 25px;
+  }
+
+  .settings-content {
+    padding: 0 14px 20px;
+  }
+
+  .settings-status {
+    margin-right: 14px;
+    margin-left: 14px;
+  }
+
+  .settings-row {
+    min-height: 56px;
+
+    padding: 14px;
+
+    gap: 8px 12px;
+  }
+
+  .settings-row-name {
+    font-size: 13px;
+  }
+
+  .settings-row-description {
+    font-size: 11px;
+  }
+
+  .settings-information {
+    max-width: 140px;
+  }
+
+  .settings-input,
+  .settings-select {
+    min-height: 40px;
+
+    font-size: 16px;
+  }
+
+  .settings-button {
+    min-height: 38px;
+    min-width: 68px;
+
+    padding: 8px 10px;
+  }
+
+  .settings-inline-editor {
+    flex-wrap: wrap;
+  }
+
+  .settings-row:has(
+    .settings-inline-editor
+  ) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-row:has(
+    .settings-inline-editor
+  ) .settings-row-control {
+    justify-content: flex-start;
+  }
+
+  .settings-app.is-detail-open
+  .settings-sidebar {
+    display: none;
+  }
+
+  .settings-app.is-detail-open
+  .settings-main {
+    display: flex;
+  }
+
+  /* Keep the search field visible while typing. */
+
+  .settings-app:has(
+    .settings-search:focus
+  ) .settings-sidebar {
+    display: flex;
+  }
+
+  .settings-app:has(
+    .settings-search:focus
+  ) .settings-main {
+    display: none;
+  }
+
+}
+
+/* ==================================================
+   17. MOBILE SEARCH FALLBACK
+   ================================================== */
+
+@media (max-width: 600px) {
+
+  .settings-app {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+}
+
+/* ==================================================
+   18. VERY NARROW WINDOWS
+   ================================================== */
+
+@container dual-settings (max-width: 360px) {
+
+  .settings-row {
+    padding: 12px;
+    column-gap: 8px;
+  }
+
+  .settings-information {
+    max-width: 100px;
+
+    font-size: 11px;
+  }
+
+  .settings-button {
+    min-width: 58px;
+
+    font-size: 10px;
+  }
+
+  .settings-main-title {
+    font-size: 22px;
+  }
+
+}
+
+/* ==================================================
+   19. REDUCED MOTION
+   ================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .settings-app *,
+  .settings-app *::before,
+  .settings-app *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+
+}
