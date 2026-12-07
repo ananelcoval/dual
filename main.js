@@ -45,7 +45,7 @@ import createCommandCenter from "./ui/command-center.js";
 import createNotificationInterface from "./ui/notifications.js";
 import createAppLibrary from "./ui/app-library.js";
 import createMobileMenu from "./ui/mobile-menu.js";
-
+import createAppearanceGallery from "./ui/appearance-gallery.js";
 import createCalendarWidget from "./ui/widgets/calendar.js";
 import createNotesWidget from "./ui/widgets/notes.js";
 import createTicketWidget from "./ui/widgets/ticket.js";
@@ -1253,26 +1253,96 @@ async function notifyDevelopment(
 // Overlay coordination
 // ==================================================
 
+
+// --------------------------------------------------
+// Appearance gallery navigation
+// --------------------------------------------------
+
+let appearanceGalleryQueue = Promise.resolve();
+
+function enqueueAppearanceGallery(operation) {
+  const result =
+    appearanceGalleryQueue.then(operation);
+
+  appearanceGalleryQueue = result.catch(error => {
+    reportError(error, {
+      source: "appearance-gallery-navigation"
+    });
+  });
+
+  return result;
+}
+
+function closeAppearanceGallery() {
+  return enqueueAppearanceGallery(async () => {
+    const gallery = controllers.appearanceGallery;
+
+    if (!gallery?.isOpen()) {
+      return false;
+    }
+
+    return gallery.close({
+      force: true
+    });
+  });
+}
+
+function openAppearanceGallery(options = {}) {
+  if (!canUseWorkspaceNavigation()) {
+    return Promise.resolve(false);
+  }
+
+  return enqueueAppearanceGallery(async () => {
+    const gallery = controllers.appearanceGallery;
+
+    if (
+      !gallery ||
+      !canUseWorkspaceNavigation()
+    ) {
+      return false;
+    }
+
+    closeOverlays("appearanceGallery");
+
+    const opened = await gallery.open(options);
+
+    if (!canUseWorkspaceNavigation()) {
+      await gallery.close({
+        force: true
+      });
+
+      return false;
+    }
+
+    scheduleViewportUpdate();
+
+    return opened;
+  });
+}
+
+// --------------------------------------------------
+// Overlay coordination
+// --------------------------------------------------
+
 function closeOverlays(except = null) {
-
   for (const name of OVERLAY_NAMES) {
-
     if (name === except) continue;
 
     controllers[name]?.close({
-
       restoreFocus: false,
-
       force: true
-
     });
+  }
 
+  if (except !== "appearanceGallery") {
+    void closeAppearanceGallery().catch(() => {
+      // The navigation queue records the error.
+    });
   }
 
   controllers.systemBar?.closeWorkspaceMenu();
 
   scheduleViewportUpdate();
-
 }
 
 // ==================================================
@@ -1667,15 +1737,32 @@ async function openApplication(
 }
 
 function openSettings(options = {}) {
+  if (!canUseWorkspaceNavigation()) {
+    return null;
+  }
+
+  // Appearance remains an independent interface.
+  // The future Settings application will use
+  // the same navigation contract.
+
+  if (
+    options.section === "appearance" &&
+    controllers.appearanceGallery
+  ) {
+    const scope = isValidProfile(options.profileId)
+      ? options.profileId
+      : profiles.getActiveId();
+
+    return openAppearanceGallery({
+      scope,
+      tab: "settings"
+    });
+  }
 
   return openApplication(
-
     "settings",
-
     options
-
   );
-
 }
 
 function openCalendar(options = {}) {
@@ -2284,6 +2371,41 @@ function registerSystemCommands() {
     }
 
   ];
+
+  if (
+    CONFIG.appearance.enabled &&
+    CONFIG.appearance.gallery.enabled
+  ) {
+    definitions.push({
+      id: "system.open-appearance",
+
+      title: "Персонализация",
+
+      description:
+        "Оформления, коллекции и системные экраны",
+
+      category: "system",
+
+      icon: "settings",
+
+      profiles: ["*"],
+
+      keywords: [
+        "оформление",
+        "темы",
+        "цвета",
+        "полароид",
+        "персонализация",
+        "календарь"
+      ],
+
+      isEnabled: () =>
+        Boolean(controllers.appearanceGallery),
+
+      execute: () =>
+        openAppearanceGallery()
+    });
+  }
 
     if (CONFIG.sessionInterface.enabled) {
 
@@ -2938,7 +3060,13 @@ function applyWorkspaceGate() {
 
     }
 
-    if (!accessible) {
+    if (
+      !accessible ||
+      (
+        confirmationOpen &&
+        element === controllers.appearanceGallery?.element
+      )
+    ) {
 
       element.style.setProperty(
 
@@ -3490,6 +3618,35 @@ function initializeInterface(root) {
 
   );
 
+
+  // ------------------------------------------------
+  // Independent appearance gallery
+  // ------------------------------------------------
+
+  if (
+    CONFIG.appearance.enabled &&
+    CONFIG.appearance.gallery.enabled
+  ) {
+    controllers.appearanceGallery =
+      createAppearanceGallery({
+
+        initialScope: "system",
+
+        onClose: () => {
+          scheduleViewportUpdate();
+        },
+
+        onError: error => {
+          reportError(error, {
+            source: "appearance-gallery"
+          });
+        }
+
+      });
+
+    controllers.appearanceGallery.mount(root);
+  }
+
 }
 
 // ==================================================
@@ -3743,6 +3900,8 @@ function getViewportOverlays() {
        ".notification-overlay, " +
 
        ".app-library-overlay, " +
+
+       ".appearance-gallery:not([hidden]), " +
 
        ".dual-session-root:not([hidden])"
 
@@ -4590,6 +4749,21 @@ function exposePublicInterface() {
 
     }),
 
+    appearanceGallery: Object.freeze({
+      open: openAppearanceGallery,
+
+      close: () =>
+        closeAppearanceGallery(),
+
+      isOpen: () =>
+        controllers.appearanceGallery
+          ?.isOpen() === true,
+
+      getDiagnostics: () =>
+        controllers.appearanceGallery
+          ?.getDiagnostics() ?? null
+    }),
+
     appearance: sessionAppearance,
 
     appearanceMedia: Object.freeze({
@@ -4918,6 +5092,8 @@ export function destroy() {
   cleanup.clear();
 
   const order = [
+    "appearanceGallery",
+
     "sessionScreen",
     
     "polaroidWidget",
