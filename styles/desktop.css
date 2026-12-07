@@ -4114,3 +4114,34 @@
 /* ==================================================
    End of Desktop Interface
    ================================================== */
+
+/* ==================================================
+   Foundation 01.11 — Independent System Bar
+   ================================================== */
+
+#dual-root > .system-bar {
+  isolation: isolate;
+  overflow: visible;
+}
+
+.system-bar[hidden],
+.system-bar [hidden] {
+  display: none !important;
+}
+
+.system-bar[inert] {
+  pointer-events: none;
+}
+
+.system-bar button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  .system-bar .mobile-menu-toggle {
+    flex-shrink: 0;
+    min-width: 36px;
+    min-height: 36px;
+  }
+}
