@@ -55,9 +55,14 @@ import {
     getAppearanceCollections,
 
     getDefaultScopeSettings,
-    getDesktopDecorationPreset
-} from "./appearance-presets.js";
+    getDesktopDecorationPreset,
 
+    getDefaultPolaroidSettings,
+    getPolaroidPreset
+} from "./appearance-presets.js";
+import {
+    hasAppearanceIcon
+} from "./appearance-icons.js";
 import {
     hasPattern,
     normalizePatternSettings,
@@ -85,7 +90,7 @@ import {
    01. CONFIGURATION
    ========================================================= */
 
-export const SESSION_APPEARANCE_VERSION = "1.0.0";
+export const SESSION_APPEARANCE_VERSION = "1.1.0";
 
 export const SESSION_APPEARANCE_SCHEMA_VERSION = 1;
 
@@ -1015,7 +1020,588 @@ function normalizeActivation(input, fallback) {
         )
     };
 }
+/* =========================================================
+   09A. SYSTEM POLAROID NORMALIZATION
+   ========================================================= */
 
+const POLAROID_BOOLEAN_KEYS = Object.freeze([
+
+    "enabled",
+
+    "showFooter",
+
+    "showText",
+
+    "showIcon",
+
+    "showDivider",
+
+    "uppercase"
+
+]);
+
+const POLAROID_COLOR_KEYS = Object.freeze([
+
+    "paper",
+
+    "year",
+
+    "text",
+
+    "divider",
+
+    "icon"
+
+]);
+
+const POLAROID_GEOMETRY_LIMITS = Object.freeze({
+
+    frameWidth: {
+
+        min: 4,
+
+        max: 18
+
+    },
+
+    footerHeight: {
+
+        min: 30,
+
+        max: 60
+
+    },
+
+    iconSize: {
+
+        min: 16,
+
+        max: 40
+
+    },
+
+    dividerHeight: {
+
+        min: 18,
+
+        max: 40
+
+    },
+
+    shadowOpacity: {
+
+        min: 0,
+
+        max: 0.25
+
+    }
+
+});
+
+const MAX_POLAROID_TEXT_LENGTH = 80;
+
+
+/* ---------------------------------------------------------
+   Text normalization
+   --------------------------------------------------------- */
+
+function normalizePolaroidText(
+
+    value,
+
+    fallback = ""
+
+) {
+
+    if (value === undefined) {
+
+        return fallback;
+
+    }
+
+    if (typeof value !== "string") {
+
+        fail(
+
+            "INVALID_POLAROID_TEXT",
+
+            "Polaroid text must be a string."
+
+        );
+
+    }
+
+    if (
+
+        value.length >
+
+        MAX_POLAROID_TEXT_LENGTH
+
+    ) {
+
+        fail(
+
+            "POLAROID_TEXT_TOO_LONG",
+
+            `Polaroid text exceeds ${
+
+                MAX_POLAROID_TEXT_LENGTH
+
+            } characters.`
+
+        );
+
+    }
+
+    // Preserve an intentionally empty caption.
+
+    return value
+
+        .replace(/[\r\n\t]+/g, " ")
+
+        .trim();
+
+}
+
+
+/* ---------------------------------------------------------
+   Individual geometry normalization
+   --------------------------------------------------------- */
+
+function normalizePolaroidNumber(
+
+    value,
+
+    fallback,
+
+    min,
+
+    max,
+
+    key
+
+) {
+
+    if (value === undefined) {
+
+        return fallback;
+
+    }
+
+    if (
+
+        typeof value !== "number" ||
+
+        !Number.isFinite(value) ||
+
+        value < min ||
+
+        value > max
+
+    ) {
+
+        fail(
+
+            "INVALID_POLAROID_GEOMETRY",
+
+            `Invalid polaroid geometry: ${key}`
+
+        );
+
+    }
+
+    return value;
+
+}
+
+
+/* ---------------------------------------------------------
+   Optional individual colors
+   --------------------------------------------------------- */
+
+function normalizePolaroidColors(
+
+    input,
+
+    fallback
+
+) {
+
+    if (
+
+        input !== undefined &&
+
+        !isObject(input)
+
+    ) {
+
+        fail(
+
+            "INVALID_POLAROID_COLORS",
+
+            "Polaroid colors must be an object."
+
+        );
+
+    }
+
+    const source =
+
+        isObject(input)
+
+            ? input
+
+            : {};
+
+    const previous =
+
+        isObject(fallback)
+
+            ? fallback
+
+            : {};
+
+    const result = {};
+
+    for (const key of POLAROID_COLOR_KEYS) {
+
+        const value =
+
+            OWN(source, key)
+
+                ? source[key]
+
+                : previous[key] ?? null;
+
+        // null means automatic palette inheritance.
+
+        if (value === null) {
+
+            result[key] = null;
+
+            continue;
+
+        }
+
+        result[key] = normalizeColor(
+
+            value,
+
+            null
+
+        );
+
+    }
+
+    return result;
+
+}
+
+
+/* ---------------------------------------------------------
+   Polaroid settings
+   --------------------------------------------------------- */
+
+export function normalizePolaroidSettings(
+
+    input,
+
+    fallback = null
+
+) {
+
+    if (
+
+        input !== undefined &&
+
+        input !== null &&
+
+        !isObject(input)
+
+    ) {
+
+        fail(
+
+            "INVALID_POLAROID_SETTINGS",
+
+            "Polaroid settings must be an object."
+
+        );
+
+    }
+
+    const defaults =
+
+        getDefaultPolaroidSettings();
+
+    const source =
+
+        isObject(input)
+
+            ? input
+
+            : {};
+
+    const previous = {
+
+        ...defaults,
+
+        ...(
+
+            isObject(fallback)
+
+                ? fallback
+
+                : {}
+
+        ),
+
+        colors: {
+
+            ...defaults.colors,
+
+            ...(
+
+                isObject(fallback?.colors)
+
+                    ? fallback.colors
+
+                    : {}
+
+            )
+
+        }
+
+    };
+
+
+    // -----------------------------------------------------
+    // Protect the dynamic calendar year
+    // -----------------------------------------------------
+
+    if (
+
+        OWN(source, "year") ||
+
+        (
+
+            OWN(source, "yearMode") &&
+
+            source.yearMode !== "calendar"
+
+        )
+
+    ) {
+
+        fail(
+
+            "POLAROID_YEAR_PROTECTED",
+
+            "The polaroid year is determined automatically."
+
+        );
+
+    }
+
+
+    const result = {
+
+        yearMode: "calendar"
+
+    };
+
+
+    // -----------------------------------------------------
+    // Visibility flags
+    // -----------------------------------------------------
+
+    for (const key of POLAROID_BOOLEAN_KEYS) {
+
+        if (
+
+            OWN(source, key) &&
+
+            typeof source[key] !== "boolean"
+
+        ) {
+
+            fail(
+
+                "INVALID_POLAROID_FLAG",
+
+                `Invalid polaroid flag: ${key}`
+
+            );
+
+        }
+
+        result[key] =
+
+            normalizeBoolean(
+
+                source[key],
+
+                normalizeBoolean(
+
+                    previous[key],
+
+                    defaults[key]
+
+                )
+
+            );
+
+    }
+
+
+    // -----------------------------------------------------
+    // Editable caption
+    // -----------------------------------------------------
+
+    result.text =
+
+        normalizePolaroidText(
+
+            source.text,
+
+            normalizePolaroidText(
+
+                previous.text,
+
+                defaults.text
+
+            )
+
+        );
+
+
+    // -----------------------------------------------------
+    // Registry-backed icon
+    // -----------------------------------------------------
+
+    const iconId =
+
+        source.iconId ??
+
+        previous.iconId ??
+
+        defaults.iconId;
+
+    if (
+
+        typeof iconId !== "string" ||
+
+        !hasAppearanceIcon(iconId)
+
+    ) {
+
+        fail(
+
+            "UNKNOWN_POLAROID_ICON",
+
+            `Unknown polaroid icon: ${iconId}`
+
+        );
+
+    }
+
+    result.iconId = iconId;
+
+
+    // -----------------------------------------------------
+    // Color inheritance mode
+    // -----------------------------------------------------
+
+    const colorMode =
+
+        source.colorMode ??
+
+        previous.colorMode ??
+
+        defaults.colorMode;
+
+    if (
+
+        !["auto", "custom"].includes(colorMode)
+
+    ) {
+
+        fail(
+
+            "INVALID_POLAROID_COLOR_MODE",
+
+            `Invalid polaroid color mode: ${colorMode}`
+
+        );
+
+    }
+
+    result.colorMode = colorMode;
+
+    result.colors =
+
+        normalizePolaroidColors(
+
+            source.colors,
+
+            previous.colors
+
+        );
+
+
+    // -----------------------------------------------------
+    // Geometry
+    // -----------------------------------------------------
+
+    for (const [key, limits] of
+
+        Object.entries(
+            POLAROID_GEOMETRY_LIMITS
+        )
+
+    ) {
+
+        const base =
+
+            normalizePolaroidNumber(
+
+                previous[key],
+
+                defaults[key],
+
+                limits.min,
+
+                limits.max,
+
+                key
+
+            );
+
+        result[key] =
+
+            normalizePolaroidNumber(
+
+                source[key],
+
+                base,
+
+                limits.min,
+
+                limits.max,
+
+                key
+
+            );
+
+    }
+
+
+    // Only normalized, supported properties
+    // are returned and persisted.
+
+    return result;
+
+}
 function normalizeAppearance(
     input,
     fallback = null
@@ -1135,7 +1721,23 @@ function normalizeAppearance(
             ),
 
         desktop,
+        polaroid:
+            normalizePolaroidSettings(
 
+                input.polaroid,
+
+                previous.id === id &&
+
+                    isObject(previous.polaroid)
+
+                    ? previous.polaroid
+
+                    : getPolaroidPreset(
+                        id,
+                        name
+                    )
+
+            ),
         illustrations:
             normalizeIllustrations(
                 input.illustrations,
@@ -1819,7 +2421,8 @@ async function persistData(
     const normalized =
         normalizeStoredData({
             ...data,
-
+            registryVersion:
+                APPEARANCE_REGISTRY_VERSION,
             updatedAt: nowISO(),
 
             lastOperationId: operationId
@@ -4152,6 +4755,169 @@ export function setIllustrationAutomatic(
         options
     );
 }
+/* =========================================================
+   28A. SYSTEM POLAROID CUSTOMIZATION
+   ========================================================= */
+
+/**
+ * Read saved polaroid configuration.
+ *
+ * Returns an independent copy.
+ */
+
+export function getAppearancePolaroid(id) {
+
+    assertInitialized();
+
+    const appearance =
+
+        requireAppearance(
+            currentData,
+            id
+        );
+
+    return normalizePolaroidSettings(
+
+        appearance.polaroid,
+
+        getPolaroidPreset(
+            appearance.id,
+            appearance.name
+        )
+
+    );
+
+}
+
+
+/**
+ * Update only the polaroid configuration.
+ *
+ * Existing appearance fields remain untouched.
+ * Persistence uses the existing transaction queue,
+ * Web Locks and record revision checks.
+ */
+
+export function setAppearancePolaroid(
+
+    id,
+
+    patch,
+
+    options = {}
+
+) {
+
+    if (!isObject(patch)) {
+
+        fail(
+
+            "INVALID_POLAROID_PATCH",
+
+            "Polaroid settings must be an object."
+
+        );
+
+    }
+
+    return updateAppearance(
+
+        id,
+
+        {
+            polaroid: patch
+        },
+
+        options
+
+    );
+
+}
+
+
+/**
+ * Reset the polaroid without resetting
+ * the appearance palette, calendar schedule,
+ * background or illustration.
+ */
+
+export function resetAppearancePolaroid(
+
+    id,
+
+    {
+        confirmed = false,
+        ...options
+    } = {}
+
+) {
+
+    assertConfirmed(confirmed);
+
+    return mutate(
+
+        "reset-appearance-polaroid",
+
+        data => {
+
+            const original =
+
+                requireAppearance(
+                    data,
+                    id
+                );
+
+            const defaults =
+
+                getPolaroidPreset(
+                    original.id,
+                    original.name
+                );
+
+            const updated =
+
+                normalizeAppearance(
+
+                    {
+
+                        ...original,
+
+                        polaroid:
+                            defaults
+
+                    },
+
+                    original
+
+                );
+
+            storeAppearance(
+
+                data,
+
+                updated
+
+            );
+
+            return {
+
+                appearanceId:
+                    id,
+
+                polaroid:
+                    clone(updated.polaroid),
+
+                restored: true
+
+            };
+
+        },
+
+        options
+
+    );
+
+}
 
 /* =========================================================
    29. TEMPORARY PREVIEW
@@ -4426,6 +5192,419 @@ export function buildAppearanceVariables(
             )
     };
 }
+/* =========================================================
+   30A. SYSTEM POLAROID PRESENTATION
+   ========================================================= */
+
+/**
+ * Produces the visual contract for the
+ * system illustration frame.
+ *
+ * The calendar year is computed at runtime.
+ * It is never saved as an appearance property.
+ *
+ * The desktop polaroid widgets remain independent.
+ */
+
+export function resolvePolaroidPresentation(
+    appearance,
+    {
+        date = new Date()
+    } = {}
+) {
+
+    const effective =
+
+        appearance ||
+
+        getAppearancePreset(
+            DEFAULT_APPEARANCE_ID
+        );
+
+    const settings =
+
+        normalizePolaroidSettings(
+
+            effective.polaroid,
+
+            getPolaroidPreset(
+                effective.id,
+                effective.name
+            )
+
+        );
+
+    const palette =
+        effective.palette;
+
+    const custom =
+        settings.colorMode === "custom";
+
+
+    // -----------------------------------------------------
+    // Calendar year
+    // -----------------------------------------------------
+
+    const calendar =
+
+        date instanceof Date
+
+            ? date
+
+            : new Date(date);
+
+    const year =
+
+        Number.isFinite(calendar.getTime())
+
+            ? calendar.getFullYear()
+
+            : new Date().getFullYear();
+
+
+    // -----------------------------------------------------
+    // Automatic palette inheritance
+    // -----------------------------------------------------
+
+    const paper =
+
+        custom && settings.colors.paper
+
+            ? settings.colors.paper
+
+            : palette.panel;
+
+    const preferredYear =
+
+        custom && settings.colors.year
+
+            ? settings.colors.year
+
+            : palette.accent;
+
+    const preferredText =
+
+        custom && settings.colors.text
+
+            ? settings.colors.text
+
+            : palette.accent;
+
+    const preferredIcon =
+
+        custom && settings.colors.icon
+
+            ? settings.colors.icon
+
+            : palette.accent;
+
+    const divider =
+
+        custom && settings.colors.divider
+
+            ? settings.colors.divider
+
+            : palette.border;
+
+
+    // -----------------------------------------------------
+    // Readable foreground colors
+    // -----------------------------------------------------
+
+    function readableForeground(preferred) {
+
+        if (
+
+            getContrastRatio(
+                paper,
+                preferred
+            ) >= 4.5
+
+        ) {
+
+            return preferred;
+
+        }
+
+        // Preserve the appearance palette
+        // before falling back to black or white.
+
+        if (
+
+            getContrastRatio(
+                paper,
+                palette.text
+            ) >= 4.5
+
+        ) {
+
+            return palette.text;
+
+        }
+
+        return resolveReadableColor(
+            paper,
+            preferred
+        );
+
+    }
+
+
+    const colors = {
+
+        paper,
+
+        year:
+            readableForeground(
+                preferredYear
+            ),
+
+        text:
+            readableForeground(
+                preferredText
+            ),
+
+        divider,
+
+        icon:
+            readableForeground(
+                preferredIcon
+            )
+
+    };
+
+
+    // -----------------------------------------------------
+    // Editable caption
+    // -----------------------------------------------------
+
+    const text =
+
+        settings.uppercase
+
+            ? settings.text.toLocaleUpperCase()
+
+            : settings.text;
+
+
+    // -----------------------------------------------------
+    // Effective visibility
+    // -----------------------------------------------------
+
+    const showFooter =
+
+        settings.enabled &&
+
+        settings.showFooter;
+
+    const showText =
+
+        showFooter &&
+
+        settings.showText &&
+
+        Boolean(text.trim());
+
+    const showIcon =
+
+        showFooter &&
+
+        settings.showIcon &&
+
+        settings.iconId !== "none";
+
+    const showDivider =
+
+        showFooter &&
+
+        settings.showDivider &&
+
+        (showText || showIcon);
+
+
+    // -----------------------------------------------------
+    // Presentation contract
+    // -----------------------------------------------------
+
+    return {
+
+        appearanceId:
+            effective.id,
+
+        enabled:
+            settings.enabled,
+
+        showFooter,
+
+        showYear:
+            showFooter,
+
+        showText,
+
+        showIcon,
+
+        showDivider,
+
+        year,
+
+        yearLabel:
+            `${year}.`,
+
+        text,
+
+        iconId:
+            settings.iconId,
+
+        colorMode:
+            settings.colorMode,
+
+        colors,
+
+        geometry: {
+
+            frameWidth:
+                settings.frameWidth,
+
+            footerHeight:
+                settings.footerHeight,
+
+            iconSize:
+                settings.iconSize,
+
+            dividerHeight:
+                settings.dividerHeight,
+
+            shadowOpacity:
+                settings.shadowOpacity
+
+        },
+
+        variables: {
+
+            "--dual-polaroid-paper":
+                colors.paper,
+
+            "--dual-polaroid-year-color":
+                colors.year,
+
+            "--dual-polaroid-text-color":
+                colors.text,
+
+            "--dual-polaroid-divider-color":
+                colors.divider,
+
+            "--dual-polaroid-icon-color":
+                colors.icon,
+
+            "--dual-polaroid-frame-width":
+                `${settings.frameWidth}px`,
+
+            "--dual-polaroid-footer-height":
+                `${settings.footerHeight}px`,
+
+            "--dual-polaroid-icon-size":
+                `${settings.iconSize}px`,
+
+            "--dual-polaroid-divider-height":
+                `${settings.dividerHeight}px`,
+
+            "--dual-polaroid-shadow-opacity":
+                String(settings.shadowOpacity)
+
+        },
+
+        settings:
+            clone(settings),
+
+        contrast: {
+
+            year:
+                getContrastRatio(
+                    colors.paper,
+                    colors.year
+                ),
+
+            text:
+                getContrastRatio(
+                    colors.paper,
+                    colors.text
+                ),
+
+            icon:
+                getContrastRatio(
+                    colors.paper,
+                    colors.icon
+                ),
+
+            adjusted:
+
+                colors.year !== preferredYear ||
+
+                colors.text !== preferredText ||
+
+                colors.icon !== preferredIcon
+
+        },
+
+        policies: {
+
+            dynamicYear: true,
+
+            yearEditable: false,
+
+            yearPersisted: false,
+
+            workingDayDateUsed: false,
+
+            affectsDesktopPolaroids: false
+
+        }
+
+    };
+
+}
+
+
+/**
+ * Resolve the currently active system polaroid.
+ *
+ * Includes temporary appearance previews
+ * when requested.
+ */
+
+export function getSystemPolaroidPresentation({
+
+    includePreview = true,
+
+    date = new Date()
+
+} = {}) {
+
+    assertInitialized();
+
+    const resolution =
+
+        getResolution(
+
+            "system",
+
+            {
+                includePreview
+            }
+
+        );
+
+    return resolvePolaroidPresentation(
+
+        resolution.appearance,
+
+        {
+            date
+        }
+
+    );
+
+}
 
 /* =========================================================
    31. SYSTEM PRESENTATION
@@ -4517,7 +5696,10 @@ export function getSystemPresentation({
                     appearance.illustrations.system
                 )
                 : null,
-
+        polaroid:
+            resolvePolaroidPresentation(
+                effective
+            ),
         preview:
             resolution.preview === true,
 
@@ -4810,7 +5992,13 @@ export function getGallery({
 
                 background:
                     clone(appearance.background),
+                polaroid:
+                    clone(appearance.polaroid),
 
+                polaroidPresentation:
+                    resolvePolaroidPresentation(
+                        appearance
+                    ),
                 preview,
 
                 illustrations:
@@ -5248,7 +6436,23 @@ export function getDiagnostics() {
             imageReferenceManagement: true,
 
             configurationImportExport: true,
+            systemPolaroidCustomization: true,
 
+            polaroidTextCustomization: true,
+
+            polaroidIconSelection: true,
+
+            polaroidColorInheritance: true,
+
+            polaroidGeometryCustomization: true,
+
+            polaroidFactoryRestoration: true,
+
+            polaroidLegacyRecordCompatibility: true,
+
+            polaroidDynamicYear: true,
+
+            polaroidYearEditable: false,
             factoryRestoration: true
         },
 
@@ -5363,7 +6567,17 @@ const sessionAppearance = Object.freeze({
     startPreview,
     clearPreview,
     clearAllPreviews,
+    normalizePolaroidSettings,
 
+    getAppearancePolaroid,
+
+    setAppearancePolaroid,
+
+    resetAppearancePolaroid,
+
+    resolvePolaroidPresentation,
+
+    getSystemPolaroidPresentation,
     getContrastRatio,
     resolveReadableColor,
     buildAppearanceVariables,
