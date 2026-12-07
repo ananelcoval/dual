@@ -235,7 +235,7 @@
   margin-inline: auto;
 
   padding-block-start:
-    max(12px, env(safe-area-inset-top, 0px));
+    max(12px, var(--dual-safe-area-top, 0px));
 
   padding-inline-start:
     max(
@@ -2611,7 +2611,7 @@ textarea.appearance-input {
 
   padding:
 
-    max(24px, env(safe-area-inset-top, 0px))
+    max(24px, var(--dual-safe-area-top, 0px))
 
     max(24px, env(safe-area-inset-right, 0px))
 
@@ -3702,7 +3702,7 @@ textarea.appearance-input {
     gap: 8px;
 
     padding-top:
-      max(10px, env(safe-area-inset-top, 0px));
+      max(10px, var(--dual-safe-area-top, 0px));
 
     padding-bottom: 8px;
   }
@@ -4128,7 +4128,7 @@ textarea.appearance-input {
 
         15px,
 
-        env(safe-area-inset-top, 0px)
+        var(--dual-safe-area-top, 0px)
 
       );
 
