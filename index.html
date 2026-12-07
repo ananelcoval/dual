@@ -157,6 +157,20 @@
 
     }
 
+    :root {
+      --dual-safe-area-top: 0px;
+    }
+
+    @media (display-mode: standalone),
+           (display-mode: fullscreen) {
+
+      :root {
+        --dual-safe-area-top:
+          env(safe-area-inset-top, 0px);
+      }
+
+    }
+
     #dual-root[hidden],
 
     #dual-startup[hidden],
