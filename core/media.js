@@ -120,16 +120,148 @@ export function getDefaultPolaroid(
 
 }
 
+// --------------------------------------------------
+// External polaroid presentation provider
+// --------------------------------------------------
+
+let polaroidProvider = null;
+
+export function notifyPolaroidPresentationChanged(
+  profileId = null
+) {
+  if (profileId !== null) {
+    validateProfile(profileId);
+  }
+
+  emit(EVENTS.POLAROID_CHANGED, {
+    profileId,
+    operation: "presentation",
+    persistent: false
+  });
+}
+
+export function registerPolaroidProvider(provider) {
+  if (
+    !provider ||
+    typeof provider.id !== "string" ||
+    !provider.id.trim() ||
+    typeof provider.resolve !== "function"
+  ) {
+    throw new MediaError(
+      "Invalid polaroid provider.",
+      "INVALID_PROVIDER"
+    );
+  }
+
+  if (polaroidProvider) {
+    throw new MediaError(
+      "A polaroid provider is already registered.",
+      "PROVIDER_ALREADY_REGISTERED"
+    );
+  }
+
+  const registered = Object.freeze({
+    id: provider.id,
+    resolve: provider.resolve.bind(provider)
+  });
+
+  polaroidProvider = registered;
+
+  notifyPolaroidPresentationChanged();
+
+  return () => {
+    if (polaroidProvider !== registered) {
+      return false;
+    }
+
+    return unregisterPolaroidProvider(registered.id);
+  };
+}
+
+export function unregisterPolaroidProvider(id) {
+  if (
+    !polaroidProvider ||
+    polaroidProvider.id !== id
+  ) {
+    return false;
+  }
+
+  polaroidProvider = null;
+
+  notifyPolaroidPresentationChanged();
+
+  return true;
+}
+
+async function resolveExternalPolaroid(
+  profileId,
+  fallback
+) {
+  const provider = polaroidProvider;
+
+  if (!provider) return null;
+
+  try {
+    const result = await provider.resolve({
+      profileId,
+      fallback: { ...fallback }
+    });
+
+    if (provider !== polaroidProvider) {
+      return null;
+    }
+
+    if (
+      !result ||
+      typeof result.url !== "string" ||
+      !result.url.trim()
+    ) {
+      return null;
+    }
+
+    const url = new URL(
+      result.url,
+      document.baseURI
+    );
+
+    if (
+      url.protocol !== "blob:" &&
+      (
+        !["http:", "https:"].includes(url.protocol) ||
+        url.origin !== window.location.origin
+      )
+    ) {
+      return null;
+    }
+
+    return {
+      source: "appearance",
+      providerId: provider.id,
+      imageId: result.imageId || result.id || url.href,
+      url: url.href,
+      hasImage: true
+    };
+
+  } catch (error) {
+    console.warn(
+      "[DUAL.] Polaroid provider unavailable.",
+      error
+    );
+
+    return null;
+  }
+}
+
+
 export async function getDisplayedPolaroid(
   profileId = getActiveProfileId()
 ) {
-
   validateProfile(profileId);
 
   const record = await getPolaroid(profileId);
 
+  // Personal photographs always have priority.
   if (record) {
-
     return {
       source: "custom",
       imageId: record.imageId,
@@ -138,10 +270,37 @@ export async function getDisplayedPolaroid(
       mode: getStoredCaptionMode(record),
       hasImage: true
     };
-
   }
 
   const fallback = getDefaultPolaroid(profileId);
+
+  const external = await resolveExternalPolaroid(
+    profileId,
+    fallback
+  );
+
+  // A personal photograph may have been uploaded
+  // while the external provider was resolving.
+  const latestRecord = await getPolaroid(profileId);
+
+  if (latestRecord) {
+    return {
+      source: "custom",
+      imageId: latestRecord.imageId,
+      url: await getPolaroidUrl(profileId),
+      caption: resolveCaption(latestRecord),
+      mode: getStoredCaptionMode(latestRecord),
+      hasImage: true
+    };
+  }
+
+  if (external) {
+    return {
+      ...external,
+      caption: getDefaultCaption(),
+      mode: CAPTION_MODE.AUTO
+    };
+  }
 
   return {
     ...fallback,
@@ -1594,6 +1753,12 @@ export const mediaManager = Object.freeze({
   
   getDisplayedPolaroid,
 
+  registerPolaroidProvider,
+
+  unregisterPolaroidProvider,
+
+  notifyPolaroidPresentationChanged,
+  
   validateImage,
 
   optimizeImage,
