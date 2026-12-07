@@ -15,7 +15,7 @@ import typography from "./typography.js";
 import media from "./media.js";
 import appearance from "./session-appearance.js";
 
-export const SYSTEM_SETTINGS_VERSION = "1.0.0";
+export const SYSTEM_SETTINGS_VERSION = "1.0.1";
 
 const TYPES = settingsRegistry.types;
 const SCOPES = settingsRegistry.scopes;
@@ -441,6 +441,8 @@ function createAppearanceSection(navigation) {
 
       order: 50,
 
+      available: () => false,
+
       async mount({
         profileId,
         container,
@@ -736,6 +738,8 @@ function createAppearanceSection(navigation) {
         typography.reset(profileId),
       {
         order: 100,
+        
+        available: () => false,
 
         confirmation:
           "Восстановить исходную типографику " +
