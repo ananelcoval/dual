@@ -2139,6 +2139,1419 @@
     scroll-behavior: auto !important;
   }
 }
+/* ==================================================
+   DUAL. — Session Controls
+   Foundation 01.8
+   ================================================== */
+
+
+/* ==================================================
+   01. System power button
+   ================================================== */
+
+.system-bar .system-power-button {
+
+  position: relative;
+
+  display: inline-grid;
+
+  place-items: center;
+
+  flex: 0 0 32px;
+
+  width: 32px;
+
+  height: 32px;
+
+  padding: 0;
+
+  border: 0;
+
+  border-radius: var(--radius-sm, 6px);
+
+  color: inherit;
+
+  background: transparent;
+
+  cursor: pointer;
+
+  transition:
+
+    background-color 160ms ease,
+
+    opacity 160ms ease;
+
+}
+
+.system-power-button[hidden] {
+
+  display: none !important;
+
+}
+
+.system-power-button .system-power-icon {
+
+  display: block;
+
+  width: 20px;
+
+  height: 20px;
+
+  flex-shrink: 0;
+
+}
+
+.system-power-button.is-open,
+
+.system-power-button[aria-expanded="true"] {
+
+  background: color-mix(
+
+    in srgb,
+
+    currentColor 14%,
+
+    transparent
+
+  );
+
+}
+
+.system-power-button:disabled {
+
+  opacity: 0.45;
+
+  cursor: not-allowed;
+
+}
+
+.system-power-button[data-connection-mode="offline"]::after {
+
+  content: "";
+
+  position: absolute;
+
+  right: 2px;
+
+  bottom: 2px;
+
+  width: 5px;
+
+  height: 5px;
+
+  border-radius: 50%;
+
+  background: currentColor;
+
+}
+
+
+/* ==================================================
+   02. System power menu
+   ================================================== */
+
+.system-bar .system-power-menu {
+
+  position: absolute;
+
+  top: calc(100% + 12px);
+
+  z-index: var(--z-dropdown, 10200);
+
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 3px;
+
+  width: min(300px, calc(100vw - 32px));
+
+  min-width: 0;
+
+  max-width: calc(100vw - 32px);
+
+  padding: 13px;
+
+  border: 1px solid var(--color-border);
+
+  border-radius: var(--radius-lg, 14px);
+
+  color: var(--color-text);
+
+  background: var(--color-surface);
+
+  box-shadow:
+
+    0 12px 36px
+
+    color-mix(
+
+      in srgb,
+
+      black 12%,
+
+      transparent
+
+    );
+
+  overflow-x: hidden;
+
+  overflow-y: auto;
+
+  overscroll-behavior: contain;
+
+  box-sizing: border-box;
+
+}
+
+.system-power-menu[hidden] {
+
+  display: none !important;
+
+}
+
+
+/* ==================================================
+   03. Power menu section titles
+   ================================================== */
+
+.system-power-menu .system-power-section-title {
+
+  padding: 5px 8px 9px;
+
+  color: var(
+
+    --color-text-muted,
+
+    var(--color-text)
+
+  );
+
+  font-family: var(--font-body);
+
+  font-size: 10px;
+
+  font-weight: 500;
+
+  line-height: 1.4;
+
+  letter-spacing: 0.10em;
+
+  text-transform: uppercase;
+
+}
+
+
+/* ==================================================
+   04. Power menu action items
+   ================================================== */
+
+.system-power-menu .system-power-action {
+
+  display: flex;
+
+  align-items: center;
+
+  justify-content: flex-start;
+
+  width: 100%;
+
+  min-width: 0;
+
+  min-height: 54px;
+
+  padding: 10px;
+
+  border: 1px solid transparent;
+
+  border-radius: var(--radius-md, 10px);
+
+  color: var(--color-text);
+
+  background: transparent;
+
+  font-family: var(--font-body);
+
+  text-align: left;
+
+  cursor: pointer;
+
+  transition:
+
+    background-color 160ms ease,
+
+    border-color 160ms ease;
+
+}
+
+.system-power-action-icon {
+
+  display: inline-grid;
+
+  place-items: center;
+
+  flex: 0 0 30px;
+
+  width: 30px;
+
+  height: 30px;
+
+  border-radius: var(--radius-sm, 6px);
+
+  color: var(--color-primary);
+
+  background: color-mix(
+
+    in srgb,
+
+    var(--color-primary) 7%,
+
+    transparent
+
+  );
+
+}
+
+.system-power-action-icon .system-power-icon {
+
+  width: 18px;
+
+  height: 18px;
+
+}
+
+.system-power-action-text {
+
+  display: flex;
+
+  flex: 1;
+
+  flex-direction: column;
+
+  align-items: flex-start;
+
+  gap: 3px;
+
+  min-width: 0;
+
+}
+
+.system-power-action-title {
+
+  display: block;
+
+  color: var(--color-text);
+
+  font-family: var(--font-body);
+
+  font-size: 13px;
+
+  font-weight: 500;
+
+  line-height: 1.4;
+
+  white-space: normal;
+
+  overflow-wrap: anywhere;
+
+}
+
+.system-power-action-description {
+
+  color: var(
+
+    --color-text-muted,
+
+    var(--color-text)
+
+  );
+
+  font-family: var(--font-body);
+
+  font-size: 10px;
+
+  font-weight: 400;
+
+  line-height: 1.5;
+
+  white-space: normal;
+
+  overflow-wrap: anywhere;
+
+  opacity: 1 !important;
+
+}
+
+.system-power-menu .system-power-action:disabled {
+
+  opacity: 0.4;
+
+  cursor: not-allowed;
+
+}
+
+.system-power-menu
+
+.system-power-action:not(:disabled):focus-visible {
+
+  outline: 2px solid var(--color-primary);
+
+  outline-offset: -2px;
+
+}
+
+
+/* ==================================================
+   05. Power menu separator
+   ================================================== */
+
+.system-power-menu-divider {
+
+  flex-shrink: 0;
+
+  height: 1px;
+
+  margin: 8px 5px !important;
+
+  background: var(--color-border) !important;
+
+  opacity: 1 !important;
+
+}
+
+
+/* ==================================================
+   06. Desktop connection selector
+   ================================================== */
+
+.system-power-connection {
+
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 6px;
+
+  min-width: 0;
+
+  padding: 0 3px 3px;
+
+}
+
+.system-power-connection
+
+.system-power-section-title {
+
+  padding: 3px 5px;
+
+}
+
+.system-power-connection-selector {
+
+  display: grid;
+
+  grid-template-columns:
+
+    repeat(2, minmax(0, 1fr));
+
+  align-items: stretch;
+
+  gap: 4px;
+
+  width: 100%;
+
+  padding: 4px;
+
+  border-radius: 999px;
+
+  background: var(
+
+    --color-surface-muted,
+
+    var(--color-background)
+
+  );
+
+}
+
+.system-power-menu
+
+.system-power-connection-option {
+
+  display: flex;
+
+  align-items: center;
+
+  justify-content: center;
+
+  min-width: 0;
+
+  min-height: 32px;
+
+  padding: 7px 9px;
+
+  border: 1px solid transparent;
+
+  border-radius: 999px;
+
+  color: var(
+
+    --color-text-muted,
+
+    var(--color-text)
+
+  );
+
+  background: transparent;
+
+  font-family: var(--font-body);
+
+  font-size: 11px;
+
+  font-weight: 500;
+
+  line-height: 1.4;
+
+  letter-spacing: 0.06em;
+
+  text-align: center;
+
+  cursor: pointer;
+
+  transition:
+
+    background-color 160ms ease,
+
+    color 160ms ease;
+
+}
+
+.system-power-menu
+
+.system-power-connection-option[data-selected="true"] {
+
+  color: var(--color-primary);
+
+  background: var(--color-surface);
+
+  border-color: color-mix(
+
+    in srgb,
+
+    var(--color-border) 60%,
+
+    transparent
+
+  );
+
+  box-shadow: 0 1px 4px rgb(0 0 0 / 4%);
+
+  font-weight: 600;
+
+  cursor: default;
+
+}
+
+.system-power-menu
+
+.system-power-connection-option:disabled {
+
+  cursor: not-allowed;
+
+  opacity: 0.4;
+
+}
+
+.system-power-connection-hint {
+
+  margin-top: 3px !important;
+
+  color: var(
+
+    --color-text-muted,
+
+    var(--color-text)
+
+  );
+
+  font-size: 10px;
+
+  line-height: 1.5;
+
+  text-align: center;
+
+  overflow-wrap: anywhere;
+
+  opacity: 1 !important;
+
+}
+
+
+/* ==================================================
+   07. Power menu error
+   ================================================== */
+
+.system-power-error {
+
+  display: flex;
+
+  align-items: flex-start;
+
+  gap: 7px;
+
+  min-width: 0;
+
+  padding: 10px;
+
+  border-radius: var(--radius-sm, 6px);
+
+  color: var(--color-danger, #A13B3B);
+
+  background: color-mix(
+
+    in srgb,
+
+    var(--color-danger, #A13B3B) 8%,
+
+    var(--color-surface)
+
+  );
+
+  font-family: var(--font-body);
+
+  font-size: 11px;
+
+  line-height: 1.5;
+
+  overflow-wrap: anywhere;
+
+}
+
+.system-power-error svg {
+
+  flex-shrink: 0;
+
+  margin-top: 2px;
+
+}
+
+
+/* ==================================================
+   08. Pointer interactions
+   ================================================== */
+
+@media (hover: hover) and (pointer: fine) {
+
+  .system-power-button:hover:not(:disabled) {
+
+    background: color-mix(
+
+      in srgb,
+
+      currentColor 12%,
+
+      transparent
+
+    );
+
+  }
+
+  .system-power-menu
+
+  .system-power-action:hover:not(:disabled) {
+
+    background: var(
+
+      --color-surface-hover,
+
+      var(--color-background)
+
+    );
+
+  }
+
+  .system-power-menu
+
+  .system-power-connection-option
+
+  :not([data-selected="true"]) {
+
+    cursor: pointer;
+
+  }
+
+  .system-power-menu
+
+  .system-power-connection-option:not(
+
+    [data-selected="true"]
+
+  ):hover:not(:disabled) {
+
+    color: var(--color-primary);
+
+    background: color-mix(
+
+      in srgb,
+
+      var(--color-surface) 65%,
+
+      transparent
+
+    );
+
+  }
+
+}
+
+
+/* ==================================================
+   09. Mobile session section
+   ================================================== */
+
+.mobile-menu-session-section {
+
+  min-width: 0;
+
+}
+
+.mobile-menu-session-section[hidden] {
+
+  display: none !important;
+
+}
+
+.mobile-menu-session-list {
+
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 5px;
+
+  min-width: 0;
+
+}
+
+
+/* ==================================================
+   10. Mobile session context
+   ================================================== */
+
+.mobile-menu-session-context {
+
+  display: flex;
+
+  align-items: flex-start;
+
+  gap: 10px;
+
+  width: 100%;
+
+  min-width: 0;
+
+  margin-bottom: 5px;
+
+  padding: 12px;
+
+  border: 1px solid var(--color-border);
+
+  border-radius: var(--radius-md, 10px);
+
+  color: var(--color-text);
+
+  background: color-mix(
+
+    in srgb,
+
+    var(--color-primary) 5%,
+
+    var(--color-surface)
+
+  );
+
+}
+
+.mobile-menu-session-indicator {
+
+  display: block;
+
+  flex: 0 0 6px;
+
+  width: 6px;
+
+  height: 6px;
+
+  margin-top: 6px;
+
+  border-radius: 50%;
+
+  background: var(--color-primary);
+
+}
+
+.mobile-menu-session-context[data-status="working-day"]
+
+.mobile-menu-session-indicator {
+
+  border: 1px solid var(--color-primary);
+
+  background: transparent;
+
+}
+
+.mobile-menu-session-context[data-status="empty"]
+
+.mobile-menu-session-indicator {
+
+  background: var(
+
+    --color-text-muted,
+
+    var(--color-text)
+
+  );
+
+  opacity: 0.5;
+
+}
+
+.mobile-menu-session-context-text {
+
+  display: flex;
+
+  flex: 1;
+
+  flex-direction: column;
+
+  gap: 3px;
+
+  min-width: 0;
+
+}
+
+.mobile-menu-session-context-title {
+
+  color: var(--color-text);
+
+  font-family: var(--font-body);
+
+  font-size: 12px;
+
+  font-weight: 500;
+
+  line-height: 1.5;
+
+}
+
+.mobile-menu-session-context-description {
+
+  color: var(
+
+    --color-text-muted,
+
+    var(--color-text)
+
+  );
+
+  font-family: var(--font-body);
+
+  font-size: 10px;
+
+  font-weight: 400;
+
+  line-height: 1.5;
+
+}
+
+
+/* ==================================================
+   11. Mobile lifecycle actions
+   ================================================== */
+
+.mobile-menu .mobile-menu-session-action {
+
+  display: flex;
+
+  align-items: center;
+
+  justify-content: flex-start;
+
+  gap: 11px;
+
+  min-width: 0;
+
+  min-height: 54px;
+
+  width: 100%;
+
+  padding: 9px 10px;
+
+  border-radius: var(--radius-md, 10px);
+
+  text-align: left;
+
+  -webkit-tap-highlight-color: transparent;
+
+}
+
+.mobile-menu-session-icon {
+
+  display: inline-grid;
+
+  place-items: center;
+
+  flex: 0 0 30px;
+
+  width: 30px;
+
+  height: 30px;
+
+  border-radius: var(--radius-sm, 6px);
+
+  color: var(--color-primary);
+
+  background: color-mix(
+
+    in srgb,
+
+    var(--color-primary) 7%,
+
+    transparent
+
+  );
+
+}
+
+.mobile-menu-session-svg {
+
+  display: block;
+
+  width: 19px;
+
+  height: 19px;
+
+  flex-shrink: 0;
+
+}
+
+.mobile-menu-session-action-text {
+
+  display: flex;
+
+  flex: 1;
+
+  flex-direction: column;
+
+  align-items: flex-start;
+
+  gap: 3px;
+
+  min-width: 0;
+
+}
+
+.mobile-menu-session-action-title {
+
+  color: var(--color-text);
+
+  font-family: var(--font-body);
+
+  font-size: 12px;
+
+  font-weight: 500;
+
+  line-height: 1.4;
+
+  white-space: normal;
+
+  overflow-wrap: anywhere;
+
+}
+
+.mobile-menu-session-action-description {
+
+  color: var(
+
+    --color-text-muted,
+
+    var(--color-text)
+
+  );
+
+  font-family: var(--font-body);
+
+  font-size: 10px;
+
+  line-height: 1.5;
+
+  white-space: normal;
+
+  overflow-wrap: anywhere;
+
+  opacity: 1 !important;
+
+}
+
+.mobile-menu-session-action:disabled {
+
+  opacity: 0.4;
+
+  cursor: not-allowed;
+
+}
+
+.mobile-menu-session-action:active:not(:disabled) {
+
+  background: var(
+
+    --color-surface-hover,
+
+    var(--color-background)
+
+  );
+
+}
+
+
+/* ==================================================
+   12. Mobile session separator
+   ================================================== */
+
+.mobile-menu-session-divider {
+
+  width: 100%;
+
+  height: 1px;
+
+  flex-shrink: 0;
+
+  margin-block: 9px;
+
+  background: var(--color-border);
+
+}
+
+
+/* ==================================================
+   13. Mobile connection selector
+   ================================================== */
+
+.mobile-menu-connection {
+
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 9px;
+
+  min-width: 0;
+
+}
+
+.mobile-menu-connection-title {
+
+  padding-inline: 3px;
+
+  color: var(
+
+    --color-text-muted,
+
+    var(--color-text)
+
+  );
+
+  font-family: var(--font-body);
+
+  font-size: 10px;
+
+  font-weight: 500;
+
+  letter-spacing: 0.08em;
+
+  line-height: 1.4;
+
+  text-transform: uppercase;
+
+}
+
+.mobile-menu-connection-selector {
+
+  display: grid;
+
+  grid-template-columns:
+
+    repeat(2, minmax(0, 1fr));
+
+  gap: 4px;
+
+  min-width: 0;
+
+  padding: 4px;
+
+  border-radius: 999px;
+
+  background: var(
+
+    --color-surface-muted,
+
+    var(--color-background)
+
+  );
+
+}
+
+.mobile-menu
+
+.mobile-menu-connection-option {
+
+  display: flex;
+
+  align-items: center;
+
+  justify-content: center;
+
+  width: 100%;
+
+  min-width: 0;
+
+  min-height: 44px;
+
+  padding: 8px;
+
+  border: 1px solid transparent;
+
+  border-radius: 999px;
+
+  color: var(
+
+    --color-text-muted,
+
+    var(--color-text)
+
+  );
+
+  background: transparent;
+
+  font-family: var(--font-body);
+
+  font-size: 12px;
+
+  font-weight: 500;
+
+  line-height: 1.4;
+
+  letter-spacing: 0.05em;
+
+  text-align: center;
+
+  -webkit-tap-highlight-color: transparent;
+
+  cursor: pointer;
+
+}
+
+.mobile-menu
+
+.mobile-menu-connection-option[data-selected="true"] {
+
+  color: var(--color-primary);
+
+  background: var(--color-surface);
+
+  border-color: color-mix(
+
+    in srgb,
+
+    var(--color-border) 60%,
+
+    transparent
+
+  );
+
+  box-shadow: 0 1px 4px rgb(0 0 0 / 4%);
+
+  font-weight: 600;
+
+}
+
+.mobile-menu
+
+.mobile-menu-connection-option:disabled {
+
+  opacity: 0.4;
+
+  cursor: not-allowed;
+
+}
+
+.mobile-menu-connection-hint {
+
+  margin-top: 0 !important;
+
+  color: var(
+
+    --color-text-muted,
+
+    var(--color-text)
+
+  );
+
+  font-family: var(--font-body);
+
+  font-size: 10px;
+
+  line-height: 1.5;
+
+  text-align: center;
+
+  overflow-wrap: anywhere;
+
+  opacity: 1 !important;
+
+}
+
+
+/* ==================================================
+   14. Compact system bar
+   ================================================== */
+
+@media (min-width: 601px) and (max-width: 900px) {
+
+  .system-bar-actions {
+
+    gap: 7px;
+
+  }
+
+  .system-bar .system-power-button {
+
+    flex-basis: 28px;
+
+    width: 28px;
+
+    height: 30px;
+
+  }
+
+  .system-power-button .system-power-icon {
+
+    width: 18px;
+
+    height: 18px;
+
+  }
+
+}
+
+
+/* ==================================================
+   15. Mobile responsive integration
+   ================================================== */
+
+@media (max-width: 600px) {
+
+  /*
+     Mobile devices already have a dedicated
+     navigation drawer.
+
+     Do not duplicate the desktop power button
+     or increase system bar width.
+  */
+
+  .system-bar .system-power-button,
+
+  .system-bar .system-power-menu {
+
+    display: none !important;
+
+  }
+
+  .mobile-menu-session-section {
+
+    flex-shrink: 0;
+
+  }
+
+  .mobile-menu-session-list {
+
+    padding-bottom: 3px;
+
+  }
+
+  .mobile-menu-session-action {
+
+    min-height: 54px;
+
+  }
+
+  .mobile-menu-connection-option {
+
+    min-height: 44px;
+
+  }
+
+  .mobile-menu-footer {
+
+    flex-shrink: 0;
+
+  }
+
+}
+
+
+/* ==================================================
+   16. Narrow mobile devices
+   ================================================== */
+
+@media (max-width: 360px) {
+
+  .mobile-menu-session-action {
+
+    gap: 8px !important;
+
+    padding-inline: 6px !important;
+
+  }
+
+  .mobile-menu-session-icon {
+
+    flex-basis: 26px;
+
+    width: 26px;
+
+    height: 26px;
+
+  }
+
+  .mobile-menu-session-action-title {
+
+    font-size: 11px;
+
+  }
+
+  .mobile-menu-session-action-description {
+
+    font-size: 10px;
+
+  }
+
+}
+
+
+/* ==================================================
+   17. Accessibility
+   ================================================== */
+
+.system-power-button:focus-visible {
+
+  outline: 2px solid currentColor;
+
+  outline-offset: 2px;
+
+}
+
+.system-power-connection-option:focus-visible,
+
+.mobile-menu-session-action:focus-visible,
+
+.mobile-menu-connection-option:focus-visible {
+
+  outline: 2px solid var(--color-primary);
+
+  outline-offset: -2px;
+
+}
+
+
+/* Reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .system-power-button,
+
+  .system-power-menu *,
+
+  .mobile-menu-session-section * {
+
+    animation-duration: 0.01ms !important;
+
+    transition-duration: 0.01ms !important;
+
+    scroll-behavior: auto !important;
+
+  }
+
+}
+
+
+/* Increased contrast */
+
+@media (prefers-contrast: more) {
+
+  .system-power-menu,
+
+  .mobile-menu-session-context {
+
+    border-color: var(--color-text);
+
+  }
+
+  .system-power-connection-option[data-selected="true"],
+
+  .mobile-menu-connection-option[data-selected="true"] {
+
+    border-color: var(--color-primary);
+
+  }
+
+}
+
+
+/* Forced system colors */
+
+@media (forced-colors: active) {
+
+  .system-power-menu {
+
+    border: 1px solid CanvasText;
+
+    color: CanvasText;
+
+    background: Canvas;
+
+    box-shadow: none;
+
+  }
+
+  .system-power-action-icon,
+
+  .mobile-menu-session-icon {
+
+    color: CanvasText;
+
+    background: transparent;
+
+  }
+
+  .system-power-connection-option[data-selected="true"],
+
+  .mobile-menu-connection-option[data-selected="true"] {
+
+    border-color: Highlight;
+
+    color: HighlightText;
+
+    background: Highlight;
+
+  }
+
+}
+
+
+/* ==================================================
+   END — SESSION CONTROLS
+   ================================================== */
 
 /* ==================================================
    End of Desktop Interface
