@@ -18,6 +18,10 @@ import typography from "./core/typography.js";
 import media from "./core/media.js";
 import time from "./core/time.js";
 import sessionLifecycle from "./core/session-lifecycle.js";
+import connectivity from "./core/connectivity.js";
+import lifecycle from "./core/lifecycle.js";
+import sessionAppearance from "./core/session-appearance.js";
+import illustrationResolver from "./core/illustration-resolver.js";
 import calendar from "./core/calendar.js";
 import notes from "./core/notes.js";
 import notifications from "./core/notifications.js";
@@ -45,7 +49,19 @@ import createCalendarWidget from "./ui/widgets/calendar.js";
 import createNotesWidget from "./ui/widgets/notes.js";
 import createTicketWidget from "./ui/widgets/ticket.js";
 import createPolaroidWidget from "./ui/widgets/polaroid.js";
+import {
 
+  createSessionScreen,
+
+  breakPhrases
+
+} from "./ui/session-screen.js";
+
+import {
+
+  getFontFamily
+
+} from "./core/typography.js";
 // ==================================================
 // Configuration
 // ==================================================
@@ -479,7 +495,47 @@ function createDiagnosticReport() {
     },
 
     online: navigator.onLine,
+    lifecycle: {
 
+      initialized:
+        lifecycle.getState().initialized,
+
+      state:
+        lifecycle.getState().state,
+
+      workspaceAccessible:
+        lifecycle.isWorkspaceAccessible(),
+
+      recoveryRequired:
+        lifecycle.getState().recoveryRequired
+
+    },
+
+    connectivity:
+      connectivity.getDiagnostics(),
+
+    sessionScreen: {
+
+      mounted:
+        Boolean(controllers.sessionScreen),
+
+      workspaceAccessible:
+        canAccessWorkspace(),
+
+      modalOpen:
+        isSessionConfirmationOpen()
+
+    },
+
+    appearance: {
+
+      initialized:
+        sessionAppearance.getState().initialized,
+
+      revision:
+        sessionAppearance.getState().revision
+
+    },
     errors: getErrorLog()
 
   }, null, 2);
@@ -1436,7 +1492,11 @@ async function openApplication(
 
 ) {
 
-  if (destroyed) return null;
+    if (!canUseWorkspaceNavigation()) {
+
+    return null;
+
+  }
 
   if (
 
@@ -1564,7 +1624,7 @@ async function openApplication(
 
   if (
 
-    destroyed ||
+    !canUseWorkspaceNavigation() ||
 
     profiles.getActiveId() !== targetProfile
 
@@ -1643,7 +1703,7 @@ function openNotes(options = {}) {
 
 function openLibrary(options = {}) {
 
-  if (destroyed) return;
+  if (!canUseWorkspaceNavigation()) return;
 
   closeOverlays("appLibrary");
 
@@ -1655,7 +1715,7 @@ function openLibrary(options = {}) {
 
 function openCommandCenter(options = {}) {
 
-  if (destroyed) return;
+  if (!canUseWorkspaceNavigation()) return;
 
   closeOverlays("commandCenter");
 
@@ -1667,7 +1727,7 @@ function openCommandCenter(options = {}) {
 
 function openNotifications() {
 
-  if (destroyed) return;
+  if (!canUseWorkspaceNavigation()) return;
 
   closeOverlays("notificationInterface");
 
@@ -1679,7 +1739,7 @@ function openNotifications() {
 
 function openMobileMenu() {
 
-  if (destroyed) return;
+  if (!canUseWorkspaceNavigation()) return;
 
   const menu = controllers.mobileMenu;
 
@@ -1705,7 +1765,7 @@ function openMobileMenu() {
 
 function showDesktop() {
 
-  if (destroyed) return;
+  if (!canUseWorkspaceNavigation()) return;
 
   closeOverlays();
 
@@ -1726,7 +1786,11 @@ async function handleNotificationAction(
   notification
 
 ) {
+  if (!canUseWorkspaceNavigation()) {
 
+    return null;
+
+  }
   if (
 
     !action ||
@@ -2216,7 +2280,213 @@ function registerSystemCommands() {
 
   ];
 
-  commands.registerMany(definitions);
+    if (CONFIG.sessionInterface.enabled) {
+
+    definitions.push(
+
+      {
+
+        id: "system.session-lock",
+
+        title: "Перерыв",
+
+        description:
+          "Временно закрыть рабочее пространство",
+
+        category: "system",
+
+        icon: "lock",
+
+        profiles: ["*"],
+
+        keywords: [
+          "перерыв",
+          "обед",
+          "кофе"
+        ],
+
+        isEnabled: () =>
+          canUseWorkspaceNavigation(),
+
+        execute:
+          requestSessionLock
+
+      },
+
+      {
+
+        id: "system.end-session",
+
+        title: "Завершить сессию",
+
+        description:
+          "Завершить текущую сессию",
+
+        category: "system",
+
+        icon: "logout",
+
+        profiles: ["*"],
+
+        keywords: [
+          "сессия",
+          "выход"
+        ],
+
+        isEnabled: () =>
+
+          canUseWorkspaceNavigation() &&
+
+          Boolean(
+            lifecycle.getState().session
+          ),
+
+        execute:
+          requestSessionEnd
+
+      },
+
+      {
+
+        id: "system.end-working-day",
+
+        title: "Завершить рабочий день",
+
+        description:
+          "Завершить текущий рабочий цикл",
+
+        category: "system",
+
+        icon: "moon",
+
+        profiles: ["*"],
+
+        keywords: [
+          "рабочий день",
+          "завершение"
+        ],
+
+        isEnabled: () =>
+
+          canUseWorkspaceNavigation() &&
+
+          Boolean(
+            lifecycle.getState().workingDay
+          ),
+
+        execute:
+          requestWorkingDayEnd
+
+      },
+
+      {
+
+        id: "system.connection-auto",
+
+        title: "Режим AUTO",
+
+        category: "system",
+
+        icon: "refresh",
+
+        profiles: ["*"],
+
+        isEnabled: () =>
+
+          canUseWorkspaceNavigation() &&
+
+          connectivity.getMode() !==
+            connectivity.modes.AUTO,
+
+        execute: () =>
+
+          requestConnectionModeChange(
+            connectivity.modes.AUTO
+          )
+
+      },
+
+      {
+
+        id: "system.connection-offline",
+
+        title: "Режим OFFLINE",
+
+        category: "system",
+
+        icon: "refresh",
+
+        profiles: ["*"],
+
+        isEnabled: () =>
+
+          canUseWorkspaceNavigation() &&
+
+          connectivity.getMode() !==
+            connectivity.modes.OFFLINE,
+
+        execute: () =>
+
+          requestConnectionModeChange(
+            connectivity.modes.OFFLINE
+          )
+
+      }
+
+    );
+
+  }
+
+  const protectedDefinitions =
+
+    definitions.map(definition => {
+
+      const originalExecute =
+        definition.execute;
+
+      const originalIsEnabled =
+        definition.isEnabled;
+
+      return {
+
+        ...definition,
+
+        isEnabled: context => {
+
+          if (!canUseWorkspaceNavigation()) {
+
+            return false;
+
+          }
+
+          return originalIsEnabled
+
+            ? originalIsEnabled(context)
+
+            : true;
+
+        },
+
+        execute: (...args) => {
+
+          if (!canUseWorkspaceNavigation()) {
+
+            return null;
+
+          }
+
+          return originalExecute(...args);
+
+        }
+
+      };
+
+    });
+
+  commands.registerMany(
+    protectedDefinitions
+  );
+
 
 }
 
@@ -2290,6 +2560,111 @@ async function initializeCore() {
     ensureStartupActive();
 
   }
+  // ------------------------------------------------
+  // Connectivity
+  // ------------------------------------------------
+
+  if (CONFIG.connectivity.enabled) {
+
+    setStartupStatus(
+
+      "Восстановление режима подключения…"
+
+    );
+
+    await connectivity.initialize();
+
+    ensureStartupActive();
+
+  }
+
+  // ------------------------------------------------
+  // Independent system appearance
+  // ------------------------------------------------
+
+  if (CONFIG.appearance.enabled) {
+
+    setStartupStatus(
+
+      "Загрузка системного оформления…"
+
+    );
+
+    await sessionAppearance.initialize();
+
+    ensureStartupActive();
+
+  }
+
+  // ------------------------------------------------
+  // Illustration resolver
+  // ------------------------------------------------
+
+  if (
+
+    CONFIG.illustrations.enabled &&
+
+    CONFIG.appearance.enabled
+
+  ) {
+
+    setStartupStatus(
+
+      "Подготовка иллюстраций…"
+
+    );
+
+    illustrationResolver.initialize();
+
+    ensureStartupActive();
+
+  }
+
+  // ------------------------------------------------
+  // System lifecycle
+  // ------------------------------------------------
+
+  if (CONFIG.lifecycle.enabled) {
+
+    setStartupStatus(
+
+      "Восстановление системного состояния…"
+
+    );
+
+    try {
+
+      await lifecycle.initialize();
+
+    } catch (error) {
+
+      // The session interface can present
+      // recovery controls for lifecycle errors.
+
+      reportError(error, {
+
+        source: "lifecycle-initialization"
+
+      });
+
+      if (
+
+        !CONFIG.sessionInterface.enabled ||
+
+        lifecycle.getState().state !==
+          lifecycle.states.ERROR
+
+      ) {
+
+        throw error;
+
+      }
+
+    }
+
+    ensureStartupActive();
+
+  }
 
   setStartupStatus(
 
@@ -2358,6 +2733,460 @@ async function initializeCore() {
   await media.initialize();
 
   ensureStartupActive();
+
+}
+// ==================================================
+// Workspace access gate
+// ==================================================
+
+// This is a visual interface gate.
+//
+// It does not implement authentication
+// or protect stored data from developer tools.
+
+let workspaceGateRoot = null;
+
+let workspaceAccess = false;
+
+let workspaceGateObserver = null;
+
+const workspaceGateElements = new Map();
+
+function canAccessWorkspace() {
+
+  if (destroyed) {
+
+    return false;
+
+  }
+
+  if (!CONFIG.sessionInterface.enabled) {
+
+    return true;
+
+  }
+
+  return (
+
+    workspaceAccess &&
+
+    lifecycle.isWorkspaceAccessible()
+
+  );
+
+}
+
+function initializeWorkspaceGate(root) {
+
+  workspaceGateRoot = root;
+
+  workspaceAccess = false;
+
+  for (const element of root.children) {
+
+    if (
+
+      element.classList.contains(
+        "dual-session-root"
+      )
+
+    ) {
+
+      continue;
+
+    }
+
+    workspaceGateElements.set(
+
+      element,
+
+      {
+
+        display:
+
+          element.style.getPropertyValue(
+            "display"
+          ),
+
+        displayPriority:
+
+          element.style.getPropertyPriority(
+            "display"
+          ),
+
+        inert:
+
+          element.inert === true,
+
+        ariaHidden:
+
+          element.getAttribute(
+            "aria-hidden"
+          )
+
+      }
+
+    );
+
+  }
+
+  applyWorkspaceGate();
+
+  cleanup.add(() => {
+
+    workspaceGateObserver?.disconnect();
+
+    workspaceGateObserver = null;
+
+    workspaceGateElements.clear();
+
+    workspaceGateRoot = null;
+
+    workspaceAccess = false;
+
+  });
+
+}
+
+function isSessionConfirmationOpen() {
+
+  return Boolean(
+
+    controllers.sessionScreen
+      ?.element
+
+      ?.dataset.modalOpen === "true"
+
+  );
+
+}
+
+function restoreWorkspaceElement(
+  element,
+  original
+) {
+
+  if (original.display) {
+
+    element.style.setProperty(
+
+      "display",
+
+      original.display,
+
+      original.displayPriority
+
+    );
+
+  } else {
+
+    element.style.removeProperty(
+      "display"
+    );
+
+  }
+
+}
+
+function applyWorkspaceGate() {
+
+  if (
+
+    destroyed ||
+
+    !workspaceGateRoot
+
+  ) {
+
+    return;
+
+  }
+
+  const accessible =
+    canAccessWorkspace();
+
+  const confirmationOpen =
+    isSessionConfirmationOpen();
+
+  for (const [element, original] of
+
+    workspaceGateElements
+
+  ) {
+
+    if (!element.isConnected) {
+
+      continue;
+
+    }
+
+    if (!accessible) {
+
+      element.style.setProperty(
+
+        "display",
+
+        "none",
+
+        "important"
+
+      );
+
+      element.inert = true;
+
+      element.setAttribute(
+
+        "aria-hidden",
+
+        "true"
+
+      );
+
+      continue;
+
+    }
+
+    restoreWorkspaceElement(
+
+      element,
+
+      original
+
+    );
+
+    element.inert =
+
+      confirmationOpen ||
+
+      original.inert;
+
+    if (confirmationOpen) {
+
+      element.setAttribute(
+
+        "aria-hidden",
+
+        "true"
+
+      );
+
+    } else if (
+
+      original.ariaHidden === null
+
+    ) {
+
+      element.removeAttribute(
+
+        "aria-hidden"
+
+      );
+
+    } else {
+
+      element.setAttribute(
+
+        "aria-hidden",
+
+        original.ariaHidden
+
+      );
+
+    }
+
+  }
+
+  workspaceGateRoot.dataset.workspaceAccessible =
+
+    String(accessible);
+
+  workspaceGateRoot.dataset.sessionModalOpen =
+
+    String(confirmationOpen);
+
+  if (accessible && !confirmationOpen) {
+
+    scheduleWorkspaceUpdate();
+
+    scheduleViewportUpdate();
+
+  }
+
+}
+
+function setWorkspaceAccess(accessible) {
+
+  const previous =
+    workspaceAccess;
+
+  workspaceAccess =
+    accessible === true;
+
+  if (previous && !workspaceAccess) {
+
+    closeOverlays();
+
+    restoreViewportElements();
+
+  }
+
+  applyWorkspaceGate();
+
+}
+
+function synchronizeWorkspaceGate() {
+
+  if (
+
+    destroyed ||
+
+    !CONFIG.sessionInterface.enabled ||
+
+    !workspaceGateRoot
+
+  ) {
+
+    return;
+
+  }
+
+  setWorkspaceAccess(
+
+    lifecycle.isWorkspaceAccessible()
+
+  );
+
+}
+
+function installWorkspaceGateMonitoring() {
+
+  const element =
+
+    controllers.sessionScreen?.element;
+
+  if (
+
+    !element ||
+
+    typeof MutationObserver !== "function"
+
+  ) {
+
+    return;
+
+  }
+
+  workspaceGateObserver?.disconnect();
+
+  workspaceGateObserver =
+
+    new MutationObserver(() => {
+
+      applyWorkspaceGate();
+
+    });
+
+  workspaceGateObserver.observe(
+
+    element,
+
+    {
+
+      attributes: true,
+
+      attributeFilter: [
+
+        "data-modal-open",
+
+        "data-session-screen",
+
+        "hidden"
+
+      ]
+
+    }
+
+  );
+
+}
+
+function canUseWorkspaceNavigation() {
+
+  return (
+
+    canAccessWorkspace() &&
+
+    !isSessionConfirmationOpen()
+
+  );
+
+}
+
+// ==================================================
+// Session controls
+// ==================================================
+
+function requestSessionLock() {
+
+  if (!canUseWorkspaceNavigation()) {
+
+    return null;
+
+  }
+
+  closeOverlays();
+
+  return controllers.sessionScreen
+
+    ?.requestLock();
+
+}
+
+function requestSessionEnd() {
+
+  if (!canUseWorkspaceNavigation()) {
+
+    return null;
+
+  }
+
+  closeOverlays();
+
+  return controllers.sessionScreen
+
+    ?.requestSessionEnd();
+
+}
+
+function requestWorkingDayEnd() {
+
+  if (!canUseWorkspaceNavigation()) {
+
+    return null;
+
+  }
+
+  closeOverlays();
+
+  return controllers.sessionScreen
+
+    ?.requestWorkingDayEnd();
+
+}
+
+function requestConnectionModeChange(mode) {
+
+  if (!canUseWorkspaceNavigation()) {
+
+    return null;
+
+  }
+
+  closeOverlays();
+
+  return controllers.sessionScreen
+
+    ?.requestConnectionModeChange(mode);
 
 }
 
@@ -2657,6 +3486,18 @@ function updateWorkspaceBounds() {
 
   if (destroyed) return;
 
+  if (
+
+    CONFIG.sessionInterface.enabled &&
+
+    !lifecycle.isWorkspaceAccessible()
+
+  ) {
+
+    return;
+
+  }
+
   const {
 
     width,
@@ -2879,11 +3720,13 @@ function getViewportOverlays() {
 
     root.querySelectorAll(
 
-      ".command-center-overlay, " +
+       ".command-center-overlay, " +
 
-      ".notification-overlay, " +
+       ".notification-overlay, " +
 
-      ".app-library-overlay"
+       ".app-library-overlay, " +
+
+       ".dual-session-root:not([hidden])"
 
     )
 
@@ -3530,7 +4373,37 @@ function subscribe(eventName, handler) {
 }
 
 function installSystemSubscriptions() {
+  subscribe(
 
+    EVENTS.LIFECYCLE_STATE_CHANGED,
+
+    synchronizeWorkspaceGate
+
+  );
+
+  subscribe(
+
+    EVENTS.LIFECYCLE_TRANSITION_STARTED,
+
+    synchronizeWorkspaceGate
+
+  );
+
+  subscribe(
+
+    EVENTS.LIFECYCLE_TRANSITION_COMPLETED,
+
+    synchronizeWorkspaceGate
+
+  );
+
+  subscribe(
+
+    EVENTS.LIFECYCLE_TRANSITION_FAILED,
+
+    synchronizeWorkspaceGate
+
+  );
   subscribe(
 
     EVENTS.PROFILE_CHANGED,
@@ -3656,7 +4529,75 @@ function exposePublicInterface() {
     //
     // User-facing controls will be connected
     // during Foundation 01.8.
+    lifecycle: Object.freeze({
 
+      getState:
+        lifecycle.getState,
+
+      getDiagnostics:
+        lifecycle.getDiagnostics,
+
+      createOperationId:
+        lifecycle.createOperationId,
+
+      isWorkspaceAccessible:
+        lifecycle.isWorkspaceAccessible,
+
+      recover:
+        lifecycle.recover,
+
+      inspectTransition:
+        lifecycle.inspectTransition
+
+    }),
+
+    sessionScreen: Object.freeze({
+
+      lock: () =>
+        controllers.sessionScreen?.requestLock(),
+
+      endSession: () =>
+        controllers.sessionScreen?.requestSessionEnd(),
+
+      endWorkingDay: () =>
+        controllers.sessionScreen?.requestWorkingDayEnd(),
+
+      changeConnectionMode: mode =>
+        controllers.sessionScreen
+          ?.requestConnectionModeChange(mode),
+
+      getDiagnostics: () =>
+        controllers.sessionScreen
+          ?.getDiagnostics() ?? null
+
+    }),
+
+    appearance: sessionAppearance,
+
+    illustrations: Object.freeze({
+
+      getState:
+        illustrationResolver.getState,
+
+      getDiagnostics:
+        illustrationResolver.getDiagnostics,
+
+      validate:
+        illustrationResolver.validateIllustrationResolver
+
+    }),
+
+    connectivity: Object.freeze({
+
+      getState:
+        connectivity.getState,
+
+      getDiagnostics:
+        connectivity.getDiagnostics
+
+    }),
+
+    breakPhrases,
     sessionLifecycle: Object.freeze({
 
       createOperationId:
@@ -3742,9 +4683,78 @@ async function performInitialization() {
 
     ensureStartupActive();
 
-    initializeInterface(root);
+        initializeInterface(root);
 
     ensureStartupActive();
+
+    if (CONFIG.sessionInterface.enabled) {
+
+      setStartupStatus(
+        "Подготовка системного экрана…"
+      );
+
+      initializeWorkspaceGate(root);
+
+      controllers.sessionScreen =
+        createSessionScreen({
+
+          onWorkspaceAccessChange:
+            setWorkspaceAccess,
+
+          onResolveFontFamily:
+            fontId => {
+
+              try {
+
+                return getFontFamily(fontId);
+
+              } catch {
+
+                return null;
+
+              }
+
+            },
+
+          onError: error => {
+
+            reportError(error, {
+
+              source: "session-screen"
+
+            });
+
+          },
+
+          onRequestDiagnostics: async () => {
+
+            try {
+
+              await copyDiagnosticReport();
+
+            } catch (error) {
+
+              reportError(error, {
+
+                source: "session-diagnostics"
+
+              });
+
+            }
+
+          }
+
+        });
+
+      await controllers.sessionScreen.mount(root);
+
+      ensureStartupActive();
+
+      installWorkspaceGateMonitoring();
+
+      synchronizeWorkspaceGate();
+
+    }
 
     setStartupStatus(
 
@@ -3877,7 +4887,8 @@ export function destroy() {
   cleanup.clear();
 
   const order = [
-
+    "sessionScreen",
+    
     "polaroidWidget",
 
     "ticketWidget",
@@ -3927,6 +4938,14 @@ export function destroy() {
 
   // Stop runtime controllers without ending
   // the persistent working day or session.
+
+  lifecycle.destroy();
+
+  illustrationResolver.destroy();
+
+  sessionAppearance.destroy();
+
+  connectivity.destroy();
 
   sessionLifecycle.destroy();
 
