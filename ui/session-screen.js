@@ -17,7 +17,9 @@ import connectivity from "../core/connectivity.js";
 import sessionLifecycle from "../core/session-lifecycle.js";
 import sessionAppearance from "../core/session-appearance.js";
 import illustrationResolver from "../core/illustration-resolver.js";
-
+import {
+  createAppearanceIcon
+} from "../core/appearance-icons.js";
 import {
   EVENTS,
   on,
@@ -35,7 +37,7 @@ import {
 // Configuration
 // ==================================================
 
-export const SESSION_SCREEN_VERSION = "1.0.0";
+export const SESSION_SCREEN_VERSION = "1.1.0";
 
 const MOBILE_QUERY = "(max-width: 600px)";
 
@@ -1739,7 +1741,12 @@ export function createSessionScreen({
   let appliedAppearanceVariables = [];
 
   let screenSettings = {};
+  
+  let polaroidPresentation = null;
 
+  const polaroidVariableNames =
+    new Set();
+  
   let previousFocus = null;
 
   let confirmationReturnFocus = null;
@@ -2118,7 +2125,7 @@ export function createSessionScreen({
       element.textContent = weekday;
 
     }
-
+    updatePolaroidYear(current);
     removeDetachedBindings();
 
     for (const [element, record] of durationElements) {
@@ -2447,7 +2454,8 @@ export function createSessionScreen({
 
       screenSettings =
         presentation.screen || {};
-
+      polaroidPresentation =
+        presentation.polaroid || null;
       for (const [key, value] of Object.entries(
         presentation.variables || {}
       )) {
@@ -2526,6 +2534,371 @@ export function createSessionScreen({
     } catch (error) {
 
       reportError(error);
+
+    }
+
+  }
+  // ==================================================
+  // System collectible polaroid
+  // ==================================================
+
+  /*
+   * Horizontal illustration with an optional
+   * collectible polaroid frame.
+   *
+   * Footer:
+   *
+   * YEAR. | CUSTOM TEXT         SYMBOL
+   *
+   * The original image element remains intact.
+   * Illustration loading, verification and
+   * object URL management remain independent.
+   */
+
+  function applyPolaroidFrame(container) {
+
+    if (!container) {
+
+      return;
+
+    }
+
+    const presentation =
+      polaroidPresentation;
+
+    // Remove only the previous decorative footer.
+    // Never recreate or replace the image element.
+
+    container.querySelector(
+
+      ".dual-session-polaroid-footer"
+
+    )?.remove();
+
+    // Remove previously applied frame variables.
+
+    for (const key of
+
+      polaroidVariableNames
+
+    ) {
+
+      container.style.removeProperty(key);
+
+    }
+
+    polaroidVariableNames.clear();
+
+    const enabled =
+
+      presentation?.enabled === true;
+
+    container.classList.toggle(
+
+      "is-polaroid",
+
+      enabled
+
+    );
+
+    container.dataset.polaroid =
+      String(enabled);
+
+    if (!enabled) {
+
+      delete container.dataset.polaroidFooter;
+
+      delete container.dataset.polaroidText;
+
+      delete container.dataset.polaroidIcon;
+
+      return;
+
+    }
+
+
+    // --------------------------------------------------
+    // Apply resolved appearance colors and geometry
+    // --------------------------------------------------
+
+    for (const [key, value] of
+
+      Object.entries(
+        presentation.variables || {}
+      )
+
+    ) {
+
+      if (
+
+        key.startsWith("--dual-polaroid-") &&
+
+        typeof value === "string"
+
+      ) {
+
+        container.style.setProperty(
+
+          key,
+
+          value
+
+        );
+
+        polaroidVariableNames.add(key);
+
+      }
+
+    }
+
+    container.dataset.polaroidFooter =
+
+      String(
+
+        presentation.showFooter === true
+
+      );
+
+    container.dataset.polaroidText =
+
+      String(
+
+        presentation.showText === true
+
+      );
+
+    container.dataset.polaroidIcon =
+
+      String(
+
+        presentation.showIcon === true
+
+      );
+
+    if (!presentation.showFooter) {
+
+      return;
+
+    }
+
+
+    // --------------------------------------------------
+    // Footer
+    // --------------------------------------------------
+
+    const footer =
+      createElement(
+
+        "figcaption",
+
+        "dual-session-polaroid-footer"
+
+      );
+
+    footer.dataset.polaroidFooter = "";
+
+    footer.dataset.hasText =
+
+      String(
+
+        presentation.showText === true
+
+      );
+
+    footer.dataset.hasIcon =
+
+      String(
+
+        presentation.showIcon === true
+
+      );
+
+
+    // --------------------------------------------------
+    // Dynamic year
+    // --------------------------------------------------
+
+    const yearValue =
+      getCalendarParts().year;
+
+    const year =
+      createElement(
+
+        "span",
+
+        "dual-session-polaroid-year",
+
+        `${yearValue}.`
+
+      );
+
+    year.dataset.polaroidYear = "";
+
+    year.setAttribute(
+
+      "aria-label",
+
+      String(yearValue)
+
+    );
+
+    footer.append(year);
+
+
+    // --------------------------------------------------
+    // Vertical divider
+    // --------------------------------------------------
+
+    if (presentation.showDivider) {
+
+      const divider =
+        createElement(
+
+          "span",
+
+          "dual-session-polaroid-divider"
+
+        );
+
+      divider.setAttribute(
+
+        "aria-hidden",
+
+        "true"
+
+      );
+
+      footer.append(divider);
+
+    }
+
+
+    // --------------------------------------------------
+    // Customizable caption
+    // --------------------------------------------------
+
+    const caption =
+      createElement(
+
+        "span",
+
+        "dual-session-polaroid-text"
+
+      );
+
+    caption.hidden =
+
+      !presentation.showText;
+
+    if (presentation.showText) {
+
+      caption.textContent =
+        presentation.text;
+
+      caption.title =
+        presentation.text;
+
+    }
+
+    footer.append(caption);
+
+
+    // --------------------------------------------------
+    // Thematic icon
+    // --------------------------------------------------
+
+    if (presentation.showIcon) {
+
+      const symbol =
+        createAppearanceIcon(
+
+          presentation.iconId,
+
+          {
+
+            size:
+              presentation.geometry.iconSize,
+
+            strokeWidth: 1.25,
+
+            color: "currentColor",
+
+            decorative: true
+
+          }
+
+        );
+
+      if (symbol) {
+
+        const iconWrapper =
+          createElement(
+
+            "span",
+
+            "dual-session-polaroid-icon"
+
+          );
+
+        iconWrapper.setAttribute(
+
+          "aria-hidden",
+
+          "true"
+
+        );
+
+        iconWrapper.append(symbol);
+
+        footer.append(iconWrapper);
+
+      }
+
+    }
+
+    container.append(footer);
+
+  }
+
+
+  // ----------------------------------------------------
+  // Live calendar year
+  // ----------------------------------------------------
+
+  function updatePolaroidYear(
+    value = new Date()
+  ) {
+
+    const year =
+      screenHost.querySelector(
+
+        "[data-polaroid-year]"
+
+      );
+
+    if (!year) {
+
+      return;
+
+    }
+
+    const calendarYear =
+      getCalendarParts(value).year;
+
+    const label =
+      `${calendarYear}.`;
+
+    if (year.textContent !== label) {
+
+      year.textContent = label;
+
+      year.setAttribute(
+
+        "aria-label",
+
+        String(calendarYear)
+
+      );
 
     }
 
@@ -3278,6 +3651,8 @@ export function createSessionScreen({
     image.hidden = true;
 
     illustration.append(image);
+
+    applyPolaroidFrame(illustration);
 
     left.append(illustration);
 
@@ -6556,7 +6931,40 @@ export function createSessionScreen({
 
       systemIllustrationAllowed:
         !isMobile(),
+      polaroid: {
 
+        configured:
+          Boolean(polaroidPresentation),
+
+        enabled:
+          polaroidPresentation?.enabled === true,
+
+        visible:
+          Boolean(
+            screenHost.querySelector(
+              "[data-session-illustration]:not([hidden])"
+            )
+          ),
+
+        year:
+          getCalendarParts().year,
+
+        yearEditable: false,
+
+        text:
+          polaroidPresentation?.text ?? null,
+
+        iconId:
+          polaroidPresentation?.iconId ?? null,
+
+        colorMode:
+          polaroidPresentation?.colorMode ?? null,
+
+        hiddenOnMobile: true,
+
+        independentDesktopPolaroids: true
+
+      },
       lastFailureCode,
 
       features: {
