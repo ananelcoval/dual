@@ -1,7 +1,7 @@
 /* ==================================================
    DUAL. — Appearance Gallery
    Foundation 01.8
-   Version: 1.1.0
+   Version: 1.2.0
    ==================================================
 
    - Appearance gallery
@@ -14,8 +14,8 @@
    - Illustration settings
    - Break phrase management
 
-   The gallery inherits workspace typography
-   and theme variables.
+   The gallery uses an independent system palette
+   and shared workspace typography.
 
    Individual previews use isolated palettes.
 
@@ -26,40 +26,22 @@
    01. GALLERY VARIABLES
    ================================================== */
 
+
 .appearance-gallery {
+  --appearance-surface: #FAF7F2;
+  --appearance-background: #F2ECE4;
 
-  --appearance-surface:
-    var(--color-surface, #F8F5EF);
+  --appearance-text: #483B32;
+  --appearance-muted: #776457;
 
-  --appearance-background:
-    var(--color-background, #F2ECE4);
+  --appearance-primary: #722D38;
+  --appearance-accent: #722D38;
+  --appearance-border: #D7C8BA;
+  --appearance-on-primary: #FFFFFF;
 
-  --appearance-text:
-    var(--color-text, #483B32);
-
-  --appearance-muted:
-    var(--color-text-muted, #776457);
-
-  --appearance-primary:
-    var(--color-primary, #722D38);
-
-  --appearance-accent:
-    var(--color-accent, #722D38);
-
-  --appearance-border:
-    var(--color-border, #D7C8BA);
-
-  --appearance-on-primary:
-    var(--color-primary-contrast, #FFFFFF);
-
-  --appearance-hover:
-    var(--color-surface-hover, #EEE7DE);
-
-  --appearance-muted-surface:
-    var(--color-surface-muted, #EEE7DE);
-
-  --appearance-danger:
-    var(--color-danger, #A13B3B);
+  --appearance-hover: #EEE7DE;
+  --appearance-muted-surface: #EAE1D6;
+  --appearance-danger: #A13B3B;
 
   --appearance-font-body:
     var(--font-body, Arial, sans-serif);
@@ -70,28 +52,21 @@
   --appearance-font-editorial:
     var(--font-editorial, Georgia, serif);
 
-  --appearance-radius:
-    var(--radius-lg, 14px);
+  --appearance-radius: 10px;
+  --appearance-control-radius: 7px;
+  --appearance-card-radius: 10px;
 
-  --appearance-control-radius:
-    var(--radius-md, 10px);
-
-  --appearance-card-radius:
-    var(--radius-lg, 14px);
-
-  --appearance-gap: 20px;
+  --appearance-gap: 14px;
 
   --appearance-padding:
-    clamp(20px, 3vw, 38px);
+    clamp(16px, 2vw, 24px);
 
-  --appearance-content-width: 1440px;
+  --appearance-content-width: 1600px;
 
   --appearance-overlay-index: 15000;
-
   --appearance-dialog-index: 10;
 
   --appearance-transition: 150ms ease;
-
 }
 
 
@@ -238,116 +213,77 @@
    03. HEADER
    ================================================== */
 
+
 .appearance-gallery-header {
+  position: relative;
 
-  display: flex;
-
+  display: grid;
   flex: 0 0 auto;
 
-  flex-direction: column;
+  grid-template-columns:
+    minmax(0, 1fr)
+    minmax(0, 1fr);
 
-  gap: 20px;
+  align-items: center;
+
+  gap: 8px 20px;
 
   width: 100%;
-
   max-width: var(--appearance-content-width);
-
   min-width: 0;
 
   margin-inline: auto;
 
   padding-block-start:
-
-    max(
-
-      25px,
-
-      env(safe-area-inset-top, 0px)
-
-    );
+    max(12px, env(safe-area-inset-top, 0px));
 
   padding-inline-start:
-
     max(
-
       var(--appearance-padding),
-
       env(safe-area-inset-left, 0px)
-
     );
 
   padding-inline-end:
-
     max(
-
       var(--appearance-padding),
-
       env(safe-area-inset-right, 0px)
-
     );
 
-  padding-bottom: 18px;
-
+  padding-bottom: 8px;
 }
 
 .appearance-gallery-heading {
-
   display: flex;
+  grid-column: 1 / -1;
 
   align-items: center;
-
   justify-content: space-between;
 
-  gap: 20px;
-
+  gap: 12px;
   min-width: 0;
-
 }
 
 .appearance-gallery-title-group {
-
   display: flex;
-
   flex: 1;
-
-  flex-direction: column;
-
-  gap: 5px;
-
+  align-items: center;
+  gap: 10px;
   min-width: 0;
-
 }
 
 .appearance-gallery-eyebrow {
-
-  color: var(--appearance-muted);
-
-  font-family: var(--appearance-font-body);
-
-  font-size: 10px;
-
-  font-weight: 500;
-
-  letter-spacing: 0.16em;
-
-  text-transform: uppercase;
-
+  display: none;
 }
 
 .appearance-gallery-title {
+  color: var(--appearance-text);
 
-  color: var(--appearance-primary);
-
-  font-family: var(--appearance-font-editorial);
-
-  font-size: clamp(31px, 4vw, 46px);
-
+  font-family: var(--appearance-font-heading);
+  font-size: 24px;
   font-weight: 400;
 
-  line-height: 1.1;
-
-  letter-spacing: -0.045em;
-
+  line-height: 1.15;
+  letter-spacing: -0.025em;
 }
 
 
@@ -355,110 +291,68 @@
    04. WORKSPACE SCOPE SELECTOR
    ================================================== */
 
-.appearance-scope-selector {
 
-  display: grid;
+.appearance-scope-selector {
+  display: inline-grid;
 
   grid-template-columns:
-
     repeat(3, minmax(0, 1fr));
 
-  gap: 10px;
+  align-items: center;
+  gap: 3px;
 
-  width: 100%;
+  width: min(100%, 310px);
+  padding: 3px;
 
+  border: 1px solid var(--appearance-border);
+  border-radius: 9px;
+  background: var(--appearance-muted-surface);
 }
 
 .appearance-scope-option {
-
   display: flex;
-
-  flex-direction: column;
-
-  align-items: flex-start;
-
+  align-items: center;
   justify-content: center;
 
-  gap: 5px;
-
   width: 100%;
-
   min-width: 0;
+  min-height: 28px;
 
-  min-height: 70px;
+  padding: 5px 12px;
 
-  padding: 13px 18px;
+  border: 1px solid transparent;
+  border-radius: 6px;
 
-  border: 1px solid var(--appearance-border);
+  background: transparent;
+  color: var(--appearance-muted);
 
-  border-radius: var(--appearance-radius);
-
-  background: var(--appearance-surface);
-
-  color: var(--appearance-text);
-
-  text-align: left;
-
+  text-align: center;
   cursor: pointer;
 
   transition:
-
     background-color var(--appearance-transition),
-
     border-color var(--appearance-transition);
-
 }
 
 .appearance-scope-option[data-selected="true"] {
-
-  border-color: var(--appearance-primary);
-
-  background: color-mix(
-
-    in srgb,
-
-    var(--appearance-primary) 7%,
-
-    var(--appearance-surface)
-
-  );
-
-}
-
-.appearance-scope-name {
-
-  font-family: var(--appearance-font-editorial);
-
-  font-size: 23px;
-
-  font-weight: 400;
-
-  line-height: 1.15;
-
-  letter-spacing: -0.025em;
-
-}
-
-.appearance-scope-option[data-selected="true"]
-
-.appearance-scope-name {
-
+  border-color: var(--appearance-border);
   color: var(--appearance-primary);
+  background: var(--appearance-surface);
 
+  box-shadow:
+    0 1px 3px rgb(72 59 50 / 7%);
+}
+
+.appearance-scope-name {
+  font-family: var(--appearance-font-body);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
 }
 
 .appearance-scope-description {
-
-  color: var(--appearance-muted);
-
-  font-size: 10px;
-
-  font-weight: 400;
-
-  line-height: 1.4;
-
-  overflow-wrap: anywhere;
-
+  display: none;
 }
 
 
@@ -466,74 +360,55 @@
    05. ACTIVE APPEARANCE
    ================================================== */
 
+
 .appearance-current {
-
   display: flex;
-
   align-items: center;
-
-  justify-content: space-between;
-
-  gap: 16px;
-
-  width: 100%;
+  justify-content: flex-end;
+  gap: 10px;
 
   min-width: 0;
 
-  padding: 13px 17px;
-
-  border: 1px solid var(--appearance-border);
-
-  border-radius: var(--appearance-radius);
-
-  background: var(--appearance-surface);
-
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 
 .appearance-current-info {
-
   display: flex;
-
   flex: 1;
-
-  flex-direction: column;
-
-  gap: 4px;
-
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
   min-width: 0;
-
 }
 
 .appearance-current-label {
-
   color: var(--appearance-muted);
-
-  font-size: 9px;
-
-  font-weight: 500;
-
-  letter-spacing: 0.12em;
-
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0;
 }
 
 .appearance-current-name {
-
   color: var(--appearance-primary);
-
-  font-family: var(--appearance-font-editorial);
-
-  font-size: 23px;
-
-  line-height: 1.15;
-
+  font-family: var(--appearance-font-body);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
   overflow-wrap: anywhere;
-
 }
 
 .appearance-current > button {
-
   flex-shrink: 0;
+  min-height: 30px;
+  padding: 5px 10px;
+  font-size: 11px;
+}
 
+.appearance-preview-notice {
+  grid-column: 1 / -1;
 }
 
 
@@ -685,60 +560,43 @@
    08. SCROLLABLE CONTENT
    ================================================== */
 
-.appearance-gallery-content {
 
-  flex: 1 1 auto;
+.appearance-gallery-content {
+  position: relative;
+  flex: 1 1 0;
 
   width: 100%;
-
   max-width: var(--appearance-content-width);
-
   min-width: 0;
-
   min-height: 0;
 
   margin-inline: auto;
 
-  padding-block-start: 23px;
+  padding-block-start: 16px;
 
   padding-block-end:
-
-    max(
-
-      36px,
-
-      env(safe-area-inset-bottom, 0px)
-
-    );
+    max(24px, env(safe-area-inset-bottom, 0px));
 
   padding-inline-start:
-
     max(
-
       var(--appearance-padding),
-
       env(safe-area-inset-left, 0px)
-
     );
 
   padding-inline-end:
-
     max(
-
       var(--appearance-padding),
-
       env(safe-area-inset-right, 0px)
-
     );
 
   overflow-x: hidden;
-
   overflow-y: auto;
 
   overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
 
   -webkit-overflow-scrolling: touch;
-
 }
 
 .appearance-gallery-content > * + * {
@@ -1051,11 +909,18 @@
 }
 
 .appearance-select {
+  -webkit-appearance: none;
+  appearance: none;
 
-  padding-right: 28px;
+  padding-right: 32px;
+
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23776457' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
+
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 15px;
 
   cursor: pointer;
-
 }
 
 textarea.appearance-input {
@@ -3654,19 +3519,10 @@ textarea.appearance-input {
 @media (min-width: 1440px) {
 
   .appearance-card-grid {
-
     grid-template-columns:
+      repeat(5, minmax(0, 1fr));
 
-      repeat(4, minmax(0, 1fr));
-
-    gap: 22px;
-
-  }
-
-  .appearance-gallery-header {
-
-    gap: 22px;
-
+    gap: 16px;
   }
 
   .appearance-editor-preview {
@@ -3779,45 +3635,35 @@ textarea.appearance-input {
 @media (max-height: 700px) {
 
   .appearance-gallery-header {
-
-    gap: 12px;
-
-    padding-block-start: 15px;
-
-    padding-bottom: 12px;
-
+    gap: 6px 16px;
+    padding-block-start: 8px;
+    padding-bottom: 6px;
   }
 
   .appearance-gallery-title {
-
-    font-size: 33px;
-
+    font-size: 21px;
   }
 
   .appearance-scope-option {
-
-    min-height: 58px;
-
-    padding-block: 9px;
-
+    min-height: 28px;
+    padding-block: 4px;
   }
 
   .appearance-current {
-
-    padding-block: 9px;
-
+    padding-block: 0;
   }
 
   .appearance-current-name {
-
-    font-size: 20px;
-
+    font-size: 12px;
   }
 
   .appearance-gallery-navigation {
+    min-height: 32px;
+  }
 
-    min-height: 39px;
-
+  .appearance-navigation-tab {
+    min-height: 32px;
+    padding-block: 6px;
   }
 
   .appearance-editor-header {
@@ -3842,160 +3688,96 @@ textarea.appearance-input {
 @media (max-width: 600px) {
 
   .appearance-gallery {
+    --appearance-padding: 14px;
+    --appearance-gap: 12px;
+    --appearance-radius: 10px;
 
-    --appearance-padding: 17px;
-
-    --appearance-gap: 16px;
-
-    --appearance-radius: 13px;
-
-  }
-
-  /*
-     A full-page mobile scroll is used.
-
-     Avoid trapping all content beneath
-     a tall persistent header on small screens.
-  */
-
-  .appearance-gallery {
-
-    display: block;
-
-    overflow-x: hidden;
-
-    overflow-y: auto;
-
-    overscroll-behavior: contain;
-
-    -webkit-overflow-scrolling: touch;
-
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
   }
 
   .appearance-gallery-header {
-
-    gap: 14px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
 
     padding-top:
+      max(10px, env(safe-area-inset-top, 0px));
 
-      max(
+    padding-bottom: 8px;
+  }
 
-        19px,
-
-        env(safe-area-inset-top, 0px)
-
-      );
-
-    padding-bottom: 12px;
-
+  .appearance-gallery-heading {
+    grid-column: 1 / -1;
   }
 
   .appearance-gallery-title {
-
-    font-size: 35px;
-
-  }
-
-  .appearance-gallery-eyebrow {
-
-    font-size: 9px;
-
+    font-size: 21px;
   }
 
   .appearance-scope-selector {
-
-    gap: 6px;
-
+    width: 100%;
+    gap: 3px;
   }
 
   .appearance-scope-option {
-
     align-items: center;
-
-    min-height: 66px;
-
-    gap: 4px;
-
-    padding: 9px 5px;
-
+    min-height: 36px;
+    padding: 6px 8px;
     text-align: center;
-
   }
 
   .appearance-scope-name {
-
-    font-size: 20px;
-
+    font-size: 12px;
   }
 
   .appearance-scope-description {
-
-    font-size: 9px;
-
+    display: none;
   }
 
   .appearance-current {
+    gap: 8px;
+    padding: 0;
+  }
 
-    gap: 10px;
-
-    padding: 11px;
-
+  .appearance-current-info {
+    flex-wrap: wrap;
+    gap: 5px;
   }
 
   .appearance-current-label {
-
-    font-size: 8px;
-
+    font-size: 10px;
   }
 
   .appearance-current-name {
-
-    font-size: 20px;
-
+    font-size: 12px;
   }
 
   .appearance-current > button {
-
-    min-height: 36px;
-
+    min-height: 32px;
     padding-inline: 10px;
-
-    font-size: 10px;
-
+    font-size: 11px;
   }
 
   .appearance-gallery-navigation {
-
-    gap: 20px;
-
+    gap: 18px;
   }
 
   .appearance-navigation-tab {
-
-    min-height: 43px;
-
+    min-height: 40px;
     font-size: 12px;
-
   }
 
   .appearance-gallery-content {
-
+    flex: 1 1 0;
     min-height: 0;
-
-    padding-top: 17px;
+    padding-top: 14px;
 
     padding-bottom:
+      max(20px, env(safe-area-inset-bottom, 0px));
 
-      max(
-
-        28px,
-
-        env(safe-area-inset-bottom, 0px)
-
-      );
-
-    overflow: visible;
-
+    overflow-x: hidden;
+    overflow-y: auto;
   }
 
   .appearance-gallery-toolbar {
@@ -4538,15 +4320,11 @@ textarea.appearance-input {
   }
 
   .appearance-scope-name {
-
-    font-size: 18px;
-
+    font-size: 12px;
   }
 
   .appearance-scope-description {
-
-    font-size: 8px;
-
+    display: none;
   }
 
   .appearance-card-grid {
@@ -4599,17 +4377,14 @@ textarea.appearance-input {
 @media (max-height: 480px) and (max-width: 900px) {
 
   .appearance-gallery {
-
-    display: block;
-
-    overflow-y: auto;
-
+    display: flex;
+    overflow: hidden;
   }
 
   .appearance-gallery-content {
-
-    overflow: visible;
-
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
   }
 
   .appearance-dialog-overlay {
