@@ -113,7 +113,7 @@
 
 .system-bar {
   position: fixed;
-  top: max(16px, env(safe-area-inset-top));
+  top: max(16px, var(--dual-safe-area-top, 0px));
   left: var(--desktop-padding, 32px);
   right: var(--desktop-padding, 32px);
   z-index: var(--z-system-bar, 10000);
@@ -991,7 +991,7 @@
     z-index: var(--z-modal, 10400);
     width: min(320px, 88vw);
     padding:
-      max(20px, env(safe-area-inset-top))
+      max(20px, var(--dual-safe-area-top, 0px))
       20px
       max(20px, env(safe-area-inset-bottom));
     background: var(--color-surface);
@@ -1568,7 +1568,7 @@
 
 @media (max-width: 600px) {
   .system-bar {
-    top: max(10px, env(safe-area-inset-top, 0px));
+    top: max(10px, var(--dual-safe-area-top, 0px));
     left: max(
       var(--desktop-padding, 16px),
       env(safe-area-inset-left, 0px)
@@ -1582,7 +1582,7 @@
   .desktop-content {
     padding-top: calc(
       var(--desktop-top-offset) +
-      max(0px, env(safe-area-inset-top, 0px) - 10px)
+      max(0px, var(--dual-safe-area-top, 0px) - 10px)
     );
     padding-left: max(
       var(--desktop-padding, 16px),
