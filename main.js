@@ -3923,19 +3923,36 @@ function updateWorkspaceBounds() {
     height
 
   } = getLayoutViewport();
+ 
+// Mobile workspace preserves the system bar.
 
-  // Core controls the mobile fullscreen mode.
+  if (width <= RESPONSIVE_CONFIG.mobileWidth) {
 
-  if (
+    const bar = controllers.systemBar?.element;
 
-    width <= RESPONSIVE_CONFIG.mobileWidth
+    if (!bar?.isConnected) {
+      return;
+    }
 
-  ) {
+    const rect = bar.getBoundingClientRect();
 
-    windows.setWorkspaceBounds(null);
+    if (rect.width <= 0 || rect.height <= 0) {
+      return;
+    }
+
+    const top = Math.min(
+      height - 1,
+      Math.max(0, Math.ceil(rect.bottom) + 8)
+    );
+
+    windows.setWorkspaceBounds({
+      x: 0,
+      y: top,
+      width,
+      height: Math.max(1, height - top)
+    });
 
     return;
-
   }
 
   const systemBar =
