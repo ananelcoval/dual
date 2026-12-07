@@ -172,19 +172,6 @@ export function isMobileMode() {
 
 export function getWorkspaceBounds() {
 
-  if (isMobileMode()) {
-
-    return {
-
-      x: 0,
-      y: 0,
-      width: viewport.width,
-      height: viewport.height
-
-    };
-
-  }
-
   if (workspaceOverride) {
 
     const x = Math.min(
@@ -239,6 +226,15 @@ export function getWorkspaceBounds() {
 
     };
 
+  }
+
+  if (isMobileMode()) {
+    return {
+      x: 0,
+      y: 0,
+      width: viewport.width,
+      height: viewport.height
+    };
   }
 
   const margin =
