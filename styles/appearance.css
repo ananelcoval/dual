@@ -1,0 +1,4848 @@
+/* ==================================================
+   DUAL. — Appearance Gallery
+   Foundation 01.8
+   Version: 1.0.0
+   ==================================================
+
+   - Appearance gallery
+   - Collection management
+   - Calendar scheduling
+   - Visual appearance editor
+   - Procedural pattern library
+   - System screen settings
+   - Desktop decoration settings
+   - Illustration settings
+   - Break phrase management
+
+   The gallery inherits workspace typography
+   and theme variables.
+
+   Individual previews use isolated palettes.
+
+   ================================================== */
+
+
+/* ==================================================
+   01. GALLERY VARIABLES
+   ================================================== */
+
+.appearance-gallery {
+
+  --appearance-surface:
+    var(--color-surface, #F8F5EF);
+
+  --appearance-background:
+    var(--color-background, #F2ECE4);
+
+  --appearance-text:
+    var(--color-text, #483B32);
+
+  --appearance-muted:
+    var(--color-text-muted, #776457);
+
+  --appearance-primary:
+    var(--color-primary, #722D38);
+
+  --appearance-accent:
+    var(--color-accent, #722D38);
+
+  --appearance-border:
+    var(--color-border, #D7C8BA);
+
+  --appearance-on-primary:
+    var(--color-primary-contrast, #FFFFFF);
+
+  --appearance-hover:
+    var(--color-surface-hover, #EEE7DE);
+
+  --appearance-muted-surface:
+    var(--color-surface-muted, #EEE7DE);
+
+  --appearance-danger:
+    var(--color-danger, #A13B3B);
+
+  --appearance-font-body:
+    var(--font-body, Arial, sans-serif);
+
+  --appearance-font-heading:
+    var(--font-heading, Georgia, serif);
+
+  --appearance-font-editorial:
+    var(--font-editorial, Georgia, serif);
+
+  --appearance-radius:
+    var(--radius-lg, 14px);
+
+  --appearance-control-radius:
+    var(--radius-md, 10px);
+
+  --appearance-card-radius:
+    var(--radius-lg, 14px);
+
+  --appearance-gap: 20px;
+
+  --appearance-padding:
+    clamp(20px, 3vw, 38px);
+
+  --appearance-content-width: 1440px;
+
+  --appearance-overlay-index: 15000;
+
+  --appearance-dialog-index: 10;
+
+  --appearance-transition: 150ms ease;
+
+}
+
+
+/* ==================================================
+   02. ROOT AND ISOLATION
+   ================================================== */
+
+.appearance-gallery {
+
+  position: fixed;
+
+  inset: 0;
+
+  z-index: var(--appearance-overlay-index);
+
+  display: flex;
+
+  flex-direction: column;
+
+  width: 100%;
+
+  height: 100%;
+
+  min-width: 0;
+
+  min-height: 0;
+
+  overflow: hidden;
+
+  isolation: isolate;
+
+  color: var(--appearance-text);
+
+  background: var(--appearance-background);
+
+  font-family: var(--appearance-font-body);
+
+  font-size: 13px;
+
+  line-height: 1.5;
+
+  color-scheme: light;
+
+  -webkit-font-smoothing: antialiased;
+
+  -webkit-text-size-adjust: 100%;
+
+  text-size-adjust: 100%;
+
+}
+
+.appearance-gallery,
+
+.appearance-gallery *,
+
+.appearance-gallery *::before,
+
+.appearance-gallery *::after {
+
+  box-sizing: border-box;
+
+}
+
+.appearance-gallery[hidden],
+
+.appearance-gallery [hidden] {
+
+  display: none !important;
+
+}
+
+.appearance-gallery h1,
+
+.appearance-gallery h2,
+
+.appearance-gallery h3,
+
+.appearance-gallery h4,
+
+.appearance-gallery p {
+
+  margin: 0;
+
+}
+
+.appearance-gallery button,
+
+.appearance-gallery input,
+
+.appearance-gallery select,
+
+.appearance-gallery textarea {
+
+  font-family: inherit;
+
+}
+
+.appearance-gallery button {
+
+  -webkit-appearance: none;
+
+  appearance: none;
+
+  -webkit-tap-highlight-color: transparent;
+
+}
+
+.appearance-gallery button:disabled {
+
+  cursor: not-allowed;
+
+}
+
+.appearance-gallery :focus-visible {
+
+  outline: 2px solid var(--appearance-accent);
+
+  outline-offset: 3px;
+
+}
+
+.appearance-gallery ::selection {
+
+  color: var(--appearance-on-primary);
+
+  background: var(--appearance-primary);
+
+}
+
+.appearance-gallery .appearance-muted {
+
+  color: var(--appearance-muted);
+
+  font-size: 12px;
+
+  line-height: 1.6;
+
+  overflow-wrap: anywhere;
+
+}
+
+
+/* ==================================================
+   03. HEADER
+   ================================================== */
+
+.appearance-gallery-header {
+
+  display: flex;
+
+  flex: 0 0 auto;
+
+  flex-direction: column;
+
+  gap: 20px;
+
+  width: 100%;
+
+  max-width: var(--appearance-content-width);
+
+  min-width: 0;
+
+  margin-inline: auto;
+
+  padding-block-start:
+
+    max(
+
+      25px,
+
+      env(safe-area-inset-top, 0px)
+
+    );
+
+  padding-inline-start:
+
+    max(
+
+      var(--appearance-padding),
+
+      env(safe-area-inset-left, 0px)
+
+    );
+
+  padding-inline-end:
+
+    max(
+
+      var(--appearance-padding),
+
+      env(safe-area-inset-right, 0px)
+
+    );
+
+  padding-bottom: 18px;
+
+}
+
+.appearance-gallery-heading {
+
+  display: flex;
+
+  align-items: center;
+
+  justify-content: space-between;
+
+  gap: 20px;
+
+  min-width: 0;
+
+}
+
+.appearance-gallery-title-group {
+
+  display: flex;
+
+  flex: 1;
+
+  flex-direction: column;
+
+  gap: 5px;
+
+  min-width: 0;
+
+}
+
+.appearance-gallery-eyebrow {
+
+  color: var(--appearance-muted);
+
+  font-family: var(--appearance-font-body);
+
+  font-size: 10px;
+
+  font-weight: 500;
+
+  letter-spacing: 0.16em;
+
+  text-transform: uppercase;
+
+}
+
+.appearance-gallery-title {
+
+  color: var(--appearance-primary);
+
+  font-family: var(--appearance-font-editorial);
+
+  font-size: clamp(31px, 4vw, 46px);
+
+  font-weight: 400;
+
+  line-height: 1.1;
+
+  letter-spacing: -0.045em;
+
+}
+
+
+/* ==================================================
+   04. WORKSPACE SCOPE SELECTOR
+   ================================================== */
+
+.appearance-scope-selector {
+
+  display: grid;
+
+  grid-template-columns:
+
+    repeat(3, minmax(0, 1fr));
+
+  gap: 10px;
+
+  width: 100%;
+
+}
+
+.appearance-scope-option {
+
+  display: flex;
+
+  flex-direction: column;
+
+  align-items: flex-start;
+
+  justify-content: center;
+
+  gap: 5px;
+
+  width: 100%;
+
+  min-width: 0;
+
+  min-height: 70px;
+
+  padding: 13px 18px;
+
+  border: 1px solid var(--appearance-border);
+
+  border-radius: var(--appearance-radius);
+
+  background: var(--appearance-surface);
+
+  color: var(--appearance-text);
+
+  text-align: left;
+
+  cursor: pointer;
+
+  transition:
+
+    background-color var(--appearance-transition),
+
+    border-color var(--appearance-transition);
+
+}
+
+.appearance-scope-option[data-selected="true"] {
+
+  border-color: var(--appearance-primary);
+
+  background: color-mix(
+
+    in srgb,
+
+    var(--appearance-primary) 7%,
+
+    var(--appearance-surface)
+
+  );
+
+}
+
+.appearance-scope-name {
+
+  font-family: var(--appearance-font-editorial);
+
+  font-size: 23px;
+
+  font-weight: 400;
+
+  line-height: 1.15;
+
+  letter-spacing: -0.025em;
+
+}
+
+.appearance-scope-option[data-selected="true"]
+
+.appearance-scope-name {
+
+  color: var(--appearance-primary);
+
+}
+
+.appearance-scope-description {
+
+  color: var(--appearance-muted);
+
+  font-size: 10px;
+
+  font-weight: 400;
+
+  line-height: 1.4;
+
+  overflow-wrap: anywhere;
+
+}
+
+
+/* ==================================================
+   05. ACTIVE APPEARANCE
+   ================================================== */
+
+.appearance-current {
+
+  display: flex;
+
+  align-items: center;
+
+  justify-content: space-between;
+
+  gap: 16px;
+
+  width: 100%;
+
+  min-width: 0;
+
+  padding: 13px 17px;
+
+  border: 1px solid var(--appearance-border);
+
+  border-radius: var(--appearance-radius);
+
+  background: var(--appearance-surface);
+
+}
+
+.appearance-current-info {
+
+  display: flex;
+
+  flex: 1;
+
+  flex-direction: column;
+
+  gap: 4px;
+
+  min-width: 0;
+
+}
+
+.appearance-current-label {
+
+  color: var(--appearance-muted);
+
+  font-size: 9px;
+
+  font-weight: 500;
+
+  letter-spacing: 0.12em;
+
+}
+
+.appearance-current-name {
+
+  color: var(--appearance-primary);
+
+  font-family: var(--appearance-font-editorial);
+
+  font-size: 23px;
+
+  line-height: 1.15;
+
+  overflow-wrap: anywhere;
+
+}
+
+.appearance-current > button {
+
+  flex-shrink: 0;
+
+}
+
+
+/* ==================================================
+   06. TEMPORARY PREVIEW NOTICE
+   ================================================== */
+
+.appearance-preview-notice {
+
+  display: flex;
+
+  flex-wrap: wrap;
+
+  align-items: center;
+
+  gap: 10px;
+
+  min-width: 0;
+
+  padding: 11px 14px;
+
+  border: 1px solid var(--appearance-accent);
+
+  border-radius: var(--appearance-control-radius);
+
+  background: var(--appearance-surface);
+
+  color: var(--appearance-primary);
+
+}
+
+.appearance-preview-notice > span {
+
+  flex: 1;
+
+  min-width: 100px;
+
+  font-size: 12px;
+
+}
+
+.appearance-preview-notice .appearance-icon {
+
+  flex-shrink: 0;
+
+}
+
+.appearance-preview-notice button {
+
+  min-height: 34px;
+
+}
+
+
+/* ==================================================
+   07. NAVIGATION TABS
+   ================================================== */
+
+.appearance-gallery-navigation {
+
+  display: flex;
+
+  flex: 0 0 auto;
+
+  align-items: center;
+
+  gap: 24px;
+
+  width: 100%;
+
+  max-width: var(--appearance-content-width);
+
+  min-width: 0;
+
+  margin-inline: auto;
+
+  padding-inline: var(--appearance-padding);
+
+  border-bottom: 1px solid var(--appearance-border);
+
+  overflow-x: auto;
+
+  overscroll-behavior-x: contain;
+
+  scrollbar-width: none;
+
+}
+
+.appearance-gallery-navigation::-webkit-scrollbar {
+
+  display: none;
+
+}
+
+.appearance-navigation-tab {
+
+  position: relative;
+
+  flex: 0 0 auto;
+
+  min-height: 43px;
+
+  padding: 10px 2px 13px;
+
+  border: 0;
+
+  background: transparent;
+
+  color: var(--appearance-muted);
+
+  font-size: 13px;
+
+  font-weight: 400;
+
+  white-space: nowrap;
+
+  cursor: pointer;
+
+}
+
+.appearance-navigation-tab[data-selected="true"] {
+
+  color: var(--appearance-primary);
+
+  font-weight: 500;
+
+}
+
+.appearance-navigation-tab[data-selected="true"]::after {
+
+  content: "";
+
+  position: absolute;
+
+  right: 0;
+
+  bottom: 0;
+
+  left: 0;
+
+  height: 2px;
+
+  background: var(--appearance-primary);
+
+}
+
+
+/* ==================================================
+   08. SCROLLABLE CONTENT
+   ================================================== */
+
+.appearance-gallery-content {
+
+  flex: 1 1 auto;
+
+  width: 100%;
+
+  max-width: var(--appearance-content-width);
+
+  min-width: 0;
+
+  min-height: 0;
+
+  margin-inline: auto;
+
+  padding-block-start: 23px;
+
+  padding-block-end:
+
+    max(
+
+      36px,
+
+      env(safe-area-inset-bottom, 0px)
+
+    );
+
+  padding-inline-start:
+
+    max(
+
+      var(--appearance-padding),
+
+      env(safe-area-inset-left, 0px)
+
+    );
+
+  padding-inline-end:
+
+    max(
+
+      var(--appearance-padding),
+
+      env(safe-area-inset-right, 0px)
+
+    );
+
+  overflow-x: hidden;
+
+  overflow-y: auto;
+
+  overscroll-behavior: contain;
+
+  -webkit-overflow-scrolling: touch;
+
+}
+
+.appearance-gallery-content > * + * {
+
+  margin-top: var(--appearance-gap);
+
+}
+
+
+/* ==================================================
+   09. FEEDBACK
+   ================================================== */
+
+.appearance-gallery-feedback {
+
+  flex: 0 0 auto;
+
+  width: 100%;
+
+  max-width: var(--appearance-content-width);
+
+  margin-inline: auto;
+
+  padding-inline: var(--appearance-padding);
+
+}
+
+.appearance-gallery-feedback:empty {
+
+  display: none;
+
+}
+
+.appearance-feedback-error,
+
+.appearance-feedback-status,
+
+.appearance-feedback-pending {
+
+  display: flex;
+
+  align-items: center;
+
+  gap: 9px;
+
+  min-width: 0;
+
+  margin-top: 12px;
+
+  padding: 10px 13px;
+
+  border: 1px solid var(--appearance-border);
+
+  border-radius: var(--appearance-control-radius);
+
+  background: var(--appearance-surface);
+
+  color: var(--appearance-text);
+
+  font-size: 12px;
+
+  line-height: 1.5;
+
+  overflow-wrap: anywhere;
+
+}
+
+.appearance-feedback-error {
+
+  border-color: color-mix(
+
+    in srgb,
+
+    var(--appearance-danger) 35%,
+
+    var(--appearance-border)
+
+  );
+
+  color: var(--appearance-danger);
+
+}
+
+.appearance-feedback-status {
+
+  color: var(--appearance-primary);
+
+}
+
+.appearance-feedback-pending {
+
+  color: var(--appearance-muted);
+
+}
+
+.appearance-feedback-pending::before {
+
+  content: "";
+
+  flex: 0 0 13px;
+
+  width: 13px;
+
+  height: 13px;
+
+  border: 1px solid var(--appearance-border);
+
+  border-top-color: var(--appearance-primary);
+
+  border-radius: 50%;
+
+  animation: appearance-saving 800ms linear infinite;
+
+}
+
+@keyframes appearance-saving {
+
+  to {
+
+    transform: rotate(360deg);
+
+  }
+
+}
+
+
+/* ==================================================
+   10. ICONS AND BUTTONS
+   ================================================== */
+
+.appearance-icon {
+
+  display: inline-block;
+
+  flex-shrink: 0;
+
+  vertical-align: middle;
+
+}
+
+.appearance-icon-button {
+
+  display: inline-flex;
+
+  flex: 0 0 auto;
+
+  align-items: center;
+
+  justify-content: center;
+
+  width: 34px;
+
+  height: 34px;
+
+  padding: 0;
+
+  border: 1px solid var(--appearance-border);
+
+  border-radius: var(--appearance-control-radius);
+
+  color: var(--appearance-primary);
+
+  background: var(--appearance-surface);
+
+  cursor: pointer;
+
+  transition:
+
+    color var(--appearance-transition),
+
+    background-color var(--appearance-transition);
+
+}
+
+.appearance-primary-button,
+
+.appearance-secondary-button,
+
+.appearance-text-button {
+
+  display: inline-flex;
+
+  align-items: center;
+
+  justify-content: center;
+
+  gap: 8px;
+
+  min-width: 0;
+
+  min-height: 39px;
+
+  padding: 9px 14px;
+
+  border: 1px solid transparent;
+
+  border-radius: var(--appearance-control-radius);
+
+  font-size: 12px;
+
+  font-weight: 500;
+
+  line-height: 1.4;
+
+  text-align: center;
+
+  overflow-wrap: anywhere;
+
+  cursor: pointer;
+
+  transition:
+
+    color var(--appearance-transition),
+
+    background-color var(--appearance-transition),
+
+    border-color var(--appearance-transition);
+
+}
+
+.appearance-primary-button {
+
+  color: var(--appearance-on-primary);
+
+  background: var(--appearance-primary);
+
+}
+
+.appearance-secondary-button {
+
+  border-color: var(--appearance-border);
+
+  color: var(--appearance-primary);
+
+  background: var(--appearance-surface);
+
+}
+
+.appearance-text-button {
+
+  min-height: 32px;
+
+  padding: 6px 2px;
+
+  color: var(--appearance-primary);
+
+  background: transparent;
+
+  font-weight: 400;
+
+}
+
+.appearance-primary-button:disabled,
+
+.appearance-secondary-button:disabled,
+
+.appearance-text-button:disabled,
+
+.appearance-icon-button:disabled {
+
+  opacity: 0.48;
+
+}
+
+
+/* ==================================================
+   11. FORM CONTROLS
+   ================================================== */
+
+.appearance-input,
+
+.appearance-select {
+
+  display: block;
+
+  width: 100%;
+
+  min-width: 0;
+
+  min-height: 40px;
+
+  margin: 0;
+
+  padding: 10px 12px;
+
+  border: 1px solid var(--appearance-border);
+
+  border-radius: var(--appearance-control-radius);
+
+  background: var(--appearance-surface);
+
+  color: var(--appearance-text);
+
+  font-family: var(--appearance-font-body);
+
+  font-size: 13px;
+
+  font-weight: 400;
+
+  line-height: 1.5;
+
+}
+
+.appearance-input::placeholder {
+
+  color: var(--appearance-muted);
+
+  opacity: 0.75;
+
+}
+
+.appearance-select {
+
+  padding-right: 28px;
+
+  cursor: pointer;
+
+}
+
+textarea.appearance-input {
+
+  min-height: 95px;
+
+  resize: vertical;
+
+}
+
+.appearance-input:focus,
+
+.appearance-select:focus {
+
+  border-color: var(--appearance-accent);
+
+  outline: 1px solid var(--appearance-accent);
+
+  outline-offset: 1px;
+
+}
+
+.appearance-input:invalid:not(:placeholder-shown) {
+
+  border-color: var(--appearance-danger);
+
+}
+
+.appearance-field {
+
+  display: flex;
+
+  flex-direction: column;
+
+  align-items: stretch;
+
+  gap: 7px;
+
+  width: 100%;
+
+  min-width: 0;
+
+}
+
+.appearance-field-label {
+
+  color: var(--appearance-muted);
+
+  font-size: 11px;
+
+  font-weight: 500;
+
+  line-height: 1.4;
+
+}
+
+.appearance-checkbox {
+
+  display: flex;
+
+  align-items: flex-start;
+
+  gap: 9px;
+
+  min-width: 0;
+
+  color: var(--appearance-text);
+
+  font-size: 12px;
+
+  line-height: 1.5;
+
+  cursor: pointer;
+
+}
+
+.appearance-checkbox input {
+
+  flex: 0 0 15px;
+
+  width: 15px;
+
+  height: 15px;
+
+  margin: 2px 0 0;
+
+  accent-color: var(--appearance-primary);
+
+  cursor: pointer;
+
+}
+
+.appearance-checkbox > span {
+
+  min-width: 0;
+
+  overflow-wrap: anywhere;
+
+}
+
+
+/* ==================================================
+   12. GALLERY TOOLBAR
+   ================================================== */
+
+.appearance-gallery-toolbar {
+
+  display: grid;
+
+  grid-template-columns:
+
+    minmax(160px, 1.3fr)
+
+    minmax(140px, 0.8fr)
+
+    auto
+
+    auto;
+
+  align-items: center;
+
+  gap: 10px;
+
+  min-width: 0;
+
+}
+
+.appearance-gallery-toolbar > button {
+
+  min-height: 40px;
+
+}
+
+.appearance-gallery-filters {
+
+  display: flex;
+
+  flex-wrap: wrap;
+
+  align-items: center;
+
+  justify-content: space-between;
+
+  gap: 12px;
+
+  margin-top: 15px;
+
+}
+
+.appearance-gallery-count {
+
+  color: var(--appearance-muted);
+
+  font-size: 11px;
+
+}
+
+
+/* ==================================================
+   13. APPEARANCE CARD GRID
+   ================================================== */
+
+.appearance-card-grid {
+
+  display: grid;
+
+  grid-template-columns:
+
+    repeat(
+
+      auto-fill,
+
+      minmax(min(260px, 100%), 1fr)
+
+    );
+
+  align-items: stretch;
+
+  gap: 18px;
+
+  min-width: 0;
+
+}
+
+.appearance-card {
+
+  display: flex;
+
+  flex-direction: column;
+
+  min-width: 0;
+
+  overflow: hidden;
+
+  border: 1px solid var(--appearance-border);
+
+  border-radius: var(--appearance-card-radius);
+
+  background: var(--appearance-surface);
+
+  transition:
+
+    border-color var(--appearance-transition),
+
+    box-shadow var(--appearance-transition);
+
+}
+
+.appearance-card[data-active="true"] {
+
+  border-color: var(--appearance-primary);
+
+  box-shadow:
+
+    0 0 0 1px var(--appearance-primary);
+
+}
+
+.appearance-card[data-previewing="true"] {
+
+  outline: 2px dashed var(--appearance-accent);
+
+  outline-offset: 3px;
+
+}
+
+.appearance-card[data-available="false"]
+
+.appearance-card-preview-button {
+
+  opacity: 0.65;
+
+}
+
+.appearance-card-preview-button {
+
+  display: block;
+
+  width: 100%;
+
+  min-width: 0;
+
+  padding: 0;
+
+  overflow: hidden;
+
+  border: 0;
+
+  border-bottom: 1px solid var(--appearance-border);
+
+  border-radius: 0;
+
+  background: transparent;
+
+  cursor: pointer;
+
+  text-align: left;
+
+}
+
+.appearance-card-preview-button:focus-visible {
+
+  outline-offset: -3px;
+
+}
+
+
+/* ==================================================
+   14. CARD CONTENT
+   ================================================== */
+
+.appearance-card-body {
+
+  display: flex;
+
+  flex: 1;
+
+  flex-direction: column;
+
+  gap: 11px;
+
+  min-width: 0;
+
+  padding: 16px;
+
+}
+
+.appearance-card-title-row {
+
+  display: flex;
+
+  align-items: flex-start;
+
+  justify-content: space-between;
+
+  gap: 8px;
+
+}
+
+.appearance-card-name {
+
+  flex: 1;
+
+  min-width: 0;
+
+  color: var(--appearance-primary);
+
+  font-family: var(--appearance-font-editorial);
+
+  font-size: 21px;
+
+  font-weight: 400;
+
+  line-height: 1.2;
+
+  letter-spacing: -0.025em;
+
+  overflow-wrap: anywhere;
+
+}
+
+.appearance-card-active-mark {
+
+  display: inline-flex;
+
+  flex: 0 0 auto;
+
+  align-items: center;
+
+  gap: 4px;
+
+  margin-top: 3px;
+
+  color: var(--appearance-primary);
+
+  font-size: 10px;
+
+  font-weight: 500;
+
+}
+
+.appearance-card-metadata {
+
+  color: var(--appearance-muted);
+
+  font-size: 10px;
+
+  line-height: 1.4;
+
+}
+
+.appearance-card-swatches {
+
+  display: flex;
+
+  flex-wrap: wrap;
+
+  align-items: center;
+
+  gap: 5px;
+
+}
+
+.appearance-color-swatch {
+
+  display: block;
+
+  width: 19px;
+
+  height: 19px;
+
+  border: 1px solid rgba(0, 0, 0, 0.09);
+
+  border-radius: 50%;
+
+}
+
+.appearance-card-availability {
+
+  margin-top: 2px;
+
+  font-size: 10px;
+
+}
+
+.appearance-card-unavailable {
+
+  color: var(--appearance-muted);
+
+  font-size: 10px;
+
+  line-height: 1.5;
+
+}
+
+.appearance-card-actions {
+
+  display: flex;
+
+  align-items: center;
+
+  gap: 6px;
+
+  margin-top: auto;
+
+  padding-top: 3px;
+
+}
+
+.appearance-card-activate {
+
+  flex: 1;
+
+  min-width: 0;
+
+  min-height: 34px;
+
+  padding: 8px 9px;
+
+  border: 1px solid var(--appearance-primary);
+
+  border-radius: var(--appearance-control-radius);
+
+  color: var(--appearance-primary);
+
+  background: transparent;
+
+  font-size: 11px;
+
+  font-weight: 500;
+
+  line-height: 1.3;
+
+  cursor: pointer;
+
+}
+
+.appearance-card[data-active="true"]
+
+.appearance-card-activate {
+
+  color: var(--appearance-on-primary);
+
+  background: var(--appearance-primary);
+
+}
+
+.appearance-card-activate:disabled {
+
+  opacity: 0.5;
+
+}
+
+.appearance-card[data-active="true"]
+
+.appearance-card-activate:disabled {
+
+  opacity: 1;
+
+}
+
+.appearance-card-actions
+
+.appearance-icon-button {
+
+  width: 32px;
+
+  height: 32px;
+
+}
+
+.appearance-card-actions
+
+.appearance-icon {
+
+  width: 15px;
+
+  height: 15px;
+
+}
+
+.appearance-empty-state {
+
+  grid-column: 1 / -1;
+
+  padding: 35px 20px;
+
+  color: var(--appearance-muted);
+
+  font-size: 13px;
+
+  text-align: center;
+
+}
+
+
+/* ==================================================
+   15. VISUAL PREVIEW FOUNDATION
+   ================================================== */
+
+/*
+   Previews deliberately do not use inherited
+   workspace color variables.
+
+   Each preview has an independent palette.
+*/
+
+.appearance-visual-preview {
+
+  --preview-background: #E4D5C6;
+
+  --preview-panel: #F8F2EA;
+
+  --preview-text: #483B32;
+
+  --preview-muted: #776457;
+
+  --preview-accent: #722D38;
+
+  --preview-border: #A68F7C;
+
+  --preview-clock: #483B32;
+
+  --preview-onAccent: #FFFFFF;
+
+  --preview-details: #917D6C;
+
+  position: relative;
+
+  display: block;
+
+  width: 100%;
+
+  min-width: 0;
+
+  aspect-ratio: 16 / 10;
+
+  overflow: hidden;
+
+  isolation: isolate;
+
+  container-type: inline-size;
+
+  color: var(--preview-clock);
+
+  background-color: var(--preview-background);
+
+  font-family: Arial, sans-serif;
+
+  user-select: none;
+
+  -webkit-user-select: none;
+
+}
+
+.appearance-preview-pattern {
+
+  position: absolute;
+
+  inset: 0;
+
+  z-index: 0;
+
+  pointer-events: none;
+
+  background-position: center;
+
+  background-repeat: no-repeat;
+
+  background-size: 100% 100%;
+
+}
+
+
+/* ==================================================
+   16. SYSTEM SCREEN PREVIEW
+   ================================================== */
+
+.appearance-preview-system {
+
+  position: absolute;
+
+  inset: 0;
+
+  z-index: 1;
+
+  display: grid;
+
+  grid-template-columns:
+
+    minmax(0, 1fr)
+
+    minmax(0, 0.94fr);
+
+  align-items: center;
+
+  gap: 6%;
+
+  padding: 6%;
+
+}
+
+.appearance-preview-system-left {
+
+  display: flex;
+
+  flex-direction: column;
+
+  align-items: flex-start;
+
+  justify-content: center;
+
+  gap: 4px;
+
+  min-width: 0;
+
+}
+
+.appearance-preview-brand {
+
+  margin-bottom: 7%;
+
+  color: var(--preview-clock);
+
+  font-family: Arial, sans-serif;
+
+  font-size: 17px;
+
+  font-size: 7cqw;
+
+  font-weight: 600;
+
+  line-height: 1;
+
+  letter-spacing: -0.07em;
+
+}
+
+.appearance-preview-dot {
+
+  color: var(--preview-accent);
+
+}
+
+.appearance-preview-clock {
+
+  color: var(--preview-clock);
+
+  font-family: Georgia, serif;
+
+  font-size: 35px;
+
+  font-size: 16.6cqw;
+
+  font-weight: 400;
+
+  font-variant-numeric: tabular-nums;
+
+  line-height: 0.95;
+
+  letter-spacing: -0.075em;
+
+  white-space: nowrap;
+
+}
+
+.appearance-preview-date {
+
+  width: 100%;
+
+  margin-top: 5%;
+
+  padding-top: 7%;
+
+  border-top: 1px solid color-mix(
+
+    in srgb,
+
+    var(--preview-clock) 30%,
+
+    transparent
+
+  );
+
+  color: var(--preview-clock);
+
+  font-size: 6px;
+
+  font-size: 2.25cqw;
+
+  font-weight: 500;
+
+  letter-spacing: 0.06em;
+
+}
+
+.appearance-preview-weekday {
+
+  color: var(--preview-clock);
+
+  font-family: Georgia, serif;
+
+  font-size: 7px;
+
+  font-size: 2.7cqw;
+
+  font-style: italic;
+
+  opacity: 0.8;
+
+}
+
+
+/* ==================================================
+   17. SYSTEM PANEL PREVIEW
+   ================================================== */
+
+.appearance-preview-system-panel {
+
+  display: flex;
+
+  flex-direction: column;
+
+  justify-content: center;
+
+  gap: 5px;
+
+  gap: 2cqw;
+
+  width: 100%;
+
+  min-width: 0;
+
+  padding: 12%;
+
+  border-radius: 8px;
+
+  border-radius: 3.8cqw;
+
+  color: var(--preview-text);
+
+  background: var(--preview-panel);
+
+  box-shadow: 0 5px 14px rgb(0 0 0 / 5%);
+
+}
+
+.appearance-preview-eyebrow {
+
+  color: var(--preview-muted);
+
+  font-size: 4px;
+
+  font-size: 1.7cqw;
+
+  line-height: 1.4;
+
+  letter-spacing: 0.06em;
+
+  white-space: nowrap;
+
+}
+
+.appearance-preview-heading {
+
+  color: var(--preview-accent);
+
+  font-family: Georgia, serif;
+
+  font-size: 13px;
+
+  font-size: 5.7cqw;
+
+  font-weight: 400;
+
+  line-height: 1.2;
+
+  letter-spacing: -0.04em;
+
+}
+
+.appearance-preview-line {
+
+  width: 100%;
+
+  height: 1px;
+
+  margin-block: 1%;
+
+  background: var(--preview-border);
+
+  opacity: 0.35;
+
+}
+
+.appearance-preview-small-text {
+
+  color: var(--preview-muted);
+
+  font-size: 5px;
+
+  font-size: 2.1cqw;
+
+  line-height: 1.4;
+
+}
+
+.appearance-preview-context {
+
+  width: 100%;
+
+  height: 18px;
+
+  height: 8cqw;
+
+  border-radius: 3px;
+
+  border-radius: 1.5cqw;
+
+  background: color-mix(
+
+    in srgb,
+
+    var(--preview-accent) 8%,
+
+    var(--preview-panel)
+
+  );
+
+}
+
+.appearance-preview-toggle {
+
+  width: 100%;
+
+  padding: 4px;
+
+  padding: 1.4cqw;
+
+  border-radius: 999px;
+
+  color: var(--preview-muted);
+
+  background: color-mix(
+
+    in srgb,
+
+    var(--preview-accent) 10%,
+
+    var(--preview-panel)
+
+  );
+
+  font-size: 5px;
+
+  font-size: 2cqw;
+
+  text-align: center;
+
+  white-space: pre;
+
+}
+
+.appearance-preview-button {
+
+  display: flex;
+
+  align-items: center;
+
+  justify-content: center;
+
+  width: 100%;
+
+  min-height: 15px;
+
+  min-height: 6.8cqw;
+
+  padding: 3px;
+
+  border-radius: 3px;
+
+  border-radius: 1.4cqw;
+
+  color: var(--preview-onAccent);
+
+  background: var(--preview-accent);
+
+  font-size: 5px;
+
+  font-size: 2.1cqw;
+
+  line-height: 1.3;
+
+  text-align: center;
+
+}
+
+
+/* ==================================================
+   18. DESKTOP PREVIEW
+   ================================================== */
+
+.appearance-preview-desktop {
+
+  position: absolute;
+
+  inset: 0;
+
+  z-index: 1;
+
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 7%;
+
+  min-width: 0;
+
+  padding: 5%;
+
+}
+
+.appearance-preview-desktop-bar {
+
+  display: flex;
+
+  align-items: center;
+
+  justify-content: space-between;
+
+  min-height: 16px;
+
+  min-height: 7cqw;
+
+  padding: 3%;
+
+  border-radius: 4px;
+
+  border-radius: 1.7cqw;
+
+  color: var(--preview-onAccent);
+
+  background: var(--preview-accent);
+
+  font-size: 8px;
+
+  font-size: 3.2cqw;
+
+  line-height: 1;
+
+}
+
+.appearance-preview-desktop-content {
+
+  display: grid;
+
+  flex: 1;
+
+  grid-template-columns:
+
+    minmax(0, 1fr)
+
+    minmax(0, 1fr);
+
+  align-items: start;
+
+  gap: 8%;
+
+  min-height: 0;
+
+}
+
+.appearance-preview-signature {
+
+  align-self: center;
+
+  color: var(--preview-clock);
+
+  font-family: Georgia, serif;
+
+  font-size: 20px;
+
+  font-size: 8.8cqw;
+
+  font-weight: 400;
+
+  line-height: 1.05;
+
+  letter-spacing: -0.04em;
+
+}
+
+.appearance-preview-widgets {
+
+  display: grid;
+
+  grid-template-columns:
+
+    repeat(2, minmax(0, 1fr));
+
+  grid-template-rows: 1fr 1fr;
+
+  gap: 7%;
+
+  width: 100%;
+
+  height: 100%;
+
+  min-height: 0;
+
+}
+
+.appearance-preview-widget {
+
+  min-width: 0;
+
+  min-height: 0;
+
+  border: 1px solid color-mix(
+
+    in srgb,
+
+    var(--preview-border) 30%,
+
+    transparent
+
+  );
+
+  border-radius: 4px;
+
+  border-radius: 1.7cqw;
+
+  background: var(--preview-panel);
+
+}
+
+.appearance-preview-widget:first-child {
+
+  grid-row: span 2;
+
+}
+
+.appearance-preview-dock {
+
+  display: flex;
+
+  align-self: center;
+
+  align-items: center;
+
+  gap: 4px;
+
+  gap: 1.7cqw;
+
+  padding: 4px;
+
+  padding: 1.7cqw;
+
+  border-radius: 5px;
+
+  border-radius: 2.2cqw;
+
+  background: var(--preview-panel);
+
+}
+
+.appearance-preview-dock-icon {
+
+  display: block;
+
+  width: 13px;
+
+  width: 5.4cqw;
+
+  aspect-ratio: 1;
+
+  border-radius: 3px;
+
+  border-radius: 1.2cqw;
+
+  background: color-mix(
+
+    in srgb,
+
+    var(--preview-accent) 20%,
+
+    var(--preview-panel)
+
+  );
+
+}
+
+
+/* ==================================================
+   19. SHARED SECTION HEADINGS
+   ================================================== */
+
+.appearance-section-toolbar {
+
+  display: flex;
+
+  flex-wrap: wrap;
+
+  align-items: center;
+
+  justify-content: space-between;
+
+  gap: 12px;
+
+  min-width: 0;
+
+}
+
+.appearance-section-toolbar h2 {
+
+  color: var(--appearance-primary);
+
+  font-family: var(--appearance-font-editorial);
+
+  font-size: 28px;
+
+  font-weight: 400;
+
+  line-height: 1.2;
+
+  letter-spacing: -0.035em;
+
+}
+
+.appearance-section-description {
+
+  max-width: 760px;
+
+  color: var(--appearance-muted);
+
+  font-size: 12px;
+
+  line-height: 1.65;
+
+}
+
+
+/* ==================================================
+   20. COLLECTION MANAGEMENT
+   ================================================== */
+
+.appearance-collection-list {
+
+  display: grid;
+
+  grid-template-columns:
+
+    repeat(
+
+      auto-fill,
+
+      minmax(min(300px, 100%), 1fr)
+
+    );
+
+  gap: 16px;
+
+}
+
+.appearance-collection-card {
+
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 15px;
+
+  min-width: 0;
+
+  padding: 20px;
+
+  border: 1px solid var(--appearance-border);
+
+  border-radius: var(--appearance-card-radius);
+
+  background: var(--appearance-surface);
+
+}
+
+.appearance-collection-heading {
+
+  display: flex;
+
+  align-items: center;
+
+  gap: 12px;
+
+  color: var(--appearance-primary);
+
+}
+
+.appearance-collection-heading h3 {
+
+  min-width: 0;
+
+  font-family: var(--appearance-font-editorial);
+
+  font-size: 25px;
+
+  font-weight: 400;
+
+  line-height: 1.2;
+
+  overflow-wrap: anywhere;
+
+}
+
+.appearance-collection-description {
+
+  color: var(--appearance-muted);
+
+  font-size: 12px;
+
+  line-height: 1.6;
+
+  overflow-wrap: anywhere;
+
+}
+
+.appearance-collection-actions {
+
+  display: flex;
+
+  align-items: center;
+
+  justify-content: flex-end;
+
+  gap: 7px;
+
+  margin-top: auto;
+
+  padding-top: 10px;
+
+  border-top: 1px solid var(--appearance-border);
+
+}
+
+
+/* ==================================================
+   21. CALENDAR SIMULATION
+   ================================================== */
+
+.appearance-calendar-simulation {
+
+  display: grid;
+
+  grid-template-columns:
+
+    minmax(160px, 260px)
+
+    auto;
+
+  align-items: end;
+
+  justify-content: start;
+
+  gap: 13px;
+
+  padding: 21px;
+
+  border: 1px solid var(--appearance-border);
+
+  border-radius: var(--appearance-radius);
+
+  background: var(--appearance-surface);
+
+}
+
+.appearance-calendar-simulation h3 {
+
+  grid-column: 1 / -1;
+
+  color: var(--appearance-primary);
+
+  font-family: var(--appearance-font-editorial);
+
+  font-size: 24px;
+
+  font-weight: 400;
+
+}
+
+.appearance-calendar-simulation > p {
+
+  grid-column: 1 / -1;
+
+}
+
+.appearance-simulation-result {
+
+  grid-column: 1 / -1;
+
+  display: block;
+
+  padding: 12px 14px;
+
+  border-radius: var(--appearance-control-radius);
+
+  color: var(--appearance-primary);
+
+  background: var(--appearance-muted-surface);
+
+  font-family: var(--appearance-font-editorial);
+
+  font-size: 21px;
+
+  font-weight: 400;
+
+}
+
+
+/* ==================================================
+   22. CALENDAR RULE LIST
+   ================================================== */
+
+.appearance-calendar-list {
+
+  display: grid;
+
+  grid-template-columns:
+
+    repeat(
+
+      auto-fill,
+
+      minmax(min(280px, 100%), 1fr)
+
+    );
+
+  gap: 15px;
+
+}
+
+.appearance-calendar-row {
+
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 11px;
+
+  min-width: 0;
+
+  padding: 18px;
+
+  border: 1px solid var(--appearance-border);
+
+  border-radius: var(--appearance-card-radius);
+
+  background: var(--appearance-surface);
+
+}
+
+.appearance-calendar-row-heading {
+
+  display: flex;
+
+  align-items: center;
+
+  justify-content: space-between;
+
+  gap: 10px;
+
+}
+
+.appearance-calendar-row-heading h3 {
+
+  flex: 1;
+
+  min-width: 0;
+
+  color: var(--appearance-primary);
+
+  font-family: var(--appearance-font-editorial);
+
+  font-size: 21px;
+
+  font-weight: 400;
+
+  overflow-wrap: anywhere;
+
+}
+
+.appearance-calendar-rule {
+
+  display: flex;
+
+  align-items: center;
+
+  justify-content: space-between;
+
+  gap: 10px;
+
+  padding-block: 9px;
+
+  border-bottom: 1px solid var(--appearance-border);
+
+  font-variant-numeric: tabular-nums;
+
+  font-size: 12px;
+
+}
+
+.appearance-calendar-rule > span {
+
+  min-width: 0;
+
+  overflow-wrap: anywhere;
+
+}
+
+.appearance-calendar-rule .appearance-muted {
+
+  font-size: 10px;
+
+}
+
+
+/* ==================================================
+   23. SETTINGS SECTIONS
+   ================================================== */
+
+.appearance-settings-section {
+
+  display: flex;
+
+  flex-direction: column;
+
+  align-items: flex-start;
+
+  gap: 16px;
+
+  width: 100%;
+
+  max-width: 900px;
+
+  min-width: 0;
+
+  padding: 24px;
+
+  border: 1px solid var(--appearance-border);
+
+  border-radius: var(--appearance-radius);
+
+  background: var(--appearance-surface);
+
+}
+
+.appearance-settings-section h3 {
+
+  color: var(--appearance-primary);
+
+  font-family: var(--appearance-font-editorial);
+
+  font-size: 26px;
+
+  font-weight: 400;
+
+  letter-spacing: -0.025em;
+
+  line-height: 1.2;
+
+}
+
+.appearance-settings-grid {
+
+  display: grid;
+
+  grid-template-columns:
+
+    repeat(2, minmax(0, 1fr));
+
+  gap: 15px;
+
+  width: 100%;
+
+  min-width: 0;
+
+}
+
+.appearance-settings-checkboxes {
+
+  display: grid;
+
+  grid-template-columns:
+
+    repeat(2, minmax(0, 1fr));
+
+  gap: 13px;
+
+  width: 100%;
+
+}
+
+.appearance-settings-section
+
+.appearance-field:has(> .appearance-select) {
+
+  max-width: 480px;
+
+}
+
+.appearance-settings-section > button {
+
+  max-width: 100%;
+
+}
+
+
+/* ==================================================
+   24. SLIDERS
+   ================================================== */
+
+.appearance-range-control {
+
+  display: flex;
+
+  align-items: center;
+
+  gap: 13px;
+
+  width: 100%;
+
+  min-width: 0;
+
+  min-height: 35px;
+
+}
+
+.appearance-range-control input[type="range"] {
+
+  flex: 1;
+
+  min-width: 0;
+
+  margin: 0;
+
+  accent-color: var(--appearance-primary);
+
+  cursor: pointer;
+
+}
+
+.appearance-range-value {
+
+  flex: 0 0 auto;
+
+  min-width: 46px;
+
+  color: var(--appearance-primary);
+
+  font-size: 12px;
+
+  font-weight: 500;
+
+  font-variant-numeric: tabular-nums;
+
+  text-align: right;
+
+}
+
+
+/* ==================================================
+   25. BREAK PHRASE BANK
+   ================================================== */
+
+.appearance-break-phrases {
+
+  max-width: 100%;
+
+}
+
+.appearance-phrase-list {
+
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 9px;
+
+  width: 100%;
+
+  min-width: 0;
+
+}
+
+.appearance-phrase-row {
+
+  display: grid;
+
+  grid-template-columns:
+
+    auto
+
+    minmax(0, 1fr)
+
+    34px
+
+    34px;
+
+  align-items: center;
+
+  gap: 9px;
+
+  min-width: 0;
+
+  padding-bottom: 9px;
+
+  border-bottom: 1px solid var(--appearance-border);
+
+}
+
+.appearance-phrase-row
+
+.appearance-checkbox {
+
+  font-size: 10px;
+
+}
+
+.appearance-phrase-row
+
+.appearance-input {
+
+  min-height: 36px;
+
+  font-size: 12px;
+
+}
+
+.appearance-phrase-add {
+
+  display: flex;
+
+  align-items: stretch;
+
+  gap: 10px;
+
+  width: 100%;
+
+  min-width: 0;
+
+}
+
+.appearance-phrase-add
+
+.appearance-input {
+
+  flex: 1;
+
+}
+
+
+/* ==================================================
+   26. DIALOG HOST
+   ================================================== */
+
+.appearance-gallery-dialog-host {
+
+  position: absolute;
+
+  inset: 0;
+
+  z-index: var(--appearance-dialog-index);
+
+  width: 100%;
+
+  height: 100%;
+
+}
+
+.appearance-dialog-overlay {
+
+  display: flex;
+
+  align-items: flex-start;
+
+  justify-content: center;
+
+  width: 100%;
+
+  height: 100%;
+
+  padding:
+
+    max(24px, env(safe-area-inset-top, 0px))
+
+    max(24px, env(safe-area-inset-right, 0px))
+
+    max(24px, env(safe-area-inset-bottom, 0px))
+
+    max(24px, env(safe-area-inset-left, 0px));
+
+  overflow-x: hidden;
+
+  overflow-y: auto;
+
+  overscroll-behavior: contain;
+
+  background: rgba(25, 22, 19, 0.38);
+
+  -webkit-backdrop-filter: blur(3px);
+
+  backdrop-filter: blur(3px);
+
+}
+
+
+/* ==================================================
+   27. APPEARANCE EDITOR DIALOG
+   ================================================== */
+
+.appearance-editor-dialog {
+
+  display: flex;
+
+  flex: 0 0 auto;
+
+  flex-direction: column;
+
+  width: min(1100px, 100%);
+
+  max-height: 100%;
+
+  min-width: 0;
+
+  min-height: 0;
+
+  margin-block: auto;
+
+  overflow: hidden;
+
+  border: 1px solid var(--appearance-border);
+
+  border-radius: var(--appearance-radius);
+
+  color: var(--appearance-text);
+
+  background: var(--appearance-surface);
+
+  box-shadow: 0 24px 75px rgb(0 0 0 / 14%);
+
+}
+
+.appearance-editor-header {
+
+  display: flex;
+
+  flex: 0 0 auto;
+
+  align-items: center;
+
+  justify-content: space-between;
+
+  gap: 20px;
+
+  padding: 20px 24px;
+
+  border-bottom: 1px solid var(--appearance-border);
+
+}
+
+.appearance-editor-header h2 {
+
+  min-width: 0;
+
+  color: var(--appearance-primary);
+
+  font-family: var(--appearance-font-editorial);
+
+  font-size: 28px;
+
+  font-weight: 400;
+
+  line-height: 1.2;
+
+  letter-spacing: -0.035em;
+
+  overflow-wrap: anywhere;
+
+}
+
+.appearance-editor-body {
+
+  display: grid;
+
+  flex: 1 1 auto;
+
+  grid-template-columns:
+
+    minmax(0, 0.9fr)
+
+    minmax(0, 1.1fr);
+
+  align-items: start;
+
+  gap: 24px;
+
+  min-width: 0;
+
+  min-height: 0;
+
+  padding: 24px;
+
+  overflow-x: hidden;
+
+  overflow-y: auto;
+
+  overscroll-behavior: contain;
+
+  -webkit-overflow-scrolling: touch;
+
+}
+
+.appearance-editor-body:not(
+
+  :has(.appearance-editor-preview)
+
+) {
+
+  grid-template-columns: minmax(0, 1fr);
+
+}
+
+.appearance-editor-preview {
+
+  position: sticky;
+
+  top: 0;
+
+  min-width: 0;
+
+  overflow: hidden;
+
+  border: 1px solid var(--appearance-border);
+
+  border-radius: var(--appearance-radius);
+
+}
+
+.appearance-editor-controls {
+
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 19px;
+
+  width: 100%;
+
+  min-width: 0;
+
+}
+
+
+/* ==================================================
+   28. EDITOR TABS
+   ================================================== */
+
+.appearance-editor-tabs {
+
+  display: flex;
+
+  flex-wrap: wrap;
+
+  align-items: center;
+
+  gap: 6px;
+
+  width: 100%;
+
+  padding-bottom: 12px;
+
+  border-bottom: 1px solid var(--appearance-border);
+
+}
+
+.appearance-editor-tab {
+
+  min-height: 31px;
+
+  padding: 7px 11px;
+
+  border: 1px solid transparent;
+
+  border-radius: var(--appearance-control-radius);
+
+  color: var(--appearance-muted);
+
+  background: transparent;
+
+  font-size: 11px;
+
+  font-weight: 400;
+
+  line-height: 1.4;
+
+  cursor: pointer;
+
+}
+
+.appearance-editor-tab[data-selected="true"] {
+
+  border-color: var(--appearance-border);
+
+  color: var(--appearance-primary);
+
+  background: var(--appearance-muted-surface);
+
+  font-weight: 500;
+
+}
+
+.appearance-editor-fields {
+
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 17px;
+
+  width: 100%;
+
+  min-width: 0;
+
+}
+
+
+/* ==================================================
+   29. PALETTE EDITOR
+   ================================================== */
+
+.appearance-palette-editor {
+
+  display: grid;
+
+  grid-template-columns:
+
+    repeat(2, minmax(0, 1fr));
+
+  gap: 16px;
+
+  min-width: 0;
+
+}
+
+.appearance-color-control {
+
+  display: flex;
+
+  align-items: center;
+
+  gap: 7px;
+
+  min-width: 0;
+
+}
+
+.appearance-color-picker {
+
+  display: block;
+
+  flex: 0 0 38px;
+
+  width: 38px;
+
+  height: 38px;
+
+  padding: 3px;
+
+  overflow: hidden;
+
+  border: 1px solid var(--appearance-border);
+
+  border-radius: 8px;
+
+  background: var(--appearance-surface);
+
+  cursor: pointer;
+
+}
+
+.appearance-color-picker::-webkit-color-swatch-wrapper {
+
+  padding: 0;
+
+}
+
+.appearance-color-picker::-webkit-color-swatch {
+
+  border: 0;
+
+  border-radius: 4px;
+
+}
+
+.appearance-color-picker::-moz-color-swatch {
+
+  border: 0;
+
+  border-radius: 4px;
+
+}
+
+.appearance-color-control
+
+.appearance-input {
+
+  flex: 1;
+
+  width: 100%;
+
+  min-width: 0;
+
+  min-height: 38px;
+
+  padding-inline: 8px;
+
+  font-family:
+
+    ui-monospace,
+
+    "SFMono-Regular",
+
+    Menlo,
+
+    monospace;
+
+  font-size: 11px;
+
+  font-variant-numeric: tabular-nums;
+
+  text-transform: uppercase;
+
+}
+
+
+/* ==================================================
+   30. PATTERN LIBRARY
+   ================================================== */
+
+.appearance-pattern-editor {
+
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 18px;
+
+  min-width: 0;
+
+}
+
+.appearance-pattern-editor h4 {
+
+  color: var(--appearance-primary);
+
+  font-size: 12px;
+
+  font-weight: 500;
+
+}
+
+.appearance-pattern-grid {
+
+  display: grid;
+
+  grid-template-columns:
+
+    repeat(
+
+      auto-fill,
+
+      minmax(min(95px, 100%), 1fr)
+
+    );
+
+  gap: 10px;
+
+  min-width: 0;
+
+}
+
+.appearance-pattern-card {
+
+  display: flex;
+
+  flex-direction: column;
+
+  min-width: 0;
+
+  padding: 0;
+
+  overflow: hidden;
+
+  border: 1px solid var(--appearance-border);
+
+  border-radius: 9px;
+
+  background: var(--appearance-surface);
+
+  color: var(--appearance-text);
+
+  cursor: pointer;
+
+}
+
+.appearance-pattern-card[data-selected="true"] {
+
+  border-color: var(--appearance-primary);
+
+  box-shadow:
+
+    0 0 0 1px var(--appearance-primary);
+
+}
+
+.appearance-pattern-sample {
+
+  display: block;
+
+  width: 100%;
+
+  aspect-ratio: 3 / 2;
+
+  min-width: 0;
+
+  background-position: center;
+
+  background-repeat: no-repeat;
+
+  background-size: 100% 100%;
+
+}
+
+.appearance-pattern-name {
+
+  display: flex;
+
+  flex: 1;
+
+  align-items: center;
+
+  justify-content: center;
+
+  width: 100%;
+
+  min-height: 30px;
+
+  padding: 6px;
+
+  border-top: 1px solid var(--appearance-border);
+
+  font-size: 10px;
+
+  line-height: 1.35;
+
+  text-align: center;
+
+  overflow-wrap: anywhere;
+
+}
+
+.appearance-pattern-colors {
+
+  display: flex;
+
+  flex-direction: column;
+
+  align-items: stretch;
+
+  gap: 10px;
+
+  min-width: 0;
+
+}
+
+.appearance-pattern-color-row {
+
+  display: flex;
+
+  align-items: center;
+
+  gap: 10px;
+
+}
+
+.appearance-pattern-color-row
+
+.appearance-color-control {
+
+  flex: 1;
+
+}
+
+
+/* ==================================================
+   31. IMAGE REFERENCE EDITOR
+   ================================================== */
+
+.appearance-image-reference {
+
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 9px;
+
+  width: 100%;
+
+  min-width: 0;
+
+}
+
+.appearance-image-reference
+
+.appearance-input {
+
+  font-size: 11px;
+
+}
+
+.appearance-image-reference
+
+.appearance-muted {
+
+  font-size: 10px;
+
+}
+
+
+/* ==================================================
+   32. CALENDAR RULE EDITOR
+   ================================================== */
+
+.appearance-rule-editor {
+
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 16px;
+
+  min-width: 0;
+
+}
+
+.appearance-rule-card {
+
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 13px;
+
+  min-width: 0;
+
+  padding: 15px;
+
+  border: 1px solid var(--appearance-border);
+
+  border-radius: var(--appearance-control-radius);
+
+  background: var(--appearance-background);
+
+}
+
+.appearance-rule-card-heading {
+
+  display: flex;
+
+  align-items: center;
+
+  justify-content: space-between;
+
+  gap: 12px;
+
+  color: var(--appearance-primary);
+
+  font-size: 12px;
+
+}
+
+
+/* ==================================================
+   33. ILLUSTRATION AND DESKTOP EDITOR CARDS
+   ================================================== */
+
+.appearance-illustration-editor-card,
+
+.appearance-desktop-editor-card {
+
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 13px;
+
+  min-width: 0;
+
+  padding: 16px;
+
+  border: 1px solid var(--appearance-border);
+
+  border-radius: var(--appearance-control-radius);
+
+  background: var(--appearance-background);
+
+}
+
+.appearance-illustration-editor-card h4,
+
+.appearance-desktop-editor-card h4 {
+
+  color: var(--appearance-primary);
+
+  font-family: var(--appearance-font-editorial);
+
+  font-size: 21px;
+
+  font-weight: 400;
+
+  line-height: 1.2;
+
+}
+
+
+/* ==================================================
+   34. EDITOR FOOTER
+   ================================================== */
+
+.appearance-editor-footer {
+
+  display: flex;
+
+  flex: 0 0 auto;
+
+  flex-wrap: wrap;
+
+  align-items: center;
+
+  justify-content: space-between;
+
+  gap: 12px;
+
+  padding: 16px 24px;
+
+  border-top: 1px solid var(--appearance-border);
+
+  background: var(--appearance-surface);
+
+}
+
+.appearance-editor-tools,
+
+.appearance-editor-actions {
+
+  display: flex;
+
+  flex-wrap: wrap;
+
+  align-items: center;
+
+  gap: 8px;
+
+}
+
+.appearance-editor-actions {
+
+  margin-left: auto;
+
+}
+
+.appearance-editor-actions
+
+.appearance-primary-button {
+
+  min-width: 115px;
+
+}
+
+
+/* ==================================================
+   35. CONFIRMATION DIALOG
+   ================================================== */
+
+.appearance-confirmation-dialog {
+
+  display: flex;
+
+  flex: 0 0 auto;
+
+  flex-direction: column;
+
+  align-items: center;
+
+  gap: 17px;
+
+  width: min(100%, 410px);
+
+  min-width: 0;
+
+  margin-block: auto;
+
+  padding: 29px;
+
+  border: 1px solid var(--appearance-border);
+
+  border-radius: var(--appearance-radius);
+
+  color: var(--appearance-text);
+
+  background: var(--appearance-surface);
+
+  box-shadow: 0 20px 60px rgb(0 0 0 / 12%);
+
+  text-align: center;
+
+}
+
+.appearance-confirmation-dialog > .appearance-icon {
+
+  width: 32px;
+
+  height: 32px;
+
+  color: var(--appearance-primary);
+
+}
+
+.appearance-confirmation-dialog h2 {
+
+  color: var(--appearance-primary);
+
+  font-family: var(--appearance-font-editorial);
+
+  font-size: 28px;
+
+  font-weight: 400;
+
+  line-height: 1.2;
+
+  letter-spacing: -0.035em;
+
+  overflow-wrap: anywhere;
+
+}
+
+.appearance-confirmation-dialog p {
+
+  color: var(--appearance-muted);
+
+  font-size: 13px;
+
+  line-height: 1.65;
+
+  overflow-wrap: anywhere;
+
+}
+
+.appearance-confirmation-actions {
+
+  display: grid;
+
+  grid-template-columns:
+
+    repeat(2, minmax(0, 1fr));
+
+  gap: 9px;
+
+  width: 100%;
+
+  margin-top: 5px;
+
+}
+
+
+/* ==================================================
+   36. SAVING STATE
+   ================================================== */
+
+.appearance-gallery[data-busy="true"]
+
+.appearance-primary-button,
+
+.appearance-gallery[data-busy="true"]
+
+.appearance-secondary-button,
+
+.appearance-gallery[data-busy="true"]
+
+.appearance-icon-button,
+
+.appearance-gallery[data-busy="true"]
+
+.appearance-card-activate {
+
+  cursor: progress;
+
+  opacity: 0.65;
+
+}
+
+/*
+   JavaScript owns actual mutation exclusion.
+
+   CSS feedback is not a substitute
+   for revision checks or operation locks.
+*/
+
+
+/* ==================================================
+   37. POINTER INTERACTIONS
+   ================================================== */
+
+@media (hover: hover) and (pointer: fine) {
+
+  .appearance-primary-button:hover:not(:disabled) {
+
+    background: color-mix(
+
+      in srgb,
+
+      var(--appearance-primary) 91%,
+
+      black
+
+    );
+
+  }
+
+  .appearance-secondary-button:hover:not(:disabled),
+
+  .appearance-icon-button:hover:not(:disabled),
+
+  .appearance-card-activate:hover:not(:disabled) {
+
+    background: var(--appearance-hover);
+
+  }
+
+  .appearance-text-button:hover:not(:disabled) {
+
+    text-decoration: underline;
+
+    text-underline-offset: 4px;
+
+  }
+
+  .appearance-scope-option:hover {
+
+    border-color: var(--appearance-primary);
+
+  }
+
+  .appearance-navigation-tab:hover,
+
+  .appearance-editor-tab:hover {
+
+    color: var(--appearance-primary);
+
+  }
+
+  .appearance-card:hover {
+
+    border-color: color-mix(
+
+      in srgb,
+
+      var(--appearance-primary) 65%,
+
+      var(--appearance-border)
+
+    );
+
+  }
+
+  .appearance-pattern-card:hover {
+
+    border-color: var(--appearance-primary);
+
+  }
+
+}
+
+
+/* ==================================================
+   38. LARGE DESKTOP
+   ================================================== */
+
+@media (min-width: 1440px) {
+
+  .appearance-card-grid {
+
+    grid-template-columns:
+
+      repeat(4, minmax(0, 1fr));
+
+    gap: 22px;
+
+  }
+
+  .appearance-gallery-header {
+
+    gap: 22px;
+
+  }
+
+  .appearance-editor-preview {
+
+    top: 0;
+
+  }
+
+}
+
+
+/* ==================================================
+   39. COMPACT DESKTOP
+   ================================================== */
+
+@media (min-width: 901px) and (max-width: 1199px) {
+
+  .appearance-card-grid {
+
+    grid-template-columns:
+
+      repeat(3, minmax(0, 1fr));
+
+  }
+
+  .appearance-editor-body {
+
+    gap: 20px;
+
+    padding: 20px;
+
+  }
+
+  .appearance-palette-editor {
+
+    gap: 11px;
+
+  }
+
+}
+
+
+/* ==================================================
+   40. TABLET
+   ================================================== */
+
+@media (min-width: 601px) and (max-width: 900px) {
+
+  .appearance-gallery {
+
+    --appearance-padding: 24px;
+
+    --appearance-gap: 17px;
+
+  }
+
+  .appearance-card-grid {
+
+    grid-template-columns:
+
+      repeat(2, minmax(0, 1fr));
+
+  }
+
+  .appearance-gallery-toolbar {
+
+    grid-template-columns:
+
+      repeat(2, minmax(0, 1fr));
+
+  }
+
+  .appearance-editor-body {
+
+    grid-template-columns:
+
+      minmax(0, 1fr);
+
+    gap: 20px;
+
+  }
+
+  .appearance-editor-preview {
+
+    position: relative;
+
+    top: auto;
+
+    width: min(100%, 480px);
+
+    justify-self: center;
+
+  }
+
+  .appearance-pattern-grid {
+
+    grid-template-columns:
+
+      repeat(4, minmax(0, 1fr));
+
+  }
+
+}
+
+
+/* ==================================================
+   41. SHORT VIEWPORTS
+   ================================================== */
+
+@media (max-height: 700px) {
+
+  .appearance-gallery-header {
+
+    gap: 12px;
+
+    padding-block-start: 15px;
+
+    padding-bottom: 12px;
+
+  }
+
+  .appearance-gallery-title {
+
+    font-size: 33px;
+
+  }
+
+  .appearance-scope-option {
+
+    min-height: 58px;
+
+    padding-block: 9px;
+
+  }
+
+  .appearance-current {
+
+    padding-block: 9px;
+
+  }
+
+  .appearance-current-name {
+
+    font-size: 20px;
+
+  }
+
+  .appearance-gallery-navigation {
+
+    min-height: 39px;
+
+  }
+
+  .appearance-editor-header {
+
+    padding-block: 13px;
+
+  }
+
+  .appearance-editor-footer {
+
+    padding-block: 12px;
+
+  }
+
+}
+
+
+/* ==================================================
+   42. MOBILE GALLERY
+   ================================================== */
+
+@media (max-width: 600px) {
+
+  .appearance-gallery {
+
+    --appearance-padding: 17px;
+
+    --appearance-gap: 16px;
+
+    --appearance-radius: 13px;
+
+  }
+
+  /*
+     A full-page mobile scroll is used.
+
+     Avoid trapping all content beneath
+     a tall persistent header on small screens.
+  */
+
+  .appearance-gallery {
+
+    display: block;
+
+    overflow-x: hidden;
+
+    overflow-y: auto;
+
+    overscroll-behavior: contain;
+
+    -webkit-overflow-scrolling: touch;
+
+  }
+
+  .appearance-gallery-header {
+
+    gap: 14px;
+
+    padding-top:
+
+      max(
+
+        19px,
+
+        env(safe-area-inset-top, 0px)
+
+      );
+
+    padding-bottom: 12px;
+
+  }
+
+  .appearance-gallery-title {
+
+    font-size: 35px;
+
+  }
+
+  .appearance-gallery-eyebrow {
+
+    font-size: 9px;
+
+  }
+
+  .appearance-scope-selector {
+
+    gap: 6px;
+
+  }
+
+  .appearance-scope-option {
+
+    align-items: center;
+
+    min-height: 66px;
+
+    gap: 4px;
+
+    padding: 9px 5px;
+
+    text-align: center;
+
+  }
+
+  .appearance-scope-name {
+
+    font-size: 20px;
+
+  }
+
+  .appearance-scope-description {
+
+    font-size: 9px;
+
+  }
+
+  .appearance-current {
+
+    gap: 10px;
+
+    padding: 11px;
+
+  }
+
+  .appearance-current-label {
+
+    font-size: 8px;
+
+  }
+
+  .appearance-current-name {
+
+    font-size: 20px;
+
+  }
+
+  .appearance-current > button {
+
+    min-height: 36px;
+
+    padding-inline: 10px;
+
+    font-size: 10px;
+
+  }
+
+  .appearance-gallery-navigation {
+
+    gap: 20px;
+
+  }
+
+  .appearance-navigation-tab {
+
+    min-height: 43px;
+
+    font-size: 12px;
+
+  }
+
+  .appearance-gallery-content {
+
+    min-height: 0;
+
+    padding-top: 17px;
+
+    padding-bottom:
+
+      max(
+
+        28px,
+
+        env(safe-area-inset-bottom, 0px)
+
+      );
+
+    overflow: visible;
+
+  }
+
+  .appearance-gallery-toolbar {
+
+    grid-template-columns:
+
+      repeat(2, minmax(0, 1fr));
+
+    gap: 8px;
+
+  }
+
+  .appearance-gallery-toolbar
+
+  .appearance-input,
+
+  .appearance-gallery-toolbar
+
+  .appearance-select {
+
+    font-size: 16px;
+
+  }
+
+  .appearance-gallery-toolbar > button {
+
+    min-height: 44px;
+
+    padding-inline: 9px;
+
+    font-size: 11px;
+
+  }
+
+  .appearance-card-grid {
+
+    grid-template-columns:
+
+      repeat(2, minmax(0, 1fr));
+
+    gap: 11px;
+
+  }
+
+  .appearance-card-body {
+
+    gap: 9px;
+
+    padding: 11px;
+
+  }
+
+  .appearance-card-title-row {
+
+    flex-wrap: wrap;
+
+    gap: 2px;
+
+  }
+
+  .appearance-card-name {
+
+    flex: 0 0 100%;
+
+    font-size: 18px;
+
+  }
+
+  .appearance-card-active-mark {
+
+    font-size: 9px;
+
+  }
+
+  .appearance-card-metadata {
+
+    font-size: 9px;
+
+  }
+
+  .appearance-card-swatches {
+
+    gap: 4px;
+
+  }
+
+  .appearance-color-swatch {
+
+    width: 15px;
+
+    height: 15px;
+
+  }
+
+  .appearance-card-availability {
+
+    font-size: 9px;
+
+  }
+
+  .appearance-card-actions {
+
+    display: grid;
+
+    grid-template-columns:
+
+      repeat(3, minmax(0, 1fr));
+
+    gap: 5px;
+
+  }
+
+  .appearance-card-activate {
+
+    grid-column: 1 / -1;
+
+    min-height: 38px;
+
+  }
+
+  .appearance-card-actions
+
+  .appearance-icon-button {
+
+    width: 100%;
+
+    height: 35px;
+
+  }
+
+  .appearance-gallery-filters {
+
+    align-items: flex-start;
+
+    gap: 8px;
+
+  }
+
+  .appearance-gallery-filters
+
+  .appearance-checkbox {
+
+    font-size: 10px;
+
+  }
+
+}
+
+
+/* ==================================================
+   43. MOBILE FORMS AND SECTIONS
+   ================================================== */
+
+@media (max-width: 600px) {
+
+  .appearance-section-toolbar h2 {
+
+    font-size: 25px;
+
+  }
+
+  .appearance-collection-list,
+
+  .appearance-calendar-list {
+
+    grid-template-columns:
+
+      minmax(0, 1fr);
+
+    gap: 12px;
+
+  }
+
+  .appearance-collection-card,
+
+  .appearance-calendar-row {
+
+    padding: 16px;
+
+  }
+
+  .appearance-calendar-simulation {
+
+    grid-template-columns:
+
+      minmax(0, 1fr);
+
+    gap: 12px;
+
+    padding: 17px;
+
+  }
+
+  .appearance-settings-section {
+
+    gap: 15px;
+
+    padding: 17px;
+
+  }
+
+  .appearance-settings-section h3 {
+
+    font-size: 24px;
+
+  }
+
+  .appearance-settings-grid,
+
+  .appearance-settings-checkboxes {
+
+    grid-template-columns:
+
+      minmax(0, 1fr);
+
+  }
+
+  .appearance-primary-button,
+
+  .appearance-secondary-button {
+
+    min-height: 44px;
+
+  }
+
+  .appearance-text-button {
+
+    min-height: 40px;
+
+  }
+
+  .appearance-input,
+
+  .appearance-select {
+
+    min-height: 44px;
+
+    font-size: 16px;
+
+  }
+
+  .appearance-checkbox {
+
+    min-height: 24px;
+
+  }
+
+  .appearance-checkbox input {
+
+    flex-basis: 17px;
+
+    width: 17px;
+
+    height: 17px;
+
+  }
+
+  .appearance-phrase-row {
+
+    grid-template-columns:
+
+      minmax(0, 1fr)
+
+      36px
+
+      36px;
+
+    gap: 7px;
+
+  }
+
+  .appearance-phrase-row
+
+  .appearance-checkbox {
+
+    grid-column: 1 / -1;
+
+  }
+
+  .appearance-phrase-row
+
+  .appearance-input {
+
+    font-size: 16px;
+
+  }
+
+  .appearance-phrase-add {
+
+    flex-wrap: wrap;
+
+  }
+
+  .appearance-phrase-add
+
+  .appearance-input {
+
+    flex: 1 1 100%;
+
+  }
+
+}
+
+
+/* ==================================================
+   44. MOBILE EDITOR
+   ================================================== */
+
+@media (max-width: 600px) {
+
+  .appearance-gallery-dialog-host {
+
+    position: fixed;
+
+  }
+
+  .appearance-dialog-overlay {
+
+    padding: 0;
+
+  }
+
+  .appearance-editor-dialog {
+
+    width: 100%;
+
+    height: 100%;
+
+    height: 100dvh;
+
+    max-height: 100%;
+
+    margin: 0;
+
+    border: 0;
+
+    border-radius: 0;
+
+  }
+
+  .appearance-editor-header {
+
+    gap: 12px;
+
+    padding-top:
+
+      max(
+
+        15px,
+
+        env(safe-area-inset-top, 0px)
+
+      );
+
+    padding-bottom: 14px;
+
+    padding-inline: 17px;
+
+  }
+
+  .appearance-editor-header h2 {
+
+    font-size: 25px;
+
+  }
+
+  .appearance-editor-body {
+
+    grid-template-columns:
+
+      minmax(0, 1fr);
+
+    align-content: start;
+
+    gap: 18px;
+
+    padding: 17px;
+
+  }
+
+  .appearance-editor-preview {
+
+    position: relative;
+
+    top: auto;
+
+    width: min(100%, 420px);
+
+    justify-self: center;
+
+  }
+
+  .appearance-editor-controls {
+
+    gap: 15px;
+
+  }
+
+  .appearance-editor-tabs {
+
+    gap: 6px;
+
+    padding-bottom: 12px;
+
+  }
+
+  .appearance-editor-tab {
+
+    min-height: 36px;
+
+    padding: 8px 10px;
+
+  }
+
+  .appearance-palette-editor {
+
+    gap: 13px 10px;
+
+  }
+
+  .appearance-color-control
+
+  .appearance-input {
+
+    font-size: 16px;
+
+    letter-spacing: -0.06em;
+
+  }
+
+  .appearance-color-picker {
+
+    flex-basis: 35px;
+
+    width: 35px;
+
+    height: 35px;
+
+  }
+
+  .appearance-pattern-grid {
+
+    grid-template-columns:
+
+      repeat(3, minmax(0, 1fr));
+
+    gap: 8px;
+
+  }
+
+  .appearance-pattern-name {
+
+    min-height: 35px;
+
+    font-size: 10px;
+
+  }
+
+  .appearance-editor-footer {
+
+    flex-wrap: wrap;
+
+    gap: 10px;
+
+    padding: 13px 17px;
+
+    padding-bottom:
+
+      max(
+
+        15px,
+
+        env(safe-area-inset-bottom, 0px)
+
+      );
+
+  }
+
+  .appearance-editor-tools {
+
+    gap: 6px;
+
+  }
+
+  .appearance-editor-actions {
+
+    flex: 1;
+
+    justify-content: flex-end;
+
+    gap: 7px;
+
+  }
+
+  .appearance-editor-actions
+
+  .appearance-primary-button {
+
+    min-width: 0;
+
+  }
+
+  .appearance-image-reference
+
+  .appearance-input {
+
+    font-size: 16px;
+
+  }
+
+  .appearance-confirmation-dialog {
+
+    width: calc(100% - 32px);
+
+    max-width: 380px;
+
+    padding: 23px;
+
+  }
+
+  .appearance-confirmation-dialog h2 {
+
+    font-size: 25px;
+
+  }
+
+}
+
+
+/* ==================================================
+   45. NARROW MOBILE DEVICES
+   ================================================== */
+
+@media (max-width: 360px) {
+
+  .appearance-gallery {
+
+    --appearance-padding: 13px;
+
+  }
+
+  .appearance-scope-name {
+
+    font-size: 18px;
+
+  }
+
+  .appearance-scope-description {
+
+    font-size: 8px;
+
+  }
+
+  .appearance-card-grid {
+
+    gap: 8px;
+
+  }
+
+  .appearance-card-name {
+
+    font-size: 16px;
+
+  }
+
+  .appearance-card-body {
+
+    padding: 9px;
+
+  }
+
+  .appearance-palette-editor {
+
+    grid-template-columns:
+
+      minmax(0, 1fr);
+
+  }
+
+  .appearance-pattern-grid {
+
+    grid-template-columns:
+
+      repeat(3, minmax(0, 1fr));
+
+  }
+
+  .appearance-editor-footer {
+
+    padding-inline: 12px;
+
+  }
+
+}
+
+
+/* ==================================================
+   46. MOBILE LANDSCAPE
+   ================================================== */
+
+@media (max-height: 480px) and (max-width: 900px) {
+
+  .appearance-gallery {
+
+    display: block;
+
+    overflow-y: auto;
+
+  }
+
+  .appearance-gallery-content {
+
+    overflow: visible;
+
+  }
+
+  .appearance-dialog-overlay {
+
+    padding-block: 10px;
+
+  }
+
+  .appearance-editor-dialog {
+
+    max-height: 100%;
+
+  }
+
+  .appearance-editor-header {
+
+    padding-block: 10px;
+
+  }
+
+  .appearance-editor-footer {
+
+    padding-block: 10px;
+
+  }
+
+}
+
+
+/* ==================================================
+   47. TOUCH TARGETS
+   ================================================== */
+
+@media (pointer: coarse) {
+
+  .appearance-icon-button {
+
+    min-width: 40px;
+
+    min-height: 40px;
+
+  }
+
+  .appearance-card-actions
+
+  .appearance-icon-button {
+
+    min-width: 0;
+
+  }
+
+  .appearance-checkbox {
+
+    padding-block: 4px;
+
+  }
+
+  .appearance-editor-tab {
+
+    min-height: 40px;
+
+  }
+
+}
+
+
+/* ==================================================
+   48. ACCESSIBILITY — REDUCED MOTION
+   ================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .appearance-gallery,
+
+  .appearance-gallery *,
+
+  .appearance-gallery *::before,
+
+  .appearance-gallery *::after {
+
+    animation-duration: 0.01ms !important;
+
+    animation-iteration-count: 1 !important;
+
+    transition-duration: 0.01ms !important;
+
+    scroll-behavior: auto !important;
+
+  }
+
+}
+
+
+/* ==================================================
+   49. ACCESSIBILITY — INCREASED CONTRAST
+   ================================================== */
+
+@media (prefers-contrast: more) {
+
+  .appearance-card,
+
+  .appearance-scope-option,
+
+  .appearance-input,
+
+  .appearance-select,
+
+  .appearance-pattern-card,
+
+  .appearance-collection-card,
+
+  .appearance-settings-section {
+
+    border-color: var(--appearance-text);
+
+  }
+
+  .appearance-card[data-active="true"],
+
+  .appearance-scope-option[data-selected="true"],
+
+  .appearance-pattern-card[data-selected="true"] {
+
+    outline: 2px solid var(--appearance-primary);
+
+    outline-offset: -2px;
+
+  }
+
+}
+
+
+/* ==================================================
+   50. ACCESSIBILITY — FORCED COLORS
+   ================================================== */
+
+@media (forced-colors: active) {
+
+  .appearance-gallery {
+
+    color: CanvasText;
+
+    background: Canvas;
+
+  }
+
+  .appearance-card,
+
+  .appearance-scope-option,
+
+  .appearance-current,
+
+  .appearance-collection-card,
+
+  .appearance-settings-section,
+
+  .appearance-editor-dialog,
+
+  .appearance-confirmation-dialog,
+
+  .appearance-calendar-row {
+
+    border-color: CanvasText;
+
+    color: CanvasText;
+
+    background: Canvas;
+
+    box-shadow: none;
+
+  }
+
+  .appearance-primary-button,
+
+  .appearance-secondary-button,
+
+  .appearance-icon-button,
+
+  .appearance-card-activate {
+
+    border-color: ButtonText;
+
+    color: ButtonText;
+
+    background: ButtonFace;
+
+  }
+
+  .appearance-scope-option[data-selected="true"],
+
+  .appearance-editor-tab[data-selected="true"],
+
+  .appearance-pattern-card[data-selected="true"] {
+
+    border-color: Highlight;
+
+  }
+
+  /*
+     Preserve actual theme swatches and previews
+     when inspecting appearance colors.
+  */
+
+  .appearance-visual-preview,
+
+  .appearance-visual-preview *,
+
+  .appearance-color-swatch,
+
+  .appearance-pattern-sample {
+
+    forced-color-adjust: none;
+
+  }
+
+}
+
+
+/* ==================================================
+   51. PRINT PROTECTION
+   ================================================== */
+
+@media print {
+
+  .appearance-gallery {
+
+    display: none !important;
+
+  }
+
+}
+
+
+/* ==================================================
+   END — DUAL. APPEARANCE GALLERY
+   ================================================== */
