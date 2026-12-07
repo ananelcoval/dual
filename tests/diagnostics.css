@@ -1,0 +1,1187 @@
+
+/* ==================================================
+   DUAL. — Diagnostics Design System
+   Foundation
+   Version: 1.0.0
+   ================================================== */
+
+/* ==================================================
+   01. DESIGN TOKENS
+   ================================================== */
+
+:root {
+
+  color-scheme: light;
+
+  --diag-background: #F5F0E5;
+  --diag-surface: #FAF9F6;
+  --diag-surface-hover: #F0EDE5;
+  --diag-surface-muted: #EDE9DF;
+
+  --diag-primary: #102E22;
+  --diag-primary-hover: #1C4331;
+
+  --diag-text: #342720;
+  --diag-muted: #706B60;
+  --diag-border: #DAD4C9;
+
+  --diag-success: #286344;
+  --diag-success-soft: #E5EDE5;
+
+  --diag-error: #A12640;
+  --diag-error-soft: #F4DCE2;
+
+  --diag-warning: #946B2D;
+  --diag-warning-soft: #F2E9D6;
+
+  --diag-running: #526E88;
+  --diag-running-soft: #E3EAF0;
+
+  --diag-radius-sm: 6px;
+  --diag-radius-md: 10px;
+  --diag-radius-lg: 16px;
+
+  --diag-space-xs: 4px;
+  --diag-space-sm: 8px;
+  --diag-space-md: 16px;
+  --diag-space-lg: 24px;
+  --diag-space-xl: 32px;
+
+  --diag-transition: 160ms ease;
+
+  --diag-font:
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Arial,
+    sans-serif;
+
+  --diag-font-display:
+    Georgia,
+    "Times New Roman",
+    serif;
+
+  --diag-font-mono:
+    "SF Mono",
+    Menlo,
+    Consolas,
+    monospace;
+
+}
+
+/* ==================================================
+   02. GLOBAL RESET
+   ================================================== */
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  min-height: 100%;
+  -webkit-text-size-adjust: 100%;
+  background: var(--diag-background);
+}
+
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0;
+
+  padding:
+    max(32px, env(safe-area-inset-top))
+    max(32px, env(safe-area-inset-right))
+    max(32px, env(safe-area-inset-bottom))
+    max(32px, env(safe-area-inset-left));
+
+  background: var(--diag-background);
+  color: var(--diag-text);
+  font: 14px/1.5 var(--diag-font);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+a,
+select,
+input {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible,
+a:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--diag-primary);
+  outline-offset: 3px;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: .45;
+}
+
+a {
+  color: var(--diag-primary);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+/* ==================================================
+   03. MAIN LAYOUT
+   ================================================== */
+
+.diagnostics-shell {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+.diagnostics-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 28px;
+}
+
+.brand {
+  font: 400 42px/1 var(--diag-font-display);
+  letter-spacing: -.06em;
+  color: var(--diag-primary);
+}
+
+.eyebrow {
+  margin-bottom: 6px;
+  color: var(--diag-muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+
+.diagnostics-title {
+  color: var(--diag-primary);
+  font: 400 30px/1.2 var(--diag-font-display);
+}
+
+.diagnostics-subtitle {
+  margin-top: 6px;
+  color: var(--diag-muted);
+  font-size: 13px;
+}
+
+.header-meta {
+  color: var(--diag-muted);
+  font-size: 11px;
+  text-align: right;
+}
+
+.section {
+  margin-top: 28px;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.section-title {
+  color: var(--diag-primary);
+  font: 400 22px/1.2 var(--diag-font-display);
+}
+
+.section-description {
+  margin-top: 5px;
+  color: var(--diag-muted);
+  font-size: 12px;
+}
+
+/* ==================================================
+   04. SUMMARY METRICS
+   ================================================== */
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.metric {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--diag-border);
+  border-radius: var(--diag-radius-lg);
+  background: var(--diag-surface);
+}
+
+.metric-label {
+  color: var(--diag-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.metric-value {
+  margin-top: 6px;
+  color: var(--diag-primary);
+  font-size: 32px;
+  line-height: 1.15;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.metric-note {
+  margin-top: 5px;
+  color: var(--diag-muted);
+  font-size: 10px;
+}
+
+.metric.is-passed .metric-value {
+  color: var(--diag-success);
+}
+
+.metric.is-failed .metric-value {
+  color: var(--diag-error);
+}
+
+.metric.is-skipped .metric-value {
+  color: var(--diag-warning);
+}
+
+/* ==================================================
+   05. PROGRESS
+   ================================================== */
+
+.progress-section {
+  margin-top: 18px;
+}
+
+.progress-caption {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 7px;
+  color: var(--diag-muted);
+  font-size: 11px;
+}
+
+.progress {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--diag-border);
+}
+
+.progress-fill {
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--diag-primary);
+  transition:
+    width var(--diag-transition),
+    background var(--diag-transition);
+}
+
+.progress-fill.is-passed {
+  background: var(--diag-success);
+}
+
+.progress-fill.is-failed {
+  background: var(--diag-error);
+}
+
+.progress-fill.is-running {
+  background: var(--diag-running);
+}
+
+/* ==================================================
+   06. CONTROL PANEL
+   ================================================== */
+
+.control-panel {
+  display: grid;
+  gap: 14px;
+  margin-top: 20px;
+  padding: 18px;
+  border: 1px solid var(--diag-border);
+  border-radius: var(--diag-radius-lg);
+  background: var(--diag-surface);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.actions-spacer {
+  flex: 1;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+
+  min-height: 40px;
+  padding: 9px 16px;
+
+  border: 1px solid transparent;
+  border-radius: var(--diag-radius-md);
+
+  background: var(--diag-primary);
+  color: #FFFFFF;
+
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: center;
+  text-decoration: none;
+
+  cursor: pointer;
+
+  transition:
+    background var(--diag-transition),
+    border-color var(--diag-transition),
+    color var(--diag-transition);
+}
+
+.button:hover:not(:disabled) {
+  background: var(--diag-primary-hover);
+  text-decoration: none;
+}
+
+.button.secondary {
+  background: var(--diag-surface);
+  border-color: var(--diag-border);
+  color: var(--diag-primary);
+}
+
+.button.secondary:hover:not(:disabled) {
+  background: var(--diag-surface-hover);
+}
+
+.button.danger {
+  color: var(--diag-error);
+  background: transparent;
+  border-color: var(--diag-error);
+}
+
+.button.danger:hover:not(:disabled) {
+  background: var(--diag-error-soft);
+}
+
+.button.small {
+  min-height: 32px;
+  padding: 6px 11px;
+  font-size: 11px;
+}
+
+.button.block {
+  width: 100%;
+}
+
+/* ==================================================
+   07. FILTERS
+   ================================================== */
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 140px;
+  gap: 5px;
+}
+
+.field-label {
+  color: var(--diag-muted);
+  font-size: 11px;
+}
+
+.field-input,
+.field-select {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+
+  border: 1px solid var(--diag-border);
+  border-radius: var(--diag-radius-sm);
+
+  background: var(--diag-background);
+  color: var(--diag-text);
+
+  font-size: 12px;
+}
+
+.checkbox-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  color: var(--diag-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.checkbox-field input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--diag-primary);
+}
+
+/* ==================================================
+   08. SYSTEM MESSAGES
+   ================================================== */
+
+.message {
+  margin-top: 16px;
+  padding: 14px 16px;
+
+  border: 1px solid var(--diag-border);
+  border-radius: var(--diag-radius-md);
+
+  background: var(--diag-surface);
+  color: var(--diag-text);
+
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.message.is-running {
+  color: var(--diag-running);
+  background: var(--diag-running-soft);
+}
+
+.message.is-passed {
+  color: var(--diag-success);
+  border-color: #B7CAB9;
+  background: var(--diag-success-soft);
+}
+
+.message.is-failed {
+  color: var(--diag-error);
+  border-color: #D8A6B0;
+  background: var(--diag-error-soft);
+}
+
+.message.is-warning {
+  color: var(--diag-warning);
+  border-color: #D9C8A7;
+  background: var(--diag-warning-soft);
+}
+
+/* ==================================================
+   09. DIAGNOSTIC GROUPS
+   ================================================== */
+
+.groups {
+  display: grid;
+  gap: 16px;
+}
+
+.group {
+  min-width: 0;
+
+  border: 1px solid var(--diag-border);
+  border-radius: var(--diag-radius-lg);
+
+  background: var(--diag-surface);
+}
+
+.group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+
+  padding: 16px 18px;
+
+  border-bottom: 1px solid var(--diag-border);
+}
+
+.group-heading {
+  min-width: 0;
+}
+
+.group-title {
+  color: var(--diag-primary);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.group-description {
+  margin-top: 4px;
+  color: var(--diag-muted);
+  font-size: 11px;
+}
+
+.group-count {
+  color: var(--diag-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.group-body {
+  display: grid;
+}
+
+/* ==================================================
+   10. SUITE CARDS
+   ================================================== */
+
+.suite {
+  min-width: 0;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--diag-border);
+}
+
+.suite:last-child {
+  border-bottom: none;
+}
+
+.suite-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 16px;
+}
+
+.suite-title {
+  color: var(--diag-primary);
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.suite-description {
+  max-width: 650px;
+  margin-top: 5px;
+  color: var(--diag-muted);
+  font-size: 12px;
+}
+
+.suite-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 8px;
+  color: var(--diag-muted);
+  font-size: 10px;
+}
+
+.suite-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.suite.is-running {
+  background: var(--diag-running-soft);
+}
+
+.suite.is-failed {
+  background: var(--diag-error-soft);
+}
+
+.suite.is-error {
+  background: var(--diag-error-soft);
+}
+
+.suite.is-disabled {
+  opacity: .6;
+}
+
+/* ==================================================
+   11. STATUS INDICATORS
+   ================================================== */
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+
+  padding: 3px 8px;
+
+  border-radius: 999px;
+
+  color: var(--diag-muted);
+  background: var(--diag-surface-muted);
+
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.status-dot {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.status.is-passed {
+  color: var(--diag-success);
+  background: var(--diag-success-soft);
+}
+
+.status.is-failed,
+.status.is-error {
+  color: var(--diag-error);
+  background: var(--diag-error-soft);
+}
+
+.status.is-running {
+  color: var(--diag-running);
+  background: var(--diag-running-soft);
+}
+
+.status.is-skipped {
+  color: var(--diag-warning);
+  background: var(--diag-warning-soft);
+}
+
+.status.is-pending {
+  color: var(--diag-muted);
+  background: var(--diag-surface-muted);
+}
+
+/* ==================================================
+   12. SUITE STATISTICS
+   ================================================== */
+
+.suite-statistics {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 12px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-passed {
+  color: var(--diag-success);
+}
+
+.stat-failed {
+  color: var(--diag-error);
+}
+
+.stat-skipped {
+  color: var(--diag-warning);
+}
+
+.stat-muted {
+  color: var(--diag-muted);
+}
+
+.suite-error {
+  margin-top: 12px;
+  padding: 10px 12px;
+
+  border: 1px solid #D8A6B0;
+  border-radius: var(--diag-radius-sm);
+
+  background: var(--diag-error-soft);
+  color: var(--diag-error);
+
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+/* ==================================================
+   13. EXPANDABLE DETAILS
+   ================================================== */
+
+.details {
+  min-width: 0;
+  margin-top: 12px;
+
+  border: 1px solid var(--diag-border);
+  border-radius: var(--diag-radius-md);
+
+  background: var(--diag-surface);
+}
+
+.details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+
+  padding: 10px 12px;
+
+  color: var(--diag-primary);
+
+  font-size: 11px;
+  font-weight: 500;
+
+  list-style: none;
+  cursor: pointer;
+}
+
+.details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.details > summary::after {
+  content: "+";
+  color: var(--diag-muted);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.details[open] > summary::after {
+  content: "−";
+}
+
+.details[open] > summary {
+  border-bottom: 1px solid var(--diag-border);
+}
+
+.details-body {
+  min-width: 0;
+  padding: 10px;
+}
+
+/* ==================================================
+   14. INDIVIDUAL TEST RESULTS
+   ================================================== */
+
+.results {
+  display: grid;
+  gap: 5px;
+
+  max-height: 480px;
+  overflow: auto;
+
+  overscroll-behavior: contain;
+}
+
+.result {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+
+  min-width: 0;
+  padding: 9px 10px;
+
+  border: 1px solid var(--diag-border);
+  border-radius: var(--diag-radius-sm);
+
+  background: var(--diag-surface);
+}
+
+.result-status {
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.result.is-passed .result-status {
+  color: var(--diag-success);
+}
+
+.result.is-failed {
+  border-color: #D8A6B0;
+  background: var(--diag-error-soft);
+}
+
+.result.is-failed .result-status {
+  color: var(--diag-error);
+}
+
+.result.is-skipped .result-status {
+  color: var(--diag-warning);
+}
+
+.result-name {
+  color: var(--diag-text);
+  font-size: 11px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.result-error {
+  margin-top: 4px;
+  color: var(--diag-error);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.result-duration {
+  color: var(--diag-muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ==================================================
+   15. COVERAGE AND INTEGRITY
+   ================================================== */
+
+.coverage {
+  display: grid;
+  gap: 5px;
+}
+
+.coverage-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+
+  padding: 6px 8px;
+
+  border-bottom: 1px solid var(--diag-border);
+
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.coverage-row:last-child {
+  border-bottom: none;
+}
+
+.coverage-label {
+  color: var(--diag-muted);
+}
+
+.coverage-value.is-tested {
+  color: var(--diag-success);
+}
+
+.coverage-value.is-untested {
+  color: var(--diag-warning);
+}
+
+.integrity {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 10px;
+  color: var(--diag-muted);
+  font-size: 11px;
+}
+
+/* ==================================================
+   16. REPORT OUTPUT
+   ================================================== */
+
+.report-panel {
+  padding: 16px;
+
+  border: 1px solid var(--diag-border);
+  border-radius: var(--diag-radius-lg);
+
+  background: var(--diag-surface);
+}
+
+.report-output {
+  display: block;
+
+  width: 100%;
+  min-height: 240px;
+  max-height: 600px;
+
+  margin-top: 12px;
+  padding: 12px;
+
+  border: 1px solid var(--diag-border);
+  border-radius: var(--diag-radius-md);
+
+  background: var(--diag-background);
+  color: var(--diag-text);
+
+  font: 11px/1.6 var(--diag-font-mono);
+
+  resize: vertical;
+}
+
+/* ==================================================
+   17. EMPTY STATES
+   ================================================== */
+
+.empty-state {
+  padding: 32px 20px;
+  color: var(--diag-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.empty-state-title {
+  margin-bottom: 6px;
+  color: var(--diag-primary);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* ==================================================
+   18. FOOTER
+   ================================================== */
+
+.diagnostics-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+
+  margin-top: 32px;
+  padding: 20px 0;
+
+  border-top: 1px solid var(--diag-border);
+
+  color: var(--diag-muted);
+  font-size: 10px;
+}
+
+/* ==================================================
+   19. ACCESSIBILITY
+   ================================================== */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ==================================================
+   20. TABLET
+   ================================================== */
+
+@media (max-width: 900px) {
+
+  body {
+    padding:
+      max(24px, env(safe-area-inset-top))
+      max(24px, env(safe-area-inset-right))
+      max(24px, env(safe-area-inset-bottom))
+      max(24px, env(safe-area-inset-left));
+  }
+
+  .diagnostics-title {
+    font-size: 27px;
+  }
+
+  .metric {
+    padding: 14px;
+  }
+
+  .metric-value {
+    font-size: 28px;
+  }
+
+  .suite-header {
+    gap: 10px;
+  }
+
+}
+
+/* ==================================================
+   21. MOBILE
+   ================================================== */
+
+@media (max-width: 600px) {
+
+  body {
+    padding:
+      max(14px, env(safe-area-inset-top))
+      max(14px, env(safe-area-inset-right))
+      max(14px, env(safe-area-inset-bottom))
+      max(14px, env(safe-area-inset-left));
+  }
+
+  .diagnostics-header {
+    align-items: flex-start;
+    margin-bottom: 20px;
+  }
+
+  .brand {
+    font-size: 34px;
+  }
+
+  .diagnostics-title {
+    font-size: 24px;
+  }
+
+  .diagnostics-subtitle {
+    font-size: 12px;
+  }
+
+  .header-meta {
+    text-align: left;
+  }
+
+  .summary {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .metric {
+    padding: 12px;
+    border-radius: var(--diag-radius-md);
+  }
+
+  .metric-value {
+    font-size: 26px;
+  }
+
+  .control-panel {
+    padding: 12px;
+  }
+
+  .actions {
+    gap: 6px;
+  }
+
+  .actions-spacer {
+    display: none;
+  }
+
+  .button {
+    min-height: 44px;
+    padding: 9px 12px;
+  }
+
+  .button.small {
+    min-height: 36px;
+  }
+
+  .filters {
+    gap: 8px;
+  }
+
+  .field {
+    min-width: 120px;
+  }
+
+  .field-select,
+  .field-input {
+    font-size: 16px;
+  }
+
+  .section {
+    margin-top: 22px;
+  }
+
+  .section-title {
+    font-size: 20px;
+  }
+
+  .group-header {
+    padding: 12px;
+  }
+
+  .suite {
+    padding: 12px;
+  }
+
+  .suite-header {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .suite-actions {
+    justify-content: flex-start;
+  }
+
+  .suite-statistics {
+    gap: 6px 12px;
+  }
+
+  .results {
+    max-height: 420px;
+  }
+
+  .result {
+    grid-template-columns:
+      36px minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .result-duration {
+    grid-column: 2;
+  }
+
+  .coverage-row {
+    align-items: flex-start;
+  }
+
+  .report-panel {
+    padding: 12px;
+  }
+
+  .diagnostics-footer {
+    font-size: 10px;
+  }
+
+}
+
+/* ==================================================
+   22. REDUCED MOTION
+   ================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+
+}
