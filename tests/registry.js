@@ -5,7 +5,7 @@
 // Version: 1.0.0
 // ==================================================
 
-export const DIAGNOSTICS_REGISTRY_VERSION = "1.0.0";
+export const DIAGNOSTICS_REGISTRY_VERSION = "1.1.0";
 
 // ==================================================
 // 01. EXECUTION TYPES
@@ -294,6 +294,48 @@ const SUITES = [
     entry: "runIdleMonitorTests",
 
     order: 50,
+
+    timeoutMs: 60000,
+
+    enabled: true,
+
+    isolation: true,
+
+    persistentStorage: false,
+
+    reloadRequired: false,
+
+    automated: true
+
+
+  },
+
+  // --------------------------------------------------
+  // Foundation 01.10 — Data Lifecycle
+  // --------------------------------------------------
+
+  {
+
+    id: "data-lifecycle",
+
+    group: "archive",
+
+    foundation: "01.10",
+
+    name: "Жизненный цикл данных и корзина",
+
+    description:
+      "Архивы приложений, системная корзина, " +
+      "изоляция профилей, ревизии, зависимости " +
+      "и безопасное удаление объектов.",
+
+    type: DIAGNOSTIC_TYPES.MODULE,
+
+    path: "./data/lifecycle.test.js",
+
+    entry: "runDataLifecycleTests",
+
+    order: 10,
 
     timeoutMs: 60000,
 
