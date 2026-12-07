@@ -275,8 +275,9 @@
     <h1>DUAL. — Calendar Appearance Diagnostics</h1>
 
     <div class="subtitle">
-      Foundation 01.8 / Реестры оформлений,
-      календарные правила, фоновые узоры и иконки.
+        Foundation 01.8 / Реестры оформлений,
+        календарные правила, фоновые узоры,
+        иконки, фотографии и браузерная интеграция.
     </div>
 
     <div class="summary">
@@ -714,8 +715,89 @@
 
         }
 
-        report =
-          await module.runAppearanceTests();
+       
+const coreReport =
+  await module.runAppearanceTests();
+
+$("message").textContent =
+  "Выполняются интеграционные проверки персонализации...";
+
+const integrationModule =
+  await import("./integration.test.js");
+
+if (
+  typeof integrationModule
+    .runAppearanceIntegrationTests !== "function"
+) {
+  throw new Error(
+    "Appearance integration test runner is unavailable."
+  );
+}
+
+const integrationReport =
+  await integrationModule
+    .runAppearanceIntegrationTests();
+
+const suites = [
+  coreReport,
+  integrationReport
+];
+
+for (const suite of suites) {
+  if (
+    !suite ||
+    !Array.isArray(suite.results) ||
+    suite.total !== suite.results.length ||
+    suite.passed + suite.failed !== suite.total ||
+    suite.total === 0
+  ) {
+    throw new Error(
+      "Invalid diagnostic suite report."
+    );
+  }
+}
+
+report = {
+  suite: "DUAL Appearance Diagnostics",
+  foundation: "01.8",
+  version: "1.1.0",
+  timestamp: new Date().toISOString(),
+
+  total:
+    coreReport.total +
+    integrationReport.total,
+
+  passed:
+    coreReport.passed +
+    integrationReport.passed,
+
+  failed:
+    coreReport.failed +
+    integrationReport.failed,
+
+  valid:
+    coreReport.valid === true &&
+    integrationReport.valid === true,
+
+  coverage: {
+    ...coreReport.coverage,
+    ...integrationReport.coverage
+  },
+
+  suites: suites.map(suite => ({
+    name: suite.suite,
+    version: suite.version,
+    total: suite.total,
+    passed: suite.passed,
+    failed: suite.failed,
+    valid: suite.valid
+  })),
+
+  results: [
+    ...coreReport.results,
+    ...integrationReport.results
+  ]
+};
 
         if (
           !report ||
@@ -752,7 +834,7 @@
 
           (
             success
-              ? "Диагностика чистых модулей завершена."
+              ? "Диагностика реестров и интеграционных компонентов завершена."
               : "Необходимо проверить ошибки."
           );
 
