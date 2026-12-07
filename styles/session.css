@@ -4106,6 +4106,34 @@
 
 }
 
+/* ==================================================
+   PERSONAL SUITE — COMPOSITION REFINEMENT
+   ================================================== */
+
+@media (min-width: 901px) {
+
+  .dual-session-root {
+
+    --dual-session-layout-width: 980px;
+
+    --dual-session-layout-gap:
+      clamp(40px, 4vw, 64px);
+
+    --dual-session-panel-width: 410px;
+
+  }
+
+  .dual-session-entry {
+
+    grid-template-columns:
+      minmax(0, 460px)
+      minmax(340px, 410px);
+
+    justify-content: center;
+
+  }
+
+}
 
 /* ==================================================
    END — DUAL. SESSION INTERFACE
