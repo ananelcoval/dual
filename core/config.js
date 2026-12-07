@@ -2258,18 +2258,18 @@ export const CONFIG = {
     calendarAppearance: true,
 
     manualAppearanceActivation: true,
+    
+    appearanceGallery: true,
 
-    appearanceGallery: false,
+    customAppearanceEditor: true,
 
-    customAppearanceEditor: false,
-
-    desktopCalendarAppearance: false,
+    desktopCalendarAppearance: true,
 
     automaticIllustrationSelection: true,
 
-    desktopIllustrationIntegration: false,
+    desktopIllustrationIntegration: true,
 
-    breakPhraseCustomization: false,
+    breakPhraseCustomization: true,
 
     privateIllustrationUpload: false,
 
