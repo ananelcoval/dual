@@ -1,0 +1,539 @@
+
+/* ==================================================
+   DUAL. — Foundation Lab
+   Foundation 01.11
+   Version: 1.0.0
+   ================================================== */
+
+/* 01. APPLICATION */
+
+.foundation-lab {
+  --lab-border: var(--border-color, rgba(128, 128, 128, 0.24));
+  --lab-surface: rgba(128, 128, 128, 0.06);
+  --lab-hover: rgba(128, 128, 128, 0.12);
+  --lab-radius: 12px;
+
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+
+  width: 100%;
+  min-width: 0;
+  min-height: 100%;
+
+  padding: 24px;
+
+  color: inherit;
+  font: inherit;
+}
+
+.foundation-lab *,
+.foundation-lab *::before,
+.foundation-lab *::after {
+  box-sizing: border-box;
+}
+
+.foundation-lab h2,
+.foundation-lab h3,
+.foundation-lab p {
+  margin: 0;
+}
+
+.foundation-lab [hidden] {
+  display: none !important;
+}
+
+/* 02. HEADER */
+
+.foundation-lab .lab-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.foundation-lab .lab-identity {
+  flex: 1;
+  min-width: 0;
+}
+
+.foundation-lab .lab-title {
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.foundation-lab .lab-subtitle {
+  margin-top: 5px;
+  font-size: 12px;
+  opacity: 0.65;
+}
+
+/* 03. NOTICE */
+
+.foundation-lab .lab-notice {
+  padding: 12px 14px;
+  border: 1px solid var(--lab-border);
+  border-radius: var(--lab-radius);
+  background: var(--lab-surface);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* 04. STATISTICS */
+
+.foundation-lab .lab-statistics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.foundation-lab .lab-stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  min-width: 0;
+  padding: 16px;
+
+  border: 1px solid var(--lab-border);
+  border-radius: var(--lab-radius);
+
+  background: var(--lab-surface);
+}
+
+.foundation-lab .lab-stat-value {
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.foundation-lab .lab-stat-label {
+  font-size: 12px;
+  opacity: 0.7;
+  overflow-wrap: anywhere;
+}
+
+/* 05. BUTTONS */
+
+.foundation-lab .lab-button {
+  appearance: none;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 0;
+  min-height: 36px;
+  padding: 8px 14px;
+
+  border: 1px solid var(--lab-border);
+  border-radius: 8px;
+
+  background: transparent;
+  color: inherit;
+
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.foundation-lab .lab-button:hover:not(:disabled) {
+  background: var(--lab-hover);
+}
+
+.foundation-lab .lab-button:focus-visible,
+.foundation-lab .lab-select:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+.foundation-lab .lab-button:disabled,
+.foundation-lab .lab-select:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.foundation-lab .lab-button.is-primary {
+  background: var(--lab-hover);
+  font-weight: 600;
+}
+
+.foundation-lab .lab-button.is-danger {
+  color: var(--danger-color, #b85b57);
+  border-color: rgba(184, 91, 87, 0.35);
+}
+
+.foundation-lab .lab-button.is-danger:hover:not(:disabled) {
+  background: rgba(184, 91, 87, 0.1);
+}
+
+/* 06. NAVIGATION */
+
+.foundation-lab .lab-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--lab-border);
+}
+
+.foundation-lab .lab-nav-item {
+  border-color: transparent;
+}
+
+.foundation-lab .lab-nav-item.is-active {
+  background: var(--lab-hover);
+  border-color: var(--lab-border);
+  font-weight: 600;
+}
+
+/* 07. TOOLBAR */
+
+.foundation-lab .lab-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.foundation-lab .lab-toolbar:empty {
+  display: none;
+}
+
+/* 08. CONTENT */
+
+.foundation-lab .lab-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+
+.foundation-lab .lab-empty {
+  padding: 30px 16px;
+
+  border: 1px dashed var(--lab-border);
+  border-radius: var(--lab-radius);
+
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.6;
+  opacity: 0.7;
+}
+
+/* 09. OBJECT CARD */
+
+.foundation-lab .lab-object {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  min-width: 0;
+  padding: 16px;
+
+  border: 1px solid var(--lab-border);
+  border-radius: var(--lab-radius);
+}
+
+.foundation-lab .lab-object-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.foundation-lab .lab-object-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.foundation-lab .lab-revision {
+  flex-shrink: 0;
+
+  padding: 4px 8px;
+
+  border-radius: 6px;
+  background: var(--lab-surface);
+
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.foundation-lab .lab-object-details {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+
+  min-width: 0;
+
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  opacity: 0.75;
+}
+
+.foundation-lab .lab-object-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* 10. RELATIONSHIPS */
+
+.foundation-lab .lab-relationship-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+
+  padding-top: 12px;
+
+  border-top: 1px solid var(--lab-border);
+}
+
+.foundation-lab .lab-relationship-editor:empty {
+  display: none;
+}
+
+.foundation-lab .lab-select {
+  flex: 1 1 160px;
+
+  min-width: 0;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 8px 10px;
+
+  border: 1px solid var(--lab-border);
+  border-radius: 8px;
+
+  background: var(--lab-surface);
+  color: inherit;
+
+  font: inherit;
+  font-size: 12px;
+}
+
+/* 11. DIAGNOSTICS */
+
+.foundation-lab .lab-diagnostic-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+
+  padding: 16px;
+
+  border: 1px solid var(--lab-border);
+  border-radius: var(--lab-radius);
+}
+
+.foundation-lab .lab-diagnostic-panel h3 {
+  margin-top: 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.foundation-lab .lab-diagnostic-panel h3:first-child {
+  margin-top: 0;
+}
+
+.foundation-lab .lab-hint {
+  font-size: 12px;
+  line-height: 1.6;
+  opacity: 0.65;
+}
+
+/* 12. OPERATION STATUS */
+
+.foundation-lab .lab-status {
+  padding: 10px 12px;
+
+  border: 1px solid var(--lab-border);
+  border-radius: 8px;
+
+  background: var(--lab-surface);
+
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.foundation-lab .lab-status.is-error {
+  border-color: rgba(184, 91, 87, 0.35);
+  background: rgba(184, 91, 87, 0.06);
+  color: var(--danger-color, #b85b57);
+}
+
+.foundation-lab.is-busy {
+  cursor: progress;
+}
+
+/* 13. DIAGNOSTIC OUTPUT */
+
+.foundation-lab .lab-output {
+  width: 100%;
+  min-width: 0;
+  max-height: 360px;
+  margin: 0;
+  padding: 14px;
+
+  overflow: auto;
+
+  border: 1px solid var(--lab-border);
+  border-radius: var(--lab-radius);
+
+  background: var(--lab-surface);
+
+  color: inherit;
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  line-height: 1.6;
+
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+/* 14. COMPACT MODE */
+
+.foundation-lab[data-display-mode="compact"] {
+  gap: 10px;
+}
+
+.foundation-lab[data-display-mode="compact"] .lab-object {
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.foundation-lab[data-display-mode="compact"] .lab-stat-card {
+  padding: 12px;
+}
+
+.foundation-lab[data-display-mode="compact"] .lab-content {
+  gap: 8px;
+}
+
+/* 15. CUSTOM SETTINGS */
+
+.foundation-lab-settings {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+
+  width: 100%;
+  min-width: 0;
+}
+
+.foundation-lab-settings p {
+  margin: 0;
+  font-size: 12px;
+}
+
+.foundation-lab-settings pre {
+  box-sizing: border-box;
+
+  width: 100%;
+  min-width: 0;
+  max-height: 300px;
+  margin: 0;
+  padding: 12px;
+
+  overflow: auto;
+
+  border: 1px solid var(--border-color, rgba(128, 128, 128, 0.24));
+  border-radius: 8px;
+
+  background: rgba(128, 128, 128, 0.06);
+  color: inherit;
+
+  font-size: 11px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+/* 16. WINDOW RESPONSIVENESS */
+
+.foundation-lab {
+  container-type: inline-size;
+}
+
+@container (max-width: 460px) {
+  .foundation-lab .lab-statistics {
+    gap: 6px;
+  }
+
+  .foundation-lab .lab-stat-card {
+    padding: 10px;
+  }
+
+  .foundation-lab .lab-stat-value {
+    font-size: 22px;
+  }
+
+  .foundation-lab .lab-stat-label {
+    font-size: 11px;
+  }
+
+  .foundation-lab .lab-navigation .lab-button {
+    flex: 1 1 auto;
+    padding-inline: 8px;
+  }
+
+  .foundation-lab .lab-object-actions .lab-button {
+    flex: 1 1 auto;
+  }
+
+  .foundation-lab .lab-relationship-editor > * {
+    flex: 1 1 100%;
+  }
+
+  .foundation-lab .lab-diagnostic-panel .lab-button {
+    width: 100%;
+  }
+}
+
+/* 17. MOBILE */
+
+@media (max-width: 600px) {
+  .foundation-lab {
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .foundation-lab .lab-title {
+    font-size: 20px;
+  }
+
+  .foundation-lab .lab-button,
+  .foundation-lab .lab-select {
+    min-height: 44px;
+  }
+
+  .foundation-lab .lab-object,
+  .foundation-lab .lab-diagnostic-panel {
+    padding: 12px;
+  }
+
+  .foundation-lab .lab-output {
+    max-height: 260px;
+  }
+}
