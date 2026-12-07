@@ -1143,6 +1143,30 @@ export const CONFIG = {
 
       requestTaskReview: false,
 
+      automatic: {
+        enabled: true,
+
+        inactivityMinutes: 15,
+
+        minimumMinutes: 1,
+
+        maximumMinutes: 120,
+
+        activityScope: "application",
+
+        checkAfterWake: true,
+
+        deferDuringCriticalOperations: true,
+
+        requireExplicitResume: true,
+
+        preserveSession: true,
+
+        preserveWorkingDay: true,
+
+        trackProductivity: false
+      },
+
       phrases: {
         enabled: true,
 
@@ -2252,6 +2276,7 @@ export const CONFIG = {
 
     visualSessionLock: true,
 
+    automaticSessionBreak: true,
 
     // Appearance features
 
