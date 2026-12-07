@@ -33,6 +33,9 @@ import trash from "./core/trash.js";
 import {
   initializeLab
 } from "./apps/foundation-lab/index.js";
+import {
+  cleanupLabData
+} from "./apps/foundation-lab/data.js";
 
 import {
   EVENTS,
@@ -2500,6 +2503,51 @@ function registerSystemCommands() {
 
     }
 
+  definitions.push({
+    id: "system.cleanup-foundation-lab",
+    title: "Очистить Foundation Lab",
+    description:
+      "Удалить тестовые объекты и настройки обоих профилей.",
+    category: "system",
+    icon: "trash",
+    profiles: ["*"],
+    keywords: [
+      "foundation",
+      "lab",
+      "очистка"
+    ],
+    requiresConfirmation: true,
+    confirmationMessage:
+      "Удалить все тестовые данные Foundation Lab в обоих профилях на этом устройстве?",
+    allowAutomation: false,
+
+    execute: async () => {
+
+      if (windows.getApplicationWindows(
+        "foundation-lab",
+        { allProfiles: true }
+      ).length > 0) {
+        throw new Error(
+          "Сначала закрой все окна Foundation Lab."
+        );
+      }
+
+      const result = await cleanupLabData({
+        confirmed: true
+      });
+
+      await notifications.notify({
+        title: "Foundation Lab",
+        message:
+          `Очистка завершена. Объектов: ${result.removedObjects}. Настроек: ${result.removedSettings}. Осталось: 0.`,
+        type: "success",
+        source: "system",
+        profileId: profiles.getActiveId()
+      });
+
+      return result;
+    }
+  });
   ];
 
   if (
