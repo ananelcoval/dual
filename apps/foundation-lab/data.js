@@ -954,3 +954,119 @@ export const labData = Object.freeze({
 });
 
 export default labData;
+
+ 
+// ==================================================
+// 13. FOUNDATION ACCEPTANCE CLEANUP
+// ==================================================
+
+export async function cleanupLabData({
+  confirmed = false
+} = {}) {
+
+  if (confirmed !== true) {
+    fail(
+      "Очистка требует подтверждения.",
+      "CONFIRMATION_REQUIRED"
+    );
+  }
+
+  return dataLifecycle.withMutation(async () => {
+
+    const records = [];
+    const settings = [];
+
+    for (const scope of ["ananel", "milena"]) {
+
+      const objects = await listObjects({
+        scope,
+        state: null
+      });
+
+      for (const object of objects) {
+
+        if (
+          object.diagnostic !== true ||
+          object.appId !== LAB_APP_ID ||
+          object.profileId !== scope ||
+          object.testPayload?.marker !== LAB_APP_ID
+        ) {
+          fail(
+            "Обнаружена неподтверждённая запись.",
+            "UNSAFE_CLEANUP"
+          );
+        }
+
+        records.push({
+          key: objectKey(object.id),
+          scope,
+          revision: object.revision
+        });
+      }
+
+      const record = await storage.readRecord(
+        SETTINGS_KEY,
+        {
+          provider: "local",
+          scope,
+          maxSchemaVersion: SCHEMA_VERSION
+        }
+      );
+
+      if (record) {
+        normalizeSettings(record.data);
+
+        settings.push({
+          key: SETTINGS_KEY,
+          scope,
+          revision: record.revision
+        });
+      }
+    }
+
+    const operationId =
+      dataLifecycle.createOperationId();
+
+    for (const record of [...records, ...settings]) {
+
+      await storage.remove(record.key, {
+        provider: "local",
+        scope: record.scope,
+        expectedRevision: record.revision,
+        confirmed: true,
+        source: "foundation-lab-cleanup",
+        operationId
+      });
+    }
+
+    for (const scope of ["ananel", "milena"]) {
+
+      const remaining = await listObjects({
+        scope,
+        state: null
+      });
+
+      const remainingSettings =
+        await storage.readRecord(SETTINGS_KEY, {
+          provider: "local",
+          scope,
+          maxSchemaVersion: SCHEMA_VERSION
+        });
+
+      if (remaining.length || remainingSettings) {
+        fail(
+          "Очистка не подтверждена.",
+          "CLEANUP_UNVERIFIED"
+        );
+      }
+    }
+
+    return {
+      success: true,
+      removedObjects: records.length,
+      removedSettings: settings.length,
+      remainingObjects: 0,
+      remainingSettings: 0
+    };
+  });
+}
