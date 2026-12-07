@@ -30,12 +30,6 @@ import notifications from "./core/notifications.js";
 import systemSettings from "./core/settings-system.js";
 import dataLifecycle from "./core/data-lifecycle.js";
 import trash from "./core/trash.js";
-import {
-  initializeLab
-} from "./apps/foundation-lab/index.js";
-import {
-  cleanupLabData
-} from "./apps/foundation-lab/data.js";
 
 import {
   EVENTS,
@@ -698,88 +692,6 @@ function installErrorHandlers() {
 // ==================================================
 
 const APPLICATIONS = [
-
-  // ------------------------------------------------
-  // Foundation Lab — Temporary Integration Application
-  // ------------------------------------------------
-
-  {
-    id: "foundation-lab",
-
-    name: "Foundation Lab",
-
-    category: "system",
-
-    icon: "flask-conical",
-
-    color: "primary",
-
-    profiles: ["ananel", "milena"],
-
-    status: "available",
-
-    entry: "apps/foundation-lab/index.js",
-
-    description:
-      "Временное приложение для интеграционной приёмки Foundation.",
-
-    settings: {
-      entry: "apps/foundation-lab/settings.js"
-    },
-
-    navigation: {
-      defaultRoute: "active",
-
-      routes: [
-        {
-          id: "active",
-          title: "Активные",
-          parameters: []
-        },
-        {
-          id: "archive",
-          title: "Архив",
-          parameters: []
-        },
-        {
-          id: "diagnostics",
-          title: "Диагностика",
-          parameters: []
-        }
-      ]
-    },
-
-    data: {
-      visibility: "private",
-      schemaVersion: 1,
-      lifecycle: true
-    },
-
-    window: {
-      singleton: true,
-      width: 820,
-      height: 680,
-      resizable: true,
-      maximizable: true
-    },
-
-    desktop: {
-      visible: true,
-      pinned: true,
-      order: 990
-    },
-
-    dock: {
-      pinned: false
-    },
-
-    keywords: [
-      "foundation",
-      "lab",
-      "диагностика",
-      "тестирование"
-    ]
-  },
 
   // ------------------------------------------------
   // Settings
@@ -2504,52 +2416,6 @@ function registerSystemCommands() {
     }
   ];
 
-  definitions.push({
-    id: "system.cleanup-foundation-lab",
-    title: "Очистить Foundation Lab",
-    description:
-      "Удалить тестовые объекты и настройки обоих профилей.",
-    category: "system",
-    icon: "trash",
-    profiles: ["*"],
-    keywords: [
-      "foundation",
-      "lab",
-      "очистка"
-    ],
-    requiresConfirmation: true,
-    confirmationMessage:
-      "Удалить все тестовые данные Foundation Lab в обоих профилях на этом устройстве?",
-    allowAutomation: false,
-
-    execute: async () => {
-
-      if (windows.getApplicationWindows(
-        "foundation-lab",
-        { allProfiles: true }
-      ).length > 0) {
-        throw new Error(
-          "Сначала закрой все окна Foundation Lab."
-        );
-      }
-
-      const result = await cleanupLabData({
-        confirmed: true
-      });
-
-      await notifications.notify({
-        title: "Foundation Lab",
-        message:
-          `Очистка завершена. Объектов: ${result.removedObjects}. Настроек: ${result.removedSettings}. Осталось: 0.`,
-        type: "success",
-        source: "system",
-        profileId: profiles.getActiveId()
-      });
-
-      return result;
-    }
-  });
-
   if (
     CONFIG.appearance.enabled &&
     CONFIG.appearance.gallery.enabled
@@ -2978,7 +2844,6 @@ async function initializeCore() {
   );
 
   registerApplications();
-    await initializeLab();
 
   setStartupStatus(
 
