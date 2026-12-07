@@ -542,6 +542,58 @@ function createDiagnosticReport() {
     appearanceMedia:
       appearanceMedia.getDiagnostics(),
 
+    idleMonitor:
+      controllers.idleMonitor
+        ?.getDiagnostics() ?? null,
+
+    appearancePatterns: {
+      scopes: ["system", "ananel", "milena"]
+        .map(scope => {
+          const presentation = scope === "system"
+            ? sessionAppearance.getSystemPresentation()
+            : sessionAppearance.getDesktopPresentation(scope);
+
+          const pattern = scope === "system"
+            ? presentation.background?.pattern
+            : presentation.pattern;
+
+          return {
+            scope,
+            appearanceId: presentation.appearanceId,
+            source: presentation.source,
+            patternId: pattern?.id ?? null,
+            opacity: pattern?.opacity ?? null,
+            scale: pattern?.scale ?? null,
+            density: pattern?.density ?? null,
+            backgroundImageGenerated:
+              Boolean(
+                presentation.patternStyle?.backgroundImage &&
+                presentation.patternStyle.backgroundImage !== "none"
+              )
+          };
+        }),
+
+      desktopLayer: (() => {
+        const layer = document.querySelector(
+          ".desktop-calendar-pattern-layer"
+        );
+
+        if (!layer) return null;
+
+        const style = getComputedStyle(layer);
+
+        return {
+          hidden: layer.hidden,
+          display: style.display,
+          opacity: style.opacity,
+          width: layer.clientWidth,
+          height: layer.clientHeight,
+          backgroundImageApplied:
+            style.backgroundImage !== "none"
+        };
+      })()
+    },
+
     errors: getErrorLog()
 
   }, null, 2);
@@ -3179,6 +3231,8 @@ function setWorkspaceAccess(accessible) {
 
   applyWorkspaceGate();
 
+  synchronizeIdleMonitor();
+
 }
 
 function synchronizeWorkspaceGate() {
@@ -3315,26 +3369,39 @@ function initializeIdleMonitor() {
       return Boolean(
         !destroyed &&
         canUseWorkspaceNavigation() &&
-        state.session &&
+        state.session?.id &&
         !state.transitioning &&
         !state.recoveryRequired &&
-        !controllers.appearanceGallery
-          ?.getDiagnostics()?.busy
+        !controllers.appearanceGallery?.isOpen() &&
+        !controllers.desktop?.element
+          ?.classList.contains("is-editing") &&
+        sessionAppearance.getState()
+          .pendingOperations === 0
       );
     },
 
     onIdle: async () => {
-      if (!canUseWorkspaceNavigation()) {
+      const state = lifecycle.getState();
+
+      if (
+        !canUseWorkspaceNavigation() ||
+        !state.session?.id ||
+        state.transitioning ||
+        state.recoveryRequired ||
+        controllers.appearanceGallery?.isOpen() ||
+        controllers.desktop?.element
+          ?.classList.contains("is-editing") ||
+        sessionAppearance.getState()
+          .pendingOperations > 0
+      ) {
         return false;
       }
 
-      await closeAppearanceGallery();
-
-      if (!canUseWorkspaceNavigation()) {
-        return false;
-      }
-
-      await requestSessionLock();
+      await lifecycle.lock({
+        sessionId: state.session.id,
+        confirmed: true,
+        operationId: lifecycle.createOperationId()
+      });
 
       return (
         lifecycle.getState().state ===
@@ -3354,6 +3421,16 @@ function initializeIdleMonitor() {
 
   subscribe(
     EVENTS.LIFECYCLE_STATE_CHANGED,
+    synchronizeIdleMonitor
+  );
+
+  subscribe(
+    EVENTS.LIFECYCLE_TRANSITION_COMPLETED,
+    synchronizeIdleMonitor
+  );
+
+  subscribe(
+    EVENTS.LIFECYCLE_TRANSITION_FAILED,
     synchronizeIdleMonitor
   );
 
