@@ -4,6 +4,10 @@
 // Unified Applications Panel
 // ==================================================
 
+import CONFIG from "../core/config.js";
+
+import sessionAppearance
+  from "../core/session-appearance.js";
 import profiles from "../core/profiles.js";
 import desktop from "../core/desktop.js";
 import registry from "../core/registry.js";
@@ -3600,6 +3604,895 @@ export function createDesktop({
     renderTools(resolved);
 
   }
+  // =================================================
+  // Calendar appearance integration
+  // =================================================
+
+  /*
+   * Calendar appearance is a temporary visual layer.
+   *
+   * Never modify:
+   *
+   * - Saved profile themes
+   * - User wallpapers
+   * - Typography
+   * - Widget layout
+   * - Dock configuration
+   * - Application icons
+   * - Personal photographs
+   *
+   * Calendar variables belong to this desktop
+   * element and are removed before every update.
+   */
+
+  const CALENDAR_VARIABLE_PREFIX =
+    "--dual-calendar-";
+
+  const calendarVariables =
+    new Set();
+
+  const calendarAppearanceAttributes = [
+
+    "calendarAppearance",
+
+    "calendarSource",
+
+    "calendarLevel",
+
+    "calendarPreview",
+
+    "calendarPattern",
+
+    "calendarBackground",
+
+    "calendarSystemBar",
+
+    "calendarSignature",
+
+    "calendarWidgetAccents",
+
+    "calendarSystemIcons"
+
+  ];
+
+  let calendarAppearanceState = {
+
+    enabled: false,
+
+    profileId: null,
+
+    appearanceId: null,
+
+    source: null,
+
+    level: "none",
+
+    preview: false,
+
+    decoration: null,
+
+    updatedAt: null,
+
+    lastError: null
+
+  };
+
+
+  // -------------------------------------------------
+  // Dedicated calendar pattern layer
+  // -------------------------------------------------
+
+  const calendarPatternLayer = createElement(
+
+    "div",
+
+    {
+
+      className:
+        "desktop-calendar-pattern-layer",
+
+      hidden: true,
+
+      attributes: {
+
+        "aria-hidden": "true"
+
+      }
+
+    }
+
+  );
+
+  element.prepend(
+    calendarPatternLayer
+  );
+
+
+  // -------------------------------------------------
+  // Calendar variable management
+  // -------------------------------------------------
+
+  function setCalendarVariable(
+    key,
+    value
+  ) {
+
+    if (
+
+      typeof key !== "string" ||
+
+      !key.startsWith(
+        CALENDAR_VARIABLE_PREFIX
+      )
+
+    ) {
+
+      return false;
+
+    }
+
+    if (
+
+      typeof value !== "string" ||
+
+      !value.trim()
+
+    ) {
+
+      return false;
+
+    }
+
+    element.style.setProperty(
+
+      key,
+
+      value
+
+    );
+
+    calendarVariables.add(key);
+
+    return true;
+
+  }
+
+
+  // -------------------------------------------------
+  // Clear calendar pattern
+  // -------------------------------------------------
+
+  function clearCalendarPattern() {
+
+    calendarPatternLayer.hidden =
+      true;
+
+    calendarPatternLayer.style.removeProperty(
+      "background-image"
+    );
+
+    calendarPatternLayer.style.removeProperty(
+      "background-repeat"
+    );
+
+    calendarPatternLayer.style.removeProperty(
+      "background-position"
+    );
+
+    calendarPatternLayer.style.removeProperty(
+      "background-size"
+    );
+
+    calendarPatternLayer.style.removeProperty(
+      "opacity"
+    );
+
+  }
+
+
+  // -------------------------------------------------
+  // Clear temporary decoration
+  // -------------------------------------------------
+
+  function clearCalendarAppearance() {
+
+    for (const key of calendarVariables) {
+
+      element.style.removeProperty(key);
+
+    }
+
+    calendarVariables.clear();
+
+    for (const key of
+
+      calendarAppearanceAttributes
+
+    ) {
+
+      delete element.dataset[key];
+
+    }
+
+    element.classList.remove(
+
+      "has-calendar-appearance",
+
+      "has-calendar-pattern",
+
+      "has-calendar-background",
+
+      "has-calendar-system-bar",
+
+      "has-calendar-signature",
+
+      "has-calendar-widget-accents",
+
+      "has-calendar-system-icons"
+
+    );
+
+    clearCalendarPattern();
+
+    calendarAppearanceState = {
+
+      enabled: false,
+
+      profileId:
+        profiles.getActiveId(),
+
+      appearanceId: null,
+
+      source: null,
+
+      level: "none",
+
+      preview: false,
+
+      decoration: null,
+
+      updatedAt:
+        new Date().toISOString(),
+
+      lastError: null
+
+    };
+
+  }
+
+
+  // -------------------------------------------------
+  // Resolve decoration level
+  // -------------------------------------------------
+
+  function normalizeCalendarDecoration(
+    decoration
+  ) {
+
+    const value =
+      decoration || {};
+
+    const levels = [
+
+      "none",
+
+      "light",
+
+      "medium",
+
+      "full",
+
+      "custom"
+
+    ];
+
+    const level =
+
+      levels.includes(value.level)
+
+        ? value.level
+
+        : "none";
+
+    return {
+
+      level,
+
+      pattern:
+
+        level !== "none" &&
+
+        value.pattern === true,
+
+      background:
+
+        level !== "none" &&
+
+        value.background === true,
+
+      systemBar:
+
+        level !== "none" &&
+
+        value.systemBar === true,
+
+      signature:
+
+        level !== "none" &&
+
+        value.signature === true,
+
+      widgetAccents:
+
+        level !== "none" &&
+
+        value.widgetAccents === true,
+
+      systemIcons:
+
+        level !== "none" &&
+
+        value.systemIcons === true,
+
+      patternOpacity:
+
+        typeof value.patternOpacity === "number" &&
+
+        Number.isFinite(value.patternOpacity)
+
+          ? Math.max(
+
+              0,
+
+              Math.min(
+
+                1,
+
+                value.patternOpacity
+
+              )
+
+            )
+
+          : 0.15,
+
+      // Permanent protection of profile properties.
+
+      dock: false,
+
+      typography: false,
+
+      layout: false,
+
+      applicationBranding: false,
+
+      userPhotographs: false
+
+    };
+
+  }
+
+
+  // -------------------------------------------------
+  // Apply individual decoration flags
+  // -------------------------------------------------
+
+  function applyCalendarFlags(
+    decoration
+  ) {
+
+    const flags = [
+
+      [
+
+        "pattern",
+
+        "calendarPattern",
+
+        "has-calendar-pattern"
+
+      ],
+
+      [
+
+        "background",
+
+        "calendarBackground",
+
+        "has-calendar-background"
+
+      ],
+
+      [
+
+        "systemBar",
+
+        "calendarSystemBar",
+
+        "has-calendar-system-bar"
+
+      ],
+
+      [
+
+        "signature",
+
+        "calendarSignature",
+
+        "has-calendar-signature"
+
+      ],
+
+      [
+
+        "widgetAccents",
+
+        "calendarWidgetAccents",
+
+        "has-calendar-widget-accents"
+
+      ],
+
+      [
+
+        "systemIcons",
+
+        "calendarSystemIcons",
+
+        "has-calendar-system-icons"
+
+      ]
+
+    ];
+
+    for (const [
+
+      key,
+
+      attribute,
+
+      className
+
+    ] of flags) {
+
+      const enabled =
+        decoration[key] === true;
+
+      element.dataset[attribute] =
+        String(enabled);
+
+      element.classList.toggle(
+
+        className,
+
+        enabled
+
+      );
+
+    }
+
+  }
+
+
+  // -------------------------------------------------
+  // Apply procedural pattern
+  // -------------------------------------------------
+
+  function applyCalendarPattern(
+    presentation,
+    decoration
+  ) {
+
+    if (
+
+      !decoration.pattern ||
+
+      decoration.patternOpacity <= 0 ||
+
+      presentation.pattern?.id === "plain"
+
+    ) {
+
+      clearCalendarPattern();
+
+      return false;
+
+    }
+
+    const patternStyle =
+      presentation.patternStyle;
+
+    if (
+
+      !patternStyle ||
+
+      typeof patternStyle.backgroundImage !==
+        "string" ||
+
+      !patternStyle.backgroundImage.startsWith(
+        "url("
+      ) ||
+
+      !patternStyle.backgroundImage.includes(
+        "data:image/svg+xml"
+      )
+
+    ) {
+
+      clearCalendarPattern();
+
+      return false;
+
+    }
+
+    // Only approved background properties
+    // are copied to the dedicated pattern layer.
+
+    calendarPatternLayer.style.backgroundImage =
+      patternStyle.backgroundImage;
+
+    calendarPatternLayer.style.backgroundRepeat =
+      patternStyle.backgroundRepeat ||
+
+      "no-repeat";
+
+    calendarPatternLayer.style.backgroundPosition =
+      patternStyle.backgroundPosition ||
+
+      "center";
+
+    calendarPatternLayer.style.backgroundSize =
+      patternStyle.backgroundSize ||
+
+      "100% 100%";
+
+    /*
+     * Pattern opacity is already encoded
+     * by the procedural pattern renderer.
+     *
+     * Do not apply the opacity a second time.
+     */
+
+    calendarPatternLayer.style.opacity =
+      "1";
+
+    calendarPatternLayer.hidden =
+      false;
+
+    return true;
+
+  }
+
+
+  // -------------------------------------------------
+  // Apply calendar appearance
+  // -------------------------------------------------
+
+  function applyCalendarAppearance() {
+
+    if (destroyed) {
+
+      return null;
+
+    }
+
+    const profileId =
+      profiles.getActiveId();
+
+    clearCalendarAppearance();
+
+    if (
+
+      !CONFIG.appearance?.enabled ||
+
+      CONFIG.appearance?.desktop?.enabled === false ||
+
+      !sessionAppearance.getState().initialized
+
+    ) {
+
+      return null;
+
+    }
+
+    try {
+
+      const presentation =
+
+        sessionAppearance.getDesktopPresentation(
+
+          profileId,
+
+          {
+
+            includePreview: true
+
+          }
+
+        );
+
+      if (!presentation) {
+
+        return null;
+
+      }
+
+      const decoration =
+
+        normalizeCalendarDecoration(
+
+          presentation.decoration
+
+        );
+
+      if (
+
+        !presentation.appearanceId ||
+
+        decoration.level === "none"
+
+      ) {
+
+        return null;
+
+      }
+
+      const variables =
+        presentation.variables || {};
+
+      for (const [key, value] of
+
+        Object.entries(variables)
+
+      ) {
+
+        setCalendarVariable(
+
+          key,
+
+          value
+
+        );
+
+      }
+
+      setCalendarVariable(
+
+        "--dual-calendar-pattern-opacity",
+
+        String(
+
+          decoration.patternOpacity
+
+        )
+
+      );
+
+      element.dataset.calendarAppearance =
+        presentation.appearanceId;
+
+      element.dataset.calendarSource =
+        presentation.source || "calendar";
+
+      element.dataset.calendarLevel =
+        decoration.level;
+
+      element.dataset.calendarPreview =
+
+        String(
+
+          presentation.preview === true
+
+        );
+
+      element.classList.add(
+
+        "has-calendar-appearance"
+
+      );
+
+      applyCalendarFlags(decoration);
+
+      const patternApplied =
+
+        applyCalendarPattern(
+
+          presentation,
+
+          decoration
+
+        );
+
+      if (!patternApplied) {
+
+        element.classList.remove(
+
+          "has-calendar-pattern"
+
+        );
+
+        element.dataset.calendarPattern =
+          "false";
+
+      }
+
+      calendarAppearanceState = {
+
+        enabled: true,
+
+        profileId,
+
+        appearanceId:
+          presentation.appearanceId,
+
+        source:
+          presentation.source || null,
+
+        level:
+          decoration.level,
+
+        preview:
+          presentation.preview === true,
+
+        decoration: {
+
+          ...decoration,
+
+          pattern:
+            patternApplied
+
+        },
+
+        updatedAt:
+          new Date().toISOString(),
+
+        lastError: null
+
+      };
+
+      return structuredClone(
+
+        calendarAppearanceState
+
+      );
+
+    } catch (error) {
+
+      // Fail back to the existing profile theme.
+      // A calendar appearance failure must
+      // never destroy the workspace.
+
+      clearCalendarAppearance();
+
+      calendarAppearanceState.lastError = {
+
+        code:
+
+          error?.code ||
+
+          "DESKTOP_APPEARANCE_ERROR",
+
+        message:
+
+          error?.message ||
+
+          String(error),
+
+        timestamp:
+          new Date().toISOString()
+
+      };
+
+      onError(error);
+
+      return null;
+
+    }
+
+  }
+
+
+  // -------------------------------------------------
+  // Calendar appearance diagnostics
+  // -------------------------------------------------
+
+  function getCalendarAppearanceDiagnostics() {
+
+    return {
+
+      ...structuredClone(
+
+        calendarAppearanceState
+
+      ),
+
+      patternLayerVisible:
+
+        !calendarPatternLayer.hidden,
+
+      appliedVariables:
+
+        [...calendarVariables],
+
+      appliedVariableCount:
+
+        calendarVariables.size,
+
+      activeProfile:
+
+        profiles.getActiveId(),
+
+      attributes: {
+
+        appearance:
+
+          element.dataset
+            .calendarAppearance || null,
+
+        level:
+
+          element.dataset
+            .calendarLevel || null,
+
+        pattern:
+
+          element.dataset
+            .calendarPattern === "true",
+
+        background:
+
+          element.dataset
+            .calendarBackground === "true",
+
+        systemBar:
+
+          element.dataset
+            .calendarSystemBar === "true",
+
+        signature:
+
+          element.dataset
+            .calendarSignature === "true",
+
+        widgetAccents:
+
+          element.dataset
+            .calendarWidgetAccents === "true",
+
+        systemIcons:
+
+          element.dataset
+            .calendarSystemIcons === "true"
+
+      },
+
+      policies: {
+
+        temporaryDecorationOnly: true,
+
+        independentProfileSettings: true,
+
+        removesOldCalendarVariables: true,
+
+        writesProfileTheme: false,
+
+        modifiesDesktopLayout: false,
+
+        modifiesTypography: false,
+
+        modifiesApplicationBranding: false,
+
+        modifiesDock: false,
+
+        modifiesPersonalPhotographs: false,
+
+        doublePatternOpacity: false
+
+      }
+
+    };
+
+  }
 
   // ------------------------------------------------
   // Widget mounting
@@ -3668,6 +4561,8 @@ export function createDesktop({
     renderToolbar();
 
     renderGroups();
+    
+    applyCalendarAppearance();
 
   }
 
@@ -3990,6 +4885,29 @@ export function createDesktop({
     }
 
   );
+  // ------------------------------------------------
+  // Calendar appearance subscriptions
+  // ------------------------------------------------
+
+  if (CONFIG.appearance?.enabled) {
+
+    const unsubscribeAppearance =
+
+      sessionAppearance.subscribe(() => {
+
+        if (destroyed) return;
+
+        applyCalendarAppearance();
+
+      });
+
+    if (typeof unsubscribeAppearance === "function") {
+
+      cleanup.add(unsubscribeAppearance);
+
+    }
+
+  }
 
   // ------------------------------------------------
   // Initialization
@@ -4009,6 +4927,8 @@ export function createDesktop({
 
     destroyed = true;
 
+    clearCalendarAppearance();
+    
     resetTransientState();
 
     cleanup.clear();
@@ -4046,7 +4966,13 @@ export function createDesktop({
     saveEdit,
 
     cancelEdit,
+    
+    applyCalendarAppearance,
 
+    clearCalendarAppearance,
+
+    getCalendarAppearanceDiagnostics,
+    
     destroy
 
   });
