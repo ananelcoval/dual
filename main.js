@@ -22,6 +22,7 @@ import connectivity from "./core/connectivity.js";
 import lifecycle from "./core/lifecycle.js";
 import sessionAppearance from "./core/session-appearance.js";
 import illustrationResolver from "./core/illustration-resolver.js";
+import createIdleMonitor from "./core/idle-monitor.js";
 import appearanceMedia from "./core/appearance-media.js";
 import calendar from "./core/calendar.js";
 import notes from "./core/notes.js";
@@ -3269,6 +3270,97 @@ function canUseWorkspaceNavigation() {
 }
 
 // ==================================================
+// Automatic session break
+// ==================================================
+
+function synchronizeIdleMonitor() {
+  const monitor = controllers.idleMonitor;
+
+  if (!monitor) return;
+
+  if (
+    !destroyed &&
+    lifecycle.isWorkspaceAccessible()
+  ) {
+    monitor.resume();
+
+  } else {
+    monitor.pause();
+  }
+}
+
+function initializeIdleMonitor() {
+  const settings =
+    CONFIG.sessionInterface.breakScreen.automatic;
+
+  if (
+    !CONFIG.sessionInterface.enabled ||
+    !CONFIG.sessionInterface.breakScreen.enabled ||
+    !CONFIG.features.automaticSessionBreak ||
+    !settings?.enabled
+  ) {
+    return;
+  }
+
+  controllers.idleMonitor = createIdleMonitor({
+
+    enabled: settings.enabled,
+
+    timeoutMinutes:
+      settings.inactivityMinutes,
+
+    canLock: () => {
+      const state = lifecycle.getState();
+
+      return Boolean(
+        !destroyed &&
+        canUseWorkspaceNavigation() &&
+        state.session &&
+        !state.transitioning &&
+        !state.recoveryRequired &&
+        !controllers.appearanceGallery
+          ?.getDiagnostics()?.busy
+      );
+    },
+
+    onIdle: async () => {
+      if (!canUseWorkspaceNavigation()) {
+        return false;
+      }
+
+      await closeAppearanceGallery();
+
+      if (!canUseWorkspaceNavigation()) {
+        return false;
+      }
+
+      await requestSessionLock();
+
+      return (
+        lifecycle.getState().state ===
+        lifecycle.states.LOCKED
+      );
+    },
+
+    onError: error => {
+      reportError(error, {
+        source: "idle-monitor"
+      });
+    }
+
+  });
+
+  controllers.idleMonitor.initialize();
+
+  subscribe(
+    EVENTS.LIFECYCLE_STATE_CHANGED,
+    synchronizeIdleMonitor
+  );
+
+  synchronizeIdleMonitor();
+}
+
+// ==================================================
 // Session controls
 // ==================================================
 
@@ -4837,6 +4929,12 @@ function exposePublicInterface() {
 
     }),
 
+    idleMonitor: Object.freeze({
+      getDiagnostics: () =>
+        controllers.idleMonitor
+          ?.getDiagnostics() ?? null
+    }),
+
     diagnostics: Object.freeze({
 
       getErrors: getErrorLog,
@@ -4969,6 +5067,8 @@ async function performInitialization() {
 
     registerSystemCommands();
 
+    initializeIdleMonitor();
+
     installResponsiveHandlers();
 
     installSystemSubscriptions();
@@ -5088,6 +5188,10 @@ export function destroy() {
   }
 
   clearResponsiveMetadata();
+
+  controllers.idleMonitor?.destroy();
+
+  delete controllers.idleMonitor;
 
   cleanup.clear();
 
