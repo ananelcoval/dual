@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ru" data-profile="ananel">
 
@@ -18,7 +17,7 @@
 
   <meta name="color-scheme" content="light">
 
-  <meta name="theme-color" content="#94134F">
+  <meta name="theme-color" content="#E4D5C6">
 
   <meta name="application-name" content="DUAL.">
 
@@ -26,327 +25,1066 @@
 
   <title>Workspace</title>
 
-<link
-  id="dual-favicon"
-  rel="icon"
-  type="image/png"
-  sizes="64x64"
-  href="./assets/icons/favicon-ananel.png"
->
+  <!-- Favicon -->
 
-  <!-- Typography -->
+  <link
+    id="dual-favicon"
+    rel="icon"
+    type="image/png"
+    sizes="64x64"
+    href="./assets/icons/favicon-ananel.png"
+  >
 
-  <link rel="stylesheet" href="./styles/fonts.css">
 
-  <!-- System foundation -->
+  <!-- ============================================
+       TYPOGRAPHY
+       ============================================ -->
 
-  <link rel="stylesheet" href="./styles/base.css">
+  <link
+    rel="stylesheet"
+    href="./styles/fonts.css"
+  >
 
-  <!-- Profile palettes -->
 
-  <link rel="stylesheet" href="./styles/themes/ananel.css">
-  <link rel="stylesheet" href="./styles/themes/milena.css">
+  <!-- ============================================
+       SYSTEM FOUNDATION
+       ============================================ -->
 
-  <!-- Shared components -->
+  <link
+    rel="stylesheet"
+    href="./styles/base.css"
+  >
 
-  <link rel="stylesheet" href="./styles/components.css">
 
-  <!-- Desktop interface -->
+  <!-- ============================================
+       PROFILE THEMES
+       ============================================ -->
 
-  <link rel="stylesheet" href="./styles/desktop.css?v=2">
-  <link rel="stylesheet" href="./styles/windows.css">
-  <link rel="stylesheet" href="./styles/widgets.css">
-  <link rel="stylesheet" href="./styles/system.css">
+  <link
+    rel="stylesheet"
+    href="./styles/themes/ananel.css"
+  >
 
-  <!-- Independent startup interface -->
+  <link
+    rel="stylesheet"
+    href="./styles/themes/milena.css"
+  >
+
+
+  <!-- ============================================
+       SHARED COMPONENTS
+       ============================================ -->
+
+  <link
+    rel="stylesheet"
+    href="./styles/components.css"
+  >
+
+
+  <!-- ============================================
+       WORKSPACE INTERFACE
+       ============================================ -->
+
+  <link
+    rel="stylesheet"
+    href="./styles/desktop.css?v=2"
+  >
+
+  <link
+    rel="stylesheet"
+    href="./styles/windows.css"
+  >
+
+  <link
+    rel="stylesheet"
+    href="./styles/widgets.css"
+  >
+
+  <link
+    rel="stylesheet"
+    href="./styles/system.css"
+  >
+
+
+  <!-- ============================================
+       SYSTEM SESSION INTERFACE
+       ============================================ -->
+
+  <link
+    rel="stylesheet"
+    href="./styles/session.css"
+  >
+
+
+  <!-- ============================================
+       INDEPENDENT STARTUP INTERFACE
+
+       This screen must remain available even
+       when the application modules fail to load.
+
+       No dependency on active workspace themes.
+       No dependency on session controllers.
+       No external image requests.
+       ============================================ -->
 
   <style>
 
+    /* ==========================================
+       01. DOCUMENT FOUNDATION
+       ========================================== */
+
     html,
     body {
+
       margin: 0;
+
       min-height: 100%;
+
+    }
+
+    html {
+
+      color-scheme: light;
+
     }
 
     #dual-root[hidden],
+
     #dual-startup[hidden],
+
     #dual-startup [hidden] {
+
       display: none !important;
+
     }
 
+
+    /* ==========================================
+       02. STARTUP PALETTE
+       ========================================== */
+
     #dual-startup {
+
+      --startup-background: #E4D5C6;
+
+      --startup-pattern: #F7EFE5;
+
+      --startup-pattern-opacity: 0.65;
+
+      --startup-panel: #F8F2EA;
+
+      --startup-text: #483B32;
+
+      --startup-muted: #776457;
+
+      --startup-accent: #722D38;
+
+      --startup-border: #A68F7C;
+
+      --startup-on-accent: #FFFFFF;
+
+      --startup-error-color: #A13B3B;
+
+      --startup-font:
+
+        -apple-system,
+
+        BlinkMacSystemFont,
+
+        "Segoe UI",
+
+        Arial,
+
+        sans-serif;
+
+    }
+
+
+    /* ==========================================
+       03. STARTUP ROOT
+       ========================================== */
+
+    #dual-startup {
+
       position: fixed;
+
       inset: 0;
 
       z-index: 20000;
 
       display: flex;
+
       flex-direction: column;
 
       align-items: center;
+
       justify-content: center;
 
-      gap: 20px;
+      width: 100%;
 
-      padding: 24px;
+      height: 100%;
 
-      background: var(
-        --color-background,
-        #F5F0E5
-      );
+      min-width: 0;
 
-      color: var(
-        --color-text,
-        #342720
-      );
+      margin: 0;
 
-      font-family: var(
-        --font-body,
-        Arial,
-        sans-serif
-      );
+      padding-block-start:
 
-      text-align: center;
+        max(
+          28px,
+          env(safe-area-inset-top)
+        );
+
+      padding-block-end:
+
+        max(
+          28px,
+          env(safe-area-inset-bottom)
+        );
+
+      padding-inline-start:
+
+        max(
+          24px,
+          env(safe-area-inset-left)
+        );
+
+      padding-inline-end:
+
+        max(
+          24px,
+          env(safe-area-inset-right)
+        );
+
+      isolation: isolate;
+
+      overflow-x: hidden;
 
       overflow-y: auto;
 
+      overscroll-behavior: contain;
+
+      background-color:
+        var(--startup-background);
+
+      color:
+        var(--startup-text);
+
+      font-family:
+        var(--startup-font);
+
+      font-size: 14px;
+
+      font-weight: 400;
+
+      line-height: 1.5;
+
+      text-align: center;
+
+      -webkit-font-smoothing: antialiased;
+
+      -moz-osx-font-smoothing: grayscale;
+
+      -webkit-text-size-adjust: 100%;
+
+      text-size-adjust: 100%;
+
+    }
+
+    #dual-startup,
+
+    #dual-startup *,
+
+    #dual-startup *::before,
+
+    #dual-startup *::after {
+
       box-sizing: border-box;
+
+    }
+
+
+    /* ==========================================
+       04. PROCEDURAL STARTUP BACKGROUND
+       ========================================== */
+
+    #dual-startup::before {
+
+      content: "";
+
+      position: absolute;
+
+      inset: 0;
+
+      z-index: -1;
+
+      pointer-events: none;
+
+      background-image:
+
+        repeating-linear-gradient(
+
+          90deg,
+
+          var(--startup-pattern) 0,
+
+          var(--startup-pattern) 60px,
+
+          transparent 60px,
+
+          transparent 120px
+
+        );
+
+      opacity:
+        var(--startup-pattern-opacity);
+
+    }
+
+
+    /* ==========================================
+       05. SIGNATURE COMPOSITION
+       ========================================== */
+
+    .startup-content {
+
+      position: relative;
+
+      display: flex;
+
+      flex: 0 0 auto;
+
+      flex-direction: column;
+
+      align-items: center;
+
+      justify-content: center;
+
+      width: min(100%, 560px);
+
+      min-width: 0;
+
+      margin-block: auto;
+
     }
 
     .startup-brand {
-      margin: 0;
-
-      color: var(
-        --color-primary,
-        #102E22
-      );
-
-      font-family: var(
-        --font-display,
-        Arial,
-        sans-serif
-      );
-
-      font-size: clamp(48px, 10vw, 76px);
-      font-weight: 400;
-
-      letter-spacing: -0.07em;
-      line-height: 1;
-    }
-
-    .startup-brand-dot {
-      color: var(
-        --color-accent,
-        #94134F
-      );
-    }
-
-    .startup-tagline {
-      margin: 0;
-
-      font-size: 12px;
-      letter-spacing: 0.08em;
-
-      opacity: 0.65;
-    }
-
-    .startup-loader {
-      width: 150px;
-      height: 3px;
-
-      border-radius: 999px;
-
-      background: rgb(0 0 0 / 8%);
-
-      overflow: hidden;
-    }
-
-    .startup-loader::after {
-      content: "";
 
       display: block;
 
-      width: 40%;
-      height: 100%;
+      width: fit-content;
+
+      max-width: 100%;
+
+      margin: 0 0 37px;
+
+      color:
+        var(--startup-text);
+
+      font-family:
+        var(--startup-font);
+
+      font-size:
+        clamp(70px, 10vw, 116px);
+
+      font-weight: 600;
+
+      line-height: 1;
+
+      letter-spacing: -0.08em;
+
+      white-space: nowrap;
+
+      user-select: none;
+
+      -webkit-user-select: none;
+
+    }
+
+    .startup-brand-dot {
+
+      color:
+        var(--startup-accent);
+
+    }
+
+
+    /* ==========================================
+       06. INDETERMINATE PROGRESS
+       ========================================== */
+
+    /*
+       Loading progress is deliberately
+       indeterminate.
+
+       No artificial percentage.
+       No artificial delay.
+    */
+
+    .startup-loader {
+
+      position: relative;
+
+      width: min(220px, 75vw);
+
+      height: 2px;
+
+      overflow: hidden;
+
+      border-radius: 999px;
+
+      background:
+        rgba(72, 59, 50, 0.18);
+
+    }
+
+    .startup-loader::after {
+
+      content: "";
+
+      position: absolute;
+
+      inset-block: 0;
+
+      inset-inline-start: 0;
+
+      width: 38%;
 
       border-radius: inherit;
 
-      background: var(
-        --color-accent,
-        #94134F
-      );
+      background:
+        var(--startup-accent);
 
-      animation: startup-loading 1.2s
-        ease-in-out infinite;
+      animation:
+
+        dual-startup-loading
+
+        1450ms
+
+        ease-in-out
+
+        infinite;
+
     }
 
-    @keyframes startup-loading {
+    @keyframes dual-startup-loading {
 
       from {
+
         transform: translateX(-100%);
+
       }
 
       to {
-        transform: translateX(350%);
+
+        transform: translateX(365%);
+
       }
 
     }
 
-    .startup-status {
-      max-width: 480px;
 
-      margin: 0;
+    /* ==========================================
+       07. REAL STARTUP STATUS
+       ========================================== */
+
+    .startup-status {
+
+      width: 100%;
+
+      max-width: 430px;
+
+      margin: 17px 0 0;
+
+      color:
+        var(--startup-text);
 
       font-size: 12px;
+
+      font-weight: 400;
+
       line-height: 1.6;
 
-      opacity: 0.75;
+      letter-spacing: 0.025em;
+
+      overflow-wrap: anywhere;
+
+    }
+
+
+    /* ==========================================
+       08. ERROR STATE
+       ========================================== */
+
+    #dual-startup[data-state="error"] {
+
+      justify-content: flex-start;
+
+    }
+
+    #dual-startup[data-state="error"]
+    .startup-content {
+
+      padding-block: 10px;
+
+    }
+
+    #dual-startup[data-state="error"]
+    .startup-brand {
+
+      margin-bottom: 16px;
+
+      font-size: 52px;
+
+    }
+
+    #dual-startup[data-state="error"]
+    .startup-status {
+
+      margin-top: 0;
+
+      margin-bottom: 22px;
+
     }
 
     .startup-error {
+
       width: min(100%, 540px);
 
-      padding: 20px;
+      min-width: 0;
 
-      border: 1px solid rgb(0 0 0 / 12%);
-      border-radius: 14px;
+      padding: 25px;
 
-      background: var(
-        --color-surface,
-        #FAF9F6
-      );
+      border: 1px solid
+        rgba(72, 59, 50, 0.08);
+
+      border-radius: 20px;
+
+      color:
+        var(--startup-text);
+
+      background:
+        var(--startup-panel);
+
+      box-shadow:
+
+        0 18px 55px
+
+        rgba(49, 38, 31, 0.065);
 
       text-align: left;
 
-      box-sizing: border-box;
     }
 
     .startup-error-title {
-      margin: 0 0 12px;
 
-      color: #A12640;
+      margin: 0 0 15px;
 
-      font-size: 16px;
-      font-weight: 600;
+      color:
+        var(--startup-accent);
+
+      font-family:
+
+        Georgia,
+
+        "Times New Roman",
+
+        serif;
+
+      font-size: 24px;
+
+      font-weight: 400;
+
+      line-height: 1.3;
+
+      letter-spacing: -0.025em;
+
+    }
+
+    .startup-error-description {
+
+      margin: 0 0 16px;
+
+      color:
+        var(--startup-muted);
+
+      font-size: 12px;
+
+      line-height: 1.65;
+
     }
 
     .startup-error-details {
+
+      width: 100%;
+
       max-height: 220px;
 
       margin: 0;
 
-      padding: 12px;
+      padding: 13px;
 
-      border-radius: 6px;
+      overflow-x: hidden;
 
-      background: rgb(0 0 0 / 4%);
+      overflow-y: auto;
 
-      font-family: monospace;
+      border: 1px solid
+        rgba(72, 59, 50, 0.08);
+
+      border-radius: 8px;
+
+      background:
+        rgba(145, 125, 108, 0.08);
+
+      color:
+        var(--startup-text);
+
+      font-family:
+
+        ui-monospace,
+
+        "SFMono-Regular",
+
+        Menlo,
+
+        Consolas,
+
+        monospace;
+
       font-size: 11px;
 
       line-height: 1.6;
 
       white-space: pre-wrap;
+
       overflow-wrap: anywhere;
-      overflow-y: auto;
 
       user-select: text;
+
+      -webkit-user-select: text;
+
     }
 
+
+    /* ==========================================
+       09. ERROR ACTIONS
+       ========================================== */
+
     .startup-actions {
+
       display: flex;
+
       flex-wrap: wrap;
 
       gap: 8px;
 
-      margin-top: 16px;
+      margin-top: 18px;
+
     }
 
     .startup-action {
+
       display: inline-flex;
 
       align-items: center;
+
       justify-content: center;
 
-      min-height: 36px;
+      min-height: 40px;
 
-      padding: 8px 12px;
+      padding: 9px 13px;
 
-      border: 1px solid rgb(0 0 0 / 12%);
+      border: 1px solid
+        rgba(72, 59, 50, 0.20);
+
       border-radius: 8px;
+
+      color:
+        var(--startup-text);
 
       background: transparent;
 
-      color: inherit;
+      font-family:
+        var(--startup-font);
 
-      font-family: inherit;
       font-size: 12px;
+
+      font-weight: 400;
+
+      line-height: 1.4;
+
+      text-align: center;
 
       text-decoration: none;
 
       cursor: pointer;
 
-      box-sizing: border-box;
-    }
+      -webkit-appearance: none;
 
-    .startup-action:hover {
-      background: rgb(0 0 0 / 5%);
+      appearance: none;
+
+      -webkit-tap-highlight-color: transparent;
+
     }
 
     .startup-action-primary {
+
       border-color: transparent;
 
-      background: var(
-        --color-primary,
-        #102E22
-      );
+      color:
+        var(--startup-on-accent);
 
-      color: #FFFFFF;
+      background:
+        var(--startup-accent);
+
     }
 
-    .startup-action-primary:hover {
-      background: var(
-        --color-primary,
-        #102E22
-      );
+    .startup-action:focus-visible,
 
-      opacity: 0.9;
+    .startup-diagnostics summary:focus-visible,
+
+    .startup-diagnostics-links a:focus-visible {
+
+      outline: 2px solid
+        var(--startup-accent);
+
+      outline-offset: 3px;
+
     }
+
+    @media (hover: hover) and (pointer: fine) {
+
+      .startup-action:hover {
+
+        background:
+          rgba(145, 125, 108, 0.09);
+
+      }
+
+      .startup-action-primary:hover {
+
+        background:
+          var(--startup-accent);
+
+        opacity: 0.9;
+
+      }
+
+    }
+
+
+    /* ==========================================
+       10. DIAGNOSTIC LINKS
+       ========================================== */
 
     .startup-diagnostics {
-      margin-top: 16px;
 
-      font-size: 11px;
+      margin-top: 20px;
+
+      padding-top: 17px;
+
+      border-top: 1px solid
+        rgba(72, 59, 50, 0.12);
+
+      color:
+        var(--startup-muted);
+
+      font-size: 12px;
+
     }
 
     .startup-diagnostics summary {
+
       cursor: pointer;
+
+      user-select: none;
+
+      -webkit-user-select: none;
+
     }
 
     .startup-diagnostics-links {
+
       display: grid;
 
       grid-template-columns:
         repeat(2, minmax(0, 1fr));
 
-      gap: 8px;
+      gap: 9px;
 
-      margin-top: 12px;
+      margin-top: 14px;
+
     }
 
     .startup-diagnostics-links a {
-      color: var(
-        --color-primary,
-        #102E22
-      );
+
+      display: block;
+
+      padding: 8px 9px;
+
+      border: 1px solid
+        rgba(72, 59, 50, 0.10);
+
+      border-radius: 6px;
+
+      color:
+        var(--startup-accent);
+
+      font-size: 11px;
+
+      line-height: 1.4;
+
+      text-decoration: none;
 
       overflow-wrap: anywhere;
+
     }
+
+    .startup-diagnostics-links a:hover {
+
+      text-decoration: underline;
+
+      text-underline-offset: 3px;
+
+    }
+
+
+    /* ==========================================
+       11. NOSCRIPT
+       ========================================== */
+
+    .startup-noscript {
+
+      width: min(100%, 440px);
+
+      margin-top: 24px;
+
+      padding: 17px;
+
+      border-radius: 10px;
+
+      color:
+        var(--startup-text);
+
+      background:
+        var(--startup-panel);
+
+      font-size: 13px;
+
+      line-height: 1.6;
+
+    }
+
+
+    /* ==========================================
+       12. MOBILE
+       ========================================== */
+
+    @media (max-width: 600px) {
+
+      #dual-startup {
+
+        padding-inline: 20px;
+
+      }
+
+      .startup-brand {
+
+        margin-bottom: 29px;
+
+        font-size:
+          clamp(65px, 18vw, 90px);
+
+      }
+
+      .startup-loader {
+
+        width: min(185px, 70vw);
+
+      }
+
+      .startup-status {
+
+        font-size: 11px;
+
+      }
+
+      .startup-error {
+
+        padding: 21px;
+
+        border-radius: 17px;
+
+      }
+
+      .startup-error-title {
+
+        font-size: 22px;
+
+      }
+
+      .startup-error-details {
+
+        max-height: 180px;
+
+        font-size: 10px;
+
+      }
+
+      .startup-actions {
+
+        gap: 7px;
+
+      }
+
+      .startup-action {
+
+        min-height: 44px;
+
+      }
+
+      .startup-diagnostics-links a {
+
+        min-height: 36px;
+
+      }
+
+    }
+
+
+    /* ==========================================
+       13. SHORT VIEWPORTS
+       ========================================== */
+
+    @media (max-height: 480px) {
+
+      #dual-startup[data-state="error"] {
+
+        padding-block: 20px;
+
+      }
+
+      #dual-startup[data-state="error"]
+      .startup-brand {
+
+        font-size: 38px;
+
+      }
+
+      .startup-error-details {
+
+        max-height: 130px;
+
+      }
+
+    }
+
+
+    /* ==========================================
+       14. REDUCED MOTION
+       ========================================== */
 
     @media (prefers-reduced-motion: reduce) {
 
       .startup-loader::after {
+
         animation: none;
+
+        transform: translateX(82%);
+
+      }
+
+    }
+
+
+    /* ==========================================
+       15. INCREASED CONTRAST
+       ========================================== */
+
+    @media (prefers-contrast: more) {
+
+      .startup-error,
+
+      .startup-error-details,
+
+      .startup-action:not(
+        .startup-action-primary
+      ),
+
+      .startup-diagnostics-links a {
+
+        border-color:
+          var(--startup-text);
+
+      }
+
+    }
+
+
+    /* ==========================================
+       16. FORCED COLORS
+       ========================================== */
+
+    @media (forced-colors: active) {
+
+      #dual-startup {
+
+        color: CanvasText;
+
+        background: Canvas;
+
+      }
+
+      #dual-startup::before {
+
+        display: none;
+
+      }
+
+      .startup-brand,
+
+      .startup-brand-dot,
+
+      .startup-status,
+
+      .startup-error-title,
+
+      .startup-error-description {
+
+        color: CanvasText;
+
+      }
+
+      .startup-error {
+
+        border: 1px solid CanvasText;
+
+        background: Canvas;
+
+        box-shadow: none;
+
+      }
+
+      .startup-loader {
+
+        background: GrayText;
+
+      }
+
+      .startup-loader::after {
+
+        background: Highlight;
+
+      }
+
+      .startup-action {
+
+        border: 1px solid ButtonText;
+
+        color: ButtonText;
+
+        background: ButtonFace;
+
       }
 
     }
@@ -357,160 +1095,347 @@
 
 <body>
 
-  <!-- Independent startup screen -->
+
+  <!-- ============================================
+       INDEPENDENT SIGNATURE STARTUP SCREEN
+       ============================================ -->
 
   <section
+
     id="dual-startup"
+
+    data-state="loading"
+
     aria-label="Загрузка DUAL"
+
+    aria-busy="true"
+
   >
 
-    <h1 class="startup-brand">
-      DUAL<span class="startup-brand-dot">.</span>
-    </h1>
+    <div class="startup-content">
 
-    <p class="startup-tagline">
-      Two worlds. One space.
-    </p>
 
-    <div
-      id="dual-startup-loader"
-      class="startup-loader"
-      aria-hidden="true"
-    ></div>
+      <!-- Brand -->
 
-    <p
-      id="dual-startup-status"
-      class="startup-status"
-      role="status"
-      aria-live="polite"
-    >
-      Подготовка рабочего пространства…
-    </p>
+      <h1 class="startup-brand">
 
-    <!-- Startup error -->
+        DUAL<span class="startup-brand-dot">.</span>
 
-    <section
-      id="dual-startup-error"
-      class="startup-error"
-      role="alert"
-      hidden
-    >
+      </h1>
 
-      <h2 class="startup-error-title">
-        Не удалось запустить DUAL.
-      </h2>
 
-      <pre
-        id="dual-startup-error-details"
-        class="startup-error-details"
-      ></pre>
+      <!-- Indeterminate progress -->
 
-      <div class="startup-actions">
+      <div
 
-        <button
-          id="dual-startup-retry"
-          class="startup-action startup-action-primary"
-          type="button"
-        >
-          Повторить запуск
-        </button>
+        id="dual-startup-loader"
 
-        <button
-          id="dual-startup-copy"
-          class="startup-action"
-          type="button"
-        >
-          Скопировать ошибку
-        </button>
+        class="startup-loader"
 
-        <a
-          class="startup-action"
-          href="https://github.com/ananelcoval/dual"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Репозиторий
-        </a>
+        role="progressbar"
 
-      </div>
+        aria-label="Загрузка приложения"
 
-      <details class="startup-diagnostics">
+      ></div>
 
-        <summary>
-          Открыть диагностику
-        </summary>
 
-        <div class="startup-diagnostics-links">
+      <!-- Real status -->
 
-          <a href="./tests/core/index.html"
-             target="_blank"
-             rel="noopener noreferrer">
-            Ядро
-          </a>
+      <p
 
-          <a href="./tests/themes/index.html"
-             target="_blank"
-             rel="noopener noreferrer">
-            Темы
-          </a>
+        id="dual-startup-status"
 
-          <a href="./tests/appearance/index.html"
-             target="_blank"
-             rel="noopener noreferrer">
-            Персонализация
-          </a>
+        class="startup-status"
 
-          <a href="./tests/desktop/index.html"
-             target="_blank"
-             rel="noopener noreferrer">
-            Рабочий стол
-          </a>
+        role="status"
 
-          <a href="./tests/time/index.html"
-             target="_blank"
-             rel="noopener noreferrer">
-            Время
-          </a>
+        aria-live="polite"
 
-          <a href="./tests/calendar/index.html"
-             target="_blank"
-             rel="noopener noreferrer">
-            Календарь
-          </a>
+      >
 
-          <a href="./tests/notes/index.html"
-             target="_blank"
-             rel="noopener noreferrer">
-            Записки
-          </a>
+        Подготовка рабочего пространства…
 
-          <a href="./tests/integration/index.html"
-             target="_blank"
-             rel="noopener noreferrer">
-            Интеграция
+      </p>
+
+
+      <!-- ========================================
+           STARTUP ERROR
+           ======================================== -->
+
+      <section
+
+        id="dual-startup-error"
+
+        class="startup-error"
+
+        role="alert"
+
+        hidden
+
+      >
+
+        <h2 class="startup-error-title">
+
+          Не удалось запустить DUAL.
+
+        </h2>
+
+        <p class="startup-error-description">
+
+          Запуск остановлен. Можно повторить попытку
+          или открыть диагностику.
+
+        </p>
+
+        <pre
+
+          id="dual-startup-error-details"
+
+          class="startup-error-details"
+
+          tabindex="0"
+
+          aria-label="Подробности ошибки запуска"
+
+        ></pre>
+
+
+        <!-- Error actions -->
+
+        <div class="startup-actions">
+
+          <button
+
+            id="dual-startup-retry"
+
+            class="startup-action startup-action-primary"
+
+            type="button"
+
+          >
+
+            Повторить запуск
+
+          </button>
+
+          <button
+
+            id="dual-startup-copy"
+
+            class="startup-action"
+
+            type="button"
+
+          >
+
+            Скопировать ошибку
+
+          </button>
+
+          <a
+
+            class="startup-action"
+
+            href="https://github.com/ananelcoval/dual"
+
+            target="_blank"
+
+            rel="noopener noreferrer"
+
+          >
+
+            Репозиторий
+
           </a>
 
         </div>
 
-      </details>
 
-    </section>
+        <!-- Diagnostics -->
 
-    <noscript>
+        <details class="startup-diagnostics">
 
-      <p>
-        Для работы DUAL необходимо включить JavaScript.
-      </p>
+          <summary>
 
-    </noscript>
+            Открыть диагностику
+
+          </summary>
+
+          <div class="startup-diagnostics-links">
+
+            <a
+
+              href="./tests/core/index.html"
+
+              target="_blank"
+
+              rel="noopener noreferrer"
+
+            >
+
+              Ядро
+
+            </a>
+
+            <a
+
+              href="./tests/themes/index.html"
+
+              target="_blank"
+
+              rel="noopener noreferrer"
+
+            >
+
+              Темы
+
+            </a>
+
+            <a
+
+              href="./tests/appearance/index.html"
+
+              target="_blank"
+
+              rel="noopener noreferrer"
+
+            >
+
+              Персонализация
+
+            </a>
+
+            <a
+
+              href="./tests/desktop/index.html"
+
+              target="_blank"
+
+              rel="noopener noreferrer"
+
+            >
+
+              Рабочий стол
+
+            </a>
+
+            <a
+
+              href="./tests/time/index.html"
+
+              target="_blank"
+
+              rel="noopener noreferrer"
+
+            >
+
+              Время
+
+            </a>
+
+            <a
+
+              href="./tests/calendar/index.html"
+
+              target="_blank"
+
+              rel="noopener noreferrer"
+
+            >
+
+              Календарь
+
+            </a>
+
+            <a
+
+              href="./tests/notes/index.html"
+
+              target="_blank"
+
+              rel="noopener noreferrer"
+
+            >
+
+              Записки
+
+            </a>
+
+            <a
+
+              href="./tests/integration/index.html"
+
+              target="_blank"
+
+              rel="noopener noreferrer"
+
+            >
+
+              Интеграция
+
+            </a>
+
+          </div>
+
+        </details>
+
+      </section>
+
+
+      <!-- JavaScript unavailable -->
+
+      <noscript>
+
+        <style>
+
+          #dual-startup-loader,
+
+          #dual-startup-status {
+
+            display: none !important;
+
+          }
+
+        </style>
+
+        <p class="startup-noscript">
+
+          Для работы DUAL необходимо включить JavaScript.
+
+        </p>
+
+      </noscript>
+
+    </div>
 
   </section>
 
-  <!-- Application root -->
 
-  <div id="dual-root" hidden></div>
+  <!-- ============================================
+       APPLICATION ROOT
 
-  <!-- Independent startup controller -->
+       The root remains hidden until main.js
+       confirms successful initialization.
+
+       The session interface and workspace are
+       mounted by the application controller.
+
+       Do not place private workspace content
+       inside the independent startup screen.
+       ============================================ -->
+
+  <div
+
+    id="dual-root"
+
+    hidden
+
+  ></div>
+
+
+  <!-- ============================================
+       INDEPENDENT STARTUP CONTROLLER
+       ============================================ -->
 
   <script>
 
@@ -518,59 +1443,173 @@
 
       "use strict";
 
+
+      // ==========================================
+      // 01. DOM REFERENCES
+      // ==========================================
+
       const startup =
-        document.getElementById("dual-startup");
+
+        document.getElementById(
+
+          "dual-startup"
+
+        );
 
       const root =
-        document.getElementById("dual-root");
+
+        document.getElementById(
+
+          "dual-root"
+
+        );
 
       const loader =
-        document.getElementById("dual-startup-loader");
+
+        document.getElementById(
+
+          "dual-startup-loader"
+
+        );
 
       const status =
-        document.getElementById("dual-startup-status");
+
+        document.getElementById(
+
+          "dual-startup-status"
+
+        );
 
       const errorPanel =
-        document.getElementById("dual-startup-error");
+
+        document.getElementById(
+
+          "dual-startup-error"
+
+        );
 
       const errorDetails =
-        document.getElementById("dual-startup-error-details");
+
+        document.getElementById(
+
+          "dual-startup-error-details"
+
+        );
 
       const retry =
-        document.getElementById("dual-startup-retry");
+
+        document.getElementById(
+
+          "dual-startup-retry"
+
+        );
 
       const copy =
-        document.getElementById("dual-startup-copy");
+
+        document.getElementById(
+
+          "dual-startup-copy"
+
+        );
+
+
+      // ==========================================
+      // 02. STARTUP STATE
+      // ==========================================
 
       let state = "loading";
 
       let report = "";
 
-      let stage = "Подготовка системы";
+      let stage =
 
-      // --------------------------------------------
-      // Startup status
-      // --------------------------------------------
+        "Подготовка рабочего пространства…";
+
+      const startedAt =
+
+        new Date().toISOString();
+
+      let completedAt = null;
+
+      let failureAt = null;
+
+
+      // ==========================================
+      // 03. STATUS MANAGEMENT
+      // ==========================================
 
       function setStatus(message) {
 
-        if (state !== "loading") return;
+        if (state !== "loading") {
 
-        stage = String(message);
+          return false;
+
+        }
+
+        if (
+
+          typeof message !== "string" ||
+
+          !message.trim()
+
+        ) {
+
+          return false;
+
+        }
+
+        stage = message.trim();
 
         status.textContent = stage;
 
+        return true;
+
       }
 
-      // --------------------------------------------
-      // Successful startup
-      // --------------------------------------------
+
+      // ==========================================
+      // 04. SUCCESSFUL STARTUP
+      // ==========================================
+
+      /*
+       * main.js owns initialization of the
+       * workspace and session interface.
+       *
+       * ready() must be called only when
+       * the correct initial interface is mounted.
+       *
+       * Existing callers of ready() remain
+       * compatible.
+       */
 
       function ready() {
 
-        if (state !== "loading") return false;
+        if (state !== "loading") {
+
+          return false;
+
+        }
 
         state = "ready";
+
+        completedAt =
+
+          new Date().toISOString();
+
+        startup.dataset.state =
+
+          "ready";
+
+        startup.setAttribute(
+
+          "aria-busy",
+
+          "false"
+
+        );
+
+        // Reveal the application only after
+        // initialization has been confirmed.
 
         root.hidden = false;
 
@@ -580,155 +1619,449 @@
 
       }
 
-      // --------------------------------------------
-      // Startup error
-      // --------------------------------------------
+
+      // ==========================================
+      // 05. ERROR NORMALIZATION
+      // ==========================================
+
+      function normalizeError(error) {
+
+        const message =
+
+          error?.message ||
+
+          String(
+
+            error ||
+
+            "Неизвестная ошибка"
+
+          );
+
+        return {
+
+          name:
+
+            typeof error?.name === "string"
+
+              ? error.name
+
+              : "Error",
+
+          message,
+
+          code:
+
+            typeof error?.code === "string"
+
+              ? error.code
+
+              : null,
+
+          stack:
+
+            typeof error?.stack === "string"
+
+              ? error.stack
+
+              : ""
+
+        };
+
+      }
+
+
+      // ==========================================
+      // 06. STARTUP FAILURE
+      // ==========================================
 
       function fail(error) {
 
-        if (state !== "loading") return;
+        if (state !== "loading") {
+
+          return false;
+
+        }
 
         state = "error";
 
-        const message = error?.message ||
-          String(error || "Неизвестная ошибка");
+        failureAt =
 
-        const stack = error?.stack || "";
+          new Date().toISOString();
+
+        const normalized =
+
+          normalizeError(error);
 
         report = [
 
           "DUAL. — Startup Error",
 
-          `Дата: ${new Date().toISOString()}`,
+          `Начало запуска: ${startedAt}`,
+
+          `Дата ошибки: ${failureAt}`,
 
           `Этап: ${stage}`,
 
-          `Ошибка: ${message}`,
+          `Тип: ${normalized.name}`,
 
-          stack ? `\nStack trace:\n${stack}` : ""
+          normalized.code
 
-        ].filter(Boolean).join("\n");
+            ? `Код: ${normalized.code}`
+
+            : "",
+
+          `Ошибка: ${normalized.message}`,
+
+          normalized.stack
+
+            ? `\nStack trace:\n${normalized.stack}`
+
+            : ""
+
+        ]
+
+          .filter(Boolean)
+
+          .join("\n");
 
         root.hidden = true;
 
         startup.hidden = false;
 
-        loader.hidden = true;
+        startup.dataset.state =
 
-        status.textContent =
-          "Запуск остановлен. Доступна диагностика.";
+          "error";
 
-        errorDetails.textContent = report;
+        startup.setAttribute(
 
-        errorPanel.hidden = false;
+          "aria-busy",
 
-        console.error("DUAL startup error:", error);
-
-      }
-
-      // --------------------------------------------
-      // Retry
-      // --------------------------------------------
-
-      retry.addEventListener("click", () => {
-
-        window.location.reload();
-
-      });
-
-      // --------------------------------------------
-      // Copy error report
-      // --------------------------------------------
-
-      copy.addEventListener("click", async () => {
-
-        try {
-
-          await navigator.clipboard.writeText(report);
-
-          copy.textContent = "Скопировано";
-
-        } catch {
-
-          const selection = window.getSelection();
-
-          const range = document.createRange();
-
-          range.selectNodeContents(errorDetails);
-
-          selection.removeAllRanges();
-
-          selection.addRange(range);
-
-          copy.textContent = "Текст выделен";
-
-        }
-
-      });
-
-      // --------------------------------------------
-      // Catch startup failures
-      // --------------------------------------------
-
-      window.addEventListener("error", event => {
-
-        if (state !== "loading") return;
-
-        fail(
-
-          event.error ||
-
-          new Error(
-
-            event.message ||
-
-            "Ошибка выполнения JavaScript"
-
-          )
+          "false"
 
         );
 
-      });
+        loader.hidden = true;
+
+        status.textContent =
+
+          "Запуск остановлен. Доступна диагностика.";
+
+        errorDetails.textContent =
+
+          report;
+
+        errorPanel.hidden = false;
+
+        console.error(
+
+          "DUAL startup error:",
+
+          error
+
+        );
+
+        return true;
+
+      }
+
+
+      // ==========================================
+      // 07. RETRY
+      // ==========================================
+
+      retry.addEventListener(
+
+        "click",
+
+        () => {
+
+          retry.disabled = true;
+
+          retry.textContent =
+
+            "Повторный запуск…";
+
+          window.location.reload();
+
+        }
+
+      );
+
+
+      // ==========================================
+      // 08. COPY ERROR REPORT
+      // ==========================================
+
+      copy.addEventListener(
+
+        "click",
+
+        async () => {
+
+          if (!report) {
+
+            return;
+
+          }
+
+          try {
+
+            if (
+
+              typeof navigator.clipboard?.writeText
+
+                !== "function"
+
+            ) {
+
+              throw new Error(
+
+                "Clipboard is unavailable."
+
+              );
+
+            }
+
+            await navigator.clipboard.writeText(
+
+              report
+
+            );
+
+            copy.textContent =
+
+              "Скопировано";
+
+          } catch {
+
+            try {
+
+              const selection =
+
+                window.getSelection();
+
+              if (!selection) {
+
+                throw new Error(
+
+                  "Selection is unavailable."
+
+                );
+
+              }
+
+              const range =
+
+                document.createRange();
+
+              range.selectNodeContents(
+
+                errorDetails
+
+              );
+
+              selection.removeAllRanges();
+
+              selection.addRange(range);
+
+              copy.textContent =
+
+                "Текст выделен";
+
+            } catch {
+
+              errorDetails.focus();
+
+              copy.textContent =
+
+                "Скопируйте текст вручную";
+
+            }
+
+          }
+
+        }
+
+      );
+
+
+      // ==========================================
+      // 09. SCRIPT EXECUTION ERRORS
+      // ==========================================
 
       window.addEventListener(
-        "unhandledrejection",
+
+        "error",
+
         event => {
 
-          if (state !== "loading") return;
+          if (state !== "loading") {
+
+            return;
+
+          }
+
+          // Resource errors do not automatically
+          // prove that application startup failed.
+
+          if (
+
+            !event.error &&
+
+            !event.message
+
+          ) {
+
+            return;
+
+          }
+
+          fail(
+
+            event.error ||
+
+            new Error(
+
+              event.message ||
+
+              "Ошибка выполнения JavaScript"
+
+            )
+
+          );
+
+        }
+
+      );
+
+
+      // ==========================================
+      // 10. UNHANDLED PROMISE REJECTIONS
+      // ==========================================
+
+      window.addEventListener(
+
+        "unhandledrejection",
+
+        event => {
+
+          if (state !== "loading") {
+
+            return;
+
+          }
 
           fail(event.reason);
 
         }
+
       );
 
-      // --------------------------------------------
-      // Public startup interface
-      // --------------------------------------------
 
-      window.DUAL_STARTUP = Object.freeze({
+      // ==========================================
+      // 11. STARTUP DIAGNOSTICS
+      // ==========================================
 
-        setStatus,
+      function getDiagnostics() {
 
-        ready,
+        return {
 
-        fail,
+          state,
 
-        getState: () => state
+          stage,
 
-      });
+          startedAt,
 
-      // --------------------------------------------
-      // Load application
-      // --------------------------------------------
+          completedAt,
+
+          failureAt,
+
+          applicationRootHidden:
+
+            root.hidden,
+
+          startupScreenHidden:
+
+            startup.hidden,
+
+          progressIndeterminate: true,
+
+          artificialDelay: false,
+
+          artificialPercentage: false,
+
+          independentAppearance: true,
+
+          sessionInterfaceMounted:
+
+            Boolean(
+
+              root.querySelector(
+
+                ".dual-session-root"
+
+              )
+
+            )
+
+        };
+
+      }
+
+
+      // ==========================================
+      // 12. PUBLIC STARTUP INTERFACE
+      // ==========================================
+
+      window.DUAL_STARTUP =
+
+        Object.freeze({
+
+          setStatus,
+
+          ready,
+
+          fail,
+
+          getState:
+
+            () => state,
+
+          getDiagnostics
+
+        });
+
+
+      // ==========================================
+      // 13. LOAD APPLICATION
+      // ==========================================
+
+      setStatus(
+
+        "Загрузка системных модулей…"
+
+      );
 
       import("./main.js").catch(fail);
 
     })();
 
   </script>
-  
-<script type="module" src="./ui/favicon.js"></script>
-  
+
+
+  <!-- ============================================
+       PROFILE FAVICON CONTROLLER
+       ============================================ -->
+
+  <script
+
+    type="module"
+
+    src="./ui/favicon.js"
+
+  ></script>
+
 </body>
 
 </html>
