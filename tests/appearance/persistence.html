@@ -1,0 +1,1117 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  >
+
+  <title>DUAL. — Appearance Persistence Diagnostics</title>
+
+  <style>
+
+    :root {
+      color-scheme: light;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #F5F0E5;
+      color: #342720;
+      font: 14px/1.5 Arial, sans-serif;
+    }
+
+    main {
+      max-width: 1000px;
+      margin: auto;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      color: #102E22;
+      font-size: 28px;
+      font-weight: 500;
+    }
+
+    .subtitle {
+      margin-bottom: 24px;
+      color: #706B60;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .metric {
+      padding: 16px;
+      background: #FAF9F6;
+      border: 1px solid #DAD4C9;
+      border-radius: 14px;
+    }
+
+    .metric-label {
+      color: #706B60;
+      font-size: 12px;
+    }
+
+    .metric-value {
+      margin-top: 5px;
+      color: #102E22;
+      font-size: 28px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #failed {
+      color: #A12640;
+    }
+
+    .progress {
+      height: 7px;
+      overflow: hidden;
+      margin-bottom: 20px;
+      background: #DED8CE;
+      border-radius: 999px;
+    }
+
+    .progress-fill {
+      width: 0;
+      height: 100%;
+      background: #286344;
+      transition: width .2s;
+    }
+
+    .progress-fill.failed {
+      background: #A12640;
+    }
+
+    .message {
+      margin: 18px 0;
+      padding: 16px;
+      background: #FAF9F6;
+      border: 1px solid #DAD4C9;
+      border-radius: 10px;
+      overflow-wrap: anywhere;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 18px 0;
+    }
+
+    button {
+      padding: 10px 16px;
+      border: 0;
+      border-radius: 8px;
+      background: #102E22;
+      color: white;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: #FAF9F6;
+      color: #102E22;
+      border: 1px solid #DAD4C9;
+    }
+
+    button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
+    .namespace {
+      padding: 12px 14px;
+      margin-bottom: 20px;
+      border: 1px solid #DAD4C9;
+      border-radius: 8px;
+      background: #FAF9F6;
+      color: #706B60;
+      font-size: 12px;
+      overflow-wrap: anywhere;
+    }
+
+    .namespace strong {
+      display: block;
+      margin-bottom: 4px;
+      color: #102E22;
+    }
+
+    .group-summary {
+      display: grid;
+      gap: 8px;
+      margin: 20px 0;
+    }
+
+    .group-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 12px;
+      padding: 12px 14px;
+      background: #FAF9F6;
+      border: 1px solid #DAD4C9;
+      border-radius: 8px;
+    }
+
+    .group-count {
+      color: #286344;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .group-count.failed {
+      color: #A12640;
+    }
+
+    .results {
+      display: grid;
+      gap: 6px;
+    }
+
+    .result {
+      display: grid;
+      grid-template-columns: 54px minmax(0, 1fr) auto;
+      gap: 12px;
+      padding: 12px 14px;
+      background: #FAF9F6;
+      border: 1px solid #DAD4C9;
+      border-radius: 8px;
+    }
+
+    .status {
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    .pass .status {
+      color: #286344;
+    }
+
+    .fail .status {
+      color: #A12640;
+    }
+
+    .fail {
+      border-color: #A12640;
+      background: #F4DCE2;
+    }
+
+    .description {
+      margin-top: 3px;
+      color: #706B60;
+      overflow-wrap: anywhere;
+    }
+
+    .duration {
+      color: #706B60;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    textarea {
+      display: block;
+      width: 100%;
+      min-height: 240px;
+      margin-top: 16px;
+      padding: 12px;
+      border: 1px solid #DAD4C9;
+      border-radius: 8px;
+      background: #FAF9F6;
+      font: 12px/1.5 monospace;
+    }
+
+    footer {
+      margin-top: 30px;
+      padding: 20px 0;
+      border-top: 1px solid #DAD4C9;
+      color: #706B60;
+      font-size: 11px;
+    }
+
+    @media (max-width: 600px) {
+
+      body {
+        padding: 14px;
+      }
+
+      h1 {
+        font-size: 24px;
+      }
+
+      .summary {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 6px;
+      }
+
+      .metric {
+        padding: 12px;
+      }
+
+      .metric-value {
+        font-size: 24px;
+      }
+
+      .result {
+        grid-template-columns: 42px minmax(0, 1fr);
+        gap: 8px;
+      }
+
+      .duration {
+        grid-column: 2;
+      }
+
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+  <main>
+
+    <h1>DUAL. — Appearance Persistence Diagnostics</h1>
+
+    <div class="subtitle">
+      Foundation 01.8 / Хранение оформлений,
+      коллекции, активация, импорт, экспорт
+      и восстановление данных.
+    </div>
+
+    <div class="summary">
+
+      <div class="metric">
+        <div class="metric-label">Пройдено</div>
+        <div class="metric-value" id="passed">0</div>
+      </div>
+
+      <div class="metric">
+        <div class="metric-label">Ошибок</div>
+        <div class="metric-value" id="failed">0</div>
+      </div>
+
+      <div class="metric">
+        <div class="metric-label">Всего</div>
+        <div class="metric-value" id="total">0</div>
+      </div>
+
+      <div class="metric">
+        <div class="metric-label">Время</div>
+        <div class="metric-value" id="duration">—</div>
+      </div>
+
+    </div>
+
+    <div
+      class="progress"
+      role="progressbar"
+      aria-label="Завершённость диагностики"
+      aria-valuemin="0"
+      aria-valuemax="100"
+      aria-valuenow="0"
+      id="progressTrack"
+    >
+
+      <div class="progress-fill" id="progress"></div>
+
+    </div>
+
+    <div class="message" id="message" role="status">
+
+      Подготовка изолированного хранилища...
+
+    </div>
+
+    <div class="actions">
+
+      <button id="copy" disabled>
+
+        Скопировать отчёт
+
+      </button>
+
+      <button id="restart" class="secondary" disabled>
+
+        Запустить заново
+
+      </button>
+
+      <button id="filter" class="secondary" disabled>
+
+        Только ошибки
+
+      </button>
+
+    </div>
+
+    <div class="namespace" id="namespaceBox" hidden>
+
+      <strong>Тестовое пространство хранения</strong>
+
+      <span id="namespace"></span>
+
+    </div>
+
+    <div class="group-summary" id="groups"></div>
+
+    <div class="results" id="results"></div>
+
+    <textarea
+      id="manualReport"
+      aria-label="Отчёт диагностики"
+      readonly
+      hidden
+    ></textarea>
+
+    <footer>
+
+      DUAL. / Foundation / 01.8 /
+      Appearance Persistence Diagnostics
+
+    </footer>
+
+  </main>
+
+  <script type="module">
+
+    // ==================================================
+    // DUAL. — Appearance Persistence Diagnostics
+    // Foundation 01.8
+    //
+    // Do not import production modules here.
+    // The test runner initializes its own namespace
+    // before importing storage and appearance.
+    // ==================================================
+
+    const $ = id => document.getElementById(id);
+
+    const runtimeErrors = [];
+
+    let report = null;
+    let fatalError = null;
+    let running = false;
+    let failedOnly = false;
+    let duration = 0;
+
+    // --------------------------------------------------
+    // Runtime error monitoring
+    // --------------------------------------------------
+
+    window.addEventListener("error", event => {
+
+      runtimeErrors.push(
+
+        event.error?.message ||
+
+        event.message ||
+
+        "Unknown runtime error."
+
+      );
+
+    });
+
+    window.addEventListener(
+
+      "unhandledrejection",
+
+      event => {
+
+        runtimeErrors.push(
+
+          event.reason?.message ||
+
+          String(event.reason)
+
+        );
+
+      }
+
+    );
+
+    // --------------------------------------------------
+    // Report validation
+    // --------------------------------------------------
+
+    function validateReport(value) {
+
+      if (
+
+        !value ||
+
+        !Array.isArray(value.results) ||
+
+        value.total !== value.results.length ||
+
+        value.total <= 0 ||
+
+        value.passed + value.failed !== value.total ||
+
+        !/^dual-test-calendar-appearance-[a-f0-9-]+$/
+          .test(value.namespace)
+
+      ) {
+
+        throw new Error(
+          "Invalid persistence diagnostic report."
+        );
+
+      }
+
+      const passed = value.results.filter(
+
+        item => item.status === "PASS"
+
+      ).length;
+
+      const failed = value.results.filter(
+
+        item => item.status === "FAIL"
+
+      ).length;
+
+      if (
+
+        passed !== value.passed ||
+
+        failed !== value.failed ||
+
+        passed + failed !== value.total
+
+      ) {
+
+        throw new Error(
+          "Inconsistent diagnostic totals."
+        );
+
+      }
+
+    }
+
+    // --------------------------------------------------
+    // Summary
+    // --------------------------------------------------
+
+    function renderSummary() {
+
+      const passed = report?.passed ?? 0;
+
+      const failed = report?.failed ?? 0;
+
+      const total = report?.total ?? 0;
+
+      $("passed").textContent = passed;
+
+      $("failed").textContent = failed;
+
+      $("total").textContent = total;
+
+      $("duration").textContent =
+
+        `${(duration / 1000).toFixed(2)} с`;
+
+      const progress = total
+
+        ? Math.min(
+            100,
+            (passed + failed) / total * 100
+          )
+
+        : 0;
+
+      $("progress").style.width =
+
+        `${progress}%`;
+
+      $("progressTrack").setAttribute(
+
+        "aria-valuenow",
+
+        String(progress)
+
+      );
+
+      $("progress").classList.toggle(
+
+        "failed",
+
+        failed > 0 ||
+
+        runtimeErrors.length > 0 ||
+
+        Boolean(fatalError) ||
+
+        report?.valid === false
+
+      );
+
+      if (report?.namespace) {
+
+        $("namespace").textContent =
+
+          report.namespace;
+
+        $("namespaceBox").hidden = false;
+
+      }
+
+    }
+
+    // --------------------------------------------------
+    // Group results
+    // --------------------------------------------------
+
+    function renderGroups() {
+
+      $("groups").replaceChildren();
+
+      if (!report) return;
+
+      const groups = new Map();
+
+      for (const result of report.results) {
+
+        if (!groups.has(result.group)) {
+
+          groups.set(result.group, {
+
+            total: 0,
+
+            passed: 0,
+
+            failed: 0
+
+          });
+
+        }
+
+        const group = groups.get(result.group);
+
+        group.total++;
+
+        if (result.status === "PASS") {
+
+          group.passed++;
+
+        } else {
+
+          group.failed++;
+
+        }
+
+      }
+
+      for (const [name, group] of groups) {
+
+        const row =
+          document.createElement("div");
+
+        row.className = "group-row";
+
+        const title =
+          document.createElement("strong");
+
+        title.textContent = name;
+
+        const count =
+          document.createElement("span");
+
+        count.className =
+
+          `group-count${group.failed ? " failed" : ""}`;
+
+        count.textContent =
+
+          `${group.passed}/${group.total} PASS` +
+
+          (
+
+            group.failed
+
+              ? ` · ${group.failed} FAIL`
+
+              : ""
+
+          );
+
+        row.append(title, count);
+
+        $("groups").append(row);
+
+      }
+
+    }
+
+    // --------------------------------------------------
+    // Individual results
+    // --------------------------------------------------
+
+    function renderResults() {
+
+      $("results").replaceChildren();
+
+      if (!report) return;
+
+      const fragment =
+        document.createDocumentFragment();
+
+      for (const [index, result] of
+
+        report.results.entries()) {
+
+        const passed =
+          result.status === "PASS";
+
+        if (failedOnly && passed) {
+
+          continue;
+
+        }
+
+        const row =
+          document.createElement("div");
+
+        row.className =
+
+          `result ${passed ? "pass" : "fail"}`;
+
+        const status =
+          document.createElement("div");
+
+        status.className = "status";
+
+        status.textContent = result.status;
+
+        const content =
+          document.createElement("div");
+
+        const title =
+          document.createElement("strong");
+
+        title.textContent =
+
+          `${String(index + 1).padStart(3, "0")}. ` +
+
+          `${result.group} / ${result.name}`;
+
+        const detail =
+          document.createElement("div");
+
+        detail.className = "description";
+
+        detail.textContent =
+
+          result.error ||
+
+          "Проверка пройдена.";
+
+        content.append(title, detail);
+
+        const time =
+          document.createElement("div");
+
+        time.className = "duration";
+
+        time.textContent =
+
+          `${Number(result.duration || 0).toFixed(1)} ms`;
+
+        row.append(status, content, time);
+
+        fragment.append(row);
+
+      }
+
+      if (
+
+        failedOnly &&
+
+        !fragment.childNodes.length
+
+      ) {
+
+        const empty =
+          document.createElement("div");
+
+        empty.className = "message";
+
+        empty.textContent =
+
+          "Ошибок в отдельных тестах нет.";
+
+        fragment.append(empty);
+
+      }
+
+      $("results").append(fragment);
+
+    }
+
+    // --------------------------------------------------
+    // Report generation
+    // --------------------------------------------------
+
+    function buildReport() {
+
+      const lines = [
+
+        "DUAL. — Appearance Persistence Diagnostics",
+
+        report?.timestamp ||
+          new Date().toISOString(),
+
+        "Foundation: 01.8",
+
+        `Duration: ${(duration / 1000).toFixed(2)} s`,
+
+        `Namespace: ${report?.namespace || "unavailable"}`,
+
+        ""
+
+      ];
+
+      if (report) {
+
+        for (const [index, item] of
+
+          report.results.entries()) {
+
+          lines.push(
+
+            `${item.status} ` +
+
+            `${String(index + 1).padStart(3, "0")}. ` +
+
+            `${item.group} / ${item.name}` +
+
+            (
+
+              item.error
+
+                ? ` — ${item.error}`
+
+                : ""
+
+            )
+
+          );
+
+        }
+
+        lines.push(
+
+          "",
+
+          `Total: ${report.total}`,
+
+          `PASS: ${report.passed}`,
+
+          `FAIL: ${report.failed}`,
+
+          `Valid: ${report.valid}`,
+
+          "",
+
+          "Coverage:"
+
+        );
+
+        for (const [key, value] of
+
+          Object.entries(report.coverage || {})) {
+
+          lines.push(
+
+            `${key}: ${value ? "TESTED" : "NOT TESTED"}`
+
+          );
+
+        }
+
+      }
+
+      if (fatalError) {
+
+        lines.push(
+
+          "",
+
+          `FATAL: ${fatalError}`
+
+        );
+
+      }
+
+      lines.push(
+
+        "",
+
+        `Runtime errors: ${runtimeErrors.length}`
+
+      );
+
+      for (const error of runtimeErrors) {
+
+        lines.push(`ERROR: ${error}`);
+
+      }
+
+      lines.push(
+
+        "",
+
+        $("message").textContent
+
+      );
+
+      return lines.join("\n");
+
+    }
+
+    // --------------------------------------------------
+    // Test execution
+    // --------------------------------------------------
+
+    async function run() {
+
+      if (running) return;
+
+      running = true;
+
+      $("copy").disabled = true;
+
+      $("restart").disabled = true;
+
+      $("filter").disabled = true;
+
+      $("message").textContent =
+
+        "Выполняется диагностика изолированного хранилища...";
+
+      const start = performance.now();
+
+      try {
+
+        // No production modules are imported before
+        // the persistence runner configures isolation.
+
+        const module =
+
+          await import("./persistence.test.js");
+
+        if (
+
+          typeof module.runAppearancePersistenceTests
+
+            !== "function"
+
+        ) {
+
+          throw new Error(
+
+            "Appearance persistence runner is unavailable."
+
+          );
+
+        }
+
+        const candidate =
+
+          await module.runAppearancePersistenceTests();
+
+        validateReport(candidate);
+
+        report = candidate;
+
+        await new Promise(resolve =>
+
+          setTimeout(resolve, 0)
+
+        );
+
+        const cleanupPassed =
+
+          report.results.some(item =>
+
+            item.group === "Cleanup" &&
+
+            item.name ===
+
+              "Remove only isolated diagnostic records" &&
+
+            item.status === "PASS"
+
+          );
+
+        const success =
+
+          report.valid === true &&
+
+          report.failed === 0 &&
+
+          runtimeErrors.length === 0 &&
+
+          cleanupPassed;
+
+        $("message").textContent =
+
+          `Общий результат: ${report.passed}/${report.total}. ` +
+
+          `Ошибок: ${report.failed}. ` +
+
+          `Ошибок выполнения: ${runtimeErrors.length}. ` +
+
+          (
+
+            success
+
+              ? "Диагностика хранения завершена. " +
+
+                "Тестовые записи очищены."
+
+              : "Необходимо проверить ошибки."
+
+          );
+
+        if (!cleanupPassed) {
+
+          $("message").textContent +=
+
+            " Очистка тестовых записей не подтверждена.";
+
+        }
+
+      } catch (error) {
+
+        fatalError =
+
+          error.message || String(error);
+
+        console.error(error);
+
+        $("message").textContent =
+
+          `Критическая ошибка: ${fatalError}`;
+
+      } finally {
+
+        duration =
+
+          performance.now() - start;
+
+        renderSummary();
+
+        renderGroups();
+
+        renderResults();
+
+        $("copy").disabled = false;
+
+        $("restart").disabled = false;
+
+        $("filter").disabled = !report;
+
+        running = false;
+
+      }
+
+    }
+
+    // --------------------------------------------------
+    // Actions
+    // --------------------------------------------------
+
+    $("copy").addEventListener(
+
+      "click",
+
+      async () => {
+
+        const text = buildReport();
+
+        try {
+
+          await navigator.clipboard.writeText(text);
+
+          $("copy").textContent = "Скопировано";
+
+        } catch {
+
+          const textarea = $("manualReport");
+
+          textarea.hidden = false;
+
+          textarea.value = text;
+
+          textarea.focus();
+
+          textarea.select();
+
+        }
+
+      }
+
+    );
+
+    $("restart").addEventListener(
+
+      "click",
+
+      () => {
+
+        location.reload();
+
+      }
+
+    );
+
+    $("filter").addEventListener(
+
+      "click",
+
+      () => {
+
+        failedOnly = !failedOnly;
+
+        $("filter").textContent =
+
+          failedOnly
+
+            ? "Все результаты"
+
+            : "Только ошибки";
+
+        renderResults();
+
+      }
+
+    );
+
+    // --------------------------------------------------
+    // Start
+    // --------------------------------------------------
+
+    run();
+
+  </script>
+
+</body>
+
+</html>
