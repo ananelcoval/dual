@@ -1,0 +1,898 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  >
+
+  <meta name="robots" content="noindex, nofollow">
+
+  <title>DUAL. — Diagnostics Sandbox</title>
+
+</head>
+
+<body>
+
+  <script type="module">
+
+    // ==================================================
+    // DUAL. — Diagnostics Sandbox
+    // Foundation
+    // Version: 1.0.0
+    // ==================================================
+
+    import {
+
+      DIAGNOSTIC_TYPES,
+
+      getDiagnosticSuite,
+
+      validateDiagnosticsRegistry
+
+    } from "./registry.js";
+
+    // ==================================================
+    // 01. PROTOCOL
+    // ==================================================
+
+    const PROTOCOL = "dual-diagnostics";
+
+    const PROTOCOL_VERSION = 1;
+
+    const ORIGIN = location.origin;
+
+    const parameters = new URLSearchParams(
+      location.search
+    );
+
+    const suiteId = parameters.get("suite");
+
+    const runId = parameters.get("run");
+
+    const runtimeErrors = [];
+
+    let running = false;
+
+    let completed = false;
+
+    let authorized = false;
+
+    // ==================================================
+    // 02. VALIDATION
+    // ==================================================
+
+    function assert(condition, message) {
+
+      if (!condition) {
+
+        throw new Error(
+          message || "Sandbox assertion failed."
+        );
+
+      }
+
+    }
+
+    function isValidRunId(value) {
+
+      return (
+
+        typeof value === "string" &&
+
+        /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i
+          .test(value)
+
+      );
+
+    }
+
+    function isValidSuiteId(value) {
+
+      return (
+
+        typeof value === "string" &&
+
+        /^[a-z][a-z0-9-]*$/.test(value)
+
+      );
+
+    }
+
+    function validateEnvironment() {
+
+      assert(
+
+        window.parent !== window,
+
+        "Sandbox requires a diagnostics parent."
+
+      );
+
+      assert(
+
+        isValidRunId(runId),
+
+        "Invalid diagnostic run ID."
+
+      );
+
+      assert(
+
+        isValidSuiteId(suiteId),
+
+        "Invalid diagnostic suite ID."
+
+      );
+
+      const validation =
+        validateDiagnosticsRegistry();
+
+      assert(
+
+        validation.valid,
+
+        validation.errors.join("\n")
+
+      );
+
+      const suite =
+        getDiagnosticSuite(suiteId);
+
+      assert(
+
+        suite,
+
+        "Diagnostic suite is not registered."
+
+      );
+
+      assert(
+
+        suite.enabled,
+
+        "Diagnostic suite is disabled."
+
+      );
+
+      assert(
+
+        suite.automated,
+
+        "Diagnostic suite requires manual execution."
+
+      );
+
+      assert(
+
+        suite.type === DIAGNOSTIC_TYPES.MODULE,
+
+        "Sandbox supports module execution only."
+
+      );
+
+      assert(
+
+        suite.isolation === true,
+
+        "Diagnostic suite must use isolation."
+
+      );
+
+      assert(
+
+        suite.persistentStorage === false,
+
+        "Persistent storage suites require a dedicated environment."
+
+      );
+
+      assert(
+
+        suite.reloadRequired === false,
+
+        "Reloading suites require page execution."
+
+      );
+
+      return suite;
+
+    }
+
+    // ==================================================
+    // 03. MESSAGE TRANSPORT
+    // ==================================================
+
+    function send(type, payload = {}) {
+
+      window.parent.postMessage(
+
+        {
+
+          protocol: PROTOCOL,
+
+          version: PROTOCOL_VERSION,
+
+          type,
+
+          runId,
+
+          suiteId,
+
+          payload
+
+        },
+
+        ORIGIN
+
+      );
+
+    }
+
+    function isAuthorizedMessage(event) {
+
+      if (
+
+        event.origin !== ORIGIN ||
+
+        event.source !== window.parent
+
+      ) {
+
+        return false;
+
+      }
+
+      const message = event.data;
+
+      return Boolean(
+
+        message &&
+
+        typeof message === "object" &&
+
+        message.protocol === PROTOCOL &&
+
+        message.version === PROTOCOL_VERSION &&
+
+        message.runId === runId &&
+
+        message.suiteId === suiteId
+
+      );
+
+    }
+
+    // ==================================================
+    // 04. ERROR MONITORING
+    // ==================================================
+
+    function rememberError(error) {
+
+      if (completed) return;
+
+      runtimeErrors.push(
+
+        error?.message ||
+
+        String(error || "Unknown runtime error.")
+
+      );
+
+    }
+
+    window.addEventListener(
+
+      "error",
+
+      event => {
+
+        rememberError(
+
+          event.error ||
+
+          event.message
+
+        );
+
+      }
+
+    );
+
+    window.addEventListener(
+
+      "unhandledrejection",
+
+      event => {
+
+        rememberError(event.reason);
+
+      }
+
+    );
+
+    // ==================================================
+    // 05. REPORT VALIDATION
+    // ==================================================
+
+    function validateReport(report) {
+
+      assert(
+
+        report &&
+
+        typeof report === "object",
+
+        "Diagnostic module returned no report."
+
+      );
+
+      assert(
+
+        Array.isArray(report.results),
+
+        "Diagnostic results are missing."
+
+      );
+
+      assert(
+
+        Number.isInteger(report.total) &&
+
+        report.total > 0 &&
+
+        report.total === report.results.length,
+
+        "Invalid diagnostic result count."
+
+      );
+
+      assert(
+
+        Number.isInteger(report.passed) &&
+
+        report.passed >= 0,
+
+        "Invalid PASS count."
+
+      );
+
+      assert(
+
+        Number.isInteger(report.failed) &&
+
+        report.failed >= 0,
+
+        "Invalid FAIL count."
+
+      );
+
+      const skipped =
+        report.skipped ?? 0;
+
+      assert(
+
+        Number.isInteger(skipped) &&
+
+        skipped >= 0,
+
+        "Invalid SKIP count."
+
+      );
+
+      let actualPassed = 0;
+
+      let actualFailed = 0;
+
+      let actualSkipped = 0;
+
+      for (const result of report.results) {
+
+        assert(
+
+          result &&
+
+          typeof result === "object",
+
+          "Invalid individual diagnostic result."
+
+        );
+
+        assert(
+
+          typeof result.group === "string" &&
+
+          result.group.trim(),
+
+          "Diagnostic group is missing."
+
+        );
+
+        assert(
+
+          typeof result.name === "string" &&
+
+          result.name.trim(),
+
+          "Diagnostic name is missing."
+
+        );
+
+        switch (result.status) {
+
+          case "PASS":
+
+            actualPassed++;
+
+            break;
+
+          case "FAIL":
+
+            actualFailed++;
+
+            break;
+
+          case "SKIP":
+
+            actualSkipped++;
+
+            break;
+
+          default:
+
+            throw new Error(
+
+              `Invalid diagnostic status: ${result.status}`
+
+            );
+
+        }
+
+      }
+
+      assert(
+
+        actualPassed === report.passed &&
+
+        actualFailed === report.failed &&
+
+        actualSkipped === skipped,
+
+        "Diagnostic totals are inconsistent."
+
+      );
+
+      assert(
+
+        actualPassed +
+
+        actualFailed +
+
+        actualSkipped === report.total,
+
+        "Diagnostic result count is inconsistent."
+
+      );
+
+      assert(
+
+        typeof report.valid === "boolean",
+
+        "Diagnostic validity flag is missing."
+
+      );
+
+      return {
+
+        ...report,
+
+        skipped
+
+      };
+
+    }
+
+    // ==================================================
+    // 06. STORAGE PROTECTION
+    // ==================================================
+
+    function snapshotStorage() {
+
+      const snapshot = new Map();
+
+      for (
+
+        let index = 0;
+
+        index < localStorage.length;
+
+        index++
+
+      ) {
+
+        const key =
+          localStorage.key(index);
+
+        if (key !== null) {
+
+          snapshot.set(
+
+            key,
+
+            localStorage.getItem(key)
+
+          );
+
+        }
+
+      }
+
+      return snapshot;
+
+    }
+
+    function compareStorage(before, after) {
+
+      const changed = new Set();
+
+      for (const [key, value] of before) {
+
+        if (
+
+          !after.has(key) ||
+
+          after.get(key) !== value
+
+        ) {
+
+          changed.add(key);
+
+        }
+
+      }
+
+      for (const key of after.keys()) {
+
+        if (!before.has(key)) {
+
+          changed.add(key);
+
+        }
+
+      }
+
+      return {
+
+        unchanged: changed.size === 0,
+
+        changedKeys: changed.size
+
+      };
+
+    }
+
+    // ==================================================
+    // 07. MODULE EXECUTION
+    // ==================================================
+
+    async function executeSuite() {
+
+      if (
+
+        !authorized ||
+
+        running ||
+
+        completed
+
+      ) {
+
+        return;
+
+      }
+
+      running = true;
+
+      const startedAt =
+        performance.now();
+
+      let storageBefore = null;
+
+      let storageIntegrity = null;
+
+      try {
+
+        const suite =
+          validateEnvironment();
+
+        send("started", {
+
+          timestamp:
+            new Date().toISOString(),
+
+          name: suite.name
+
+        });
+
+        // Capture storage before importing
+        // any diagnostic module.
+
+        storageBefore =
+          snapshotStorage();
+
+        const moduleURL = new URL(
+
+          suite.path,
+
+          import.meta.url
+
+        );
+
+        const testsRoot = new URL(
+
+          "./",
+
+          import.meta.url
+
+        );
+
+        assert(
+
+          moduleURL.origin === ORIGIN &&
+
+          moduleURL.href.startsWith(testsRoot.href),
+
+          "Diagnostic module path escaped tests directory."
+
+        );
+
+        const module =
+          await import(moduleURL.href);
+
+        const entry =
+          module[suite.entry];
+
+        assert(
+
+          typeof entry === "function",
+
+          `Missing diagnostic entry: ${suite.entry}`
+
+        );
+
+        const candidate =
+          await entry();
+
+        const report =
+          validateReport(candidate);
+
+        // Allow queued error events to settle.
+        // Test modules must restore virtual timers.
+
+        await new Promise(resolve =>
+
+          setTimeout(resolve, 0)
+
+        );
+
+        storageIntegrity =
+          compareStorage(
+
+            storageBefore,
+
+            snapshotStorage()
+
+          );
+
+        if (!storageIntegrity.unchanged) {
+
+          runtimeErrors.push(
+
+            "Local storage changed during module execution."
+
+          );
+
+        }
+
+        completed = true;
+
+        running = false;
+
+        send("result", {
+
+          report: {
+
+            ...report,
+
+            valid:
+
+              report.valid &&
+
+              report.failed === 0 &&
+
+              runtimeErrors.length === 0 &&
+
+              storageIntegrity.unchanged
+
+          },
+
+          duration:
+            performance.now() - startedAt,
+
+          runtimeErrors: [...runtimeErrors],
+
+          storageIntegrity
+
+        });
+
+      } catch (error) {
+
+        if (storageBefore) {
+
+          try {
+
+            storageIntegrity =
+              compareStorage(
+
+                storageBefore,
+
+                snapshotStorage()
+
+              );
+
+          } catch (storageError) {
+
+            rememberError(storageError);
+
+          }
+
+        }
+
+        completed = true;
+
+        running = false;
+
+        send("error", {
+
+          message:
+            error.message || String(error),
+
+          duration:
+            performance.now() - startedAt,
+
+          runtimeErrors: [...runtimeErrors],
+
+          storageIntegrity
+
+        });
+
+      }
+
+    }
+
+    // ==================================================
+    // 08. COMMAND HANDLING
+    // ==================================================
+
+    function handleMessage(event) {
+
+      if (!isAuthorizedMessage(event)) {
+
+        return;
+
+      }
+
+      const message = event.data;
+
+      if (message.type === "start") {
+
+        if (
+
+          authorized ||
+
+          running ||
+
+          completed
+
+        ) {
+
+          return;
+
+        }
+
+        authorized = true;
+
+        void executeSuite();
+
+      }
+
+    }
+
+    window.addEventListener(
+
+      "message",
+
+      handleMessage
+
+    );
+
+    // ==================================================
+    // 09. INITIAL HANDSHAKE
+    // ==================================================
+
+    function initializeSandbox() {
+
+      try {
+
+        const suite =
+          validateEnvironment();
+
+        send("ready", {
+
+          name: suite.name,
+
+          foundation: suite.foundation,
+
+          sandboxVersion: "1.0.0",
+
+          capabilities: {
+
+            isolatedJavaScriptContext: true,
+
+            isolatedDOM: true,
+
+            virtualClockSupported: true,
+
+            persistentStorageSupported: false,
+
+            pageReloadSupported: false,
+
+            localStorageIntegrityCheck: true
+
+          }
+
+        });
+
+      } catch (error) {
+
+        completed = true;
+
+        if (window.parent !== window) {
+
+          send("error", {
+
+            message:
+              error.message || String(error),
+
+            runtimeErrors: [...runtimeErrors],
+
+            duration: 0
+
+          });
+
+        } else {
+
+          document.body.textContent =
+
+            "DUAL. Diagnostics Sandbox — " +
+
+            (error.message || String(error));
+
+        }
+
+      }
+
+    }
+
+    initializeSandbox();
+
+  </script>
+
+</body>
+
+</html>
