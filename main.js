@@ -22,6 +22,7 @@ import connectivity from "./core/connectivity.js";
 import lifecycle from "./core/lifecycle.js";
 import sessionAppearance from "./core/session-appearance.js";
 import illustrationResolver from "./core/illustration-resolver.js";
+import appearanceMedia from "./core/appearance-media.js";
 import calendar from "./core/calendar.js";
 import notes from "./core/notes.js";
 import notifications from "./core/notifications.js";
@@ -536,6 +537,10 @@ function createDiagnosticReport() {
         sessionAppearance.getState().revision
 
     },
+    
+    appearanceMedia:
+      appearanceMedia.getDiagnostics(),
+
     errors: getErrorLog()
 
   }, null, 2);
@@ -2734,6 +2739,19 @@ async function initializeCore() {
 
   ensureStartupActive();
 
+  if (
+    CONFIG.appearance.enabled &&
+    CONFIG.illustrations.enabled
+  ) {
+    setStartupStatus(
+      "Подключение календарных фотографий…"
+    );
+
+    appearanceMedia.initialize();
+
+    ensureStartupActive();
+  }
+
 }
 // ==================================================
 // Workspace access gate
@@ -4574,6 +4592,19 @@ function exposePublicInterface() {
 
     appearance: sessionAppearance,
 
+    appearanceMedia: Object.freeze({
+      getDiagnostics:
+        appearanceMedia.getDiagnostics,
+
+      refresh: profileId => {
+        if (!canUseWorkspaceNavigation()) {
+          return false;
+        }
+
+        return appearanceMedia.refresh(profileId);
+      }
+    }),
+    
     illustrations: Object.freeze({
 
       getState:
@@ -4940,6 +4971,8 @@ export function destroy() {
   // the persistent working day or session.
 
   lifecycle.destroy();
+
+  appearanceMedia.destroy();
 
   illustrationResolver.destroy();
 
