@@ -2,7 +2,7 @@
 /* ==================================================
    DUAL.
    Hosting — Image Processing Diagnostics
-   Version 1.0.0
+   Version 1.1.0
 ================================================== */
 
 import {
@@ -20,6 +20,11 @@ import {
   PROCESSING_POLICIES
 
 } from "../../engines/hosting/processing.js";
+
+import {
+  optimizePNG,
+  isPNGOptimizerAvailable
+} from "../../engines/hosting/png-optimizer.js";
 
 export async function runProcessingTests() {
 
@@ -553,37 +558,269 @@ export async function runProcessingTests() {
 
   });
 
-  await test("Processing / Savings threshold", async () => {
+  await test(
+    "Configuration / Final resolution policy",
+    () => {
 
-    const result = await processImage(
+      assert(
+        PROCESSING_POLICIES.smart.maxSide === 1400
+      );
 
-      await image({
+      assert(
+        PROCESSING_POLICIES.detail.maxSide === 1600
+      );
+
+      assert(
+        PROCESSING_POLICIES.compact.maxSide === 1200
+      );
+
+      assert(
+        PROCESSING_POLICIES.original.maxSide === null
+      );
+
+    }
+  );
+
+  await test(
+    "Processing / Actual optimization required",
+    async () => {
+
+      const blob = await image({
 
         width: 2400,
 
-        height: 1200
+        height: 1200,
 
-      }),
+        alpha: true
 
-      { mode: "smart" }
+      });
 
-    );
+      const result = await processImage(blob, {
 
-    if (result.optimized) {
+        mode: "smart"
 
-      assert(result.savedPercent >= 10);
+      });
 
-      assert(result.processed.width === 2048);
+      assert(
+        result.optimized === true,
+        "Image was not optimized"
+      );
 
-      assert(result.processed.height === 1024);
+      assert(
+        result.savedPercent >= 10
+      );
 
-    } else {
+      assert(
+        result.processed.width === 1400
+      );
 
-      assert(result.savedBytes === 0);
+      assert(
+        result.processed.height === 700
+      );
+
+      assert(
+        result.processed.hasAlpha === true
+      );
+
+      assert(
+        result.comparison.alphaPreserved
+      );
+
+      assert(
+        result.comparison.alphaMismatch === 0
+      );
+
+      assert(
+        result.original.sha256 ===
+        await calculateImageHash(blob)
+      );
+
+      assert(
+        result.uploadable === true
+      );
 
     }
+  );
 
-  });
+  await test(
+    "PNG Optimizer / Exact visible pixels",
+    async () => {
+
+      const canvas = document.createElement(
+        "canvas"
+      );
+
+      const decodedCanvas = document.createElement(
+        "canvas"
+      );
+
+      canvas.width = 128;
+
+      canvas.height = 96;
+
+      decodedCanvas.width = 128;
+
+      decodedCanvas.height = 96;
+
+      let url = null;
+
+      try {
+
+        const context = canvas.getContext(
+
+          "2d",
+
+          { alpha: true }
+
+        );
+
+        assert(context);
+
+        context.fillStyle = "#102e22";
+
+        context.fillRect(20, 20, 60, 40);
+
+        context.fillStyle = "rgba(255,0,0,0.5)";
+
+        context.fillRect(5, 5, 30, 30);
+
+        const original = context.getImageData(
+
+          0, 0, 128, 96
+
+        ).data;
+
+        const blob = await optimizePNG({
+
+          canvas,
+
+          context
+
+        });
+
+        if (!isPNGOptimizerAvailable()) {
+
+          assert(blob === null);
+
+          return;
+
+        }
+
+        assert(blob instanceof Blob);
+
+        assert(blob.type === "image/png");
+
+        assert(
+
+          await detectImageFormat(blob) ===
+          "image/png"
+
+        );
+
+        url = URL.createObjectURL(blob);
+
+        const decoded = new Image();
+
+        await new Promise((resolve, reject) => {
+
+          decoded.onload = resolve;
+
+          decoded.onerror = reject;
+
+          decoded.src = url;
+
+        });
+
+        assert(decoded.naturalWidth === 128);
+
+        assert(decoded.naturalHeight === 96);
+
+        const decodedContext =
+          decodedCanvas.getContext(
+
+            "2d",
+
+            { alpha: true }
+
+          );
+
+        assert(decodedContext);
+
+        decodedContext.drawImage(decoded, 0, 0);
+
+        const actual = decodedContext.getImageData(
+
+          0, 0, 128, 96
+
+        ).data;
+
+        let transparent = 0;
+
+        let partial = 0;
+
+        let opaque = 0;
+
+        for (let i = 0; i < original.length; i += 4) {
+
+          assert(
+            original[i + 3] === actual[i + 3],
+            "Alpha mismatch"
+          );
+
+          if (original[i + 3] === 0) {
+
+            transparent++;
+
+            continue;
+
+          }
+
+          if (original[i + 3] < 255) {
+
+            partial++;
+
+          } else {
+
+            opaque++;
+
+          }
+
+          for (let c = 0; c < 3; c++) {
+
+            assert(
+
+              original[i + c] === actual[i + c],
+
+              "Visible pixel mismatch"
+
+            );
+
+          }
+
+        }
+
+        assert(transparent > 0);
+
+        assert(partial > 0);
+
+        assert(opaque > 0);
+
+      } finally {
+
+        if (url) URL.revokeObjectURL(url);
+
+        canvas.width = 0;
+
+        canvas.height = 0;
+
+        decodedCanvas.width = 0;
+
+        decodedCanvas.height = 0;
+
+      }
+
+    }
+  );
 
   await test("Processing / Metadata matches output bytes", async () => {
 
@@ -775,7 +1012,7 @@ export async function runProcessingTests() {
 
     name: "Image Processing Diagnostics",
 
-    version: "1.0.0",
+    version: "1.1.0",
 
     foundation: "02.04",
 
