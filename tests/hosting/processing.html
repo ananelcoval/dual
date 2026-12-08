@@ -1,0 +1,912 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+
+  <title>DUAL. — Image Processing Diagnostics</title>
+
+  <link rel="stylesheet" href="../diagnostics.css">
+
+  <style>
+
+    .drop-zone {
+      border: 2px dashed #a5ad9f;
+      border-radius: 14px;
+      padding: 32px 16px;
+      text-align: center;
+      background: #faf8f3;
+      margin: 20px 0;
+    }
+
+    .drop-zone.active {
+      background: #e3ebe3;
+      border-color: #102e22;
+    }
+
+    .processing-controls {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin: 16px 0;
+    }
+
+    .processing-controls select {
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #bbb;
+    }
+
+    .comparison-card {
+      border: 1px solid #d9d4ca;
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 20px;
+    }
+
+    .comparison-title {
+      padding: 14px 16px;
+      overflow-wrap: anywhere;
+    }
+
+    .comparison-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1px;
+      background: #d9d4ca;
+    }
+
+    .comparison-column {
+      min-width: 0;
+      background: #faf8f3;
+    }
+
+    .comparison-preview {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 350px;
+      overflow: auto;
+      background-color: #fff;
+      background-image: conic-gradient(
+        #ddd 25%,
+        #fff 0 50%,
+        #ddd 0 75%,
+        #fff 0
+      );
+      background-size: 20px 20px;
+    }
+
+    .comparison-preview img {
+      display: block;
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+
+    .comparison-preview.actual {
+      display: block;
+    }
+
+    .comparison-preview.actual img {
+      max-width: none;
+      max-height: none;
+      width: auto;
+      height: auto;
+    }
+
+    .comparison-caption {
+      padding: 12px;
+      font-size: 13px;
+      line-height: 1.7;
+    }
+
+    .comparison-report {
+      width: 100%;
+      min-height: 220px;
+      box-sizing: border-box;
+    }
+
+    @media (max-width: 600px) {
+      .comparison-preview {
+        height: 200px;
+      }
+    }
+
+  </style>
+</head>
+
+<body>
+
+  <main class="diagnostics-shell">
+
+    <header class="diagnostics-header">
+      <div>
+        <div class="brand">DUAL.</div>
+
+        <div class="eyebrow">
+          Hosting / Image Processing
+        </div>
+
+        <h1 class="diagnostics-title">
+          Сравнение качества
+        </h1>
+
+        <p class="diagnostics-subtitle">
+          Оригиналы и оптимизированные изображения.
+          Без публикации в GitHub.
+        </p>
+      </div>
+
+      <a class="button secondary" href="./index.html">
+        Диагностика Hosting
+      </a>
+    </header>
+
+    <section class="summary">
+
+      <div class="metric">
+        <div class="metric-label">Изображения</div>
+        <div class="metric-value" id="total">0</div>
+      </div>
+
+      <div class="metric">
+        <div class="metric-label">До обработки</div>
+        <div class="metric-value" id="before">0 КБ</div>
+      </div>
+
+      <div class="metric">
+        <div class="metric-label">После обработки</div>
+        <div class="metric-value" id="after">0 КБ</div>
+      </div>
+
+      <div class="metric is-passed">
+        <div class="metric-label">Экономия</div>
+        <div class="metric-value" id="saving">0%</div>
+      </div>
+
+    </section>
+
+    <div class="processing-controls">
+
+      <label for="mode">Режим</label>
+
+      <select id="mode">
+        <option value="smart">Smart</option>
+        <option value="detail">Detail</option>
+        <option value="compact">Compact</option>
+        <option value="original">Original</option>
+      </select>
+
+      <label>
+        <input type="checkbox" id="transparency" checked>
+        Требуется прозрачность
+      </label>
+
+      <button class="button secondary" id="clear">
+        Очистить
+      </button>
+
+      <button class="button secondary" id="cancel" disabled>
+        Отменить обработку
+      </button>
+
+    </div>
+
+    <section class="drop-zone" id="drop-zone">
+
+      <h2>Перетащи изображения сюда</h2>
+
+      <p>Поддерживается массовое перетаскивание из «Фото».</p>
+
+      <input
+        type="file"
+        id="input"
+        accept="image/*"
+        multiple
+        hidden
+      >
+
+      <button class="button" id="choose">
+        Выбрать файлы
+      </button>
+
+    </section>
+
+    <div class="processing-controls">
+
+      <button class="button secondary" data-bg="checker">
+        Шахматный
+      </button>
+
+      <button class="button secondary" data-bg="#ffffff">
+        Белый
+      </button>
+
+      <button class="button secondary" data-bg="#102e22">
+        Зелёный
+      </button>
+
+      <button class="button secondary" data-bg="#171717">
+        Чёрный
+      </button>
+
+      <label>
+        <input type="checkbox" id="actual-size">
+        Масштаб 100%
+      </label>
+
+    </div>
+
+    <div class="message" id="message" role="status">
+      Ожидает изображений.
+    </div>
+
+    <section id="results"></section>
+
+    <section class="section">
+
+      <div class="section-header">
+
+        <h2 class="section-title">
+          Отчёт обработки
+        </h2>
+
+        <button class="button secondary" id="copy">
+          Скопировать отчёт
+        </button>
+
+      </div>
+
+      <textarea
+        id="report"
+        class="report-output comparison-report"
+        readonly
+        aria-label="Отчёт обработки"
+      ></textarea>
+
+    </section>
+
+    <footer class="diagnostics-footer">
+      <span>DUAL. / Hosting / Processing</span>
+      <span>Version 1.0.0</span>
+    </footer>
+
+  </main>
+
+  <script type="module">
+
+    import {
+
+      processImageBatch
+
+    } from "../../engines/hosting/processing.js";
+
+    const $ = id => document.getElementById(id);
+
+    const records = [];
+
+    const urls = new Set();
+
+    let controller = null;
+
+    let background = "checker";
+
+    const reasonNames = {
+
+      OPTIMIZED: "Оптимизировано",
+
+      ORIGINAL_REQUESTED: "Оригинал",
+
+      FORMAT_PROTECTED: "Формат сохранён",
+
+      ALPHA_PROTECTED: "Прозрачность защищена",
+
+      ALREADY_OPTIMIZED: "Уже оптимизировано",
+
+      ENCODER_UNAVAILABLE: "Кодировщик недоступен",
+
+      QUALITY_PROTECTED: "Исходное качество сохранено",
+
+      INSUFFICIENT_SAVING: "Сжатие нецелесообразно"
+
+    };
+
+    const warningNames = {
+
+      TRANSPARENCY_NOT_DETECTED:
+        "Прозрачность отсутствует",
+
+      ORIGINAL_FORMAT_PROTECTED:
+        "Исходный формат сохранён",
+
+      TRANSPARENCY_PROTECTED:
+        "Обработка могла нарушить прозрачность",
+
+      PARTIAL_ALPHA_PROTECTED:
+        "Полупрозрачность защищена",
+
+      WEBP_ENCODER_UNAVAILABLE:
+        "Браузер не поддерживает кодирование WebP",
+
+      PNG_ALPHA_FALLBACK:
+        "Использован PNG для сохранения прозрачности",
+
+      DETAIL_QUALITY_PROTECTED:
+        "Обработка не прошла проверку качества"
+
+    };
+
+    function element(tag, text = "", className = "") {
+
+      const node = document.createElement(tag);
+
+      node.textContent = text;
+
+      if (className) node.className = className;
+
+      return node;
+
+    }
+
+    function message(text, status = "") {
+
+      $("message").textContent = text;
+
+      $("message").className = status
+
+        ? `message is-${status}`
+
+        : "message";
+
+    }
+
+    function size(bytes) {
+
+      return bytes >= 1000000
+
+        ? `${(bytes / 1000000).toFixed(2)} МБ`
+
+        : `${(bytes / 1000).toFixed(1)} КБ`;
+
+    }
+
+    function previewURL(blob) {
+
+      const url = URL.createObjectURL(blob);
+
+      urls.add(url);
+
+      return url;
+
+    }
+
+    function updateBackground(preview) {
+
+      preview.style.backgroundColor =
+
+        background === "checker" ? "" : background;
+
+      preview.style.backgroundImage =
+
+        background === "checker" ? "" : "none";
+
+      preview.classList.toggle(
+
+        "actual",
+
+        $("actual-size").checked
+
+      );
+
+    }
+
+    function createPreview(blob, metadata, label) {
+
+      const column = element(
+
+        "div", "", "comparison-column"
+
+      );
+
+      const preview = element(
+
+        "div", "", "comparison-preview"
+
+      );
+
+      const image = document.createElement("img");
+
+      image.src = previewURL(blob);
+
+      image.alt = label;
+
+      preview.append(image);
+
+      updateBackground(preview);
+
+      const caption = element(
+
+        "div", "", "comparison-caption"
+
+      );
+
+      caption.append(
+
+        element("strong", label),
+
+        element("div",
+
+          `${metadata.width} × ${metadata.height} px`
+
+        ),
+
+        element("div",
+
+          `${metadata.mimeType} · ${size(metadata.size)}`
+
+        ),
+
+        element("div",
+
+          metadata.hasAlpha === true
+
+            ? "Прозрачность есть"
+
+            : metadata.hasAlpha === false
+
+              ? "Прозрачность отсутствует"
+
+              : "Прозрачность не определена"
+
+        )
+
+      );
+
+      column.append(preview, caption);
+
+      return column;
+
+    }
+
+    function renderItem(item, originalFile) {
+
+      const card = element(
+
+        "article", "", "comparison-card"
+
+      );
+
+      const title = element(
+
+        "div", "", "comparison-title"
+
+      );
+
+      title.append(
+
+        element("strong", item.name)
+
+      );
+
+      if (item.status === "FAIL") {
+
+        title.append(
+
+          element("p", `Ошибка: ${item.code}`)
+
+        );
+
+        card.append(title);
+
+        $("results").append(card);
+
+        return;
+
+      }
+
+      const result = item.result;
+
+      title.append(
+
+        element("div",
+
+          `${result.mode} · ` +
+
+          `${reasonNames[result.reason] || result.reason} · ` +
+
+          `Экономия ${result.savedPercent}%`
+
+        )
+
+      );
+
+      for (const warning of result.warnings) {
+
+        title.append(
+
+          element("small",
+
+            warningNames[warning] || warning
+
+          ),
+
+          document.createElement("br")
+
+        );
+
+      }
+
+      if (!result.uploadable) {
+
+        title.append(
+
+          element("p",
+
+            "Размер превышает лимит загрузки GitHub Provider."
+
+          )
+
+        );
+
+      }
+
+      const grid = element(
+
+        "div", "", "comparison-grid"
+
+      );
+
+      grid.append(
+
+        createPreview(
+
+          originalFile,
+
+          result.original,
+
+          "Оригинал"
+
+        ),
+
+        createPreview(
+
+          result.blob,
+
+          result.processed,
+
+          "После обработки"
+
+        )
+
+      );
+
+      card.append(title, grid);
+
+      $("results").append(card);
+
+    }
+
+    function updateReport() {
+
+      const successful = records.filter(
+
+        record => record.status === "PASS"
+
+      );
+
+      const before = successful.reduce(
+
+        (sum, item) => sum + item.original.size,
+
+        0
+
+      );
+
+      const after = successful.reduce(
+
+        (sum, item) => sum + item.processed.size,
+
+        0
+
+      );
+
+      const saving = before
+
+        ? Number(((1 - after / before) * 100).toFixed(2))
+
+        : 0;
+
+      $("total").textContent = records.length;
+
+      $("before").textContent = size(before);
+
+      $("after").textContent = size(after);
+
+      $("saving").textContent = `${saving}%`;
+
+      $("report").value = JSON.stringify({
+
+        suite: "hosting-processing-visual",
+
+        version: "1.0.0",
+
+        browser: navigator.userAgent,
+
+        total: records.length,
+
+        passed: successful.length,
+
+        failed: records.length - successful.length,
+
+        originalBytes: before,
+
+        processedBytes: after,
+
+        savedPercent: saving,
+
+        files: records
+
+      }, null, 2);
+
+    }
+
+    function setBusy(busy) {
+
+      for (const id of [
+
+        "mode",
+
+        "transparency",
+
+        "clear",
+
+        "choose"
+
+      ]) {
+
+        $(id).disabled = busy;
+
+      }
+
+      $("cancel").disabled = !busy;
+
+    }
+
+    async function run(files) {
+
+      if (controller || !files.length) return;
+
+      controller = new AbortController();
+
+      setBusy(true);
+
+      try {
+
+        await processImageBatch(files, {
+
+          mode: $("mode").value,
+
+          requireTransparency: $("transparency").checked,
+
+          signal: controller.signal,
+
+          collectResults: false,
+
+          onResult: item => {
+
+            renderItem(item, files[item.index]);
+
+            if (item.status === "PASS") {
+
+              const { blob, ...metadata } = item.result;
+
+              records.push({
+
+                name: item.name,
+
+                status: "PASS",
+
+                ...metadata
+
+              });
+
+            } else {
+
+              records.push(item);
+
+            }
+
+            updateReport();
+
+          },
+
+          onProgress: progress => {
+
+            message(
+
+              `Обработано: ${progress.completed} · ` +
+
+              `Ошибок: ${progress.failed} · ` +
+
+              `Осталось: ${progress.remaining}`,
+
+              "running"
+
+            );
+
+          }
+
+        });
+
+        message("Обработка завершена.", "passed");
+
+      } catch (error) {
+
+        message(
+
+          controller.signal.aborted
+
+            ? "Обработка отменена."
+
+            : `Ошибка: ${error?.code || "PROCESSING_FAILED"}`,
+
+          "warning"
+
+        );
+
+      } finally {
+
+        controller = null;
+
+        setBusy(false);
+
+        updateReport();
+
+      }
+
+    }
+
+    const zone = $("drop-zone");
+
+    zone.addEventListener("dragover", event => {
+
+      event.preventDefault();
+
+      zone.classList.add("active");
+
+    });
+
+    zone.addEventListener("dragleave", () => {
+
+      zone.classList.remove("active");
+
+    });
+
+    zone.addEventListener("drop", event => {
+
+      event.preventDefault();
+
+      zone.classList.remove("active");
+
+      void run(
+
+        Array.from(event.dataTransfer?.files || [])
+
+      );
+
+    });
+
+    $("choose").addEventListener("click", () => {
+
+      $("input").click();
+
+    });
+
+    $("input").addEventListener("change", event => {
+
+      const files = Array.from(event.target.files || []);
+
+      event.target.value = "";
+
+      void run(files);
+
+    });
+
+    $("cancel").addEventListener("click", () => {
+
+      controller?.abort();
+
+    });
+
+    $("clear").addEventListener("click", () => {
+
+      if (controller) return;
+
+      for (const url of urls) {
+
+        URL.revokeObjectURL(url);
+
+      }
+
+      urls.clear();
+
+      records.length = 0;
+
+      $("results").replaceChildren();
+
+      updateReport();
+
+      message("Ожидает изображений.");
+
+    });
+
+    document.querySelectorAll("[data-bg]").forEach(button => {
+
+      button.addEventListener("click", () => {
+
+        background = button.dataset.bg;
+
+        document.querySelectorAll(".comparison-preview")
+
+          .forEach(updateBackground);
+
+      });
+
+    });
+
+    $("actual-size").addEventListener("change", () => {
+
+      document.querySelectorAll(".comparison-preview")
+
+        .forEach(updateBackground);
+
+    });
+
+    $("copy").addEventListener("click", async () => {
+
+      try {
+
+        await navigator.clipboard.writeText(
+
+          $("report").value
+
+        );
+
+        message("Отчёт скопирован.", "passed");
+
+      } catch {
+
+        $("report").focus();
+
+        $("report").select();
+
+      }
+
+    });
+
+    window.addEventListener("pagehide", event => {
+
+      if (event.persisted) return;
+
+      controller?.abort();
+
+      for (const url of urls) {
+
+        URL.revokeObjectURL(url);
+
+      }
+
+      urls.clear();
+
+    });
+
+    updateReport();
+
+  </script>
+
+</body>
+</html>
