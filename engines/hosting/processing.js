@@ -2,10 +2,10 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Image Processing
-   Version 1.1.0
+   Version 1.2.0
 ================================================== */
 
-export const PROCESSING_VERSION = "1.1.0";
+export const PROCESSING_VERSION = "1.2.0";
 
 export const PROCESSING_MODES = Object.freeze({
 
@@ -25,7 +25,7 @@ export const PROCESSING_POLICIES = Object.freeze({
 
     quality: 0.92,
 
-    maxSide: 2048,
+    maxSide: 1800,
 
     minSaving: 0.10
 
@@ -35,7 +35,7 @@ export const PROCESSING_POLICIES = Object.freeze({
 
     quality: 0.96,
 
-    maxSide: 3464,
+    maxSide: 2048,
 
     minSaving: 0.10
 
@@ -43,7 +43,7 @@ export const PROCESSING_POLICIES = Object.freeze({
 
   compact: Object.freeze({
 
-    quality: 0.85,
+    quality: 0.88,
 
     maxSide: 1600,
 
