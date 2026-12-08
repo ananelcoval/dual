@@ -2,7 +2,7 @@
 /* ==================================================
    DUAL
    Hosting Engine — GitHub Provider
-   Version 1.1.0
+   Version 1.2.0
 ================================================== */
 
 import {
@@ -285,13 +285,14 @@ async function request(
   {
     method = "GET",
     body,
-    signal
+    signal,
+    accept = "application/vnd.github+json"
   } = {}
 ) {
 
   const headers = {
     Authorization: `Bearer ${connection.token}`,
-    Accept: "application/vnd.github+json",
+    Accept: accept,
     "X-GitHub-Api-Version": API_VERSION
   };
 
@@ -885,7 +886,10 @@ export async function getFile(storageId, path) {
           connection.storage,
           safePath
         ),
-        { signal }
+        {
+          signal,
+          accept: "application/vnd.github.object+json"
+        }
       );
 
       if (
