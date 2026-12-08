@@ -103,7 +103,7 @@
 
   <footer class="diagnostics-footer">
     <span>DUAL. / Hosting / Local Performance</span>
-    <span>Version 1.0.0</span>
+    <span>Version 1.0.1</span>
   </footer>
 
 </main>
@@ -149,7 +149,7 @@
     createMediaPath
   } from "../../engines/hosting/media-model.js";
 
-  const VERSION = "1.0.0";
+  const VERSION = "1.0.1";
 
   const EXPECTED = 18;
 
@@ -622,11 +622,20 @@
 
         const result = await f.importFiles([original]);
 
-        assert(result.completed === 1);
+        assert(
+          result.completed === 1,
+          `Import failed: ${JSON.stringify(result)}`
+        );
 
-        assert(result.failed === 0);
+        assert(
+          result.failed === 0,
+          `Unexpected failures: ${JSON.stringify(result)}`
+        );
 
-        assert(result.duplicates === 0);
+        assert(
+          result.duplicates === 0,
+          `Unexpected duplicates: ${JSON.stringify(result)}`
+        );
 
         originalId = result.results[0].id;
 
