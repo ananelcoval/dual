@@ -2,10 +2,10 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Image Processing
-   Version 1.0.0
+   Version 1.1.0
 ================================================== */
 
-export const PROCESSING_VERSION = "1.0.0";
+export const PROCESSING_VERSION = "1.1.0";
 
 export const PROCESSING_MODES = Object.freeze({
 
@@ -1067,6 +1067,7 @@ export async function processImage(
 
     }
 
+
     let output = await encodeCanvas(
 
       reference,
@@ -1085,7 +1086,22 @@ export async function processImage(
 
       warnings.push("WEBP_ENCODER_UNAVAILABLE");
 
-      return keepOriginal("ENCODER_UNAVAILABLE");
+      // Preserve the resized PNG returned by Safari
+      // and continue with integrity verification.
+
+      if (actualType !== "image/png") {
+
+        output = await encodeCanvas(
+
+          reference,
+
+          "image/png"
+
+        );
+
+      }
+
+      checkAbort(signal);
 
     }
 
