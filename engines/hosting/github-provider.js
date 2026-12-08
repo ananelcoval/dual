@@ -983,3 +983,118 @@ export function forgetGitHubToken() {
   }
 
 }
+
+/* ==================================================
+   Diagnostic file cleanup
+================================================== */
+
+export async function deleteDiagnosticFile(
+  storageId,
+  path,
+  {
+    sha,
+    confirmed = false
+  } = {}
+) {
+
+  const connection = requireConnection(storageId);
+
+  const safePath = validateWritePath(
+    connection.storage,
+    path
+  );
+
+  const uuid =
+    "[0-9a-f]{8}-[0-9a-f]{4}-" +
+    "[0-9a-f]{4}-[0-9a-f]{4}-" +
+    "[0-9a-f]{12}";
+
+  const allowedPath = new RegExp(
+    connection.storage.purpose === "media"
+      ? `^images/_test/${uuid}\\.png$`
+      : `^data/_test/${uuid}\\.json$`,
+    "i"
+  );
+
+  if (!allowedPath.test(safePath)) {
+
+    throw fail(
+      "Удаление разрешено только для тестовых файлов.",
+      "DIAGNOSTIC_PATH_REQUIRED"
+    );
+
+  }
+
+  if (confirmed !== true) {
+
+    throw fail(
+      "Удаление требует подтверждения.",
+      "CONFIRMATION_REQUIRED"
+    );
+
+  }
+
+  if (
+    typeof sha !== "string" ||
+    !/^[a-f0-9]{40}$/i.test(sha)
+  ) {
+
+    throw fail(
+      "Необходима текущая версия файла.",
+      "REVISION_REQUIRED"
+    );
+
+  }
+
+  return remote(
+    storageId,
+    async (active, signal) => {
+
+      const result = await request(
+        active,
+        contentEndpoint(
+          active.storage,
+          safePath,
+          false
+        ),
+        {
+          method: "DELETE",
+          signal,
+
+          body: {
+
+            message:
+              "DUAL: remove hosting diagnostic file",
+
+            sha,
+
+            branch: active.storage.branch
+
+          }
+
+        }
+      );
+
+      if (!result?.commit?.sha) {
+
+        throw fail(
+          "Результат удаления требует проверки.",
+          "DELETE_RESULT_UNCERTAIN"
+        );
+
+      }
+
+      return {
+
+        storageId,
+
+        path: safePath,
+
+        commitSha: result.commit.sha
+
+      };
+
+    }
+  );
+
+}
