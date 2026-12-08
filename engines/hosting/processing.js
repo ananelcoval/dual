@@ -2,14 +2,15 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Image Processing
-   Version 1.3.0
+   Version 1.4.0
 ================================================== */
+
 import {
   optimizePNG,
   isPNGOptimizerAvailable
 } from "./png-optimizer.js";
 
-export const PROCESSING_VERSION = "1.3.0";
+export const PROCESSING_VERSION = "1.4.0";
 
 export const PROCESSING_MODES = Object.freeze({
 
@@ -312,23 +313,71 @@ async function requiresOriginal(blob, mimeType) {
    Integrity
 ================================================== */
 
+// Blob contents are immutable.
+// Cache only by object identity. New Blob objects
+// are hashed independently.
+
+const imageHashCache = new WeakMap();
+
 export async function calculateImageHash(blob) {
 
-  const digest = await crypto.subtle.digest(
+  if (!(blob instanceof Blob)) {
 
-    "SHA-256",
+    fail(
 
-    await blob.arrayBuffer()
+      "Некорректный файл.",
 
-  );
+      "INVALID_IMAGE"
 
-  return Array.from(
+    );
 
-    new Uint8Array(digest),
+  }
 
-    byte => byte.toString(16).padStart(2, "0")
+  let pending = imageHashCache.get(blob);
 
-  ).join("");
+  if (!pending) {
+
+    pending = (async () => {
+
+      const digest = await crypto.subtle.digest(
+
+        "SHA-256",
+
+        await blob.arrayBuffer()
+
+      );
+
+      return Array.from(
+
+        new Uint8Array(digest),
+
+        byte => byte.toString(16).padStart(2, "0")
+
+      ).join("");
+
+    })();
+
+    imageHashCache.set(blob, pending);
+
+  }
+
+  try {
+
+    return await pending;
+
+  } catch (error) {
+
+    // Failed calculations must not remain cached.
+
+    if (imageHashCache.get(blob) === pending) {
+
+      imageHashCache.delete(blob);
+
+    }
+
+    throw error;
+
+  }
 
 }
 
@@ -1022,6 +1071,20 @@ export async function processImage(
 
       : source;
 
+    // The original alpha statistics and metadata
+    // have already been recorded.
+    //
+    // Once the resized reference exists, the full-size
+    // source canvas is no longer needed.
+
+    if (resized) {
+
+      releaseCanvas(source);
+
+      source = null;
+
+    }
+
     const referenceAlpha = inspectAlpha(reference, signal);
 
     if (
@@ -1072,8 +1135,11 @@ export async function processImage(
     }
 
     if (
+
       originalAlpha.transparent > 0 &&
+
       referenceAlpha.transparent === 0
+
     ) {
 
       warnings.push("TRANSPARENCY_PROTECTED");
@@ -1107,9 +1173,13 @@ export async function processImage(
     ========================================== */
 
     async function consider(
+
       blob,
+
       method,
+
       exact = false
+
     ) {
 
       if (!blob) return false;
@@ -1121,8 +1191,11 @@ export async function processImage(
       try {
 
         const candidateImage = await decodeImage(
+
           blob,
+
           signal
+
         );
 
         surface = createCanvas(
@@ -1162,7 +1235,9 @@ export async function processImage(
             : maxColorError;
 
         if (
+
           verification.meanColorError > colorLimit
+
         ) {
 
           return false;
@@ -1222,7 +1297,9 @@ export async function processImage(
       checkAbort(signal);
 
       const actualType = await detectImageFormat(
+
         webp
+
       );
 
       if (actualType === "image/webp") {
@@ -1270,6 +1347,7 @@ export async function processImage(
       selectedMethod === "native-webp" &&
 
       output.size <=
+
         originalBlob.size * (1 - policy.minSaving);
 
     if (!webpAccepted) {
@@ -1278,8 +1356,11 @@ export async function processImage(
       // and reference are fully opaque.
 
       if (
+
         !originalAlpha.hasAlpha &&
+
         !referenceAlpha.hasAlpha
+
       ) {
 
         try {
@@ -1297,8 +1378,11 @@ export async function processImage(
           checkAbort(signal);
 
           if (
+
             await detectImageFormat(jpeg) ===
+
             "image/jpeg"
+
           ) {
 
             await consider(
@@ -1340,8 +1424,11 @@ export async function processImage(
         checkAbort(signal);
 
         if (
+
           await detectImageFormat(nativePNG) ===
+
           "image/png"
+
         ) {
 
           await consider(
@@ -1395,7 +1482,9 @@ export async function processImage(
             if (!accepted) {
 
               warnings.push(
+
                 "PNG_OPTIMIZER_REJECTED"
+
               );
 
             }
@@ -1413,7 +1502,9 @@ export async function processImage(
       } else {
 
         warnings.push(
+
           "PNG_OPTIMIZER_UNAVAILABLE"
+
         );
 
       }
