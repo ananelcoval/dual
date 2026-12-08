@@ -2,7 +2,7 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Local Media Storage
-   Version 1.1.0
+   Version 1.1.1
 ================================================== */
 
 import {
@@ -701,6 +701,7 @@ export function createLocalMediaStore({
      Release processed version only
   ============================================== */
 
+
   async function removeProcessed(
 
     id,
@@ -731,6 +732,155 @@ export function createLocalMediaStore({
 
     validateRevision(expectedRevision);
 
+    /* ==========================================
+       Read and detach the original binary
+       before replacing the IndexedDB record.
+    ========================================== */
+
+    const snapshot = await getLocalMedia(id);
+
+    if (!snapshot) {
+
+      throw fail(
+
+        "Локальная запись не найдена.",
+
+        "LOCAL_MEDIA_NOT_FOUND"
+
+      );
+
+    }
+
+    if (snapshot.revision !== expectedRevision) {
+
+      throw fail(
+
+        "Локальная запись изменилась.",
+
+        "LOCAL_REVISION_CONFLICT"
+
+      );
+
+    }
+
+    if (
+
+      !(snapshot.original instanceof Blob) ||
+
+      snapshot.original.size === 0
+
+    ) {
+
+      throw fail(
+
+        "Оригинал отсутствует.",
+
+        "ORIGINAL_FILE_MISSING"
+
+      );
+
+    }
+
+    if (!snapshot.processed) {
+
+      return {
+
+        id,
+
+        removed: false,
+
+        alreadyAbsent: true,
+
+        revision: snapshot.revision,
+
+        releasedBytes: 0
+
+      };
+
+    }
+
+    /* ==========================================
+       Materialize an independent binary copy.
+       Do not retain a reference to an IndexedDB
+       Blob that may be invalidated by replacement.
+    ========================================== */
+
+    let original;
+
+    try {
+
+      const buffer = await snapshot.original.arrayBuffer();
+
+      if (snapshot.original instanceof File) {
+
+        original = new File(
+
+          [buffer],
+
+          snapshot.original.name,
+
+          {
+
+            type: snapshot.original.type,
+
+            lastModified: snapshot.original.lastModified
+
+          }
+
+        );
+
+      } else {
+
+        original = new Blob(
+
+          [buffer],
+
+          {
+
+            type: snapshot.original.type
+
+          }
+
+        );
+
+      }
+
+    } catch (error) {
+
+      throw fail(
+
+        "Не удалось подготовить независимую копию оригинала.",
+
+        "ORIGINAL_COPY_FAILED"
+
+      );
+
+    }
+
+    if (
+
+      original.size !== snapshot.original.size ||
+
+      await calculateImageHash(original) !==
+
+        snapshot.originalHash
+
+    ) {
+
+      throw fail(
+
+        "Контрольная сумма оригинала не совпадает.",
+
+        "ORIGINAL_HASH_MISMATCH"
+
+      );
+
+    }
+
+    /* ==========================================
+       Atomic replacement with revision control
+    ========================================== */
+
     return transaction(
 
       "readwrite",
@@ -757,29 +907,19 @@ export function createLocalMediaStore({
 
           }
 
-          if (current.revision !== expectedRevision) {
+          if (
+
+            current.revision !== expectedRevision ||
+
+            current.originalHash !== snapshot.originalHash
+
+          ) {
 
             abort(fail(
 
               "Локальная запись изменилась.",
 
               "LOCAL_REVISION_CONFLICT"
-
-            ));
-
-            return;
-
-          }
-
-          if (!(current.original instanceof Blob) ||
-
-              current.original.size === 0) {
-
-            abort(fail(
-
-              "Оригинал отсутствует.",
-
-              "ORIGINAL_FILE_MISSING"
 
             ));
 
@@ -814,6 +954,8 @@ export function createLocalMediaStore({
             ...current,
 
             revision: current.revision + 1,
+
+            original,
 
             processed: null,
 
