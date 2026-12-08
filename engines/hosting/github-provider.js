@@ -487,14 +487,61 @@ export function getGitHubStorages() {
 
 }
 
+
 export async function verifyGitHubStorage(storageId) {
 
-  requireConnection(storageId);
+  const connection = requireConnection(storageId);
 
-  return verifyProvider(
-    providerId(storageId),
-    { force: true }
-  );
+  const maxAttempts = 3;
+
+  for (
+    let attempt = 1;
+    attempt <= maxAttempts;
+    attempt++
+  ) {
+
+    if (
+      connections.get(storageId) !== connection
+    ) {
+
+      throw fail(
+        "Подключение хранилища изменилось.",
+        "STORAGE_CONNECTION_CHANGED"
+      );
+
+    }
+
+    try {
+
+      return await verifyProvider(
+        providerId(storageId),
+        { force: true }
+      );
+
+    } catch (error) {
+
+      const retryable =
+        error?.code ===
+        "CONNECTIVITY_CONTEXT_CHANGED";
+
+      if (
+        !retryable ||
+        attempt === maxAttempts
+      ) {
+
+        throw error;
+
+      }
+
+      await new Promise(resolve => {
+
+        setTimeout(resolve, 350 * attempt);
+
+      });
+
+    }
+
+  }
 
 }
 
