@@ -2,37 +2,25 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Media Registry
-   Version 1.0.0
+   Version 1.1.0
 ================================================== */
 
 import {
-
   readRecord,
-
   write,
-
   list
-
 } from "../../core/storage.js";
 
 import {
-
   createMedia,
-
   normalizeMedia,
-
   renameMedia,
-
   transitionMedia,
-
   MEDIA_SCHEMA_VERSION
-
 } from "./media-model.js";
 
 import {
-
   getStorage
-
 } from "./storage-registry.js";
 
 const PREFIX = "hosting/media";
@@ -67,38 +55,6 @@ function key(id) {
 
 }
 
-async function validateDestination(media) {
-
-  if (!media.destination) return;
-
-  const storage = await getStorage(
-
-    media.destination.storageId
-
-  );
-
-  if (
-
-    !storage ||
-
-    storage.purpose !== "media" ||
-
-    storage.visibility !== media.visibility
-
-  ) {
-
-    fail(
-
-      "Хранилище не соответствует медиаобъекту.",
-
-      "INVALID_MEDIA_STORAGE"
-
-    );
-
-  }
-
-}
-
 function descriptor(record) {
 
   if (!record) return null;
@@ -113,324 +69,411 @@ function descriptor(record) {
 
 }
 
-async function persist(media, expectedRevision) {
+export function createMediaRegistry({
 
-  const normalized = normalizeMedia(media);
+  provider = "local",
 
-  await validateDestination(normalized);
+  resolveStorage = getStorage
 
-  const saved = await write(
+} = {}) {
 
-    key(normalized.id),
+  async function validateDestination(media) {
 
-    normalized,
+    if (!media.destination) return;
 
-    {
-
-      scope: SCOPE,
-
-      provider: "local",
-
-      visibility: "private",
-
-      schemaVersion: MEDIA_SCHEMA_VERSION,
-
-      expectedRevision,
-
-      source: "hosting"
-
-    }
-
-  );
-
-  return descriptor(saved);
-
-}
-
-export async function registerMedia(input) {
-
-  const media = createMedia(input);
-
-  return persist(media, 0);
-
-}
-
-export async function getMediaRecord(id) {
-
-  const record = await readRecord(
-
-    key(id),
-
-    {
-
-      scope: SCOPE,
-
-      provider: "local",
-
-      maxSchemaVersion: MEDIA_SCHEMA_VERSION
-
-    }
-
-  );
-
-  const result = descriptor(record);
-
-  if (result && result.media.id !== id) {
-
-    fail(
-
-      "Идентификатор записи не совпадает.",
-
-      "MEDIA_ID_MISMATCH"
-
+    const storage = await resolveStorage(
+      media.destination.storageId
     );
+
+    if (
+
+      !storage ||
+
+      storage.purpose !== "media" ||
+
+      storage.visibility !== media.visibility
+
+    ) {
+
+      fail(
+
+        "Хранилище не соответствует медиаобъекту.",
+
+        "INVALID_MEDIA_STORAGE"
+
+      );
+
+    }
 
   }
 
-  return result;
+  async function persist(media, expectedRevision) {
 
-}
+    const normalized = normalizeMedia(media);
 
-async function requireRecord(id, expectedRevision) {
+    await validateDestination(normalized);
 
-  if (
+    const saved = await write(
 
-    !Number.isSafeInteger(expectedRevision) ||
+      key(normalized.id),
 
-    expectedRevision < 1
+      normalized,
+
+      {
+
+        scope: SCOPE,
+
+        provider,
+
+        visibility: "private",
+
+        schemaVersion: MEDIA_SCHEMA_VERSION,
+
+        expectedRevision,
+
+        source: "hosting"
+
+      }
+
+    );
+
+    return descriptor(saved);
+
+  }
+
+  async function registerMedia(input) {
+
+    return persist(createMedia(input), 0);
+
+  }
+
+  async function getMediaRecord(id) {
+
+    const record = await readRecord(
+
+      key(id),
+
+      {
+
+        scope: SCOPE,
+
+        provider,
+
+        maxSchemaVersion: MEDIA_SCHEMA_VERSION
+
+      }
+
+    );
+
+    const result = descriptor(record);
+
+    if (result && result.media.id !== id) {
+
+      fail(
+
+        "Идентификатор записи не совпадает.",
+
+        "MEDIA_ID_MISMATCH"
+
+      );
+
+    }
+
+    return result;
+
+  }
+
+  async function requireRecord(
+    id,
+    expectedRevision
+  ) {
+
+    if (
+
+      !Number.isSafeInteger(expectedRevision) ||
+
+      expectedRevision < 1
+
+    ) {
+
+      fail(
+
+        "Необходима текущая ревизия.",
+
+        "REVISION_REQUIRED"
+
+      );
+
+    }
+
+    const record = await getMediaRecord(id);
+
+    if (!record) {
+
+      fail(
+
+        "Медиаобъект не найден.",
+
+        "MEDIA_NOT_FOUND"
+
+      );
+
+    }
+
+    if (record.revision !== expectedRevision) {
+
+      fail(
+
+        "Медиаобъект изменился.",
+
+        "MEDIA_REVISION_CONFLICT"
+
+      );
+
+    }
+
+    return record;
+
+  }
+
+  async function renameMediaRecord(
+
+    id,
+
+    name,
+
+    { expectedRevision } = {}
 
   ) {
 
-    fail(
+    const record = await requireRecord(
 
-      "Необходима текущая ревизия.",
+      id,
 
-      "REVISION_REQUIRED"
+      expectedRevision
+
+    );
+
+    return persist(
+
+      renameMedia(record.media, name),
+
+      expectedRevision
 
     );
 
   }
 
-  const record = await getMediaRecord(id);
-
-  if (!record) {
-
-    fail("Медиаобъект не найден.", "MEDIA_NOT_FOUND");
-
-  }
-
-  if (record.revision !== expectedRevision) {
-
-    fail(
-
-      "Медиаобъект изменился.",
-
-      "MEDIA_REVISION_CONFLICT"
-
-    );
-
-  }
-
-  return record;
-
-}
-
-export async function renameMediaRecord(
-
-  id,
-
-  name,
-
-  { expectedRevision } = {}
-
-) {
-
-  const record = await requireRecord(
+  async function transitionMediaRecord(
 
     id,
-
-    expectedRevision
-
-  );
-
-  return persist(
-
-    renameMedia(record.media, name),
-
-    expectedRevision
-
-  );
-
-}
-
-export async function transitionMediaRecord(
-
-  id,
-
-  status,
-
-  {
-
-    expectedRevision,
-
-    processed,
-
-    destination
-
-  } = {}
-
-) {
-
-  const record = await requireRecord(
-
-    id,
-
-    expectedRevision
-
-  );
-
-  const updated = transitionMedia(
-
-    record.media,
 
     status,
 
     {
 
+      expectedRevision,
+
       processed,
 
       destination
 
-    }
-
-  );
-
-  return persist(updated, expectedRevision);
-
-}
-
-export async function listMediaIds() {
-
-  const keys = await list({
-
-    scope: SCOPE,
-
-    provider: "local",
-
-    prefix: PREFIX
-
-  });
-
-  return keys
-
-    .filter(value => value.startsWith(`${PREFIX}/`))
-
-    .map(value => value.slice(PREFIX.length + 1))
-
-    .filter(id =>
-
-      /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(id)
-
-    )
-
-    .sort();
-
-}
-
-export async function listMediaRecords({
-
-  visibility = null,
-
-  status = null,
-
-  offset = 0,
-
-  limit = 100
-
-} = {}) {
-
-  if (
-
-    !Number.isSafeInteger(offset) ||
-
-    offset < 0 ||
-
-    !Number.isSafeInteger(limit) ||
-
-    limit < 1 ||
-
-    limit > 500
+    } = {}
 
   ) {
 
-    fail(
+    const record = await requireRecord(
 
-      "Некорректные параметры страницы.",
+      id,
 
-      "INVALID_PAGINATION"
+      expectedRevision
 
     );
 
+    const updated = transitionMedia(
+
+      record.media,
+
+      status,
+
+      {
+
+        processed,
+
+        destination
+
+      }
+
+    );
+
+    return persist(updated, expectedRevision);
+
   }
 
-  const ids = await listMediaIds();
+  async function listMediaIds() {
 
-  const items = [];
+    const keys = await list({
 
-  let matched = 0;
+      scope: SCOPE,
 
-  for (const id of ids) {
+      provider,
 
-    const record = await getMediaRecord(id);
+      prefix: PREFIX
 
-    if (!record) continue;
+    });
 
-    const media = record.media;
+    return keys
+
+      .filter(value =>
+        value.startsWith(`${PREFIX}/`)
+      )
+
+      .map(value =>
+        value.slice(PREFIX.length + 1)
+      )
+
+      .filter(id =>
+
+        /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(id)
+
+      )
+
+      .sort();
+
+  }
+
+  async function listMediaRecords({
+
+    visibility = null,
+
+    status = null,
+
+    offset = 0,
+
+    limit = 100
+
+  } = {}) {
 
     if (
 
-      visibility !== null &&
+      !Number.isSafeInteger(offset) ||
 
-      media.visibility !== visibility
+      offset < 0 ||
 
-    ) continue;
+      !Number.isSafeInteger(limit) ||
 
-    if (
+      limit < 1 ||
 
-      status !== null &&
-
-      media.status !== status
-
-    ) continue;
-
-    if (
-
-      matched >= offset &&
-
-      items.length < limit
+      limit > 500
 
     ) {
 
-      items.push(record);
+      fail(
+
+        "Некорректные параметры страницы.",
+
+        "INVALID_PAGINATION"
+
+      );
 
     }
 
-    matched++;
+    const ids = await listMediaIds();
+
+    const items = [];
+
+    let matched = 0;
+
+    for (const id of ids) {
+
+      const record = await getMediaRecord(id);
+
+      if (!record) continue;
+
+      const media = record.media;
+
+      if (
+
+        visibility !== null &&
+
+        media.visibility !== visibility
+
+      ) continue;
+
+      if (
+
+        status !== null &&
+
+        media.status !== status
+
+      ) continue;
+
+      if (
+
+        matched >= offset &&
+
+        items.length < limit
+
+      ) {
+
+        items.push(record);
+
+      }
+
+      matched++;
+
+    }
+
+    return {
+
+      items,
+
+      total: matched,
+
+      offset,
+
+      limit,
+
+      hasMore: offset + items.length < matched
+
+    };
 
   }
 
-  return {
+  return Object.freeze({
 
-    items,
+    registerMedia,
 
-    total: matched,
+    getMediaRecord,
 
-    offset,
+    renameMediaRecord,
 
-    limit,
+    transitionMediaRecord,
 
-    hasMore: offset + items.length < matched
+    listMediaIds,
 
-  };
+    listMediaRecords
+
+  });
 
 }
+
+export const mediaRegistry = createMediaRegistry();
+
+export const {
+
+  registerMedia,
+
+  getMediaRecord,
+
+  renameMediaRecord,
+
+  transitionMediaRecord,
+
+  listMediaIds,
+
+  listMediaRecords
+
+} = mediaRegistry;
+
+export default mediaRegistry;
