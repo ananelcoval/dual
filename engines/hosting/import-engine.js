@@ -1,0 +1,847 @@
+
+/* ==================================================
+   DUAL.
+   Hosting Engine — Import Engine
+   Version 1.0.0
+================================================== */
+
+import {
+
+  processImage,
+
+  PROCESSING_LIMITS,
+
+  calculateImageHash
+
+} from "./processing.js";
+
+import localMedia from "./local-media.js";
+
+import mediaRegistry from "./media-registry.js";
+
+import {
+
+  MEDIA_STATUS
+
+} from "./media-model.js";
+
+import uploadQueue, {
+
+  UPLOAD_PHASE,
+
+  withUploadLock
+
+} from "./upload-queue.js";
+
+export const IMPORT_ENGINE_VERSION = "1.0.0";
+
+function fail(message, code) {
+
+  const error = new Error(message);
+
+  error.code = code;
+
+  throw error;
+
+}
+
+function checkAbort(signal) {
+
+  if (signal?.aborted) {
+
+    fail(
+      "Импорт отменён.",
+      "IMPORT_ABORTED"
+    );
+
+  }
+
+}
+
+function errorCode(error) {
+
+  const code = error?.code;
+
+  return typeof code === "string" &&
+    /^[A-Z0-9_]{1,100}$/.test(code)
+
+    ? code
+
+    : "IMPORT_FAILED";
+
+}
+
+/* ==================================================
+   Engine factory
+================================================== */
+
+export function createImportEngine({
+
+  queue = uploadQueue,
+
+  media = mediaRegistry,
+
+  files = localMedia,
+
+  process = processImage,
+
+  lock = withUploadLock
+
+} = {}) {
+
+  async function update(record, changes) {
+
+    return queue.updateUploadJob(
+
+      record.job.id,
+
+      changes,
+
+      {
+
+        expectedRevision: record.revision
+
+      }
+
+    );
+
+  }
+
+  /* ==============================================
+     Save original before processing
+  ============================================== */
+
+  async function stageFile(
+
+    file,
+
+    {
+
+      visibility = "private",
+
+      mode = "smart",
+
+      requireTransparency = true,
+
+      allowOpaque = false,
+
+      preferredStorageId = null,
+
+      signal
+
+    } = {}
+
+  ) {
+
+    checkAbort(signal);
+
+    if (
+
+      !(file instanceof Blob) ||
+
+      file.size === 0 ||
+
+      file.size > PROCESSING_LIMITS.inputBytes
+
+    ) {
+
+      fail(
+        "Недопустимый размер файла.",
+        "INVALID_IMAGE_SIZE"
+      );
+
+    }
+
+    const originalName = String(
+
+      file.name || "Untitled image"
+
+    ).trim().slice(0, 255) || "Untitled image";
+
+    const name = originalName
+
+      .replace(/\.[^.]+$/, "")
+
+      .trim() || originalName;
+
+    let record = await queue.createUploadJob({
+
+      name,
+
+      originalName,
+
+      visibility,
+
+      mode,
+
+      requireTransparency,
+
+      allowOpaque,
+
+      preferredStorageId
+
+    });
+
+    try {
+
+      await files.stageOriginal(
+
+        record.job.id,
+
+        file
+
+      );
+
+      record = await update(record, {
+
+        phase: UPLOAD_PHASE.STAGED,
+
+        lastError: null
+
+      });
+
+      return record;
+
+    } catch (error) {
+
+      await update(record, {
+
+        lastError: errorCode(error)
+
+      });
+
+      return queue.getUploadJob(record.job.id);
+
+    }
+
+  }
+
+  /* ==============================================
+     Validate persisted local files
+  ============================================== */
+
+  async function validatePrepared(record, local) {
+
+    const item = record.media;
+
+    if (
+
+      !local?.processed ||
+
+      !item.processed ||
+
+      local.originalHash !== item.original.sha256 ||
+
+      local.processedHash !== item.processed.sha256 ||
+
+      local.processed.size !== item.processed.size ||
+
+      local.processed.type !== item.processed.mimeType
+
+    ) {
+
+      fail(
+        "Локальные файлы не соответствуют реестру.",
+        "LOCAL_MEDIA_INTEGRITY_FAILED"
+      );
+
+    }
+
+    const actual = await calculateImageHash(
+
+      local.processed
+
+    );
+
+    if (actual !== item.processed.sha256) {
+
+      fail(
+        "Контрольная сумма файла не совпадает.",
+        "PROCESSED_HASH_MISMATCH"
+      );
+
+    }
+
+  }
+
+  /* ==============================================
+     Prepare one image
+  ============================================== */
+
+  async function prepare(id, { signal } = {}) {
+
+    checkAbort(signal);
+
+    let job = await queue.getUploadJob(id);
+
+    if (!job) {
+
+      fail(
+        "Загрузка не найдена.",
+        "UPLOAD_JOB_NOT_FOUND"
+      );
+
+    }
+
+    try {
+
+      let local = await files.getLocalMedia(id);
+
+      if (!local?.original) {
+
+        fail(
+          "Исходный файл не сохранён.",
+          "ORIGINAL_FILE_MISSING"
+        );
+
+      }
+
+      if (job.job.phase === UPLOAD_PHASE.AWAITING_FILE) {
+
+        job = await update(job, {
+
+          phase: UPLOAD_PHASE.STAGED
+
+        });
+
+      }
+
+      let record = await media.getMediaRecord(id);
+
+      if (
+
+        record &&
+
+        record.media.visibility !== job.job.visibility
+
+      ) {
+
+        fail(
+          "Видимость записи не совпадает.",
+          "VISIBILITY_MISMATCH"
+        );
+
+      }
+
+      // Recover an already completed preparation.
+
+      if (record && record.media.status !== MEDIA_STATUS.LOCAL) {
+
+        await validatePrepared(record, local);
+
+        if (job.job.phase !== UPLOAD_PHASE.PREPARED) {
+
+          job = await update(job, {
+
+            phase: UPLOAD_PHASE.PREPARED,
+
+            lastError: null
+
+          });
+
+        }
+
+        return {
+
+          id,
+
+          job,
+
+          media: record,
+
+          ready: true,
+
+          recovered: true
+
+        };
+
+      }
+
+      const result = await process(
+
+        local.original,
+
+        {
+
+          mode: job.job.mode,
+
+          requireTransparency:
+
+            job.job.requireTransparency,
+
+          signal
+
+        }
+
+      );
+
+      checkAbort(signal);
+
+      if (
+
+        local.originalHash !== result.original.sha256
+
+      ) {
+
+        fail(
+          "Оригинал не соответствует записи.",
+          "ORIGINAL_HASH_MISMATCH"
+        );
+
+      }
+
+      job = await update(job, {
+
+        warnings: result.warnings,
+
+        lastError: null
+
+      });
+
+      if (!result.uploadable) {
+
+        fail(
+          "Изображение превышает лимит загрузки.",
+          "IMAGE_UPLOAD_LIMIT"
+        );
+
+      }
+
+      if (
+
+        !local.processed ||
+
+        local.processedHash !== result.processed.sha256 ||
+
+        local.processed.size !== result.processed.size ||
+
+        local.processed.type !== result.processed.mimeType
+
+      ) {
+
+        await files.saveProcessed(
+
+          id,
+
+          result,
+
+          {
+
+            expectedRevision: local.revision
+
+          }
+
+        );
+
+        local = await files.getLocalMedia(id);
+
+      }
+
+      checkAbort(signal);
+
+      if (!record) {
+
+        record = await media.registerMedia({
+
+          id,
+
+          name: job.job.name,
+
+          originalName: job.job.originalName,
+
+          visibility: job.job.visibility,
+
+          original: result.original
+
+        });
+
+      }
+
+      if (
+
+        record.media.original.sha256 !==
+
+        result.original.sha256
+
+      ) {
+
+        fail(
+          "Медиаобъект относится к другому файлу.",
+          "ORIGINAL_HASH_MISMATCH"
+        );
+
+      }
+
+      record = await media.transitionMediaRecord(
+
+        id,
+
+        MEDIA_STATUS.QUEUED,
+
+        {
+
+          expectedRevision: record.revision,
+
+          processed: result.processed
+
+        }
+
+      );
+
+      await validatePrepared(record, local);
+
+      job = await update(job, {
+
+        phase: UPLOAD_PHASE.PREPARED,
+
+        lastError: null
+
+      });
+
+      return {
+
+        id,
+
+        job,
+
+        media: record,
+
+        ready: true,
+
+        recovered: false
+
+      };
+
+    } catch (error) {
+
+      job = await queue.getUploadJob(id);
+
+      if (job) {
+
+        await update(job, {
+
+          lastError: errorCode(error)
+
+        });
+
+      }
+
+      if (signal?.aborted) throw error;
+
+      return {
+
+        id,
+
+        ready: false,
+
+        code: errorCode(error)
+
+      };
+
+    }
+
+  }
+
+  /* ==============================================
+     Collection import
+  ============================================== */
+
+  async function importImages(
+
+    input,
+
+    {
+
+      visibility = "private",
+
+      mode = "smart",
+
+      requireTransparency = true,
+
+      allowOpaque = false,
+
+      preferredStorageId = null,
+
+      signal,
+
+      onProgress = () => {}
+
+    } = {}
+
+  ) {
+
+    return lock(async () => {
+
+      const items = Array.from(input || []);
+
+      const staged = [];
+
+      const results = [];
+
+      let failed = 0;
+
+      // Stage the collection before optimization.
+
+      for (let index = 0; index < items.length; index++) {
+
+        checkAbort(signal);
+
+        try {
+
+          const record = await stageFile(
+
+            items[index],
+
+            {
+
+              visibility,
+
+              mode,
+
+              requireTransparency,
+
+              allowOpaque,
+
+              preferredStorageId,
+
+              signal
+
+            }
+
+          );
+
+          staged.push({
+
+            index,
+
+            id: record.job.id
+
+          });
+
+        } catch (error) {
+
+          if (signal?.aborted) throw error;
+
+          failed++;
+
+          results.push({
+
+            index,
+
+            ready: false,
+
+            code: errorCode(error)
+
+          });
+
+        }
+
+        onProgress({
+
+          phase: "staging",
+
+          total: items.length,
+
+          completed: index + 1,
+
+          failed
+
+        });
+
+      }
+
+      // Process saved files one at a time.
+
+      let completed = 0;
+
+      for (const item of staged) {
+
+        checkAbort(signal);
+
+        let result;
+
+        try {
+
+          result = await prepare(item.id, { signal });
+
+        } catch (error) {
+
+          if (signal?.aborted) throw error;
+
+          result = {
+
+            id: item.id,
+
+            ready: false,
+
+            code: errorCode(error)
+
+          };
+
+        }
+
+        results.push({
+
+          index: item.index,
+
+          id: item.id,
+
+          ready: result.ready === true,
+
+          code: result.code || null
+
+        });
+
+        if (result.ready) completed++;
+
+        else failed++;
+
+        onProgress({
+
+          phase: "processing",
+
+          total: items.length,
+
+          completed,
+
+          failed,
+
+          remaining:
+
+            items.length - completed - failed
+
+        });
+
+      }
+
+      return {
+
+        version: IMPORT_ENGINE_VERSION,
+
+        total: items.length,
+
+        completed,
+
+        failed,
+
+        results: results.sort(
+
+          (a, b) => a.index - b.index
+
+        )
+
+      };
+
+    });
+
+  }
+
+  /* ==============================================
+     Recover incomplete imports
+  ============================================== */
+
+  async function recoverImports({
+
+    signal,
+
+    onProgress = () => {}
+
+  } = {}) {
+
+    return lock(async () => {
+
+      const ids = await queue.listUploadJobIds();
+
+      const results = [];
+
+      for (const id of ids) {
+
+        checkAbort(signal);
+
+        const job = await queue.getUploadJob(id);
+
+        if (!job) continue;
+
+        if (job.job.phase === UPLOAD_PHASE.PREPARED) {
+
+          continue;
+
+        }
+
+        const result = await prepare(id, { signal });
+
+        results.push({
+
+          id,
+
+          ready: result.ready === true,
+
+          code: result.code || null
+
+        });
+
+        onProgress({
+
+          phase: "recovery",
+
+          inspected: results.length
+
+        });
+
+      }
+
+      return {
+
+        total: results.length,
+
+        recovered: results.filter(
+
+          item => item.ready
+
+        ).length,
+
+        failed: results.filter(
+
+          item => !item.ready
+
+        ).length,
+
+        results
+
+      };
+
+    });
+
+  }
+
+  async function prepareUpload(id, options = {}) {
+
+    return lock(() => prepare(id, options));
+
+  }
+
+  return Object.freeze({
+
+    importImages,
+
+    recoverImports,
+
+    prepareUpload
+
+  });
+
+}
+
+export const importEngine = createImportEngine();
+
+export const {
+
+  importImages,
+
+  recoverImports,
+
+  prepareUpload
+
+} = importEngine;
+
+export default importEngine;
