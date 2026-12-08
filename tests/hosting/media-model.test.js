@@ -50,21 +50,38 @@ export async function runMediaTests() {
 
   async function test(name, operation) {
 
+    const started = performance.now();
+
     try {
 
       await operation();
 
       results.push({
+
+        group: "Media Model",
+
         name,
-        status: "PASS"
+
+        status: "PASS",
+
+        duration: performance.now() - started
+
       });
 
     } catch (error) {
 
       results.push({
+
+        group: "Media Model",
+
         name,
+
         status: "FAIL",
-        error: error.message
+
+        error: error.message,
+
+        duration: performance.now() - started
+
       });
 
     }
