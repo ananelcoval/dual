@@ -2,25 +2,61 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Diagnostics
-   Version 1.0.0
+   Version 1.1.0
 ================================================== */
 
+
 import {
-  getStorageStatuses
+
+  getStorageStatuses,
+
+  refreshStorageInfo,
+
+  getUploadCandidates,
+
+  recordStorageWriteCheck
+
 } from "../../engines/hosting/storage-registry.js";
 
 import {
+
   verifyGitHubStorage,
+
   getRepositoryInfo,
+
   listDirectory,
+
   saveJSON,
+
   readJSON,
+
   uploadImage,
+
   getFile,
+
   getPublicURL,
+
+  verifyPublicImage,
+
+  inspectRemoteFile,
+
   fileExists,
+
   deleteDiagnosticFile
+
 } from "../../engines/hosting/github-provider.js";
+
+import {
+
+  readPendingReport,
+
+  writePendingReport,
+
+  withDiagnosticLock,
+
+  validateDiagnosticFile
+
+} from "./journal.js";
 
 let running = false;
 
@@ -84,8 +120,39 @@ function assert(condition, message) {
    Diagnostics
 ================================================== */
 
-export async function runHostingDiagnostics({
-  confirmed = false
+
+export function runHostingDiagnostics(options = {}) {
+
+  return withDiagnosticLock(async () => {
+
+    if (readPendingReport()?.testFiles.length) {
+
+      throw new Error(
+        "Сначала очистите предыдущие файлы."
+      );
+
+    }
+
+    const report = await runDiagnostics(options);
+
+    return writePendingReport({
+
+      ...report,
+
+      phase: report.phase || "completed"
+
+    });
+
+  });
+
+}
+
+async function runDiagnostics({
+
+  confirmed = false,
+
+  stopAfterCreate = false
+
 } = {}) {
 
   if (!confirmed) {
@@ -229,6 +296,38 @@ export async function runHostingDiagnostics({
 
     const imagePath =
       `images/_test/${testId}.png`;
+     
+    files.push(
+
+      {
+        storageId: data.id,
+        path: jsonPath
+      },
+
+      {
+        storageId: media.id,
+        path: imagePath
+      }
+
+    );
+
+    // Save intended destinations before any write.
+
+    writePendingReport({
+
+      ...createReport(),
+
+      phase: "running"
+
+    });
+
+    const journalPrepared =
+      readPendingReport()?.testFiles.length === 2;
+
+    assert(
+      journalPrepared,
+      "Не удалось подготовить журнал."
+    );
 
     let created = null;
     let uploaded = null;
@@ -238,13 +337,6 @@ export async function runHostingDiagnostics({
 
       "H03",
       "Создание JSON",
-
-      async () => {
-
-        files.push({
-          storageId: data.id,
-          path: jsonPath
-        });
 
         created = await saveJSON(
           data.id,
@@ -274,6 +366,18 @@ export async function runHostingDiagnostics({
       }
 
     );
+
+    if (stopAfterCreate) {
+
+      return {
+
+        ...createReport(),
+
+        phase: "checkpoint"
+
+      };
+
+    }
 
     if (createdPassed) {
 
@@ -319,6 +423,12 @@ export async function runHostingDiagnostics({
 
     }
 
+    if (createdPassed) {
+
+      recordStorageWriteCheck(data.id, true);
+
+    }
+
     const imagePassed = await test(
 
       "H05",
@@ -327,11 +437,6 @@ export async function runHostingDiagnostics({
       async () => {
 
         image = await createTestImage();
-
-        files.push({
-          storageId: media.id,
-          path: imagePath
-        });
 
         uploaded = await uploadImage(
           media.id,
@@ -366,37 +471,24 @@ export async function runHostingDiagnostics({
 
         async () => {
 
-          const url = getPublicURL(
+ 
+          const verified = await verifyPublicImage(
             media.id,
-            imagePath
-          );
-
-          const response = await fetch(url, {
-            credentials: "omit",
-            cache: "no-store",
-            signal: AbortSignal.timeout(15000)
-          });
-
-          assert(
-            response.ok,
-            "Публичная ссылка недоступна."
-          );
-
-          const received = new Uint8Array(
-            await response.arrayBuffer()
-          );
-
-          const original = new Uint8Array(
-            await image.arrayBuffer()
+            imagePath,
+            {
+              expectedSha: uploaded.sha,
+              expectedSize: image.size
+            }
           );
 
           assert(
-            received.length === original.length &&
-            received.every(
-              (byte, index) =>
-                byte === original[index]
-            ),
-            "Содержимое изображения отличается."
+
+            verified.verified === true &&
+            verified.sha === uploaded.sha &&
+            verified.size === image.size,
+
+            "Публичное изображение не подтверждено."
+
           );
 
         }
@@ -463,6 +555,248 @@ export async function runHostingDiagnostics({
 
     );
 
+
+    if (createdPassed) {
+
+      await test(
+
+        "H09",
+        "Защита от конфликта SHA",
+
+        async () => {
+
+          const before = await readJSON(
+            data.id,
+            jsonPath
+          );
+
+          assert(
+            before.data.revision === 2 &&
+            before.sha !== created.sha,
+            "Нет актуальной второй версии."
+          );
+
+          let rejected = false;
+
+          try {
+
+            await saveJSON(
+              data.id,
+              jsonPath,
+              {
+                test: true,
+                testId,
+                revision: 99
+              },
+              {
+                sha: created.sha,
+                message: "DUAL: SHA conflict test"
+              }
+            );
+
+          } catch (error) {
+
+            rejected =
+              error.code === "VERSION_CONFLICT" ||
+              error.code === "VALIDATION_FAILED" ||
+              error.status === 409 ||
+              error.status === 422;
+
+          }
+
+          assert(
+            rejected,
+            "Устаревшая версия не заблокирована."
+          );
+
+          const after = await readJSON(
+            data.id,
+            jsonPath
+          );
+
+          assert(
+            after.sha === before.sha &&
+            after.data.revision === 2,
+            "Исходные данные изменены."
+          );
+
+        }
+
+      );
+
+      await test(
+
+        "H10",
+        "Защита от неподтверждённого удаления",
+
+        async () => {
+
+          const current = await getFile(
+            data.id,
+            jsonPath
+          );
+
+          let blocked = false;
+
+          try {
+
+            await deleteDiagnosticFile(
+              data.id,
+              jsonPath,
+              {
+                sha: current.sha,
+                confirmed: false
+              }
+            );
+
+          } catch (error) {
+
+            blocked =
+              error.code === "CONFIRMATION_REQUIRED";
+
+          }
+
+          assert(
+            blocked &&
+            await fileExists(data.id, jsonPath),
+            "Защита удаления не подтверждена."
+          );
+
+          blocked = false;
+
+          try {
+
+            await deleteDiagnosticFile(
+              data.id,
+              "data/_test/not-a-uuid.json",
+              {
+                sha: "0".repeat(40),
+                confirmed: true
+              }
+            );
+
+          } catch (error) {
+
+            blocked =
+              error.code === "DIAGNOSTIC_PATH_REQUIRED";
+
+          }
+
+          assert(
+            blocked,
+            "Недопустимый путь не заблокирован."
+          );
+
+        }
+
+      );
+
+    } else {
+
+      skip("H09", "Защита от конфликта SHA");
+
+      skip(
+        "H10",
+        "Защита от неподтверждённого удаления"
+      );
+
+    }
+
+    await test(
+
+      "H11",
+      "Постоянный журнал операций",
+
+      async () => {
+
+        const pending = readPendingReport();
+
+        assert(
+
+          journalPrepared &&
+
+          pending?.testFiles.length === 2 &&
+
+          pending.testFiles.some(
+            file => file.path === jsonPath
+          ) &&
+
+          pending.testFiles.some(
+            file => file.path === imagePath
+          ),
+
+          "Журнал операций не сохранён."
+
+        );
+
+      }
+
+    );
+
+    await test(
+
+      "H12",
+      "Доступность и маршрутизация хранилищ",
+
+      async () => {
+
+        for (const storage of [data, media]) {
+
+          const info = await refreshStorageInfo(
+            storage.id
+          );
+
+          assert(
+            Number.isFinite(info.sizeKB) &&
+            info.sizeKB >= 0,
+            "Размер репозитория не подтверждён."
+          );
+
+        }
+
+        const forbidden = await getUploadCandidates({
+
+          purpose: "data",
+
+          visibility: "public"
+
+        });
+
+        assert(
+          forbidden.length === 0,
+          "Публичное хранение данных не заблокировано."
+        );
+
+        if (media.maxSizeKB !== null) {
+
+          const oversized =
+            await getUploadCandidates({
+
+              purpose: "media",
+
+              visibility: "public",
+
+              estimatedBytes:
+                Number.MAX_SAFE_INTEGER
+
+            });
+
+          assert(
+
+            !oversized.some(
+              storage => storage.id === media.id
+            ),
+
+            "Лимит хранилища не применяется."
+
+          );
+
+        }
+
+      }
+
+    );
+
     return createReport();
 
   } finally {
@@ -511,11 +845,10 @@ export async function runHostingDiagnostics({
    Diagnostic cleanup
 ================================================== */
 
+
 export async function cleanupHostingDiagnostics(
   report,
-  {
-    confirmed = false
-  } = {}
+  { confirmed = false } = {}
 ) {
 
   if (confirmed !== true) {
@@ -526,41 +859,98 @@ export async function cleanupHostingDiagnostics(
 
   }
 
-  if (running) {
+  return withDiagnosticLock(async () => {
 
-    throw new Error(
-      "Диагностика уже выполняется."
-    );
+    if (running) {
 
-  }
+      throw new Error(
+        "Диагностика уже выполняется."
+      );
 
-  if (
-    report?.suite !== "hosting-storage" ||
-    !Array.isArray(report.testFiles)
-  ) {
+    }
 
-    throw new Error(
-      "Некорректный диагностический отчёт."
-    );
+    let pending = readPendingReport();
 
-  }
+    if (!pending?.testFiles.length) {
 
-  running = true;
+      throw new Error(
+        "Нет файлов для очистки."
+      );
 
-  const results = [];
+    }
 
-  try {
+    const signature = files =>
 
-    for (const file of report.testFiles) {
+      files.map(file =>
+        `${file.storageId}:${file.path}`
+      ).sort().join("|");
 
-      try {
+    if (
+      !Array.isArray(report?.testFiles) ||
+      signature(report.testFiles) !==
+        signature(pending.testFiles)
+    ) {
 
-        if (
-          !(await fileExists(
+      throw new Error(
+        "Журнал изменился в другой вкладке."
+      );
+
+    }
+
+    running = true;
+
+    const results = [];
+
+    try {
+
+      for (const item of [...pending.testFiles]) {
+
+        const file = validateDiagnosticFile(item);
+
+        try {
+
+          const current = await inspectRemoteFile(
             file.storageId,
             file.path
-          ))
-        ) {
+          );
+
+          if (current !== null) {
+
+            await deleteDiagnosticFile(
+              file.storageId,
+              file.path,
+              {
+                sha: current.sha,
+                confirmed: true
+              }
+            );
+
+            assert(
+
+              !(await fileExists(
+                file.storageId,
+                file.path
+              )),
+
+              "Удаление не подтверждено."
+
+            );
+
+          }
+
+          // Persist successful cleanup immediately.
+
+          pending = writePendingReport({
+
+            ...pending,
+
+            testFiles: pending.testFiles.filter(
+              entry =>
+                entry.storageId !== file.storageId ||
+                entry.path !== file.path
+            )
+
+          });
 
           results.push({
 
@@ -568,84 +958,53 @@ export async function cleanupHostingDiagnostics(
 
             status: "PASS",
 
-            alreadyAbsent: true
+            alreadyAbsent: current === null
 
           });
 
-          continue;
+        } catch (error) {
+
+          results.push({
+
+            ...file,
+
+            status: "FAIL",
+
+            code:
+              error?.code || "CLEANUP_FAILED"
+
+          });
 
         }
 
-        const current = await getFile(
-          file.storageId,
-          file.path
-        );
-
-        await deleteDiagnosticFile(
-          file.storageId,
-          file.path,
-          {
-            sha: current.sha,
-            confirmed: true
-          }
-        );
-
-        const exists = await fileExists(
-          file.storageId,
-          file.path
-        );
-
-        assert(
-          !exists,
-          "Удаление файла не подтверждено."
-        );
-
-        results.push({
-
-          ...file,
-
-          status: "PASS"
-
-        });
-
-      } catch (error) {
-
-        results.push({
-
-          ...file,
-
-          status: "FAIL",
-
-          code: error?.code || "CLEANUP_FAILED"
-
-        });
-
       }
+
+      return {
+
+        suite: "hosting-cleanup",
+
+        total: results.length,
+
+        passed: results.filter(
+          item => item.status === "PASS"
+        ).length,
+
+        failed: results.filter(
+          item => item.status === "FAIL"
+        ).length,
+
+        remainingFiles: pending.testFiles,
+
+        results
+
+      };
+
+    } finally {
+
+      running = false;
 
     }
 
-    return {
-
-      suite: "hosting-cleanup",
-
-      total: results.length,
-
-      passed: results.filter(
-        item => item.status === "PASS"
-      ).length,
-
-      failed: results.filter(
-        item => item.status === "FAIL"
-      ).length,
-
-      results
-
-    };
-
-  } finally {
-
-    running = false;
-
-  }
+  });
 
 }
