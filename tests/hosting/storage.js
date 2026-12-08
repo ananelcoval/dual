@@ -17,7 +17,9 @@ import {
   readJSON,
   uploadImage,
   getFile,
-  getPublicURL
+  getPublicURL,
+  fileExists,
+  deleteDiagnosticFile
 } from "../../engines/hosting/github-provider.js";
 
 let running = false;
@@ -500,6 +502,149 @@ export async function runHostingDiagnostics({
       cleanupRequired: files.length > 0
 
     };
+
+  }
+
+}
+
+/* ==================================================
+   Diagnostic cleanup
+================================================== */
+
+export async function cleanupHostingDiagnostics(
+  report,
+  {
+    confirmed = false
+  } = {}
+) {
+
+  if (confirmed !== true) {
+
+    throw new Error(
+      "Очистка требует подтверждения."
+    );
+
+  }
+
+  if (running) {
+
+    throw new Error(
+      "Диагностика уже выполняется."
+    );
+
+  }
+
+  if (
+    report?.suite !== "hosting-storage" ||
+    !Array.isArray(report.testFiles)
+  ) {
+
+    throw new Error(
+      "Некорректный диагностический отчёт."
+    );
+
+  }
+
+  running = true;
+
+  const results = [];
+
+  try {
+
+    for (const file of report.testFiles) {
+
+      try {
+
+        if (
+          !(await fileExists(
+            file.storageId,
+            file.path
+          ))
+        ) {
+
+          results.push({
+
+            ...file,
+
+            status: "PASS",
+
+            alreadyAbsent: true
+
+          });
+
+          continue;
+
+        }
+
+        const current = await getFile(
+          file.storageId,
+          file.path
+        );
+
+        await deleteDiagnosticFile(
+          file.storageId,
+          file.path,
+          {
+            sha: current.sha,
+            confirmed: true
+          }
+        );
+
+        const exists = await fileExists(
+          file.storageId,
+          file.path
+        );
+
+        assert(
+          !exists,
+          "Удаление файла не подтверждено."
+        );
+
+        results.push({
+
+          ...file,
+
+          status: "PASS"
+
+        });
+
+      } catch (error) {
+
+        results.push({
+
+          ...file,
+
+          status: "FAIL",
+
+          code: error?.code || "CLEANUP_FAILED"
+
+        });
+
+      }
+
+    }
+
+    return {
+
+      suite: "hosting-cleanup",
+
+      total: results.length,
+
+      passed: results.filter(
+        item => item.status === "PASS"
+      ).length,
+
+      failed: results.filter(
+        item => item.status === "FAIL"
+      ).length,
+
+      results
+
+    };
+
+  } finally {
+
+    running = false;
 
   }
 
