@@ -2,7 +2,7 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Import Engine
-   Version 1.0.0
+   Version 1.1.0
 ================================================== */
 
 import {
@@ -33,7 +33,7 @@ import uploadQueue, {
 
 } from "./upload-queue.js";
 
-export const IMPORT_ENGINE_VERSION = "1.0.0";
+export const IMPORT_ENGINE_VERSION = "1.1.0";
 
 function fail(message, code) {
 
@@ -750,7 +750,19 @@ export function createImportEngine({
 
     return lock(async () => {
 
-      const ids = await queue.listUploadJobIds();
+          const incomplete =
+
+        typeof queue.listIncompleteUploadJobs === "function"
+
+          ? await queue.listIncompleteUploadJobs()
+
+          : null;
+
+      const ids = incomplete !== null
+
+        ? incomplete.map(record => record.job.id)
+
+        : await queue.listUploadJobIds();
 
       const results = [];
 
