@@ -2,7 +2,7 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Local Space Management
-   Version 1.0.0
+   Version 1.1.0
 ================================================== */
 
 import localMedia from "./local-media.js";
@@ -31,7 +31,7 @@ import {
   getConnectivityState
 } from "../../core/connectivity.js";
 
-export const LOCAL_SPACE_VERSION = "1.0.0";
+export const LOCAL_SPACE_VERSION = "1.1.0";
 
 function fail(message, code) {
 
@@ -111,6 +111,10 @@ export function createLocalSpaceManager({
 
       potentiallyReclaimableBytes: 0,
 
+      reclaimableProcessedBytes: 0,
+
+      reclaimableOriginalBytes: 0,
+
       publishedCount: 0,
 
       protectedCount: 0,
@@ -161,6 +165,10 @@ export function createLocalSpaceManager({
 
         result.potentiallyReclaimableBytes += totalBytes;
 
+        result.reclaimableProcessedBytes += processedBytes;
+
+        result.reclaimableOriginalBytes += originalBytes;
+
       } else {
 
         result.protectedCount++;
@@ -208,6 +216,12 @@ export function createLocalSpaceManager({
 
   /* ==============================================
      Verify published copy before local removal
+
+     discardOriginal = false:
+     Release processed copy, preserve original.
+
+     discardOriginal = true:
+     Release both local copies.
   ============================================== */
 
   async function releasePublishedLocalMedia(
@@ -228,13 +242,25 @@ export function createLocalSpaceManager({
 
   ) {
 
-    if (confirmed !== true || discardOriginal !== true) {
+    if (confirmed !== true) {
 
       fail(
 
-        "Необходимо подтвердить удаление локального оригинала.",
+        "Очистка требует подтверждения.",
 
         "CONFIRMATION_REQUIRED"
+
+      );
+
+    }
+
+    if (typeof discardOriginal !== "boolean") {
+
+      fail(
+
+        "Некорректный режим очистки.",
+
+        "INVALID_CLEANUP_MODE"
 
       );
 
@@ -318,31 +344,112 @@ export function createLocalSpaceManager({
 
       }
 
+      /* ==========================================
+         Original integrity
+      ========================================== */
+
       if (
 
-        !(local.processed instanceof Blob) ||
+        !(local.original instanceof Blob) ||
 
-        local.processed.size !== item.processed.size ||
+        local.original.size !== item.original.size ||
 
-        local.processedHash !== item.processed.sha256 ||
+        local.originalHash !== item.original.sha256 ||
 
-        await calculateImageHash(local.processed) !==
-          item.processed.sha256 ||
-
-        await calculateGitBlobSHA(local.processed) !==
-          item.destination.sha
+        await calculateImageHash(local.original) !==
+          item.original.sha256
 
       ) {
 
         fail(
 
-          "Целостность локальной копии не подтверждена.",
+          "Целостность оригинала не подтверждена.",
 
-          "LOCAL_MEDIA_INTEGRITY_FAILED"
+          "ORIGINAL_HASH_MISMATCH"
 
         );
 
       }
+
+      /* ==========================================
+         Processed copy integrity
+      ========================================== */
+
+      if (local.processed instanceof Blob) {
+
+        if (
+
+          local.processed.size !== item.processed.size ||
+
+          local.processedHash !== item.processed.sha256 ||
+
+          await calculateImageHash(local.processed) !==
+            item.processed.sha256 ||
+
+          await calculateGitBlobSHA(local.processed) !==
+            item.destination.sha
+
+        ) {
+
+          fail(
+
+            "Целостность локальной копии не подтверждена.",
+
+            "LOCAL_MEDIA_INTEGRITY_FAILED"
+
+          );
+
+        }
+
+      } else {
+
+        if (
+
+          local.processed !== null ||
+
+          local.processedHash !== null ||
+
+          local.processedMetadata !== null
+
+        ) {
+
+          fail(
+
+            "Некорректное состояние локальной копии.",
+
+            "LOCAL_MEDIA_INTEGRITY_FAILED"
+
+          );
+
+        }
+
+        if (!discardOriginal) {
+
+          return {
+
+            id,
+
+            removed: false,
+
+            alreadyAbsent: true,
+
+            releasedBytes: 0,
+
+            revision: local.revision,
+
+            originalDiscarded: false,
+
+            originalRetained: true
+
+          };
+
+        }
+
+      }
+
+      /* ==========================================
+         Remote verification
+      ========================================== */
 
       checkAbort(signal);
 
@@ -360,7 +467,11 @@ export function createLocalSpaceManager({
 
       const destination = item.destination;
 
-      const state = await verifyStorage(destination.storageId);
+      const state = await verifyStorage(
+
+        destination.storageId
+
+      );
 
       if (state?.status !== "verified") {
 
@@ -442,13 +553,20 @@ export function createLocalSpaceManager({
 
       }
 
+      /* ==========================================
+         Final state verification
+      ========================================== */
+
       checkAbort(signal);
 
       if (!permitted()) {
 
         fail(
+
           "Подключение изменилось.",
+
           "REMOTE_DEFERRED"
+
         );
 
       }
@@ -477,13 +595,63 @@ export function createLocalSpaceManager({
 
       const processedBytes = bytes(local.processed);
 
-      const removed = await files.removeLocalMedia(id, {
+      let removed;
 
-        expectedRevision: local.revision,
+      let releasedBytes;
 
-        confirmed: true
+      let revision = null;
 
-      });
+      checkAbort(signal);
+
+      if (!permitted()) {
+
+        fail(
+
+          "Подключение изменилось.",
+
+          "REMOTE_DEFERRED"
+
+        );
+
+      }
+
+      /* ==========================================
+         Atomic local cleanup
+      ========================================== */
+
+      if (discardOriginal) {
+
+        removed = await files.removeLocalMedia(id, {
+
+          expectedRevision: local.revision,
+
+          confirmed: true
+
+        });
+
+        releasedBytes = removed
+
+          ? originalBytes + processedBytes
+
+          : 0;
+
+      } else {
+
+        const result = await files.removeProcessed(id, {
+
+          expectedRevision: local.revision,
+
+          confirmed: true
+
+        });
+
+        removed = result.removed;
+
+        releasedBytes = result.releasedBytes;
+
+        revision = result.revision;
+
+      }
 
       return {
 
@@ -493,15 +661,17 @@ export function createLocalSpaceManager({
 
         alreadyAbsent: false,
 
-        releasedBytes: removed
-          ? originalBytes + processedBytes
-          : 0,
+        releasedBytes,
 
         originalBytes,
 
         processedBytes,
 
-        originalDiscarded: removed,
+        revision,
+
+        originalDiscarded: removed && discardOriginal,
+
+        originalRetained: !discardOriginal,
 
         destination: {
 
