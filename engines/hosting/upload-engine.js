@@ -2,7 +2,7 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Publication Engine
-   Version 1.0.0
+   Version 1.1.0
 ================================================== */
 
 import uploadQueue, {
@@ -41,7 +41,7 @@ import {
   getConnectivityState
 } from "../../core/connectivity.js";
 
-export const UPLOAD_ENGINE_VERSION = "1.0.0";
+export const UPLOAD_ENGINE_VERSION = "1.1.0";
 
 /* ==================================================
    Utilities
@@ -1037,7 +1037,15 @@ export function createUploadEngine({
 
         }
 
-        recordWriteCheck(storage.id, true);
+        recordWriteCheck(
+
+          storage.id,
+
+          true,
+
+          expected.size
+
+        );
 
       }
 
