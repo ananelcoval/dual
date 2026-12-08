@@ -2,7 +2,7 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Diagnostics
-   Version 1.1.0
+   Version 1.1.1
 ================================================== */
 
 
@@ -338,6 +338,8 @@ async function runDiagnostics({
       "H03",
       "Создание JSON",
 
+    async () => {
+       
         created = await saveJSON(
           data.id,
           jsonPath,
