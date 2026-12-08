@@ -1,0 +1,1071 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  >
+
+  <meta name="robots" content="noindex, nofollow">
+
+  <title>DUAL. — Import Diagnostics</title>
+
+  <link rel="stylesheet" href="../diagnostics.css">
+
+  <style>
+
+    .import-zone {
+      padding: 40px 20px;
+      border: 2px dashed #a5ad9f;
+      border-radius: 14px;
+      text-align: center;
+      background: #faf8f3;
+      transition: background .2s, border-color .2s;
+    }
+
+    .import-zone.is-dragging {
+      background: #e3ebe3;
+      border-color: #102e22;
+    }
+
+    .import-zone h2 {
+      margin: 0 0 12px;
+    }
+
+    .import-zone p {
+      margin: 8px 0;
+    }
+
+    .import-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .import-results {
+      display: grid;
+      grid-template-columns:
+        repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+      gap: 16px;
+      margin-top: 24px;
+    }
+
+    .import-card {
+      min-width: 0;
+      border: 1px solid #d9d4ca;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #faf8f3;
+    }
+
+    .import-preview {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 260px;
+      padding: 16px;
+      background-color: #fff;
+      background-image:
+        linear-gradient(45deg, #ddd 25%, transparent 25%),
+        linear-gradient(-45deg, #ddd 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #ddd 75%),
+        linear-gradient(-45deg, transparent 75%, #ddd 75%);
+      background-size: 20px 20px;
+      background-position:
+        0 0, 0 10px, 10px -10px, -10px 0;
+    }
+
+    .import-preview img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+
+    .import-details {
+      padding: 16px;
+      overflow-wrap: anywhere;
+    }
+
+    .import-details h3 {
+      margin: 0 0 14px;
+      font-size: 15px;
+    }
+
+    .import-property {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 0;
+      border-bottom: 1px solid #e3ded5;
+      font-size: 13px;
+    }
+
+    .import-property span:last-child {
+      text-align: right;
+      font-weight: 600;
+    }
+
+    .import-success {
+      color: #32694b;
+    }
+
+    .import-warning {
+      color: #946921;
+    }
+
+    .import-error {
+      color: #a22c43;
+    }
+
+    .import-report {
+      width: 100%;
+      min-height: 200px;
+      box-sizing: border-box;
+    }
+
+    .background-options {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+  <main class="diagnostics-shell">
+
+    <header class="diagnostics-header">
+
+      <div>
+
+        <div class="brand">DUAL.</div>
+
+        <div class="eyebrow">
+          Hosting / Import Diagnostics
+        </div>
+
+        <h1 class="diagnostics-title">
+          Диагностика импорта
+        </h1>
+
+        <p class="diagnostics-subtitle">
+          Проверка исходного формата, качества
+          и прозрачности изображений.
+        </p>
+
+      </div>
+
+      <a class="button secondary" href="./index.html">
+        Диагностика Hosting
+      </a>
+
+    </header>
+
+    <section class="summary">
+
+      <div class="metric">
+
+        <div class="metric-label">Изображения</div>
+
+        <div class="metric-value" id="total">0</div>
+
+      </div>
+
+      <div class="metric is-passed">
+
+        <div class="metric-label">Без фона</div>
+
+        <div class="metric-value" id="transparent">0</div>
+
+      </div>
+
+      <div class="metric is-skipped">
+
+        <div class="metric-label">Непрозрачные</div>
+
+        <div class="metric-value" id="opaque">0</div>
+
+      </div>
+
+      <div class="metric is-failed">
+
+        <div class="metric-label">Ошибки</div>
+
+        <div class="metric-value" id="failed">0</div>
+
+      </div>
+
+    </section>
+
+    <section class="import-zone" id="drop-zone">
+
+      <h2>Перетащи изображения сюда</h2>
+
+      <p>Из приложения «Фото» или Finder</p>
+
+      <p>Также поддерживается вставка через ⌘V</p>
+
+      <input
+        type="file"
+        id="file-input"
+        accept="image/*"
+        multiple
+        hidden
+      >
+
+      <div class="import-actions">
+
+        <button class="button" id="choose">
+          Выбрать файлы
+        </button>
+
+        <button class="button secondary" id="clear">
+          Очистить
+        </button>
+
+        <button class="button secondary" id="copy">
+          Скопировать отчёт
+        </button>
+
+      </div>
+
+    </section>
+
+    <div class="background-options">
+
+      <button class="button secondary" data-background="checker">
+        Шахматный фон
+      </button>
+
+      <button class="button secondary" data-background="#ffffff">
+        Белый
+      </button>
+
+      <button class="button secondary" data-background="#102e22">
+        Зелёный
+      </button>
+
+      <button class="button secondary" data-background="#171717">
+        Чёрный
+      </button>
+
+    </div>
+
+    <div
+      class="message"
+      id="message"
+      role="status"
+      aria-live="polite"
+    >
+      Ожидает изображений.
+    </div>
+
+    <section
+      class="import-results"
+      id="results"
+    ></section>
+
+    <section class="section">
+
+      <div class="section-header">
+
+        <h2 class="section-title">
+          Диагностический отчёт
+        </h2>
+
+      </div>
+
+      <textarea
+        class="report-output import-report"
+        id="report"
+        aria-label="Отчёт импорта"
+        readonly
+      ></textarea>
+
+    </section>
+
+    <footer class="diagnostics-footer">
+
+      <span>DUAL. / Hosting / Import</span>
+
+      <span>Version 1.0.0</span>
+
+    </footer>
+
+  </main>
+
+  <script type="module">
+
+    const $ = id => document.getElementById(id);
+
+    const records = [];
+    const previews = new Set();
+
+    const MAX_PIXELS = 25000000;
+
+    let busy = false;
+    let background = "checker";
+
+    function message(text, status = "") {
+
+      $("message").textContent = text;
+
+      $("message").className = status
+        ? `message is-${status}`
+        : "message";
+
+    }
+
+    function formatSize(bytes) {
+
+      return bytes >= 1000000
+
+        ? `${(bytes / 1000000).toFixed(2)} МБ`
+
+        : `${(bytes / 1000).toFixed(1)} КБ`;
+
+    }
+
+    function element(tag, text, className) {
+
+      const node = document.createElement(tag);
+
+      if (text !== undefined) {
+        node.textContent = text;
+      }
+
+      if (className) {
+        node.className = className;
+      }
+
+      return node;
+
+    }
+
+    /* ==============================================
+       Actual file format
+    ============================================== */
+
+    async function detectFormat(file) {
+
+      const bytes = new Uint8Array(
+        await file.slice(0, 32).arrayBuffer()
+      );
+
+      const ascii = (start, end) =>
+
+        String.fromCharCode(
+          ...bytes.slice(start, end)
+        );
+
+      if (
+
+        bytes[0] === 137 &&
+
+        ascii(1, 4) === "PNG"
+
+      ) return "PNG";
+
+      if (
+
+        bytes[0] === 255 &&
+
+        bytes[1] === 216 &&
+
+        bytes[2] === 255
+
+      ) return "JPEG";
+
+      if (
+
+        ascii(0, 4) === "RIFF" &&
+
+        ascii(8, 12) === "WEBP"
+
+      ) return "WebP";
+
+      if (
+
+        ascii(0, 6) === "GIF87a" ||
+
+        ascii(0, 6) === "GIF89a"
+
+      ) return "GIF";
+
+      if (ascii(4, 8) === "ftyp") {
+
+        const brand = ascii(8, 12);
+
+        if (["avif", "avis"].includes(brand)) {
+          return "AVIF";
+        }
+
+        if ([
+          "heic", "heix", "hevc",
+          "hevx", "mif1", "msf1"
+        ].includes(brand)) {
+          return "HEIF / HEIC";
+        }
+
+      }
+
+      return "Unknown";
+
+    }
+
+    /* ==============================================
+       Image decoding
+    ============================================== */
+
+    async function decodeImage(url) {
+
+      const image = new Image();
+
+      await new Promise((resolve, reject) => {
+
+        image.onload = resolve;
+
+        image.onerror = () => reject(
+
+          new Error("Не удалось декодировать изображение.")
+
+        );
+
+        image.src = url;
+
+      });
+
+      return image;
+
+    }
+
+    /* ==============================================
+       Pixel transparency
+    ============================================== */
+
+    function inspectPixels(image) {
+
+      const width = image.naturalWidth;
+      const height = image.naturalHeight;
+
+      if (
+
+        !width ||
+
+        !height ||
+
+        width * height > MAX_PIXELS
+
+      ) {
+
+        throw new Error(
+          "Размер изображения превышает лимит диагностики."
+        );
+
+      }
+
+      const canvas = document.createElement("canvas");
+
+      canvas.width = width;
+      canvas.height = height;
+
+      try {
+
+        const context = canvas.getContext(
+          "2d",
+          {
+            willReadFrequently: true,
+            alpha: true
+          }
+        );
+
+        if (!context) {
+
+          throw new Error("Canvas недоступен.");
+
+        }
+
+        context.clearRect(0, 0, width, height);
+
+        context.drawImage(image, 0, 0);
+
+        let transparent = 0;
+        let partial = 0;
+        let opaque = 0;
+        let white = 0;
+
+        // Scan in stripes to limit memory consumption.
+
+        for (let y = 0; y < height; y += 128) {
+
+          const rows = Math.min(
+            128,
+            height - y
+          );
+
+          const pixels = context.getImageData(
+            0, y, width, rows
+          ).data;
+
+          for (let i = 0; i < pixels.length; i += 4) {
+
+            const alpha = pixels[i + 3];
+
+            if (alpha === 0) {
+
+              transparent++;
+
+            } else if (alpha < 255) {
+
+              partial++;
+
+            } else {
+
+              opaque++;
+
+              if (
+
+                pixels[i] >= 248 &&
+
+                pixels[i + 1] >= 248 &&
+
+                pixels[i + 2] >= 248
+
+              ) {
+
+                white++;
+
+              }
+
+            }
+
+          }
+
+        }
+
+        const total = width * height;
+
+        const percent = value =>
+
+          Number((value / total * 100).toFixed(3));
+
+        return {
+
+          width,
+
+          height,
+
+          hasTransparency:
+            transparent > 0 || partial > 0,
+
+          transparentPixels: transparent,
+
+          partialAlphaPixels: partial,
+
+          opaquePixels: opaque,
+
+          transparentPercent: percent(transparent),
+
+          partialAlphaPercent: percent(partial),
+
+          whitePercent: percent(white)
+
+        };
+
+      } finally {
+
+        canvas.width = 0;
+        canvas.height = 0;
+
+      }
+
+    }
+
+    /* ==============================================
+       Preview
+    ============================================== */
+
+    function applyBackground(node) {
+
+      if (background === "checker") {
+
+        node.style.backgroundColor = "";
+
+        node.style.backgroundImage = "";
+
+      } else {
+
+        node.style.backgroundColor = background;
+
+        node.style.backgroundImage = "none";
+
+      }
+
+    }
+
+    function renderRecord(record, url = null) {
+
+      const card = element(
+        "article",
+        undefined,
+        "import-card"
+      );
+
+      if (url) {
+
+        const preview = element(
+          "div",
+          undefined,
+          "import-preview"
+        );
+
+        applyBackground(preview);
+
+        const image = document.createElement("img");
+
+        image.src = url;
+        image.alt = record.name;
+
+        preview.append(image);
+
+        card.append(preview);
+
+      }
+
+      const details = element(
+        "div",
+        undefined,
+        "import-details"
+      );
+
+      details.append(
+        element("h3", record.name)
+      );
+
+      function property(label, value, className) {
+
+        const row = element(
+          "div",
+          undefined,
+          "import-property"
+        );
+
+        row.append(
+
+          element("span", label),
+
+          element("span", value, className)
+
+        );
+
+        details.append(row);
+
+      }
+
+      property("Источник", record.source);
+
+      property("Формат", record.format);
+
+      property("MIME", record.mimeType);
+
+      property("Размер", formatSize(record.size));
+
+      if (record.error) {
+
+        property(
+          "Ошибка",
+          record.error,
+          "import-error"
+        );
+
+      } else {
+
+        property(
+
+          "Разрешение",
+
+          `${record.width} × ${record.height}`
+
+        );
+
+        property(
+
+          "Прозрачность",
+
+          record.hasTransparency
+            ? "Сохранена"
+            : "Отсутствует",
+
+          record.hasTransparency
+            ? "import-success"
+            : "import-warning"
+
+        );
+
+        property(
+
+          "Прозрачные пиксели",
+
+          `${record.transparentPercent}%`
+
+        );
+
+        property(
+
+          "Полупрозрачные пиксели",
+
+          `${record.partialAlphaPercent}%`
+
+        );
+
+        property(
+
+          "Белые пиксели",
+
+          `${record.whitePercent}%`
+
+        );
+
+      }
+
+      card.append(details);
+
+      $("results").append(card);
+
+    }
+
+    /* ==============================================
+       Report
+    ============================================== */
+
+    function updateReport() {
+
+      $("total").textContent = records.length;
+
+      $("transparent").textContent =
+
+        records.filter(
+          item => item.hasTransparency === true
+        ).length;
+
+      $("opaque").textContent =
+
+        records.filter(
+          item => item.hasTransparency === false
+        ).length;
+
+      $("failed").textContent =
+
+        records.filter(
+          item => Boolean(item.error)
+        ).length;
+
+      $("report").value = JSON.stringify({
+
+        suite: "hosting-import",
+
+        version: "1.0.0",
+
+        timestamp: new Date().toISOString(),
+
+        browser: navigator.userAgent,
+
+        total: records.length,
+
+        files: records
+
+      }, null, 2);
+
+    }
+
+    /* ==============================================
+       Import processing
+    ============================================== */
+
+    async function inspectFile(file, source) {
+
+      const record = {
+
+        name: file.name || "Untitled image",
+
+        source,
+
+        mimeType: file.type || "unknown",
+
+        size: file.size,
+
+        format: "Unknown"
+
+      };
+
+      let url = null;
+
+      try {
+
+        record.format = await detectFormat(file);
+
+        if (record.format === "Unknown") {
+
+          throw new Error(
+            "Формат файла не распознан."
+          );
+
+        }
+
+        url = URL.createObjectURL(file);
+
+        const image = await decodeImage(url);
+
+        Object.assign(
+          record,
+          inspectPixels(image)
+        );
+
+        previews.add(url);
+
+      } catch (error) {
+
+        record.error = error.message;
+
+        if (url) {
+
+          URL.revokeObjectURL(url);
+
+          url = null;
+
+        }
+
+      }
+
+      records.push(record);
+
+      renderRecord(record, url);
+
+      updateReport();
+
+    }
+
+    async function inspectFiles(files, source) {
+
+      if (busy || !files.length) return;
+
+      busy = true;
+
+      $("clear").disabled = true;
+      $("choose").disabled = true;
+      $("copy").disabled = true;
+
+      message("Проверка изображений…", "running");
+
+      try {
+
+        for (const file of files) {
+
+          await inspectFile(file, source);
+
+        }
+
+        message(
+
+          "Проверка завершена. " +
+
+          "Исходные файлы не изменены.",
+
+          "passed"
+
+        );
+
+      } catch {
+
+        message(
+          "Не удалось завершить проверку.",
+          "failed"
+        );
+
+      } finally {
+
+        busy = false;
+
+        $("clear").disabled = false;
+        $("choose").disabled = false;
+        $("copy").disabled = false;
+
+        updateReport();
+
+      }
+
+    }
+
+    /* ==============================================
+       Import sources
+    ============================================== */
+
+    const zone = $("drop-zone");
+
+    zone.addEventListener("dragover", event => {
+
+      event.preventDefault();
+
+      zone.classList.add("is-dragging");
+
+    });
+
+    zone.addEventListener("dragleave", () => {
+
+      zone.classList.remove("is-dragging");
+
+    });
+
+    zone.addEventListener("drop", event => {
+
+      event.preventDefault();
+
+      zone.classList.remove("is-dragging");
+
+      const files = Array.from(
+        event.dataTransfer?.files || []
+      );
+
+      if (!files.length) {
+
+        message(
+
+          "Браузер не получил файл при перетаскивании.",
+
+          "warning"
+
+        );
+
+        return;
+
+      }
+
+      void inspectFiles(files, "Drag & Drop");
+
+    });
+
+    $("choose").addEventListener("click", () => {
+
+      $("file-input").click();
+
+    });
+
+    $("file-input").addEventListener("change", event => {
+
+      const files = Array.from(event.target.files || []);
+
+      event.target.value = "";
+
+      void inspectFiles(files, "File Picker");
+
+    });
+
+    document.addEventListener("paste", event => {
+
+      const files = Array.from(
+
+        event.clipboardData?.files || []
+
+      );
+
+      if (!files.length) return;
+
+      event.preventDefault();
+
+      void inspectFiles(files, "Clipboard");
+
+    });
+
+    /* ==============================================
+       Interface controls
+    ============================================== */
+
+    document.querySelectorAll("[data-background]")
+
+      .forEach(button => {
+
+        button.addEventListener("click", () => {
+
+          background = button.dataset.background;
+
+          document.querySelectorAll(".import-preview")
+
+            .forEach(applyBackground);
+
+        });
+
+      });
+
+    $("clear").addEventListener("click", () => {
+
+      if (busy) return;
+
+      for (const url of previews) {
+
+        URL.revokeObjectURL(url);
+
+      }
+
+      previews.clear();
+
+      records.length = 0;
+
+      $("results").replaceChildren();
+
+      updateReport();
+
+      message("Ожидает изображений.");
+
+    });
+
+    $("copy").addEventListener("click", async () => {
+
+      try {
+
+        await navigator.clipboard.writeText(
+          $("report").value
+        );
+
+        message("Отчёт скопирован.", "passed");
+
+      } catch {
+
+        $("report").focus();
+
+        $("report").select();
+
+      }
+
+    });
+
+    window.addEventListener("pagehide", event => {
+
+      if (event.persisted) return;
+
+      for (const url of previews) {
+
+        URL.revokeObjectURL(url);
+
+      }
+
+      previews.clear();
+
+    });
+
+    updateReport();
+
+  </script>
+
+</body>
+</html>
