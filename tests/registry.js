@@ -2,10 +2,10 @@
 // ==================================================
 // DUAL. — Diagnostics Registry
 // Foundation
-// Version: 1.0.0
+// Version: 1.4.0
 // ==================================================
 
-export const DIAGNOSTICS_REGISTRY_VERSION = "1.3.0";
+export const DIAGNOSTICS_REGISTRY_VERSION = "1.4.0";
 
 // ==================================================
 // 01. EXECUTION TYPES
@@ -473,6 +473,159 @@ const SUITES = [
     reloadRequired: false,
 
     automated: true
+
+
+  },
+
+  // --------------------------------------------------
+  // Hosting 02.04 — Image Processing
+  // --------------------------------------------------
+
+  {
+
+    id: "hosting-processing",
+
+    group: "hosting",
+
+    foundation: "02.04",
+
+    name: "Обработка изображений",
+
+    description:
+      "Форматы, оптимизация, прозрачность, " +
+      "контрольные суммы, пропорции, отмена " +
+      "и массовая обработка изображений.",
+
+    type: DIAGNOSTIC_TYPES.MODULE,
+
+    path: "./hosting/processing.test.js",
+
+    entry: "runProcessingTests",
+
+    order: 40,
+
+    timeoutMs: 120000,
+
+    enabled: true,
+
+    isolation: true,
+
+    persistentStorage: false,
+
+    reloadRequired: false,
+
+    automated: true
+
+  },
+
+  {
+
+    id: "hosting-local-media",
+
+    group: "hosting",
+
+    foundation: "02.04",
+
+    name: "Локальное хранение изображений",
+
+    description:
+      "IndexedDB, сохранение оригиналов, " +
+      "обработанные версии, ревизии, " +
+      "восстановление и целостность файлов.",
+
+    type: DIAGNOSTIC_TYPES.MODULE,
+
+    path: "./hosting/local-media.test.js",
+
+    entry: "runLocalMediaTests",
+
+    order: 50,
+
+    timeoutMs: 120000,
+
+    enabled: true,
+
+    isolation: true,
+
+    persistentStorage: false,
+
+    reloadRequired: false,
+
+    automated: true
+
+  },
+
+  {
+
+    id: "hosting-import",
+
+    group: "hosting",
+
+    foundation: "02.04",
+
+    name: "Импорт изображений",
+
+    description:
+      "Массовое перетаскивание из Фото и Finder, " +
+      "фактические форматы, разрешение " +
+      "и наличие прозрачности.",
+
+    type: DIAGNOSTIC_TYPES.PAGE,
+
+    path: "./hosting/import.html",
+
+    entry: null,
+
+    order: 60,
+
+    timeoutMs: 120000,
+
+    enabled: true,
+
+    isolation: true,
+
+    persistentStorage: false,
+
+    reloadRequired: false,
+
+    automated: false
+
+  },
+
+  {
+
+    id: "hosting-processing-visual",
+
+    group: "hosting",
+
+    foundation: "02.04",
+
+    name: "Визуальное сравнение качества",
+
+    description:
+      "Сравнение оригиналов и обработанных изображений, " +
+      "режимы Smart, Detail, Compact и Original, " +
+      "прозрачность и экономия места.",
+
+    type: DIAGNOSTIC_TYPES.PAGE,
+
+    path: "./hosting/processing.html",
+
+    entry: null,
+
+    order: 70,
+
+    timeoutMs: 120000,
+
+    enabled: true,
+
+    isolation: true,
+
+    persistentStorage: false,
+
+    reloadRequired: false,
+
+    automated: false
 
   }
 
