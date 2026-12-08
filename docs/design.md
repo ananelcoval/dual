@@ -3,19 +3,21 @@
 
 > Two worlds. One space.
 
-Version: 2.0.0
-Status: Approved foundation / Progressive implementation
+Version: 3.0.0
+Status: Approved Foundation / Progressive application design
+Foundation version: 1.0
 Created: 2026-12-01
-Updated: 2026-12-02
+Updated: 2026-12-08
 
-Architecture specification: docs/architecture.md
+Architecture: [architecture.md](architecture.md)
+Foundation: [foundation.md](foundation.md)
 
 ---
 
 ## 1. Design principles
 
-DUAL is a modular personal workspace combining
-desktop operating system mechanics
+DUAL is a modular personal workspace
+combining desktop operating system mechanics
 with light editorial aesthetics.
 
 Initial workspaces:
@@ -23,36 +25,57 @@ Initial workspaces:
 - ananel.
 - milena.
 
-The design must remain useful
-when the user's interests, workload,
+The interface must remain useful
+when the owner's interests, workload,
 character or lifestyle change.
 
 ### Core principles
 
-- Light backgrounds.
+- Light and balanced surfaces.
 - Readable typography.
 - Editorial composition.
 - Independent workspace personalization.
+- Independent system appearance.
 - Consistent system components.
 - Individual application identities.
 - Minimal visual noise.
-- Functional rather than decorative widgets.
-- Responsive desktop, tablet and mobile layouts.
+- Functional widgets.
+- Responsive layouts.
+- Reversible interactions where possible.
 - Protection against accidental destructive actions.
-- Progressive disclosure of complex information.
+- Progressive disclosure.
 - Minimal mandatory interaction.
-- Clear feedback about actual system state.
+- Accurate system feedback.
+- Preservation of user data.
 
-Design is an essential part of DUAL,
-not an optional layer added after implementation.
+Design is an essential part of DUAL.
+
+It is not an optional layer
+added after functional implementation.
 
 Every working release must provide
 a visually complete experience
-for its active functionality.
+within its implemented scope.
 
-Future functionality may be reserved
+Future functionality may be documented
 without displaying unfinished controls
 in the ordinary user interface.
+
+### Specification boundary
+
+This document contains:
+
+- Approved visual foundations.
+- Implemented system interface requirements.
+- Permanent interaction principles.
+- Reserved application design directions.
+- Requirements for future visual development.
+
+A reserved design direction
+is not an approved final application layout.
+
+Foundation completion does not imply
+completion of every future application design.
 
 ---
 
@@ -84,9 +107,9 @@ in the ordinary user interface.
 | Text | #424246 |
 | Note | #F2DCE1 |
 
-### Personalization
+### 2.1. Personalization
 
-Each workspace supports:
+The workspace personalization system includes:
 
 - Eight configurable base colors.
 - HEX input.
@@ -98,25 +121,22 @@ Each workspace supports:
 - Theme duplication.
 - Theme deletion.
 - Default theme restoration.
-- Dots background pattern.
-- Grid background pattern.
-- Plain background.
-- Independent typography settings.
+- Background patterns.
+- Independent typography.
 - Independent desktop configuration.
 - Independent Dock configuration.
-- Independent widget preferences.
+- Workspace-specific widget preferences.
 - Independent polaroid image and caption.
 
-Default themes are protected
-from modification and deletion.
+Individual controls are available
+according to their implementation status.
 
-Theme colors must be consumed
-through semantic CSS variables.
+Default themes remain protected
+from unintended modification or deletion.
 
-Do not hardcode workspace colors
-inside reusable system components.
+### 2.2. Semantic colors
 
-### Semantic color usage
+The baseline semantic mapping is:
 
 - System bar: Accent.
 - Dock: Surface.
@@ -126,32 +146,55 @@ inside reusable system components.
 - Decorative details: semantic theme colors.
 - Paper stack: neutral paper and Note.
 
-Derived colors are calculated automatically.
+Calendar appearances and independent
+system appearances may introduce
+approved contextual overrides.
 
-Changing Secondary updates
-the ticket and other related elements.
+Reusable components must consume
+resolved semantic values.
+
+Do not hardcode workspace-specific colors
+inside reusable system components.
+
+### 2.3. Derived colors
+
+Derived colors are calculated
+through common system mechanisms.
+
+Contrast and readable foreground colors
+must remain consistent with the active presentation.
+
+Changing a semantic color
+updates its dependent elements.
 
 The ticket does not require
-an independent color setting.
+an independent baseline color setting.
 
-### Preview behavior
+### 2.4. Preview behavior
 
 Appearance previews must be reversible.
 
+Distinguish:
+
+- Current saved appearance.
+- Temporary preview.
+- Confirmed selection.
+- Default appearance.
+
+Cancelling a preview
+must preserve the previous saved state.
+
 Interactive previews do not initiate
 continuous cloud writes.
-
-Confirmed settings are persisted
-through the common Storage layer.
 
 ---
 
 ## 3. Typography
 
 Typography is managed
-through the existing typography module.
+through the common typography system.
 
-Supported roles:
+### 3.1. Roles
 
 - Display.
 - Heading.
@@ -159,46 +202,403 @@ Supported roles:
 - Handwritten.
 - Monospace.
 
-Users can change font family
-and font size independently
-for each role and workspace.
+Users can configure supported
+font families and sizes independently
+for each workspace.
 
 Font weight, spacing and line height
-remain controlled by the design system.
+remain controlled by the design system
+unless an approved customization requires otherwise.
 
-System components use semantic
-typography variables.
+### 3.2. Semantic typography
+
+System components use
+semantic typography variables.
+
+Applications should reuse
+the established typography roles.
 
 Application-specific typography
 may be introduced when justified
-by the application identity.
+by an approved application identity.
 
-### Fixed identity exceptions
+### 3.3. Fixed identity exceptions
 
 The DUAL. wordmark uses Montserrat
 independently of workspace typography.
 
-The system date uses its approved
-editorial typography.
+The system date preserves
+its approved editorial appearance.
 
-Changing the workspace Display font
+Changing the Display role
 must not unintentionally change
-the DUAL. wordmark or date composition.
+the wordmark or system date composition.
+
+### 3.4. Readability
+
+Typography must account for:
+
+- Long application names.
+- Long Russian words.
+- Numeric values.
+- Dates.
+- Multiline descriptions.
+- Small application windows.
+- Mobile screens.
+- User-selected font sizes.
+
+Decorative typography
+must not reduce the accessibility
+of ordinary application content.
+
+### 3.5. Typography preferences
+
+Supported controls
+must preserve valid saved values.
+
+Reset actions should only be presented
+where an applicable reset exists.
+
+An unavailable or irrelevant action
+must not appear as a misleading active control.
 
 ---
 
-## 4. System bar
+## 4. Appearance architecture
+
+Status: Foundation implemented.
+
+DUAL distinguishes the permanent
+workspace theme from contextual
+calendar and system appearances.
+
+### 4.1. Appearance scopes
+
+- system
+- ananel
+- milena
+
+Each scope has its own
+resolved appearance presentation.
+
+Changing the system appearance
+must not automatically overwrite
+the permanent theme of a workspace.
+
+Changing one workspace
+must not overwrite the other workspace.
+
+### 4.2. Appearance layers
+
+The visual architecture distinguishes:
+
+- Base workspace theme.
+- Custom workspace theme.
+- Calendar-based appearance.
+- Manually selected appearance.
+- Temporary appearance preview.
+- Personal media selection.
+- System presentation.
+
+These layers must not be treated
+as interchangeable persistent settings.
+
+### 4.3. Appearance consistency
+
+The interface should consume
+the resolved appearance state
+provided by the corresponding system service.
+
+Individual components must not
+independently reproduce calendar rules
+or appearance selection algorithms.
+
+### 4.4. Independence from data
+
+Changing appearance must not modify:
+
+- Application identifiers.
+- Entity identifiers.
+- Application records.
+- Orders.
+- Calendar events.
+- Notes.
+- Working history.
+- Storage references.
+
+Personalization changes presentation,
+not the logical identity of information.
+
+---
+
+## 5. Calendar appearances
+
+Status: Foundation implemented.
+
+Calendar appearances provide
+contextual visual variation
+without replacing the underlying workspace.
+
+### 5.1. Appearance directions
+
+- Base appearances.
+- Seasonal appearances.
+- Holiday appearances.
+- Hogwarts appearances.
+- Other approved thematic collections.
+- Custom appearances.
+
+The availability of individual appearances
+depends on registered collections and resources.
+
+### 5.2. Calendar selection
+
+Calendar-based selection uses
+the common appearance mechanism.
+
+An individual visual component
+must not independently determine
+which calendar collection is active.
+
+Calendar rules remain separate
+from image and icon resources.
+
+### 5.3. Manual selection
+
+The owner may select
+an available appearance manually.
+
+The interface must distinguish
+a manual selection from an automatic
+calendar-based selection.
+
+The selected presentation
+must remain understandable
+when the calendar date changes.
+
+### 5.4. Visual integrity
+
+Seasonal and thematic appearances
+must preserve:
+
+- DUAL identity.
+- Readable typography.
+- Consistent controls.
+- Accessible contrast.
+- Workspace functionality.
+- Existing application navigation.
+- Responsive behavior.
+
+A thematic appearance
+must not become a separate
+incompatible design system.
+
+### 5.5. Extensibility
+
+New appearance collections
+should primarily introduce:
+
+- Visual resources.
+- Appearance definitions.
+- Appropriate calendar rules.
+- Required metadata.
+
+They should not require
+a new independent appearance engine.
+
+---
+
+## 6. Backgrounds and illustrations
+
+### 6.1. Background presentation
+
+Backgrounds may include:
+
+- Plain surfaces.
+- Dots.
+- Grid patterns.
+- Thematic patterns.
+- Other approved appearances.
+
+Background treatment
+must remain subordinate
+to the functional interface.
+
+### 6.2. Pattern properties
+
+Supported appearance properties
+may include:
+
+- Pattern selection.
+- Opacity.
+- Scale.
+- Density.
+- Background color.
+
+Pattern properties must use
+the corresponding resolved appearance.
+
+Do not duplicate pattern layers
+unnecessarily across containers.
+
+Decorative background elements
+must not block interaction.
+
+### 6.3. Illustrations
+
+Illustrations are visual resources
+associated with a specific context.
+
+Potential contexts include:
+
+- Session entry.
+- Working-day completion.
+- Session completion.
+- Break screen.
+- Calendar appearance.
+- Workspace presentation.
+
+Illustration selection uses
+the common resolution mechanism.
+
+### 6.4. Image composition
+
+Illustrations should preserve:
+
+- Consistent visual quality.
+- Appropriate proportions.
+- Natural composition.
+- Appropriate cropping.
+- Cohesion with the active appearance.
+
+Images must not be stretched
+to fill incompatible dimensions.
+
+### 6.5. Missing resources
+
+A missing optional image
+must not prevent the interface
+from remaining functional.
+
+Fallback presentation
+should preserve the composition
+without displaying a broken image.
+
+### 6.6. Personal media independence
+
+Calendar illustrations
+and personal photographs
+are different sources.
+
+A temporary thematic presentation
+must not destroy
+a saved personal photograph.
+
+---
+
+## 7. Appearance gallery
+
+Status: Foundation implemented.
+
+The Appearance Gallery provides
+a common interface for browsing
+and configuring system and workspace appearances.
+
+### 7.1. Scope selection
+
+The interface must clearly distinguish:
+
+- System appearance.
+- ananel. appearance.
+- milena. appearance.
+
+The owner must understand
+which presentation is being modified.
+
+### 7.2. Appearance browsing
+
+The gallery may display:
+
+- Appearance previews.
+- Collections.
+- Available themes.
+- Calendar appearances.
+- Background treatments.
+- Supported personalization controls.
+
+### 7.3. Selection states
+
+Distinguish:
+
+- Available appearance.
+- Currently active appearance.
+- Previewed appearance.
+- Saved manual selection.
+- Automatic selection.
+
+Selection and preview
+must not be visually ambiguous.
+
+### 7.4. Preview and confirmation
+
+Temporary presentation changes
+must remain reversible.
+
+Closing or cancelling the gallery
+must follow the defined preview contract.
+
+A preview must not be represented
+as confirmed persistence.
+
+### 7.5. System integration
+
+The gallery is an independent
+system interface layer.
+
+It must respect:
+
+- Workspace access.
+- System lifecycle.
+- Confirmation interfaces.
+- Overlay coordination.
+- Responsive viewport behavior.
+
+The gallery must not remain
+interactively accessible
+behind a system confirmation
+when workspace interaction is restricted.
+
+---
+
+## 8. System bar
 
 Approved style: Editorial Control Center.
 
+Status: Foundation implemented.
+
 The system bar is a floating
-rounded accent panel.
+rounded editorial panel.
 
-Background:
+Its resolved presentation
+uses the active system appearance
+and corresponding semantic values.
 
-- Active workspace Accent color.
+### 8.1. Independent layer
 
-### Left section
+The system bar is independent
+from the desktop stacking context.
+
+It remains visible and accessible
+when ordinary application windows
+are opened or maximized.
+
+System menus must not be hidden
+behind application windows.
+
+The bar is not implemented
+as an application window.
+
+### 8.2. Left section
 
 - DUAL. wordmark.
 - Montserrat.
@@ -212,10 +612,10 @@ It remains on the text baseline.
 
 It is not a separate decorative circle.
 
-A small optical adjustment of its size
-and spacing is permitted.
+Small optical adjustments
+to size and spacing are permitted.
 
-### Center section
+### 8.3. Center section
 
 - Current date.
 - Large day number.
@@ -223,96 +623,95 @@ and spacing is permitted.
 - Uppercase English month.
 - Lowercase Russian weekday.
 - Month and weekday arranged vertically.
-- No clock.
+- No permanent clock.
 
-### Date typography
+### 8.4. Date typography
 
-The day number uses the approved
-Times New Roman editorial appearance.
+The day number preserves
+the approved Times New Roman
+editorial appearance.
 
 Requirements:
 
 - Regular font weight.
 - Tall numeral composition.
-- Consistent font size for days 1–31.
+- Consistent sizing for days 1–31.
 - Balanced vertical margins.
 - Square-like tile for single-digit dates.
 - Horizontal expansion for two-digit dates.
 - No clipped numerals.
-- No unnecessary fixed-width date description.
+- No unnecessary fixed-width description.
 
 The month uses Montserrat.
 
 A thin translucent horizontal line
 separates the month and weekday.
 
-The line follows the month composition.
+The complete date group
+is centered as a single visual unit.
 
-The complete date group is centered
-as a single visual unit.
+### 8.5. Date semantics
 
-### Date semantics
-
-The system supports:
+The system distinguishes:
 
 - Calendar date.
 - Working date.
 
-The displayed date mode
-is configurable.
+The displayed date
+follows the supported system preference.
 
-The actual calendar date remains accessible.
+The actual calendar date
+must remain understandable.
 
-When the working date differs
-from the calendar date,
-the interface must provide
-a clear but unobtrusive distinction.
+A continuing working day
+must not imply that a real deadline
+has been postponed.
 
-The system bar must not imply
-that a real deadline has moved
-because the working day continues.
+### 8.6. System controls
 
-The final indicator for differing dates
-requires separate visual approval.
-
-### Right section
+The system bar provides
+the appropriate available controls:
 
 - Notification bell.
-- Thin vertical divider.
-- Workspace selector.
+- Workspace selection.
+- System actions.
+- Session-related actions.
+- Mobile menu access.
 
-Search and settings are not placed
-in the desktop system bar.
+The exact composition
+depends on the device mode.
 
-### Notification bell
+Search and Settings
+do not require permanent additional
+desktop system bar buttons.
 
-Displays the unread count
+### 8.7. Notification indicator
+
+The desktop notification bell
+represents the unread count
 of the active workspace.
 
-The count updates immediately
-after relevant notification changes.
-
 Zero unread notifications
-must not produce an empty counter badge.
+must not produce an empty badge.
 
-### Responsive behavior
+### 8.8. System menus
 
-The date remains visually centered
-where available space permits.
+Menus must:
 
-The layout must prevent collisions
-between the wordmark, date and controls.
-
-Mobile and standalone Safari layouts
-must respect safe areas.
+- Open within accessible viewport bounds.
+- Remain above ordinary application windows.
+- Preserve readable labels.
+- Provide clear focus states.
+- Respect the current system lifecycle.
+- Close without leaving blocking elements.
 
 ---
 
-## 5. Workspace selector
+## 9. Workspace selector
 
 Approved style: Editorial list.
 
-### Closed state
+### 9.1. Closed state
 
 - Small uppercase WORKSPACE label.
 - Large lowercase workspace name.
@@ -322,32 +721,33 @@ Approved style: Editorial list.
 - No avatar.
 - No initials.
 
-### Dropdown
+### 9.2. Dropdown
 
 - Heading: Выберите пространство.
 - Available workspace names.
 - Checkmark for the active workspace.
-- Accent color for the active workspace.
-- Thin divider between entries.
+- Active workspace accent.
+- Thin separators.
 - Light surface.
 - Rounded corners.
 - Subtle shadow.
 
-No workspace descriptions
-in the ordinary dropdown.
+Ordinary workspace selection
+does not require descriptions
+of every workspace.
 
-Initial entries:
+### 9.3. Initial entries
 
 - ananel.
 - milena.
 
-The component must support
-additional workspaces in the future.
+Displayed names are not
+permanent internal identifiers.
 
-Workspace names are display values,
-not permanent internal identifiers.
+### 9.4. Workspace transition
 
-Switching workspaces updates:
+Switching workspaces updates
+the corresponding presentation:
 
 - Theme.
 - Typography.
@@ -355,16 +755,90 @@ Switching workspaces updates:
 - Dock.
 - Widgets.
 - Polaroid.
-- Available applications.
+- Application availability.
 - Notification counter.
 - Workspace-specific window state.
 
-Hidden and archived workspaces
-do not clutter the ordinary selector.
+### 9.5. Future workspaces
+
+The visual architecture
+must support additional spaces
+without replacing the selector.
+
+Hidden and archived spaces
+should not clutter ordinary navigation
+when their lifecycle controls are implemented.
 
 ---
 
-## 6. Main heading
+## 10. System actions and connectivity
+
+Status: Foundation implemented.
+
+### 10.1. System actions
+
+Available actions may include:
+
+- Перерыв.
+- Завершить сессию.
+- Завершить рабочий день.
+- Режим AUTO.
+- Режим OFFLINE.
+
+Actions use the common
+system lifecycle and connectivity mechanisms.
+
+Do not implement independent copies
+of these actions in individual applications.
+
+### 10.2. Confirmation behavior
+
+System actions that require confirmation
+must clearly communicate their consequences.
+
+Distinguish:
+
+- Temporary break.
+- Session completion.
+- Working-day completion.
+
+These actions are not interchangeable.
+
+Cancelling confirmation
+must preserve the previous system state.
+
+### 10.3. Connection modes
+
+AUTO and OFFLINE
+are user-selected connection policies.
+
+The interface must distinguish
+the selected policy
+from actual provider availability.
+
+AUTO does not guarantee connectivity.
+
+OFFLINE does not guarantee
+that every application can start
+without internet access.
+
+### 10.4. Future synchronization indicators
+
+Future interfaces may additionally show:
+
+- Provider availability.
+- Pending operations.
+- Synchronization progress.
+- Synchronization conflicts.
+- Confirmed remote state.
+
+These indicators must not appear
+as working features
+before their underlying mechanisms exist.
+
+---
+
+## 11. Main heading
 
 Approved style: Quiet luxury.
 
@@ -388,46 +862,45 @@ Secondary handwritten text:
 - No workspace name above.
 - No promotional tagline above.
 
-The handwritten text must remain
-visually connected to the main heading.
+The handwritten text
+must remain visually connected
+to the main heading.
 
 It must not appear isolated
 at the far edge of the column.
 
-The composition should preserve
+The composition preserves
 the approved editorial hierarchy.
 
-The exact spacing and alignment
-of the handwritten element
-remain subject to final visual verification.
+Application groups are positioned
+directly below the heading.
 
 Mobile typography adapts
 without losing the original character.
 
-Application groups are positioned
-directly below the heading composition.
+Future modifications to spacing
+must preserve the approved composition.
 
 ---
 
-## 7. Application icons
+## 12. Application identity
 
 Approved style: Classic apps.
+
+### 12.1. Application icons
 
 Each application has:
 
 - Rounded square icon.
 - Individual background color.
 - Contrasting symbol.
-- Name below the icon.
+- Readable name.
 - Consistent dimensions.
 - Hover state.
 - Focus state.
 - Accessible label.
 
-Application colors are defined
-by application metadata.
-
-### Approved identity colors
+### 12.2. Approved identity colors
 
 | Application | Color |
 |---|---|
@@ -436,46 +909,72 @@ by application metadata.
 | EXTRA | #634C58 |
 | Contacts | Profile accent |
 
-### Reserved identity colors
+### 12.3. Reserved identity colors
 
 | Function | Color |
 |---|---|
 | BBCode | Profile tertiary |
 | Deliveries | Profile secondary |
 
-BBCode and Deliveries are now primarily
-functional sections inside stores.
+The final Constructor identity
+is approved during its design phase.
+
+BBCode and Deliveries may be presented
+through standalone tools,
+store sections or shared interfaces
+according to their application architecture.
 
 Their previous identity colors
 remain available where appropriate.
 
-They are not required
-to appear as standalone desktop apps.
+### 12.4. Identity consistency
+
+Application identity should remain consistent
+across:
+
+- Desktop.
+- Dock.
+- Application library.
+- Command center.
+- Application windows.
+- Related navigation.
+
+Application metadata
+is the common source
+for baseline identity.
+
+A contextual window title
+may provide additional information
+without changing the application ID.
+
+### 12.5. Future application personalization
+
+User-defined application names,
+icons and colors are reserved
+for further development.
+
+They must not change
+application data identity.
+
+### 12.6. Reserved application identities
 
 Compass, Life Lab and Utility Lab
 receive individual visual concepts
 before implementation.
 
-Their final identity colors
+Their final palettes
 are not yet approved.
 
-Application symbols may be refined
-during implementation.
-
-Existing approved Dock icons
-must not be changed without a reason
-and separate visual agreement.
+Existing approved system icons
+must not be changed unnecessarily.
 
 ---
 
-## 8. Desktop application groups
+## 13. Desktop application groups
 
 Approved style: Grouped workspace.
 
-Applications are organized
-into semantic groups.
-
-### Group appearance
+### 13.1. Appearance
 
 - Light surface.
 - Rounded corners.
@@ -483,139 +982,197 @@ into semantic groups.
 - Small category heading.
 - Grid of application icons.
 
-Desktop groups are independently
-configurable for each workspace.
+Groups are independently configurable
+for each workspace.
 
-### Normal mode
+### 13.2. Normal mode
 
 - Applications can be opened.
 - Removal controls are hidden.
 - Editing controls remain unobtrusive.
-- System settings are not displayed
-  as ordinary desktop applications.
+- System settings are not presented
+  as ordinary desktop application groups.
 
-### Edit mode
+### 13.3. Edit mode
 
-An explicit pencil action enables:
+An explicit edit action enables
+supported desktop configuration:
 
-- Removal crosses.
+- Removing icons.
 - Adding applications.
 - Reordering applications.
 - Creating groups.
 - Renaming groups.
 - Organizing groups.
 
-The edit action is visually associated
-with the application groups.
+### 13.4. Confirmation
 
-Changes are staged until confirmed.
+Changes are staged
+according to the desktop editing contract.
 
-Actions:
+Primary actions:
 
 - Done: apply changes.
 - Cancel: discard changes.
 
-Removing an icon only unpins
-the application.
+### 13.5. Removal semantics
 
-It must never delete
-the application or its data.
+Removing an icon
+only unpins the application.
+
+It must never delete:
+
+- The application.
+- Its settings.
+- Its user data.
+- Its archived objects.
+
+### 13.6. New applications
 
 Applications can be pinned again
-from the application library.
+through the appropriate library controls.
 
-Adding a new application
-must not overwrite existing
-user-defined groups.
+Registering a new application
+must not unnecessarily overwrite
+existing user-defined groups.
 
 ---
 
-## 9. Dock
+## 14. Dock and Application Library
 
 Approved style: Light editorial.
 
-The Dock is a floating light panel.
+### 14.1. Dock appearance
 
-Appearance:
-
+- Floating light panel.
 - Rounded corners.
 - Subtle border.
 - Soft shadow.
 
-### Left section
+### 14.2. Application section
 
 - Pinned application icons.
 - Running application indicators.
 - Access to minimized windows.
 
-### Right section
+### 14.3. System section
 
 - All applications.
 - Quick search.
 - Settings.
 
-A thin divider separates
-the two sections.
+A thin divider
+separates the sections.
 
-The system section is permanent.
+The system section
+remains part of the Dock.
 
-Pinned applications are configurable
-independently for each workspace.
+### 14.4. Workspace independence
 
-### Application library
+Pinned applications
+are configured independently
+for each workspace.
 
-Provides access to applications
-available for the active workspace.
+### 14.5. Application library
 
-Supports:
+Provides access
+to registered applications
+according to workspace availability.
+
+Supported directions:
 
 - Opening applications.
 - Browsing categories.
 - Searching.
 - Pinning.
 - Unpinning.
-- Moving applications between groups.
-- Configuring Dock availability.
+- Group configuration.
+- Dock configuration.
 
-Reserved applications
-do not appear as working tools.
+### 14.6. Availability presentation
 
-### Quick search
+Applications in development
+must not be represented
+as fully working tools.
 
-Quick search is a system-wide
-command center.
+Planned or unavailable applications
+must preserve accurate availability states.
 
-Supported results:
+### 14.7. Mobile behavior
 
-- Applications.
+The mobile interface
+does not use a separate bottom Dock.
+
+Relevant navigation remains available
+through the mobile menu.
+
+---
+
+## 15. Command Center
+
+Status: Foundation implemented.
+
+The Command Center provides
+a shared search and action interface.
+
+### 15.1. Current search directions
+
+- Registered applications.
 - Registered commands.
 - Available application actions.
-- Other searchable content
-  when corresponding modules exist.
 
-Future searchable content:
+### 15.2. Future search directions
 
+- Images.
 - Products.
 - Orders.
-- Images.
 - Calendar events.
 - Notes.
 - Obligations.
-- Internal records.
+- Other registered entities.
 
-Keyboard shortcuts:
+Future entity search
+is not part of the completed
+Foundation search scope.
+
+### 15.3. Result presentation
+
+A result should provide
+sufficient context to identify:
+
+- Its name.
+- Its source.
+- Its application.
+- Its availability.
+- Its intended action.
+
+Results must not imply
+that an unavailable operation
+can be executed successfully.
+
+### 15.4. Keyboard shortcuts
 
 - Command + K on macOS.
 - Control + K on Windows.
 - Escape to close.
 
+### 15.5. Destructive commands
+
+Executing a command
+must not bypass
+its confirmation requirements.
+
+Search navigation
+does not constitute consent
+to a destructive operation.
+
 ---
 
-## 10. Calendar widget
+## 16. Calendar widget
 
 Approved style: Classic editorial.
 
-### Appearance
+### 16.1. Appearance
 
 - Light rounded card.
 - Serif month heading.
@@ -627,12 +1184,12 @@ Approved style: Classic editorial.
 - Selected date outline.
 - Colored event indicators.
 
-The week starts on Monday.
+The default week starts on Monday.
 
-Weekend styling uses the appropriate
-theme accent treatment.
+Weekend styling uses
+the appropriate theme treatment.
 
-### Current and selected dates
+### 16.2. Current and selected dates
 
 Current date and selected date
 are independent states.
@@ -643,63 +1200,61 @@ its approved filled treatment.
 The selected date uses
 its approved outline treatment.
 
-Both treatments may appear together
-when the current date is selected.
+Both treatments may appear together.
 
 This is intentional.
 
-### Interactions
+### 16.3. Interaction contract
 
-Hovering over a date with events:
+The calendar presentation
+supports the corresponding
+implemented navigation actions:
 
-- Show an event preview.
-
-Clicking a date:
-
-- Open Calendar.
-- Navigate to the selected month.
-- Highlight the selected date.
-
-Clicking month navigation arrows:
-
-- Change the month inside the widget.
-- Do not open Calendar.
-
-Clicking the month heading:
-
+- Browse months.
 - Return to the current month.
+- Preview available events.
+- Select a date.
+- Open the corresponding Calendar route.
 
-An explicit calendar link
-opens the displayed month.
+Month navigation within the widget
+does not unnecessarily open
+the full Calendar application.
+
+### 16.4. Touch interaction
 
 On touch devices,
-event previews use long press
-or an equivalent touch interaction.
+event previews should use
+the appropriate supported interaction.
 
-### Data
+Hover must not be
+the only available means
+of accessing essential information.
 
-Calendar data is shared
-with the upcoming event ticket.
+### 16.5. Data source
 
-The widget uses actual calendar dates.
+Calendar and Upcoming Event Ticket
+use the same underlying calendar records.
 
-Working date settings
-do not move calendar events.
+### 16.6. Date integrity
+
+The widget uses calendar dates.
+
+A working-date preference
+does not move calendar events.
+
+### 16.7. Application boundary
+
+The completed system widget
+does not imply completion
+of the future full Calendar application.
 
 ---
 
-## 11. Notes widget
+## 17. Notes widget
 
 Approved style: Paper stack.
 
-The widget represents
-a physical stack of paper.
-
-Its visual identity is preserved
-when Compass and additional
-note sources are introduced.
-
-### 11.1. Appearance
+### 17.1. Appearance
 
 - Same nominal width as Calendar.
 - One physical sheet per displayed note.
@@ -707,34 +1262,38 @@ note sources are introduced.
 - Dusty pink paper.
 - Subtle shadows.
 - Slightly different rotation angles.
-- Every sheet is tilted.
+- Every displayed sheet is tilted.
 - A single remaining sheet is tilted.
 
 The visual spread remains bounded
-when the number of sheets increases.
+as the number of notes increases.
 
-Paper color belongs to the note
-and does not change arbitrarily
+Paper color belongs
+to the corresponding note presentation.
+
+It must not change arbitrarily
 during stack navigation.
 
-### 11.2. Existing notes
+### 17.2. Existing free notes
 
-The existing notes mechanism supports:
+The underlying free-note model supports
+appropriate fields such as:
 
 - Stable identifier.
 - Text.
-- Optional deadline.
+- Deadline.
 - Priority.
-- Completion status.
+- Completion state.
 - Creation date.
 - Modification date.
 
 Existing records remain valid
 when Compass is introduced.
 
-### 11.3. Existing automatic ordering
+### 17.3. Existing ordering
 
-For manually managed active notes:
+For manually managed active notes,
+the established ordering direction is:
 
 1. Overdue deadlines.
 2. Deadlines today.
@@ -748,43 +1307,13 @@ higher priority comes first.
 Stable creation order
 resolves remaining ties.
 
-The most urgent note appears first
+The most relevant note
+should appear first
 when the workspace opens
 or the underlying ordering
 meaningfully changes.
 
-### 11.4. Future daily focus
-
-With Compass integration,
-the desktop stack becomes
-a representation of the current
-working day's relevant actions.
-
-It must not display
-the entire obligation backlog.
-
-Sources may include:
-
-- Compass.
-- Calendar.
-- SÓLE.
-- EXTRA.
-- Life Lab.
-- Other registered applications.
-
-Each generated note links
-to its original source.
-
-The number of displayed sheets
-corresponds to the actual
-daily focus selection.
-
-The final default selection size
-is not yet approved.
-
-### 11.5. Priority indicator
-
-Priority is represented visually.
+### 17.4. Priority indicator
 
 - Low: one filled bar.
 - Normal: two filled bars.
@@ -797,7 +1326,7 @@ Color reinforces priority.
 Accessible labels and tooltips
 explain the indicator.
 
-### 11.6. Paper color
+### 17.5. Paper color
 
 Paper color and priority
 are independent parameters.
@@ -805,7 +1334,7 @@ are independent parameters.
 Neutral ivory is preferred
 for substantial or demanding actions.
 
-Pink may be used for:
+Pink may represent:
 
 - Genuinely critical actions.
 - Small and quickly achievable actions.
@@ -813,16 +1342,12 @@ Pink may be used for:
 Pink must not become
 the universal overdue color.
 
-The interface must communicate
-actual urgency through priority,
-context and relevant deadlines.
-
-### 11.7. Stack navigation
+### 17.6. Stack navigation
 
 Next:
 
 - Move the top sheet
-  to the bottom of the stack.
+  to the bottom.
 - Reveal the next sheet.
 
 Previous:
@@ -836,19 +1361,19 @@ Manual navigation must not
 immediately reset the stack.
 
 The counter displays
-the current position relative
-to the number of displayed notes.
+the current position
+relative to the displayed notes.
 
-Example: 1 / 4.
+Example:
 
-### 11.8. Transitional controls
+    1 / 4
 
-The existing manual notes interface
-may retain its current controls
-until the corresponding replacement
-is implemented and verified.
+### 17.7. Existing controls
 
-Existing controls:
+The established manual note controls
+may remain available
+until corresponding replacements
+are implemented and verified:
 
 - Edit.
 - Delete.
@@ -857,11 +1382,35 @@ Existing controls:
 - Next.
 - Add.
 
-Deletion requires confirmation.
+Destructive actions
+follow their confirmation contract.
 
-### 11.9. Target controls
+### 17.8. Future daily focus
 
-After Compass integration:
+After Compass integration,
+the stack represents
+the current working day's
+relevant actions.
+
+Possible sources:
+
+- Compass.
+- Calendar.
+- SÓLE.
+- EXTRA.
+- Life Lab.
+- Other registered applications.
+
+Generated notes link
+to their original source.
+
+They must not duplicate
+the entire obligation backlog.
+
+The final default selection size
+remains a future design decision.
+
+### 17.9. Future controls
 
 - Open source.
 - Complete.
@@ -874,57 +1423,50 @@ After Compass integration:
 - Next.
 - Optional timer.
 
-Direct note creation
-is removed from the desktop stack
-once an appropriate creation
-interface exists.
-
 Hiding a generated note
-does not delete its source obligation.
+does not delete its source.
 
 Completing a generated note
 updates the corresponding source.
 
-### 11.10. Free notes
+Direct desktop note creation
+may be replaced only after
+an appropriate alternative exists.
+
+### 17.10. Free notes preservation
 
 Free notes remain supported.
 
-They provide:
+Future interfaces provide
+their appropriate creation,
+editing, completion, archive,
+restoration and sorting workflows.
 
-- Creation.
-- Editing.
-- Completion.
-- Archive.
-- Restoration.
-- Deletion.
-- Sorting.
+Existing notes must not be lost
+during the Compass transition.
 
-Their final application placement
-is determined during Compass design.
+### 17.11. Wording
 
-Existing free notes must not be lost
-during this transition.
+Notes present concrete,
+achievable actions.
 
-### 11.11. Wording
+Avoid:
 
-Notes should present
-concrete achievable actions.
-
-Avoid unnecessary alarm,
-abstract motivational phrases
-and overwhelming backlog summaries.
+- Unnecessary alarm.
+- Abstract motivational messages.
+- Overwhelming backlog summaries.
+- Misleading representations of urgency.
 
 Actual deadlines and risks
-remain visible through
-the appropriate interface.
+remain available.
 
 ---
 
-## 12. Upcoming event widget
+## 18. Upcoming event widget
 
 Approved style: Date ticket.
 
-### Appearance
+### 18.1. Appearance
 
 - Ticket-shaped card.
 - Colored date stub.
@@ -938,38 +1480,37 @@ Approved style: Date ticket.
 - Next control.
 - Position counter.
 
-The date stub uses Secondary.
+The baseline date stub uses Secondary.
 
-### Behavior
+### 18.2. Behavior
 
-- Show the nearest relevant
-  upcoming event first.
+- Present the nearest relevant upcoming event.
 - Allow browsing upcoming events.
-- Calculate countdown automatically.
+- Calculate the countdown automatically.
 - Read events from Calendar.
-- Do not duplicate calendar records.
-- Open the corresponding event
-  when the ticket is clicked.
+- Avoid duplicating calendar records.
+- Open the corresponding source where available.
 
 Navigation controls
-must not trigger event opening.
+must not accidentally
+trigger event opening.
 
-The ticket uses actual event dates,
-not the logical working date.
+### 18.3. Date semantics
 
-The ticket represents
-the nearest significant event.
+The ticket uses
+actual event dates.
 
-It does not become
-a general task list.
+The ticket does not become
+a general task list
+or a replacement for Compass.
 
 ---
 
-## 13. Polaroid widget
+## 19. Polaroid widget
 
 Approved style: Personal corner.
 
-### Appearance
+### 19.1. Appearance
 
 - White photographic frame.
 - Square image area.
@@ -978,27 +1519,30 @@ Approved style: Personal corner.
 - Permanent slight rotation.
 - Subtle shadow.
 
-### Desktop placement
+### 19.2. Desktop placement
 
 - Below the upcoming event ticket.
-- Enlarged relative to the initial concept.
-- Aligned with the lower edge
-  of the desktop composition.
+- Visually balanced within the central column.
+- Aligned with the lower composition
+  where sufficient space exists.
 
-### Personalization
+### 19.3. Personalization
 
-Settings contain:
+Supported personalization directions:
 
 - Image upload.
 - Image preview.
 - Custom caption.
-- Restore default caption.
+- Default caption restoration.
 - Image replacement.
 - Image removal with confirmation.
 
-The default caption is
-the current month in English,
-lowercase, followed by a period.
+### 19.4. Caption modes
+
+The automatic caption uses
+the appropriate current month
+in lowercase English,
+followed by a period.
 
 Examples:
 
@@ -1006,178 +1550,107 @@ Examples:
 - january.
 - february.
 
-A custom caption is never
-overwritten automatically.
+Distinguish:
 
-An intentionally empty caption
-is supported.
+- Automatic caption.
+- Custom caption.
+- Intentionally empty caption.
 
-Default, custom and empty modes
-must remain distinguishable.
+A custom caption
+must not be overwritten automatically.
 
-Image and caption settings
-are independent per workspace.
+### 19.5. Appearance integration
 
-The existing Media module
-handles local storage and optimization.
+The resolved polaroid presentation
+may use the appropriate
+personal or calendar image source.
 
-Synchronization uses the common
-provider-independent Storage layer.
+Personal and contextual images
+must remain logically distinct.
 
-If no image exists,
-hide the polaroid.
+Changing a calendar appearance
+must not destroy a saved personal image.
 
-The remaining layout adapts
-without displaying an empty frame.
+### 19.6. Empty state
 
----
+If no applicable image exists,
+hide the empty polaroid.
 
-## 14. Application windows
+The remaining composition
+must adapt without
+displaying an unnecessary empty frame.
 
-Approved style: Application identity.
+Caption controls should not
+be presented as active
+when there is no applicable photograph.
 
-Each application window has:
+### 19.7. Storage
 
-- Header in application identity color.
-- Application icon.
-- Application title.
-- Minimize control.
-- Maximize or restore control.
-- Close control.
-- Light content area.
-- Rounded corners.
-- Subtle border.
-- Shadow.
+Personal image preparation
+uses the common Media mechanism.
 
-### Desktop behavior
+Settings are independent
+for each workspace.
 
-- Drag by window header.
-- Resize by edges and corners.
-- Minimize to Dock.
-- Maximize.
-- Restore.
-- Close.
-- Focus on interaction.
-- Support multiple applications.
-- Maintain stacking order.
-- Preserve workspace-specific
-  window state during the session.
+Personal Media Foundation
+is not the production Hosting application.
 
-Windows remain accessible
-within the viewport.
-
-Window behavior is controlled
-by the existing Window Manager.
-
-### State preservation
-
-Closing or minimizing a window
-must not unnecessarily destroy
-unfinished user work.
-
-Where appropriate,
-applications preserve drafts
-and restore their internal state.
-
-Future session restoration
-must not duplicate windows
-or create conflicting active sessions.
+Cross-device image synchronization
+belongs to future cloud integration.
 
 ---
 
-## 15. Internal application navigation
-
-Approved style: Hybrid navigation.
-
-Complex applications use:
-
-- Main sections in a left sidebar.
-- Icons and labels.
-- Additional content tabs.
-- Application identity color
-  for active navigation.
-- Consistent controls.
-
-Simple applications
-do not require unnecessary navigation.
-
-Sidebar behavior adapts
-to the available window width.
-
-On mobile,
-navigation becomes collapsible.
-
-### Internal links
-
-Applications support navigation
-to specific sections and entities.
-
-Examples:
-
-- Open a calendar event.
-- Open an obligation.
-- Open a collection.
-- Open an order.
-- Open a settings section.
-
-The user should not have to
-manually locate an entity
-after opening it from a widget,
-notification or search result.
-
----
-
-## 16. Desktop composition
+## 20. Desktop composition
 
 Approved layout:
-three equal independent columns.
 
-### Left column
+Three equal independent columns.
+
+### 20.1. Left column
 
 - Main heading.
 - Handwritten secondary text.
 - Application groups.
 
-Groups appear directly below
-the heading composition.
+Groups appear directly
+below the heading composition.
 
-### Center column
+### 20.2. Center column
 
 - Upcoming event ticket.
 - Large polaroid.
 
-### Right column
+### 20.3. Right column
 
 - Calendar.
 - Paper stack.
 
-### Alignment
+### 20.4. Alignment
 
 - Equal nominal column widths.
 - Independent vertical flow.
 - Ticket and Calendar aligned at top.
-- Polaroid and paper stack
-  aligned at bottom when space permits.
-- Calendar and notes
-  have equal nominal widths.
+- Polaroid and paper stack aligned at bottom
+  when space permits.
+- Calendar and notes have equal nominal widths.
 
-The layout must not force
-unrelated components
+Unrelated components
+must not be forced
 into shared grid rows.
 
 Rotated paper and photo edges
 may extend slightly
-beyond their nominal boundaries.
+beyond nominal component boundaries.
 
-### Bottom
+### 20.5. Bottom area
 
 Floating centered Dock.
 
-### Viewport behavior
+### 20.6. Viewport behavior
 
 The standard desktop composition
-fits within one viewport
-without general page scrolling.
+should fit within one viewport
+under supported ordinary conditions.
 
 Internal application content
 may scroll.
@@ -1185,33 +1658,38 @@ may scroll.
 Compact spacing may be used
 for shorter screens.
 
-Content must not overlap
-or become inaccessible
-when the viewport is unusually small.
-
 Accessibility takes priority
 over forced single-screen composition.
 
+### 20.7. Empty components
+
+Missing optional widgets
+must not create
+unnecessary permanent gaps.
+
+The layout adapts
+to supported visibility changes.
+
 ---
 
-## 17. Tablet layout
+## 21. Tablet layout
 
 The tablet layout uses
 two independent columns.
 
-### Left column
+### 21.1. Left column
 
 1. Main heading.
 2. Application groups.
 3. Upcoming event ticket.
 4. Polaroid.
 
-### Right column
+### 21.2. Right column
 
 1. Calendar.
 2. Paper stack.
 
-Vertical scrolling is allowed.
+Vertical scrolling is permitted.
 
 The layout does not need
 to fit within one screen.
@@ -1221,23 +1699,23 @@ unnecessary vertical gaps
 caused by unrelated widget heights.
 
 The system bar retains
-the workspace selector.
+the appropriate workspace controls.
 
 The Dock remains available
 at the bottom.
 
 Application windows adapt
-to the available screen size.
+to the available workspace.
 
 ---
 
-## 18. Mobile layout
+## 22. Mobile layout
 
 The mobile layout uses
 a single main column
 with vertical scrolling.
 
-### Content order
+### 22.1. Content order
 
 1. Compact system bar.
 2. Main heading and small polaroid.
@@ -1253,86 +1731,270 @@ If the polaroid is absent,
 the heading can use
 the available width.
 
-### Mobile system bar
+### 22.2. Mobile system bar
 
 - DUAL. wordmark.
 - Compact date.
 - Notification indicator.
 - Hamburger menu.
 
-The desktop workspace selector
-is replaced by the hamburger menu.
+The ordinary desktop workspace selector
+is replaced by mobile navigation.
+
+### 22.3. Notification indicator
 
 The mobile notification indicator:
 
 - Uses the active workspace count.
-- Matches the desktop bell count.
-- Is non-interactive.
+- Matches the corresponding desktop count.
+- Remains non-interactive.
 - Does not create a second
   notification navigation mechanism.
 
 Notifications are opened
 through the mobile menu.
 
-### Mobile menu
+### 22.4. Mobile menu
 
-Contains:
+Provides appropriate access to:
 
 - Workspace selection.
-- Pinned Dock applications.
+- Pinned applications.
 - All applications.
 - Quick search.
 - Settings.
 - Notifications.
+- Available system actions.
 
 The approved footer is preserved:
 
     DUAL.
     Two worlds. One space.
 
-There is no separate
-bottom Dock on mobile.
+### 22.5. Mobile application area
 
-### Mobile applications
+Applications open
+within the available workspace
+under the system bar.
 
-Applications open fullscreen.
+The system bar remains
+visible and accessible.
 
-Disable:
+Mobile windows do not cover
+the entire browser viewport
+when doing so would hide
+the permanent system bar.
+
+### 22.6. Mobile application controls
+
+Disable ordinary desktop:
 
 - Window dragging.
 - Window resizing.
-- Window minimization.
-- Floating window positioning.
+- Floating positioning.
+- Minimization to Dock.
 
 Closing an application
 returns to the workspace.
 
-Internal content may scroll.
+Internal application content
+may scroll.
 
-### Mobile safety
+There is no separate
+bottom Dock on mobile.
+
+### 22.7. Mobile safety
 
 Account for:
 
 - Safe areas.
-- Standalone Safari.
+- Standalone mode.
 - Dynamic viewport height.
 - Orientation changes.
 - Small screen widths.
 - Touch target dimensions.
+- Virtual keyboard.
+- Browser zoom.
 
 The system bar and date
-must not collide with
-the notification indicator
+must not collide
+with the notification indicator
 or hamburger menu.
 
 ---
 
-## 19. Notification center
+## 23. Application windows
 
-The existing visual identity
+Approved style: Application identity.
+
+Status: Foundation implemented.
+
+### 23.1. Window appearance
+
+Each application window provides:
+
+- Header in application identity color.
+- Application icon.
+- Readable application title.
+- Supported window controls.
+- Light content area.
+- Rounded corners.
+- Subtle border.
+- Shadow.
+
+The title and icon
+must remain readable
+at supported window sizes.
+
+### 23.2. Desktop behavior
+
+- Drag by supported header area.
+- Resize by supported edges and corners.
+- Minimize.
+- Maximize.
+- Restore.
+- Close.
+- Focus on interaction.
+- Maintain stacking order.
+- Preserve workspace-specific window state
+  during the supported session.
+
+Specific operations
+depend on application window metadata.
+
+### 23.3. Workspace bounds
+
+Windows remain within
+the available working area.
+
+Desktop maximization
+must respect the system interface.
+
+Mobile application geometry
+must respect the permanent system bar.
+
+### 23.4. Header efficiency
+
+Window headers
+must not consume unnecessary
+vertical content space.
+
+In mobile mode,
+avoid large empty colored header areas.
+
+Safe-area compensation
+must not be applied redundantly
+at multiple interface levels.
+
+### 23.5. State preservation
+
+Minimizing or closing a window
+must not unnecessarily destroy
+important unfinished work.
+
+Where appropriate,
+applications preserve their drafts
+through their own data contracts.
+
+Full restoration of the window set
+after restarting DUAL
+remains a future capability.
+
+### 23.6. System stacking
+
+Ordinary application windows
+must not cover
+the system bar's menus or controls.
+
+System confirmation interfaces
+must retain their intended priority.
+
+### 23.7. Responsive content
+
+Application layouts
+must account for available window width,
+not only full device width.
+
+A narrow floating window
+may require a compact application layout
+even on a desktop device.
+
+---
+
+## 24. Internal application navigation
+
+Approved style: Hybrid navigation.
+
+Complex applications may use:
+
+- Main sections in a left sidebar.
+- Icons and labels.
+- Additional content tabs.
+- Application identity color
+  for active navigation.
+- Consistent controls.
+
+Simple applications
+do not require unnecessary navigation.
+
+### 24.1. Responsive navigation
+
+Sidebar behavior adapts
+to available application width.
+
+On mobile or in narrow windows,
+navigation may become collapsible.
+
+### 24.2. Internal routes
+
+Foundation provides
+the common internal navigation contract.
+
+Applications should open
+the corresponding section
+and entity when requested.
+
+Examples:
+
+- Calendar event.
+- Obligation.
+- Collection.
+- Order.
+- Image.
+- Settings section.
+
+A user should not need
+to manually locate an entity again
+after opening its direct reference.
+
+### 24.3. Navigation preservation
+
+Opening an existing singleton application
+without a new navigation request
+should preserve the current route
+according to the system contract.
+
+### 24.4. Navigation safety
+
+Ordinary navigation
+must not implicitly:
+
+- Delete records.
+- Publish media.
+- Confirm payments.
+- Confirm deliveries.
+- Commit destructive settings changes.
+
+---
+
+## 25. Notification center
+
+Status: Foundation implemented.
+
+The established visual identity
 of notification cards is preserved.
 
-### Filters
+### 25.1. Filters
 
 - Все.
 - ananel.
@@ -1340,33 +2002,32 @@ of notification cards is preserved.
 - Непрочитанные.
 
 The unread filter includes
-unread notifications
+the corresponding unread notifications
 from both workspaces.
 
-The combined feed
-uses chronological ordering.
+The combined feed preserves
+chronological ordering.
 
 Workspace identity is indicated
-through a small unobtrusive label
-using the corresponding workspace color.
+through an unobtrusive label.
 
-### Counters
+### 25.2. Counters
 
 - System bell: active workspace unread count.
-- Mobile indicator: same count.
+- Mobile indicator: corresponding count.
 - Notification center: active filter count.
 
-Counters update immediately
-after relevant changes.
+Counters update
+after relevant notification changes.
 
-### Individual actions
+### 25.3. Individual actions
 
 - Mark as read.
 - Mark as unread.
 - Delete.
 - Open linked source.
 
-### Batch actions
+### 25.4. Batch actions
 
 - Select multiple.
 - Select all in current filter.
@@ -1375,13 +2036,25 @@ after relevant changes.
 - Delete selected.
 - Clear read notifications.
 
+### 25.5. Selection safety
+
+The interface must distinguish:
+
+- Current filter.
+- Selected records.
+- Total records.
+- Unread records.
+
+Mass operations must remain
+within their intended scope.
+
 Destructive batch actions
 require confirmation.
 
-Batch operations must not affect
-records outside the intended selection.
+Selection reset
+must not modify underlying records.
 
-### Attention behavior
+### 25.6. Attention behavior
 
 Notifications represent:
 
@@ -1394,24 +2067,25 @@ Notifications represent:
 They do not duplicate
 every daily note or calendar event.
 
-Future critical cross-workspace alerts
-are distinct from the ordinary
-active-workspace unread counter.
+Advanced cross-workspace alerts
+belong to future Attention integration.
 
 ---
 
-## 20. Working date presentation
+## 26. Working date presentation
 
 DUAL distinguishes:
 
 - Actual calendar date.
 - Logical working date.
-- Working session.
+- Working day.
+- System session.
+- Task-related measured duration.
 
 The working date may continue
 after calendar midnight.
 
-### Display rules
+### 26.1. Display rules
 
 Calendar:
 
@@ -1423,7 +2097,7 @@ Ticket:
 
 Notes:
 
-- Current working date.
+- Relevant working date context.
 
 Compass:
 
@@ -1443,37 +2117,908 @@ Statistics:
 - Appropriate calendar
   or working-date grouping.
 
-### Settings
+System logs:
 
-Provide a clear explanation
-of the selected working-day boundary.
+- Actual timestamps.
 
-Reserved modes:
-
-- Fixed time.
-- Manual completion.
-- Session-based.
-- Combined.
-
-The final default mode
-and boundary are not yet approved.
-
-### Visual distinction
+### 26.2. Date distinction
 
 When calendar and working dates differ,
-the interface must remain understandable
-without introducing unnecessary clutter.
+the interface must remain understandable.
 
-The exact visual treatment
-requires separate approval.
+Avoid unnecessary duplication
+or excessive visual emphasis.
 
-Real deadlines remain unchanged.
+### 26.3. Deadline integrity
+
+Working-date presentation
+must never visually imply
+that a real deadline has changed.
+
+### 26.4. Future time preferences
+
+Additional working-day modes
+and advanced time preferences
+may extend the existing system.
+
+Their exact controls
+are approved with their implementation.
 
 ---
 
-## 21. Compass design direction
+## 27. Session interface
 
-Status: Architecture approved.
+Status: Foundation implemented.
+
+The session interface
+provides a coherent visual presentation
+of the DUAL working lifecycle.
+
+It is distinct
+from the ordinary desktop
+and application window system.
+
+### 27.1. Visual direction
+
+- DUAL identity.
+- Editorial composition.
+- Resolved system appearance.
+- Contextual typography.
+- Appropriate illustration.
+- Clear primary action.
+- Minimal secondary controls.
+- Balanced spacing.
+
+The session interface
+must not resemble
+an unrelated generic login form.
+
+### 27.2. Working-day entry
+
+The interface presents
+the appropriate available action
+for beginning or continuing work.
+
+It must reflect
+the actual system lifecycle state.
+
+Starting a working day
+must not be confused
+with merely opening the browser.
+
+### 27.3. Session entry
+
+The interface supports
+the corresponding system session action.
+
+Session entry must preserve
+existing working-day information.
+
+### 27.4. Break screen
+
+The break screen represents
+a temporary interruption of work.
+
+It may use:
+
+- Contextual illustration.
+- A concise editorial phrase.
+- The appropriate return action.
+- Resolved system appearance.
+
+Break phrases should remain
+consistent with the owner's
+approved tone and system identity.
+
+The screen must not imply
+that the working day has ended.
+
+### 27.5. Return from break
+
+Returning to the workspace
+must restore the appropriate
+available system context.
+
+The action must not
+create unnecessary new sessions
+or discard existing application data.
+
+### 27.6. Session completion
+
+Session completion has
+its own visual and functional meaning.
+
+The interface must distinguish it
+from a temporary break
+and working-day completion.
+
+### 27.7. Working-day completion
+
+Working-day completion
+represents the end
+of the current logical working cycle.
+
+The interface must communicate
+the correct scope of the action.
+
+### 27.8. Automatic break
+
+The automatic inactivity mechanism
+uses the same approved break presentation.
+
+It does not require
+a separate incompatible visual system.
+
+### 27.9. Recovery states
+
+The interface must communicate:
+
+- Incomplete transition.
+- Required recovery.
+- Unavailable operation.
+- Confirmed successful transition.
+
+It must not present
+an unfinished transition
+as successfully completed.
+
+---
+
+## 28. Workspace access and confirmation
+
+Status: Foundation implemented.
+
+### 28.1. Access states
+
+When the workspace
+is not accessible according to
+the current system lifecycle,
+ordinary application content
+must not remain interactively available.
+
+### 28.2. System confirmation
+
+A confirmation interface must:
+
+- Identify the action.
+- Explain relevant consequences.
+- Provide an explicit confirmation action.
+- Provide a cancellation action.
+- Prevent unintended background interaction.
+- Preserve readable focus states.
+
+### 28.3. Context preservation
+
+Cancelling a confirmation
+must not unnecessarily reset:
+
+- Current workspace.
+- Open application context.
+- Saved appearance.
+- Existing records.
+
+### 28.4. Security boundary
+
+Workspace access gating
+is a visual and interaction mechanism.
+
+It is not:
+
+- Server authentication.
+- Master-password protection.
+- Encryption.
+- Cryptographic access control.
+
+Future security interfaces
+must not be confused
+with the existing session interface.
+
+---
+
+## 29. Settings application
+
+Status: Foundation implemented.
+
+Settings is a common application
+with a consistent editorial interface.
+
+### 29.1. System settings
+
+System directions include:
+
+- Appearance.
+- Typography.
+- Desktop.
+- Widgets.
+- Time.
+- Workspaces.
+- Applications.
+- Notifications.
+- Data.
+- Trash.
+- Storage.
+- Synchronization.
+- Security.
+- Backup and Recovery.
+- Diagnostics.
+- About.
+
+Only implemented mechanisms
+may appear as working controls.
+
+Reserved sections
+must not simulate functionality.
+
+### 29.2. Application settings
+
+Individual applications
+can contribute their own settings.
+
+Application settings
+reuse the common Settings interface.
+
+The interface must clearly identify
+the source application
+and affected scope.
+
+### 29.3. Control types
+
+The common architecture supports
+appropriate settings controls:
+
+- Toggle.
+- Select.
+- Number.
+- Text.
+- Information.
+- Action.
+- Custom interface.
+
+### 29.4. Persistent and temporary values
+
+The interface must distinguish
+settings that are saved permanently
+from temporary application state
+where the distinction is relevant.
+
+Temporary values
+must not be represented
+as permanently persisted preferences.
+
+### 29.5. Conditional visibility
+
+Controls should appear
+only in their appropriate context.
+
+Unavailable operations
+must not be represented
+as ordinary active controls.
+
+### 29.6. Appearance controls
+
+Use the appropriate common interface for:
+
+- Theme selection.
+- Appearance selection.
+- Color controls.
+- Named palettes.
+- Background patterns.
+- Preview.
+- Restore defaults.
+- Save.
+- Cancel.
+
+### 29.7. Typography controls
+
+Supported directions:
+
+- Role selection.
+- Font selection.
+- Size selection.
+- Preview.
+- Save.
+- Restore defaults.
+
+### 29.8. Workspace management
+
+Future directions:
+
+- Rename.
+- Change appearance.
+- Configure applications.
+- Hide.
+- Pause.
+- Archive.
+- Restore.
+
+Extended lifecycle controls
+are not considered implemented
+solely because their design is reserved.
+
+### 29.9. Custom settings
+
+Application-specific settings
+may require custom visual components.
+
+These components
+must remain consistent
+with system typography,
+spacing and interaction principles.
+
+---
+
+## 30. Application archives
+
+Status: Foundation contract implemented.
+
+Each application
+provides its own archive
+for the corresponding managed objects.
+
+There is no global system archive.
+
+### 30.1. Archive location
+
+The archive belongs
+to the source application.
+
+Its navigation should remain
+clearly associated with that application.
+
+### 30.2. Archive presentation
+
+Archived records
+remain identifiable.
+
+The interface may show:
+
+- Record name.
+- Relevant image.
+- Record type.
+- Archive date.
+- Previous application context.
+- Available restoration actions.
+
+Exact fields depend
+on the type of application.
+
+### 30.3. Available operations
+
+- Restore to active use.
+- Inspect record details.
+- Move to system trash.
+
+Archive restoration
+does not create a duplicate entity.
+
+### 30.4. Visual distinction
+
+Archived records
+must remain distinguishable
+from active records.
+
+The presentation
+must not imply permanent deletion.
+
+### 30.5. Application-specific design
+
+Foundation provides
+the common lifecycle contract.
+
+The archive's final visual composition
+is approved separately
+for each application.
+
+---
+
+## 31. System Trash
+
+Status: Foundation implemented.
+
+The system trash
+is accessible through Settings.
+
+### 31.1. Purpose
+
+Provides a unified interface
+for managed objects
+moved to the trash
+by their source applications.
+
+### 31.2. Record presentation
+
+Where applicable, display:
+
+- Object title.
+- Source application.
+- Workspace.
+- Object type.
+- Trash date.
+- Relevant availability information.
+
+### 31.3. Search and filtering
+
+The interface supports
+the corresponding available controls:
+
+- Search.
+- Application filter.
+- Workspace filter.
+- Object type filter.
+- Refresh.
+
+An unavailable source
+must not be represented
+as a successfully checked empty source.
+
+### 31.4. Restore
+
+Restoration returns the object
+to the archive of its source application.
+
+The interface must not imply
+direct restoration into active use.
+
+### 31.5. Permanent deletion
+
+Permanent deletion
+requires a distinct confirmation.
+
+The interface must explain
+when deletion cannot proceed because of:
+
+- Existing dependencies.
+- Incomplete dependency verification.
+- Unavailable sources.
+- Revision conflicts.
+- Other applicable restrictions.
+
+### 31.6. Empty state
+
+A confirmed empty trash
+must be distinguishable
+from an unavailable or incomplete result.
+
+### 31.7. Safety
+
+No automatic permanent removal
+is implied by the age of an object.
+
+The trash does not replace
+independent backup and recovery.
+
+---
+
+## 32. Hosting design
+
+Status: Next release.
+Detailed visual concept pending.
+
+Hosting is a shared application
+for managing image resources.
+
+Store Hosting sections
+reuse appropriate components
+and common functional mechanisms.
+
+### 32.1. Main functions
+
+- Storage selection.
+- Collection navigation.
+- Folder navigation.
+- Image gallery.
+- Search.
+- Filtering.
+- Upload.
+- Copy link.
+- File details.
+- Archive.
+
+### 32.2. Gallery
+
+Images preserve
+their original proportions.
+
+Transparent product images
+must remain clearly visible.
+
+The gallery should support
+appropriate alignment
+for images with different dimensions.
+
+Models and decorative materials
+remain distinguishable.
+
+The gallery must not require
+loading the entire media archive
+before becoming useful.
+
+### 32.3. Transparent images
+
+The presentation must preserve
+the distinction between:
+
+- Transparent image.
+- Image with a white background.
+- Preview surface.
+- Actual saved image.
+
+Preview backgrounds
+must not be incorporated
+into the resulting file
+without explicit authorization.
+
+### 32.4. Upload interface
+
+Target capabilities:
+
+- Single upload.
+- Multiple files.
+- Drag and drop.
+- File selection.
+- Upload queue.
+- Per-file status.
+- Overall progress.
+- Retry.
+- Cancellation where possible.
+
+The interface must distinguish
+files awaiting preparation
+from files undergoing remote upload.
+
+### 32.5. Optimization preview
+
+Display relevant comparisons:
+
+- Original image.
+- Optimized image.
+- Original dimensions.
+- Result dimensions.
+- Original file size.
+- Result file size.
+- Size reduction.
+- Selected format.
+- Quality settings.
+
+Detail inspection
+must be available where necessary.
+
+Preserve:
+
+- Transparency.
+- Proportions.
+- Fine details.
+- Text.
+- Texture.
+- Edges.
+- Color appearance.
+
+The owner can reject
+an unacceptable optimization result.
+
+### 32.6. File states
+
+Clearly distinguish:
+
+- Local draft.
+- Optimized.
+- Pending upload.
+- Uploading.
+- Uploaded.
+- Published URL verified.
+- Error.
+
+A local preview
+must never appear
+as a verified public URL.
+
+### 32.7. Storage selection
+
+Storage controls use
+understandable logical names.
+
+Repository-specific information
+is available on demand.
+
+Ordinary image workflows
+must not require direct interaction
+with the physical repository structure.
+
+### 32.8. Multiple storage providers
+
+The interface must remain usable
+when additional storage locations
+are connected.
+
+Adding a storage location
+should not require
+an entirely new gallery interface.
+
+### 32.9. Archive and deletion
+
+Hosting uses
+the common Data Lifecycle architecture.
+
+Logical archiving
+must not be visually confused
+with physical file removal.
+
+Known dependencies
+must remain visible
+when they prevent permanent deletion.
+
+### 32.10. Final design approval
+
+The following remain
+separate design decisions:
+
+- Hosting overview composition.
+- Gallery layout.
+- Navigation structure.
+- Upload workspace.
+- Optimization comparison interface.
+- File details presentation.
+- Batch operations.
+- Archive interface.
+- Mobile adaptation.
+
+These decisions are approved
+during Release 02 — Hosting.
+
+---
+
+## 33. Constructor design
+
+Status: Planned.
+Detailed visual concept pending.
+
+Constructor is a reusable
+content preparation environment.
+
+### 33.1. Design direction
+
+- Clear editorial composition.
+- Structured input.
+- Reusable templates.
+- Contextual controls.
+- Readable generated content.
+- Immediate access to relevant preview.
+- Minimal repetitive interaction.
+
+### 33.2. Template selection
+
+The interface should distinguish:
+
+- Template category.
+- Template name.
+- Applicable context.
+- Supported options.
+- Required information.
+
+### 33.3. Content preparation
+
+Supported future directions:
+
+- Structured fields.
+- Image selection.
+- Automatic data insertion.
+- Text editing.
+- Template parameters.
+- BBCode generation.
+- Relevant preview.
+- Copy action.
+
+### 33.4. Preview integrity
+
+Preview presentation
+must correspond to the supported
+capabilities of the selected output format.
+
+The system must not claim
+perfect external rendering
+when the target forum's behavior
+cannot be fully reproduced.
+
+### 33.5. Output integrity
+
+Distinguish:
+
+- Unsaved draft.
+- Prepared content.
+- Generated BBCode.
+- Copied result.
+- Confirmed external publication.
+
+Copying generated content
+does not constitute publication.
+
+### 33.6. Image integration
+
+Known images should be selectable
+through the corresponding Hosting integration.
+
+The owner should not need
+to manually search repositories
+for an already registered image.
+
+### 33.7. Application boundary
+
+Constructor may provide
+independent tools
+and reusable embedded interfaces.
+
+The final identity,
+layout and navigation
+are approved during
+Release 03 — Constructor.
+
+---
+
+## 34. Store application design
+
+Status: Planned.
+Detailed visual concepts pending.
+
+SÓLE and EXTRA
+are independent applications
+using common mechanisms.
+
+### 34.1. Shared principles
+
+Each store has:
+
+- Individual identity.
+- Editorial overview.
+- Own logical catalog.
+- Hosting integration.
+- Orders.
+- BBCode and templates.
+- Deliveries.
+
+The main page
+is not merely a collection
+of technical forms.
+
+### 34.2. SÓLE
+
+Approved identity color:
+
+    #5B1F1D
+
+Visual direction:
+
+- Shoe atelier.
+- Product-oriented composition.
+- Collection imagery.
+- Clear hierarchy.
+- Individual store identity.
+
+### 34.3. EXTRA
+
+Approved identity color:
+
+    #634C58
+
+Visual direction:
+
+- Accessories studio.
+- Product-oriented composition.
+- Category imagery.
+- Collection imagery.
+- Individual store identity.
+
+### 34.4. Product catalog
+
+Product presentation may include:
+
+- Image.
+- Name.
+- Collection.
+- Category.
+- Variant.
+- Price.
+- Availability.
+- Preparation status.
+
+Decoration and packaging
+remain visually distinguishable
+from purchasable products.
+
+### 34.5. Product progress
+
+Distinguish:
+
+- Idea.
+- Development.
+- Approved.
+- Prepared.
+- Formatted.
+- Published.
+
+Archived is a separate
+system lifecycle state.
+
+Image generation
+does not imply approval.
+
+Image upload
+does not imply product publication.
+
+### 34.6. Order import
+
+Target workflow:
+
+1. Paste transfer.
+2. Review recognition.
+3. Resolve necessary ambiguities.
+4. Prepare delivery.
+5. Copy BBCode.
+6. Confirm actual delivery.
+
+Known values
+are filled automatically
+where recognition is reliable.
+
+### 34.7. Payment validation
+
+Display:
+
+- Received amount.
+- Expected amount.
+- Difference where applicable.
+- Recognized products.
+- Unresolved positions.
+
+A mismatch
+must remain visible.
+
+### 34.8. Order status
+
+Distinguish:
+
+- Imported.
+- Recognized.
+- Verified.
+- Prepared.
+- Partially delivered.
+- Delivered.
+- Cancelled.
+- Refunded.
+
+Copying delivery content
+does not automatically
+mark an order as delivered.
+
+### 34.9. Delivery generator
+
+Target controls:
+
+- Contextual product selection.
+- Recipient.
+- Delivery location.
+- Packaging.
+- Price.
+- Signature.
+- Gift note.
+- Internal notes.
+- Preview.
+- Copy action.
+
+Previously recognized information
+must not require repeated entry.
+
+### 34.10. Final approval
+
+The detailed layouts
+of SÓLE and EXTRA
+are approved separately
+during Release 04 — Atelier.
+
+---
+
+## 35. Compass design direction
+
+Status: Reserved.
 Detailed visual concept pending.
 
 Compass is a shared application
@@ -1483,7 +3028,7 @@ It should feel like
 a personal editorial planning space,
 not a corporate project management tool.
 
-### Reserved sections
+### 35.1. Reserved sections
 
 - Overview.
 - Plans.
@@ -1496,12 +3041,11 @@ not a corporate project management tool.
 - Scenarios.
 - Paper bridge.
 
-Sections become available
-progressively.
+Sections become available progressively.
 
-### Overview
+### 35.2. Overview
 
-The overview prioritizes:
+Prioritize:
 
 - Current working day.
 - Relevant obligations.
@@ -1511,13 +3055,13 @@ The overview prioritizes:
 - Important changes.
 
 Detailed information
-is available on demand.
+remains available on demand.
 
 The overview must not become
 an overwhelming list
 of every unfinished task.
 
-### Planning
+### 35.3. Planning states
 
 Visually distinguish:
 
@@ -1530,12 +3074,12 @@ Visually distinguish:
 - User-confirmed decisions.
 - Algorithmic recommendations.
 
-The user must be able
-to identify what can be changed
-and what represents
-a real external obligation.
+The owner must understand
+which values are flexible
+and which represent
+actual external obligations.
 
-### Progress
+### 35.4. Progress
 
 Distinguish:
 
@@ -1545,34 +3089,34 @@ Distinguish:
 - Remaining volume.
 - Changes to scope.
 
-Reducing a planned volume
-does not visually imply
+Reducing planned volume
+must not visually imply
 that additional work was completed.
 
-### Capacity
+### 35.5. Capacity
 
 Show meaningful workload information
 without requiring constant manual input.
 
-When a plan exceeds available capacity,
-the interface explains the problem
-and offers practical adjustments.
+When a plan exceeds capacity,
+explain the problem
+and provide practical adjustments.
 
-### Attention
+### 35.6. Attention
 
 Prioritize the active workspace.
 
 Critical obligations
 from another workspace
-may appear when necessary.
+may appear when appropriate.
 
-Their source must be clear.
+Their source must remain clear.
 
-### Return after absence
+### 35.7. Return after absence
 
-Avoid presenting
+Do not present
 an indiscriminate accumulation
-of overdue routine actions.
+of missed routine actions.
 
 Show:
 
@@ -1581,7 +3125,7 @@ Show:
 - Nearest real deadlines.
 - Opportunities to recalculate the plan.
 
-### Interaction modes
+### 35.8. Interaction modes
 
 Reserved:
 
@@ -1591,64 +3135,68 @@ Reserved:
 
 No mandatory daily check-in.
 
-### Explainability
+### 35.9. Explainability
 
-Recommendations may provide:
+Recommendations may explain:
 
 - Why today?
 - Why this priority?
 - Why this duration?
+- Which constraints were considered?
 - Which rule was applied?
 
-Explanations are available
+Explanations remain available
 without overwhelming
 the primary interface.
 
-### Paper bridge
+### 35.10. Paper bridge
 
-Support preparation
-of information for:
+Support information preparation for:
 
 - Kinbor.
 - Pocket notebook.
-- Filofax when relevant.
+- Filofax where relevant.
 
 Do not require duplicate
 digital and handwritten entries.
 
-The exact Compass layout,
-identity and typography
-will be approved separately.
+### 35.11. Final approval
+
+Compass identity,
+palette, typography and layout
+are approved separately.
 
 ---
 
-## 22. Timer design
+## 36. Task timer design
 
 Status: Two shortlisted directions.
 Final selection pending.
 
-Timers are optional.
+Task timers are distinct
+from the implemented
+system session lifecycle.
 
 Completing an action
 does not require starting a timer.
 
-### Variant 02 — Handwritten
+### 36.1. Variant 02 — Handwritten
 
 - Small handwritten duration.
 - Minimal play or pause control.
 - Minimal completion control.
-- Integrated into the paper composition.
+- Integration into paper composition.
 - No prominent corporate-style buttons.
 
 Example:
 
     42 мин.
 
-### Variant 03 — Thin progress line
+### 36.2. Variant 03 — Thin progress line
 
 - Thin progress line.
 - Actual duration.
-- Estimated duration when available.
+- Estimated duration where available.
 - Minimal controls.
 - Unobtrusive completion action.
 
@@ -1656,7 +3204,7 @@ Example:
 
     42 / 90 мин
 
-### Shared requirements
+### 36.3. Shared requirements
 
 - Start.
 - Pause.
@@ -1668,22 +3216,25 @@ Example:
 The timer must remain consistent
 across applications and widgets.
 
-An active timer remains understandable
-after reopening the application.
+An active timer
+must remain understandable
+after supported reopening scenarios.
+
+### 36.4. Forgotten timers
 
 A forgotten timer
 must not be presented
 as confirmed productive work.
 
-### Correction interface
+### 36.5. Correction interface
 
-When necessary, offer:
+Where necessary, offer:
 
 - Confirm measured duration.
 - Correct duration.
 - Exclude from statistics.
 
-### Feedback interface
+### 36.6. Feedback
 
 Optional feedback supports:
 
@@ -1695,20 +3246,22 @@ Optional feedback supports:
 Feedback must not interrupt
 every ordinary completed action.
 
-Learning questions can be reduced
-or disabled.
+Learning questions
+can be reduced or disabled.
 
 ---
 
-## 23. Quick Capture
+## 37. Quick Capture
+
+Status: Reserved.
 
 Quick Capture is a reusable
-contextual interface component.
+contextual input interface.
 
 It is not a mandatory
 standalone application.
 
-### Principles
+### 37.1. Principles
 
 - One primary input.
 - Context-sensitive processing.
@@ -1718,7 +3271,7 @@ standalone application.
 - Editable ambiguous values.
 - Clear confirmation.
 
-### Contexts
+### 37.2. Contexts
 
 Compass:
 
@@ -1742,18 +3295,18 @@ Life Lab:
 
 - Household action.
 
-### Interaction
+### 37.3. Interaction
 
-The user should be able
-to paste unstructured or structured text
-without manually opening
+The owner should be able
+to paste structured or unstructured text
+without opening
 multiple independent forms.
 
-Recognized values are displayed
-for review.
+Recognized values
+are displayed for review.
 
 Missing or ambiguous information
-is highlighted only where necessary.
+is highlighted where necessary.
 
 The interface does not claim
 successful recognition
@@ -1761,280 +3314,17 @@ when a value remains uncertain.
 
 ---
 
-## 24. Store application design
-
-### Shared principles
-
-SÓLE and EXTRA are independent
-applications using common mechanisms.
-
-Each store has:
-
-- Individual identity.
-- Editorial overview.
-- Own logical catalog.
-- Own Hosting section.
-- Orders.
-- BBCode.
-- Deliveries.
-
-The main page is not merely
-a collection of technical forms.
-
-### SÓLE
-
-Approved identity color:
-
-    #5B1F1D
-
-Visual direction:
-
-- Shoe atelier.
-- Product-oriented composition.
-- Collection imagery.
-- Clear hierarchy.
-- Individual store identity.
-
-### EXTRA
-
-Approved identity color:
-
-    #634C58
-
-Visual direction:
-
-- Accessories studio.
-- Product-oriented composition.
-- Category and collection imagery.
-- Individual store identity.
-
-The final layouts
-of both applications
-require separate approval.
-
-### Product catalog
-
-Product presentation may include:
-
-- Image.
-- Name.
-- Collection.
-- Category.
-- Variant.
-- Price.
-- Availability.
-- Preparation status.
-
-Decoration and packaging
-are visually distinguishable
-from purchasable products.
-
-### Product progress
-
-Distinguish:
-
-- Idea.
-- Development.
-- Approved.
-- Prepared.
-- Formatted.
-- Published.
-- Archived.
-
-Image generation or upload
-does not automatically imply
-product approval or publication.
-
-### Order import
-
-The store overview provides
-contextual Quick Capture.
-
-The primary workflow:
-
-1. Paste transfer.
-2. Review recognition.
-3. Resolve necessary ambiguities.
-4. Prepare delivery.
-5. Copy BBCode.
-6. Confirm actual delivery.
-
-Known values are filled automatically.
-
-### Payment validation
-
-Show:
-
-- Received amount.
-- Expected amount.
-- Difference when applicable.
-- Recognized products.
-- Unresolved positions.
-
-A mismatch must remain visible.
-
-### Order status
-
-Distinguish:
-
-- Imported.
-- Recognized.
-- Verified.
-- Prepared.
-- Partially delivered.
-- Delivered.
-- Cancelled.
-- Refunded.
-
-Copying a delivery code
-does not mark an order
-as delivered automatically.
-
-### Delivery generator
-
-Provide:
-
-- Contextual product selection.
-- Recipient.
-- Delivery location.
-- Packaging.
-- Price.
-- Signature.
-- Gift note.
-- Internal notes.
-- Preview.
-- Copy action.
-
-Previously recognized information
-must not require repeated entry.
-
----
-
-## 25. Hosting design
-
-Hosting is a shared application.
-
-Store Hosting sections
-reuse the same visual
-and functional components
-where appropriate.
-
-### Main functions
-
-- Storage selection.
-- Collection navigation.
-- Folder navigation.
-- Image gallery.
-- Search.
-- Filtering.
-- Upload.
-- Copy link.
-- File details.
-
-### Gallery
-
-Images preserve their proportions.
-
-Transparent product images
-must remain clearly visible.
-
-The gallery should support
-appropriate alignment
-for products with different dimensions.
-
-Models and decorative materials
-remain distinguishable.
-
-The exact gallery layout
-is approved during implementation.
-
-### Upload interface
-
-Support:
-
-- Single upload.
-- Multiple files.
-- Drag and drop.
-- File selection.
-- Upload queue.
-- Per-file status.
-- Overall progress.
-- Retry.
-- Cancellation where possible.
-
-### Optimization preview
-
-Display:
-
-- Original image.
-- Optimized image.
-- Original dimensions.
-- Result dimensions.
-- Original file size.
-- Result file size.
-- Size reduction.
-- Selected format.
-- Quality settings.
-
-Provide detail inspection
-where appropriate.
-
-Preserve:
-
-- Transparency.
-- Proportions.
-- Fine details.
-- Text.
-- Texture.
-- Edges.
-- Color appearance.
-
-The user can reject
-an unacceptable optimization result.
-
-### File states
-
-Distinguish:
-
-- Local draft.
-- Optimized.
-- Pending upload.
-- Uploading.
-- Uploaded.
-- Published URL verified.
-- Error.
-
-A local preview
-must not appear
-as a confirmed public link.
-
-### Storage selection
-
-Storage controls
-use understandable logical names.
-
-Repository-specific details
-are available on demand.
-
-Ordinary product workflows
-must not require direct interaction
-with GitHub repository structure.
-
----
-
-## 26. Life Lab
+## 38. Life Lab
 
 Status: Reserved application.
-First functional module approved.
 
 Life Lab combines
 small personal household tools.
 
-The visual direction
-should remain personal,
-light and practical.
+The visual direction remains
+personal, light and practical.
 
-### First module — Home Reset
+### 38.1. First module — Home Reset
 
 Provides:
 
@@ -2045,11 +3335,11 @@ Provides:
 - Partial completion.
 - Connection to Compass.
 
-The interface should not
-require a detailed household report
+The interface should not require
+a detailed household report
 before suggesting an action.
 
-### Reserved modules
+### 38.2. Reserved modules
 
 - Last Time.
 - Routines.
@@ -2065,16 +3355,19 @@ before suggesting an action.
 - Life Manual.
 - Life Kit.
 
-Future modules are added
-without replacing the application.
+### 38.3. Extension behavior
 
-The final Life Lab identity,
+Future modules
+are added without replacing
+the complete application.
+
+The final identity,
 palette and layout
 require separate approval.
 
 ---
 
-## 27. Utility Lab
+## 39. Utility Lab
 
 Status: Reserved application.
 
@@ -2101,10 +3394,11 @@ small practical instruments.
 - Future Me.
 - Waiting Room.
 
-Small instruments should not
-require complex navigation.
+Small instruments
+should not require complex navigation.
 
-Shared components are reused.
+Shared components
+and system mechanisms are reused.
 
 The final identity,
 palette and composition
@@ -2112,104 +3406,18 @@ require separate approval.
 
 ---
 
-## 28. Settings application
+## 40. Storage and synchronization UI
 
-Settings is a shared application
-with a consistent editorial interface.
+Status: Future implementation.
 
-### Reserved sections
+Storage management
+uses the appropriate Settings interfaces.
 
-- Appearance.
-- Typography.
-- Desktop.
-- Widgets.
-- Time.
-- Workspaces.
-- Applications.
-- Notifications.
-- Compass preferences.
-- Storage.
-- Synchronization.
-- Security.
-- Backup and Recovery.
-- Diagnostics.
-- About.
+### 40.1. Storage overview
 
-Only implemented settings
-are presented as active controls.
+Target information:
 
-### Appearance
-
-Support:
-
-- Theme preview.
-- Color controls.
-- Named palettes.
-- Background patterns.
-- Restore defaults.
-- Save.
-- Cancel.
-
-### Typography
-
-Support:
-
-- Role selection.
-- Font selection.
-- Size selection.
-- Live preview.
-- Save.
-- Restore defaults.
-
-### Widgets
-
-Support appropriate settings
-for:
-
-- Calendar.
-- Ticket.
-- Notes.
-- Polaroid.
-- Future registered widgets.
-
-### Time
-
-Support:
-
-- Timezone settings.
-- Time format.
-- Working-day boundary.
-- Date display mode.
-- Future working-day modes.
-
-### Workspace management
-
-Reserved controls:
-
-- Rename.
-- Change appearance.
-- Configure applications.
-- Hide.
-- Pause.
-- Archive.
-- Restore.
-
-Destructive actions
-remain separate from ordinary
-workspace configuration.
-
----
-
-## 29. Storage and synchronization UI
-
-Storage is managed
-through Settings.
-
-### Storage overview
-
-Display:
-
-- Connected storage providers.
+- Connected providers.
 - Logical storage names.
 - Purpose.
 - Visibility.
@@ -2221,9 +3429,9 @@ Display:
 - Errors.
 
 Technical provider details
-are available when needed.
+remain available on demand.
 
-### Synchronization states
+### 40.2. Synchronization states
 
 Distinguish:
 
@@ -2235,32 +3443,33 @@ Distinguish:
 - Conflict.
 
 Local saving and cloud saving
-must not be represented
-as the same state.
+must not appear
+as the same confirmed state.
 
-### Connection indicator
+### 40.3. Connection state
 
-Provide a compact,
-non-disruptive indication of:
+Future connection presentation
+may provide a compact indication of:
 
-- Online state.
-- Offline state.
+- Actual connectivity.
+- Provider availability.
 - Pending operations.
 - Synchronization problems.
 
+Existing AUTO and OFFLINE controls
+remain distinct
+from synchronization indicators.
+
 The exact placement
-requires visual approval.
+of advanced synchronization indicators
+requires separate approval.
 
-The system bar must not
-become overloaded.
-
-### Conflict interface
+### 40.4. Conflict interface
 
 Show relevant differences
 between conflicting versions.
 
-Provide safe options
-appropriate to the record:
+Possible resolution actions:
 
 - Keep local version.
 - Keep remote version.
@@ -2271,7 +3480,7 @@ appropriate to the record:
 No destructive option
 is silently preselected.
 
-### Capacity warnings
+### 40.5. Capacity warnings
 
 Initial thresholds:
 
@@ -2279,22 +3488,25 @@ Initial thresholds:
 - 85%.
 - 95%.
 
-Display the relevant
-capacity measurement and limit.
+Display the actual measurement
+and its corresponding limit.
 
 Do not imply that all providers
-share the same storage limits.
+share the same capacity restrictions.
 
 ---
 
-## 30. Backup and Recovery UI
+## 41. Backup and Recovery UI
 
-Backup and Recovery is a section
-inside Settings.
+Status: Reserved.
+Detailed visual concept pending.
 
-### Overview
+Backup and Recovery
+is a direction within Settings.
 
-Display:
+### 41.1. Overview
+
+Target information:
 
 - Last backup date.
 - Backup type.
@@ -2303,7 +3515,7 @@ Display:
 - Restore test status.
 - Unsynchronized data status.
 
-### Actions
+### 41.2. Actions
 
 - Create backup.
 - Restore from archive.
@@ -2313,9 +3525,9 @@ Display:
 - View backup history.
 - Configure reminders.
 
-### Backup selection
+### 41.3. Backup selection
 
-Support appropriate choices:
+Support appropriate options:
 
 - Quick data backup.
 - Full system backup.
@@ -2326,7 +3538,7 @@ Support appropriate choices:
 Advanced options
 remain secondary.
 
-### Restore preview
+### 41.4. Restore preview
 
 Before importing:
 
@@ -2339,39 +3551,35 @@ Before importing:
 
 Restore must not begin
 with an irreversible replacement
-without confirmation.
+without explicit confirmation.
 
-### Visual direction
+### 41.5. Visual direction
 
-Editorial utility interface.
-
-Clear typography.
-
-Minimal decorative elements.
-
-Actual verification results
-must remain distinguishable
-from planned or unavailable checks.
+- Editorial utility interface.
+- Clear typography.
+- Minimal decorative elements.
+- Accurate verification results.
 
 The previously demonstrated
 Backup and Recovery mockup
-is a conceptual reference,
-not final production design.
+remains a conceptual reference,
+not an approved production layout.
 
 ---
 
-## 31. Lock screen
+## 42. Future security interface
 
-Status: Functional requirements approved.
-Detailed visual concept pending.
+Status: Reserved.
 
-The lock screen should develop
-the existing loading screen identity.
+The existing Session Interface
+does not provide master-password protection.
 
-It must not resemble
-an unrelated generic login form.
+A future security interface
+must preserve the DUAL visual identity
+while accurately representing
+the implemented security mechanism.
 
-### Reserved visual elements
+### 42.1. Reserved visual elements
 
 - DUAL. identity.
 - Editorial composition.
@@ -2379,15 +3587,17 @@ an unrelated generic login form.
 - Restrained animation.
 - Password entry.
 - Clear unlock action.
-- Optional date and clock.
+- Optional contextual date and clock.
 
 The exact composition
 requires separate approval.
 
-### Privacy
+### 42.2. Privacy
 
-Before unlocking,
-do not display:
+Before a future authenticated
+or cryptographically protected unlock,
+the interface must not expose
+protected workspace information:
 
 - Personal notes.
 - Calendar contents.
@@ -2395,15 +3605,11 @@ do not display:
 - Personal photographs.
 - Polaroids.
 - Private application contents.
-- Other sensitive records.
 
-The lock screen must not
-reveal private workspace content
-through decorative previews.
+Decorative previews
+must not reveal protected data.
 
-### States
-
-Provide clear handling of:
+### 42.3. Reserved states
 
 - Locked.
 - Unlocking.
@@ -2412,42 +3618,61 @@ Provide clear handling of:
 - Unprepared device.
 - Recovery required.
 
-Do not describe the client-side lock
-as server authentication.
+### 42.4. Security integrity
+
+A client-side interface
+must not be presented
+as server authentication
+unless that mechanism exists.
+
+Visual restriction alone
+does not provide encrypted storage.
 
 ---
 
-## 32. Loading and recovery screens
+## 43. Loading and recovery screens
 
-Preserve the existing
-approved loading screen identity.
+Status: Foundation implemented
+within the current startup scope.
 
-### Loading
+Preserve the approved
+DUAL startup identity.
 
-Show meaningful startup states.
+### 43.1. Loading
+
+Present meaningful startup states.
 
 Avoid unnecessary technical detail
-during successful initialization.
+during ordinary successful initialization.
 
-### Failure
+### 43.2. Startup failure
 
-When startup fails,
-provide access to:
+When initialization fails,
+the interface should provide
+appropriate access to:
 
+- Error information.
 - Retry.
-- Diagnostic information.
+- Diagnostic report.
 - Copy report.
 - Independent diagnostics.
-- Recovery instructions.
+- Recovery instructions where available.
 
-Failure messages must be readable
-and must not expose credentials
-or private record contents.
+### 43.3. Error presentation
 
-### Updates
+Failure messages must be readable.
 
-If an update requires attention,
-explain the actual state:
+Technical details
+must not intentionally expose:
+
+- Credentials.
+- Tokens.
+- Secrets.
+- Private record contents.
+
+### 43.4. Future update states
+
+Reserved directions:
 
 - Preparing update.
 - Update available.
@@ -2455,115 +3680,169 @@ explain the actual state:
 - Restart required.
 - Update failed.
 
-Do not report successful completion
+Do not simulate
+a completed update
 before the new version
 is ready for use.
 
 ---
 
-## 33. Diagnostics interface
+## 44. Diagnostics interface
+
+Status: Foundation implemented
+within the current diagnostic scope.
 
 Diagnostics is accessible
-from Settings.
+through appropriate system settings
+and independent diagnostic pages.
 
-An independent diagnostic page
-must remain available
-when the main application fails.
+### 44.1. Diagnostic directions
 
-### Main controls
-
-- Quick check.
-- Full check.
-- Individual test suites.
+- Registered test suites.
+- Automated checks.
+- Manual checks.
 - Error history.
+- Diagnostic reporting.
 - Copy report.
 - Version information.
-- Storage status.
-- Synchronization status.
-- Recovery checks.
+- Relevant system status.
 
-### Results
+Additional provider,
+synchronization and recovery checks
+are introduced with their mechanisms.
+
+### 44.2. Result states
 
 Clearly distinguish:
 
 - Passed.
 - Failed.
 - Warning.
+- Skipped.
 - Not run.
 - Unavailable.
+
+### 44.3. Coverage integrity
 
 Previously passed tests
 must not be represented
 as verification of newer code.
 
-Test data is isolated
+A successful test suite
+does not imply complete coverage
+of the entire application.
+
+### 44.4. Test isolation
+
+Diagnostic data
+must remain separate
 from ordinary user records.
 
-Diagnostic reports exclude secrets.
+### 44.5. Foundation Lab
+
+The temporary Foundation Lab
+has been retired
+after integration acceptance.
+
+Its source code remains available
+for future diagnostic use.
+
+It is not presented
+as an ordinary working application.
 
 ---
 
-## 34. Progressive interface development
+## 45. Common application components
 
-Every application has
-a coherent visual structure
-before advanced modules are added.
+Future applications reuse
+consistent system interaction patterns.
 
-Future modules may be:
+### 45.1. Buttons
 
-- Documented.
-- Reserved in navigation.
-- Hidden.
-- Disabled with an explanation.
-- Available in development mode.
+Distinguish:
 
-### Ordinary user mode
+- Primary action.
+- Secondary action.
+- Contextual action.
+- Destructive action.
+- Disabled action.
 
-Unfinished sections
-should not clutter
-the primary experience.
+An interface should not
+assign equal visual priority
+to every available action.
 
-A basic application
-should feel complete
-within its available scope.
+### 45.2. Forms
 
-### Development mode
+Forms should provide:
 
-Reserved sections
-may display their actual status.
+- Clear labels.
+- Appropriate input types.
+- Understandable validation.
+- Visible required fields.
+- Useful default values.
+- Contextual error messages.
 
-Do not use fake data
-as if it were real user information.
+Known data
+should not require repeated input.
 
-Do not simulate successful:
+### 45.3. Lists and galleries
 
-- Saving.
-- Synchronization.
-- Backup.
-- Delivery.
-- Publication.
-- Recovery.
+Use the appropriate
+presentation for the data type.
 
-### Extension behavior
+Support relevant directions:
 
-Adding a new section
-should not require redesigning
-the entire application.
+- Search.
+- Filtering.
+- Sorting.
+- Selection.
+- Batch operations.
+- Detail inspection.
 
-Use common components
-and stable navigation patterns.
+These capabilities
+are implemented according to
+individual application requirements.
 
-Individual application identity
-remains intact.
+### 45.4. Selection
+
+Selected records
+must remain distinguishable
+from ordinary records.
+
+Selection must not imply
+a destructive operation.
+
+### 45.5. Confirmation dialogs
+
+Destructive actions
+require suitable confirmation.
+
+The interface must explain
+the affected operation and scope.
+
+### 45.6. Feedback
+
+Use appropriate system feedback
+for confirmed results.
+
+Do not introduce
+an independent notification system
+inside each application.
+
+### 45.7. Application independence
+
+Common components
+must not erase
+individual application identity.
 
 ---
 
-## 35. Interaction design
+## 46. Interaction design
 
 DUAL minimizes repetitive
-manual interactions.
+manual interaction.
 
-### Target interaction budget
+### 46.1. Target interaction budget
 
 | Action | Target |
 |---|---:|
@@ -2582,22 +3861,23 @@ not absolute restrictions.
 Complex or destructive operations
 may require additional review.
 
-### Progressive disclosure
+### 46.2. Progressive disclosure
 
-Show the essential information first.
+Show essential information first.
 
-Detailed options remain available
-without dominating the overview.
+Detailed options
+remain available on demand.
 
-### Drafts
+### 46.3. Drafts
 
-Preserve meaningful unfinished work.
+Preserve meaningful unfinished work
+according to the application contract.
 
 Closing an application
 must not unexpectedly erase
-an important draft.
+an important persistent draft.
 
-### Empty states
+### 46.4. Empty states
 
 Empty states should be:
 
@@ -2609,19 +3889,55 @@ Empty states should be:
 Do not fill empty areas
 with unnecessary promotional text.
 
-### Error states
+A confirmed empty state
+must remain distinguishable
+from an unavailable source.
+
+### 46.5. Loading states
+
+Loading must be distinguishable
+from an empty result.
+
+Long operations should communicate
+their actual progress
+where that information is available.
+
+### 46.6. Error states
 
 Explain:
 
 - What failed.
 - Whether data was saved.
+- Whether the result is partial.
 - What can be done next.
 
-Avoid vague success or failure states.
+Avoid vague success
+or failure representations.
+
+### 46.7. Success states
+
+Success feedback
+must represent a confirmed result.
+
+Do not report a successful:
+
+- Save.
+- Upload.
+- Publication.
+- Synchronization.
+- Delivery.
+- Backup.
+- Restore.
+- Permanent deletion.
+
+before the corresponding mechanism
+has confirmed the operation.
 
 ---
 
-## 36. Accessibility and interaction safety
+## 47. Accessibility and interaction safety
+
+### 47.1. General requirements
 
 - Keyboard-accessible controls.
 - Visible focus states.
@@ -2631,245 +3947,491 @@ Avoid vague success or failure states.
 - Reduced motion support.
 - Appropriate focus management.
 - Confirmation for destructive actions.
-- No destructive actions
-  triggered by ordinary navigation.
-- No inaccessible content
-  caused by decorative rotations.
-- No essential information
-  communicated by color alone.
 - Clear disabled states.
 - Clear loading states.
 - Clear error states.
 
-Animations should support
-understanding and atmosphere.
+### 47.2. Color
 
-They must not delay
-ordinary interaction unnecessarily.
+Essential information
+must not be communicated
+through color alone.
+
+Status and priority colors
+should have corresponding
+textual or semantic indicators.
+
+### 47.3. Decorative elements
+
+Decorative rotation,
+background patterns and illustrations
+must not make content inaccessible.
+
+Decorative layers
+must not intercept ordinary interaction.
+
+### 47.4. Hidden interfaces
+
+A hidden interface
+must not remain an invisible
+interactive obstruction.
+
+Inactive system layers
+must respect the applicable
+workspace access state.
+
+### 47.5. Animation
+
+Animations support:
+
+- Orientation.
+- Feedback.
+- Atmosphere.
+- Understanding of transitions.
+
+They must not unnecessarily
+delay ordinary interaction.
 
 ---
 
-## 37. Persistence
+## 48. Persistence and appearance safety
 
-Appearance and desktop settings
-are workspace-specific.
+### 48.1. Workspace-specific persistence
 
-Persist:
+Relevant persistent directions:
 
 - Active theme.
-- Custom themes.
+- Custom palettes.
 - Typography.
 - Desktop configuration.
 - Dock configuration.
 - Polaroid image.
-- Polaroid caption.
+- Caption.
 - Caption mode.
-- Widget preferences.
-- Relevant application settings.
+- Applicable widget preferences.
+- Application settings.
 
-Use the existing common Storage layer.
+### 48.2. Independent system appearance
 
-Do not introduce independent
-storage mechanisms
-inside individual UI components.
+System appearance
+is maintained separately
+from workspace presentation.
 
-Synchronization occurs
-through confirmed storage operations.
+### 48.3. Preview state
 
 Interactive previews
-do not generate continuous cloud writes.
+must not be confused
+with saved persistent values.
+
+Cancelling a preview
+must preserve the intended
+previous configuration.
+
+### 48.4. Browser storage
+
+The browser,
+installed web application
+and other devices may maintain
+independent local state.
+
+The interface must not imply
+that a local appearance change
+has been synchronized everywhere.
+
+### 48.5. Data preservation
 
 Changing visual presentation
 must not destroy underlying data.
 
 Private information
 must not be published
-through public repositories.
+through public repositories
+without explicit authorization.
 
 ---
 
-## 38. Responsive implementation rules
+## 49. Responsive implementation rules
 
-Initial breakpoints:
+Baseline device breakpoints:
 
-- Mobile: up to 600 px.
-- Tablet: 601–1024 px.
-- Desktop: from 1025 px.
+- Mobile: up to 600 CSS px.
+- Tablet: 601–1024 CSS px.
+- Desktop: from 1025 CSS px.
 
-CSS and Window Manager
-must use compatible breakpoints.
-
-Final behavior is verified
-on real devices.
+### 49.1. Device adaptation
 
 Account for:
 
-- Small desktop windows.
+- Small desktop viewports.
 - Tablet scrolling.
-- Mobile Safari.
-- Standalone mode.
+- Mobile browsers.
+- Standalone web applications.
 - Safe areas.
 - Dynamic viewport height.
-- Touch interaction.
 - Orientation changes.
+- Touch interaction.
+
+### 49.2. Window adaptation
+
+Application content must additionally
+consider the available window width.
+
+A desktop application
+may need compact internal navigation
+when its window is narrow.
+
+### 49.3. System geometry
+
+Distinguish:
+
+- Layout viewport.
+- Visual viewport.
+- Desktop workspace bounds.
+- Mobile application workspace.
+- Temporary keyboard adjustments.
+
+### 49.4. Keyboard behavior
+
+Temporary visual viewport changes
+must not unnecessarily overwrite
+persistent window geometry.
+
+Essential controls
+must remain reachable
+during text entry.
+
+### 49.5. Native zoom
+
+Do not unnecessarily block
+native browser zoom.
+
+### 49.6. Consistency
 
 Do not introduce separate
 incompatible visual systems
 for different devices.
 
+### 49.7. Device verification
+
+Relevant interfaces
+must be checked
+in their supported environments.
+
+Foundation acceptance included:
+
+- Mac browser.
+- Installed Mac web application.
+- iPhone browser.
+
+Additional device scenarios
+require corresponding verification.
+
 ---
 
-## 39. Design Definition of Done
+## 50. Progressive interface development
 
-An interface is ready when it:
+### 50.1. Working releases
+
+Every application
+must have a coherent visual structure
+within its implemented scope.
+
+Advanced modules
+may be introduced progressively.
+
+### 50.2. Reserved functionality
+
+Future modules may be:
+
+- Documented.
+- Reserved.
+- Hidden.
+- Disabled with an explanation.
+- Available in development mode.
+
+### 50.3. Ordinary user mode
+
+Unfinished sections
+should not clutter
+the primary experience.
+
+A basic application
+should feel complete
+within its available scope.
+
+### 50.4. Development mode
+
+Reserved sections
+may display their actual status.
+
+Diagnostic examples
+must not be represented
+as real user data.
+
+### 50.5. Extension behavior
+
+Adding a new application section
+should not require redesigning
+the entire application
+without objective necessity.
+
+Use common components
+and stable navigation patterns.
+
+Individual application identity
+remains intact.
+
+### 50.6. Foundation boundary
+
+Do not create
+unnecessary future controls
+solely to demonstrate
+architectural extensibility.
+
+A future interface
+is designed when its requirements
+and underlying functionality
+justify implementation.
+
+---
+
+## 51. Design Definition of Done
+
+An interface is ready
+within its approved scope
+when it:
 
 - Matches its approved visual concept.
 - Uses the common design system.
 - Preserves application identity.
 - Works at supported viewport sizes.
+- Accounts for available window width.
 - Provides readable typography.
-- Has clear interaction states.
+- Maintains accessible contrast.
+- Provides clear interaction states.
 - Handles empty states.
+- Handles loading states.
 - Handles errors.
 - Protects destructive actions.
 - Does not misrepresent system state.
 - Preserves user data.
-- Does not introduce unnecessary clutter.
-- Passes relevant visual
-  and functional checks.
+- Avoids unnecessary clutter.
+- Uses appropriate system services.
+- Passes relevant visual checks.
+- Passes relevant functional checks.
 
 Functional completion alone
 does not imply design completion.
 
+Visual completion alone
+does not imply functional completion.
+
 ---
 
-## 40. Implementation status
+## 52. Foundation implementation status
 
-Updated: 2026-12-02
+Updated: 2026-12-08.
 
-### Approved visual foundations
+Foundation status: Completed.
+
+### 52.1. Implemented visual foundation
 
 - Profile themes.
 - Typography roles.
+- Independent system appearance.
+- Calendar appearance mechanism.
+- Background pattern mechanism.
+- Illustration resolution.
+- Appearance Gallery.
 - Editorial system bar.
 - Workspace selector.
 - Quiet luxury heading.
-- Application icons.
-- Application groups.
+- Application identity.
+- Desktop application groups.
 - Light Dock.
-- Calendar.
-- Date ticket.
+- Application library.
+- Command Center.
+- Notification center.
+- Notification filters and batch actions.
+- Mobile navigation.
+- Calendar widget.
+- Upcoming event ticket.
 - Paper stack.
 - Polaroid.
 - Application windows.
-- Hybrid navigation.
-- Desktop layout.
-- Tablet layout.
-- Mobile layout.
+- Internal navigation contract.
+- Desktop composition.
+- Tablet composition.
+- Mobile composition.
+- Independent system bar layer.
+- Session interface.
+- Manual break presentation.
+- Automatic break integration.
+- Working-day lifecycle presentation.
+- AUTO and OFFLINE controls.
+- Extensible Settings interface.
+- System Trash.
+- Startup and diagnostic interfaces.
 
-### Previously implemented interfaces
+The list describes
+the accepted system foundation.
 
-- System bar.
-- Workspace selector.
-- Desktop.
-- Dock.
-- Command center.
-- Notification center.
-- Application library.
-- Mobile menu.
-- Window interface.
-- Calendar widget.
-- Ticket widget.
-- Notes widget.
-- Polaroid widget.
-- Dynamic favicon.
-- Loading and startup error screens.
+It does not imply completion
+of every optional setting,
+application interface
+or future personalization capability.
 
-These interfaces require
-appropriate regression checks
-after subsequent changes.
+### 52.2. Accepted visual corrections
 
-### Current visual corrections
+Foundation integration included:
 
-- Mobile notification indicator.
-- Equal independent desktop columns.
-- Independent tablet columns.
-- Hero composition.
-- Application group placement.
-- Mobile date and control spacing.
-- Notification filters.
-- Notification counters.
-- Notification batch actions.
+- Independent system bar positioning.
+- System menu visibility above windows.
+- Mobile system bar preservation.
+- Mobile application workspace bounds.
+- Removal of unnecessary mobile header spacing.
+- Appropriate workspace-specific persistence.
+- Common system settings integration.
 
-### Reserved visual concepts
+Future regressions
+must be corrected
+without unnecessarily changing
+the approved visual direction.
 
+### 52.3. Reserved design concepts
+
+- Full Hosting application.
+- Constructor.
+- Full Calendar application.
+- Full Notes application.
+- SÓLE.
+- EXTRA.
 - Compass.
-- Calendar application.
-- Settings application.
-- SÓLE application.
-- EXTRA application.
-- General Hosting.
 - Life Lab.
 - Utility Lab.
 - Quick Capture.
+- Task timers.
 - Backup and Recovery.
-- Lock screen.
-- Synchronization indicators.
+- Cloud synchronization interfaces.
 - Conflict resolution.
-- Working date distinction.
+- Future security interface.
 - Advanced diagnostics.
+- Widget Studio.
+- Advanced application identity personalization.
 
-### Pending design decisions
+### 52.4. Pending design decisions
 
-- Final Hero spacing.
-- Working date indicator.
-- Default working-day mode.
-- Default working-day boundary.
-- Timer variant 02 or 03.
-- Final Compass identity.
-- Final Life Lab identity.
-- Final Utility Lab identity.
-- Final application overview layouts.
-- Lock screen composition.
+- Hosting identity details and composition.
+- Hosting gallery and upload workspace.
+- Constructor identity and composition.
+- Final SÓLE application layout.
+- Final EXTRA application layout.
+- Full Calendar application layout.
+- Full Notes application layout.
+- Compass identity.
+- Life Lab identity.
+- Utility Lab identity.
+- Task timer variant 02 or 03.
+- Advanced working-date presentation.
+- Advanced working-day preferences.
+- Future security interface composition.
 - Synchronization indicator placement.
-- Final daily focus selection size.
+- Daily focus default selection size.
+- Advanced application personalization.
 
-Reserved visual concepts
+Reserved concepts
 must not be treated
-as approved final designs.
+as approved production layouts.
 
 Interactive prototypes
-are design references only.
-
-They are not production code.
+are design references,
+not production implementations.
 
 ---
 
-## 41. Permanent design rules
+## 53. Application design workflow
+
+Each future application
+receives an appropriate visual specification
+before its detailed implementation.
+
+### Workflow
+
+1. Define the application purpose.
+2. Identify the primary user workflows.
+3. Identify existing Foundation components.
+4. Determine required navigation.
+5. Define application identity.
+6. Approve the primary composition.
+7. Define important interaction states.
+8. Define data and storage presentation.
+9. Define responsive behavior.
+10. Implement the approved interface.
+11. Verify actual device behavior.
+12. Record accepted design decisions.
+
+Detailed application specifications
+are introduced progressively.
+
+### Current priority
+
+Release 02 — Hosting.
+
+The Hosting design phase
+must reuse the existing Foundation
+rather than introduce
+an incompatible visual system.
+
+---
+
+## 54. Permanent design rules
 
 - Preserve the editorial identity.
 - Keep the interface personal.
 - Do not sacrifice design for speed.
-- Do not add visual noise.
+- Do not introduce unnecessary visual noise.
 - Do not duplicate information unnecessarily.
 - Do not create unnecessary forms.
+- Do not require repeated entry of known data.
 - Do not display the entire backlog
   when only current actions are relevant.
 - Do not confuse calendar dates
   with working dates.
-- Do not confuse priority with paper color.
+- Do not confuse priority
+  with paper color.
+- Do not confuse visual appearance
+  with data identity.
 - Do not confuse local saving
   with cloud synchronization.
+- Do not confuse OFFLINE
+  with confirmed offline startup.
+- Do not confuse system breaks
+  with authentication.
+- Do not confuse archiving
+  with permanent deletion.
 - Do not confuse copied BBCode
   with confirmed delivery.
+- Do not confuse uploaded images
+  with verified public links.
 - Do not expose private information
-  before unlocking.
+  through inappropriate visual presentation.
 - Do not present reserved functions
-  as working functions.
+  as working functionality.
 - Preserve existing approved designs
   unless a change is explicitly required.
 - Extend the interface progressively.
 - Preserve user control.
 - Preserve user data.
+- Verify visual and functional behavior.
 
-Two worlds. One space.
+DUAL should remain recognizable
+as the same personal workspace
+throughout its development.
+
+New applications extend its usefulness
+without unnecessarily replacing
+its established visual identity.
+
+---
+
+DUAL. — Two worlds. One space.
