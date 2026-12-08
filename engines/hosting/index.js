@@ -1,98 +1,136 @@
 
 /* ==================================================
    DUAL.
-   Hosting Engine — Initialization
-   Version 1.0.0
+   Hosting Engine — Runtime
+   Version 1.1.0
 ================================================== */
 
 import {
-  getStorageStatuses,
-  connectStorage,
-  disconnectStorage
-} from "./storage-registry.js";
+  EVENTS,
+  on
+} from "../../core/events.js";
 
 import {
-  getRememberedGitHubToken
-} from "./github-provider.js";
+  getConnectivityState
+} from "../../core/connectivity.js";
 
-let initialization = null;
+import {
+  restoreHostingConnections,
+  handleExternalCredentialChange,
+  destroyAuthorization
+} from "./credentials.js";
 
-async function restoreConnections() {
+const CREDENTIAL_KEY =
+  "dual.hosting.github.credential.v1";
 
-  const token = getRememberedGitHubToken();
+let initialized = false;
 
-  if (!token) {
+const cleanup = [];
 
-    return {
-      restored: 0,
-      failed: 0,
-      reason: "NO_REMEMBERED_TOKEN"
-    };
+function handleConnectivityChange() {
 
-  }
+  if (!initialized) return;
 
-  const storages = await getStorageStatuses();
+  if (
+    !getConnectivityState()
+      .remoteOperationsPermitted
+  ) return;
 
-  let restored = 0;
-  let failed = 0;
+  void restoreHostingConnections({
 
-  for (const storage of storages) {
+    force: true
 
-    if (!storage.enabled) continue;
+  }).catch(() => {});
 
-    if (storage.connected) continue;
+}
 
-    try {
+function handleStorageChange(event) {
 
-      const result = await connectStorage(
-        storage.id,
-        token
-      );
+  if (
+    event.storageArea !== localStorage ||
+    (
+      event.key !== null &&
+      event.key !== CREDENTIAL_KEY
+    )
+  ) return;
 
-      if (result.status !== "verified") {
+  void handleExternalCredentialChange()
+    .catch(() => {});
 
-        disconnectStorage(storage.id);
+}
 
-        failed++;
+function handlePageHide(event) {
 
-        continue;
+  if (!event.persisted) {
 
-      }
-
-      restored++;
-
-    } catch {
-
-      disconnectStorage(storage.id);
-
-      failed++;
-
-    }
+    destroyHosting();
 
   }
-
-  return {
-    restored,
-    failed
-  };
 
 }
 
 export function initializeHosting() {
 
-  if (initialization) {
+  if (!initialized) {
 
-    return initialization;
+    initialized = true;
+
+    cleanup.push(
+
+      on(
+        EVENTS.CONNECTION_MODE_CHANGED,
+        handleConnectivityChange
+      ),
+
+      on(
+        EVENTS.NETWORK_AVAILABILITY_CHANGED,
+        handleConnectivityChange
+      )
+
+    );
+
+    window.addEventListener(
+      "storage",
+      handleStorageChange
+    );
+
+    window.addEventListener(
+      "pagehide",
+      handlePageHide
+    );
 
   }
 
-  initialization = restoreConnections()
-    .finally(() => {
+  return restoreHostingConnections();
 
-      initialization = null;
+}
 
-    });
+export function destroyHosting() {
 
-  return initialization;
+  if (!initialized) return;
+
+  initialized = false;
+
+  for (const dispose of cleanup.splice(0)) {
+
+    if (typeof dispose === "function") {
+
+      dispose();
+
+    }
+
+  }
+
+  window.removeEventListener(
+    "storage",
+    handleStorageChange
+  );
+
+  window.removeEventListener(
+    "pagehide",
+    handlePageHide
+  );
+
+  destroyAuthorization();
 
 }
