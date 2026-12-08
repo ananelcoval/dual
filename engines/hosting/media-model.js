@@ -2,8 +2,10 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Media Data Model
-   Version 1.0.0
+   Version 1.1.0
 ================================================== */
+
+export const MEDIA_MODEL_VERSION = "1.1.0";
 
 export const MEDIA_SCHEMA_VERSION = 1;
 
@@ -64,6 +66,10 @@ const TRANSITIONS = Object.freeze({
   uncertain: ["verifying", "failed"]
 
 });
+
+/* ==================================================
+   Validation
+================================================== */
 
 export class MediaModelError extends Error {
 
@@ -219,17 +225,114 @@ function normalizeImage(value) {
 
 }
 
-function normalizeDestination(value, visibility, id, mimeType) {
+/* ==================================================
+   Deterministic media paths
+
+   Legacy:
+   images/media-UUID.png
+
+   Sharded:
+   images/ab/media-UUID.png
+================================================== */
+
+function buildMediaPaths(id, mimeType) {
+
+  const safeId = identifier(id);
+
+  if (!Object.hasOwn(MEDIA_FORMATS, mimeType)) {
+
+    fail("Формат не поддерживается.", "INVALID_FORMAT");
+
+  }
+
+  const extension = MEDIA_FORMATS[mimeType];
+
+  const filename = `${safeId}.${extension}`;
+
+  const legacy = `images/${filename}`;
+
+  const uuid = /^media-([a-f0-9]{2})[a-f0-9]{6}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i
+
+    .exec(safeId);
+
+  let shard;
+
+  if (uuid) {
+
+    shard = uuid[1].toLowerCase();
+
+  } else {
+
+    // Stable fallback for custom and legacy IDs.
+    // FNV-1a, reduced to 256 possible folders.
+
+    let hash = 2166136261;
+
+    for (let index = 0; index < safeId.length; index++) {
+
+      hash = Math.imul(
+
+        hash ^ safeId.charCodeAt(index),
+
+        16777619
+
+      );
+
+    }
+
+    shard = ((hash >>> 0) & 255)
+
+      .toString(16)
+
+      .padStart(2, "0");
+
+  }
+
+  return {
+
+    legacy,
+
+    sharded: `images/${shard}/${filename}`,
+
+    shard
+
+  };
+
+}
+
+/* ==================================================
+   Destination normalization
+================================================== */
+
+function normalizeDestination(
+
+  value,
+
+  visibility,
+
+  id,
+
+  mimeType
+
+) {
 
   if (value == null) return null;
 
   const storageId = identifier(value.storageId);
 
-  const extension = MEDIA_FORMATS[mimeType];
+  const paths = buildMediaPaths(id, mimeType);
 
-  const expectedPath = `images/${id}.${extension}`;
+  // Existing destinations remain valid.
+  // Only the exact legacy or deterministic
+  // sharded path is accepted.
 
-  if (value.path !== expectedPath) {
+  if (
+
+    value.path !== paths.legacy &&
+
+    value.path !== paths.sharded
+
+  ) {
 
     fail("Недопустимый путь.", "INVALID_MEDIA_PATH");
 
@@ -239,7 +342,7 @@ function normalizeDestination(value, visibility, id, mimeType) {
 
     storageId,
 
-    path: expectedPath,
+    path: value.path,
 
     visibility,
 
@@ -259,11 +362,19 @@ function normalizeDestination(value, visibility, id, mimeType) {
 
 }
 
+/* ==================================================
+   Media identity
+================================================== */
+
 export function createMediaId() {
 
   return `media-${crypto.randomUUID()}`;
 
 }
+
+/* ==================================================
+   Media normalization
+================================================== */
 
 export function normalizeMedia(value) {
 
@@ -435,6 +546,10 @@ export function normalizeMedia(value) {
 
 }
 
+/* ==================================================
+   Create media record
+================================================== */
+
 export function createMedia({
 
   id = createMediaId(),
@@ -479,6 +594,10 @@ export function createMedia({
 
 }
 
+/* ==================================================
+   Publication path
+================================================== */
+
 export function createMediaPath(media) {
 
   const item = normalizeMedia(media);
@@ -495,9 +614,27 @@ export function createMediaPath(media) {
 
   }
 
-  return `images/${item.id}.${MEDIA_FORMATS[item.processed.mimeType]}`;
+  // Never change a previously assigned destination.
+
+  if (item.destination) {
+
+    return item.destination.path;
+
+  }
+
+  return buildMediaPaths(
+
+    item.id,
+
+    item.processed.mimeType
+
+  ).sharded;
 
 }
+
+/* ==================================================
+   Lifecycle transitions
+================================================== */
 
 export function canTransitionMedia(from, to) {
 
@@ -577,6 +714,10 @@ export function transitionMedia(media, status, changes = {}) {
 
 }
 
+/* ==================================================
+   Rename without changing identity or URL
+================================================== */
+
 export function renameMedia(media, name) {
 
   return normalizeMedia({
@@ -590,6 +731,10 @@ export function renameMedia(media, name) {
   });
 
 }
+
+/* ==================================================
+   Media statistics
+================================================== */
 
 export function getMediaStatistics(media) {
 
