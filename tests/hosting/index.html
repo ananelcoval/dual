@@ -1,0 +1,780 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  >
+
+  <meta name="robots" content="noindex, nofollow">
+
+  <title>DUAL. — Hosting Diagnostics</title>
+
+  <link rel="stylesheet" href="../diagnostics.css">
+
+</head>
+
+<body>
+
+  <main class="diagnostics-shell">
+
+    <header class="diagnostics-header">
+
+      <div>
+
+        <div class="brand">DUAL.</div>
+
+        <div class="eyebrow">
+          Hosting / Storage Diagnostics
+        </div>
+
+        <h1 class="diagnostics-title">
+          Диагностика хранилищ
+        </h1>
+
+        <p class="diagnostics-subtitle">
+          Проверка подключения, чтения, записи,
+          публикации и очистки тестовых файлов.
+        </p>
+
+      </div>
+
+      <a
+        class="button secondary"
+        href="../index.html"
+      >
+        Центр диагностики
+      </a>
+
+    </header>
+
+    <!-- SUMMARY -->
+
+    <section class="summary">
+
+      <div class="metric is-passed">
+
+        <div class="metric-label">
+          Пройдено
+        </div>
+
+        <div class="metric-value" id="passed">
+          —
+        </div>
+
+      </div>
+
+      <div class="metric is-failed">
+
+        <div class="metric-label">
+          Ошибок
+        </div>
+
+        <div class="metric-value" id="failed">
+          —
+        </div>
+
+      </div>
+
+      <div class="metric is-skipped">
+
+        <div class="metric-label">
+          Пропущено
+        </div>
+
+        <div class="metric-value" id="skipped">
+          —
+        </div>
+
+      </div>
+
+      <div class="metric">
+
+        <div class="metric-label">
+          Тестовые файлы
+        </div>
+
+        <div class="metric-value" id="files">
+          0
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- CONTROLS -->
+
+    <section class="control-panel">
+
+      <div class="actions">
+
+        <button
+          class="button secondary"
+          id="connect"
+        >
+          Проверить подключение
+        </button>
+
+        <button
+          class="button"
+          id="run"
+          disabled
+        >
+          Запустить тесты
+        </button>
+
+        <button
+          class="button danger"
+          id="cleanup"
+          disabled
+        >
+          Очистить тестовые файлы
+        </button>
+
+        <button
+          class="button secondary"
+          id="copy"
+          disabled
+        >
+          Скопировать отчёт
+        </button>
+
+      </div>
+
+    </section>
+
+    <div
+      class="message"
+      id="message"
+      role="status"
+      aria-live="polite"
+    >
+      Ожидает проверки подключения.
+    </div>
+
+    <!-- RESULTS -->
+
+    <section class="section">
+
+      <div class="section-header">
+
+        <h2 class="section-title">
+          Результаты проверки
+        </h2>
+
+      </div>
+
+      <div class="results" id="results"></div>
+
+    </section>
+
+    <!-- REPORT -->
+
+    <section class="section">
+
+      <div class="section-header">
+
+        <h2 class="section-title">
+          Диагностический отчёт
+        </h2>
+
+      </div>
+
+      <div class="report-panel">
+
+        <textarea
+          class="report-output"
+          id="report"
+          readonly
+          aria-label="Отчёт диагностики"
+        ></textarea>
+
+      </div>
+
+    </section>
+
+    <footer class="diagnostics-footer">
+
+      <span>
+        DUAL. / Hosting / Diagnostics
+      </span>
+
+      <span>
+        Version 1.0.0
+      </span>
+
+    </footer>
+
+  </main>
+
+  <script type="module">
+
+    import connectivity
+      from "../../core/connectivity.js";
+
+    import {
+      initializeHosting
+    } from "../../engines/hosting/index.js";
+
+    import {
+      getStorageStatuses,
+      disconnectAllStorages
+    } from "../../engines/hosting/storage-registry.js";
+
+    import {
+      runHostingDiagnostics,
+      cleanupHostingDiagnostics
+    } from "./storage.js";
+
+    const $ = id =>
+      document.getElementById(id);
+
+    let busy = false;
+    let connected = false;
+
+    let testReport = null;
+    let cleanupReport = null;
+
+    const REPORT_KEY =
+      "dual.hosting.diagnostics.pending.v1";
+
+    /* ==============================================
+       State
+    ============================================== */
+
+    function setMessage(text, status = "") {
+
+      $("message").textContent = text;
+
+      $("message").className = status
+        ? `message is-${status}`
+        : "message";
+
+    }
+
+    function pendingFiles() {
+
+      return testReport?.testFiles?.length || 0;
+
+    }
+
+    function updateControls() {
+
+      $("connect").disabled = busy;
+
+      $("run").disabled =
+        busy ||
+        !connected ||
+        pendingFiles() > 0;
+
+      $("cleanup").disabled =
+        busy ||
+        !connected ||
+        pendingFiles() === 0;
+
+      $("copy").disabled =
+        busy || !testReport;
+
+    }
+
+    function savePendingReport() {
+
+      try {
+
+        if (pendingFiles()) {
+
+          localStorage.setItem(
+            REPORT_KEY,
+            JSON.stringify(testReport)
+          );
+
+        } else {
+
+          localStorage.removeItem(REPORT_KEY);
+
+        }
+
+        return true;
+
+      } catch {
+
+        return false;
+
+      }
+
+    }
+
+    function restorePendingReport() {
+
+      try {
+
+        const raw =
+          localStorage.getItem(REPORT_KEY);
+
+        if (!raw) return;
+
+        const parsed = JSON.parse(raw);
+
+        if (
+          parsed?.suite === "hosting-storage" &&
+          Array.isArray(parsed.testFiles) &&
+          Array.isArray(parsed.results)
+        ) {
+
+          testReport = parsed;
+
+        }
+
+      } catch {
+
+        setMessage(
+          "Не удалось восстановить предыдущий отчёт.",
+          "warning"
+        );
+
+      }
+
+    }
+
+    /* ==============================================
+       Render
+    ============================================== */
+
+    function render() {
+
+      $("passed").textContent =
+        testReport?.passed ?? "—";
+
+      $("failed").textContent =
+        testReport?.failed ?? "—";
+
+      $("skipped").textContent =
+        testReport?.skipped ?? "—";
+
+      $("files").textContent =
+        pendingFiles();
+
+      $("results").replaceChildren();
+
+      const results = [
+
+        ...(testReport?.results || []),
+
+        ...(cleanupReport?.results || [])
+          .map((item, index) => ({
+
+            ...item,
+
+            id: `C${index + 1}`,
+
+            name: `Очистка: ${item.path}`
+
+          }))
+
+      ];
+
+      for (const item of results) {
+
+        const statusClass = {
+
+          PASS: "passed",
+          FAIL: "failed",
+          SKIP: "skipped"
+
+        }[item.status] || "pending";
+
+        const row =
+          document.createElement("div");
+
+        row.className =
+          `result is-${statusClass}`;
+
+        const status =
+          document.createElement("span");
+
+        status.className = "result-status";
+        status.textContent = item.status;
+
+        const content =
+          document.createElement("div");
+
+        const name =
+          document.createElement("div");
+
+        name.className = "result-name";
+
+        name.textContent =
+          `${item.id || ""} · ${item.name}`;
+
+        content.append(name);
+
+        if (item.code) {
+
+          const error =
+            document.createElement("div");
+
+          error.className = "result-error";
+
+          error.textContent = item.code;
+
+          content.append(error);
+
+        }
+
+        const duration =
+          document.createElement("span");
+
+        duration.className =
+          "result-duration";
+
+        duration.textContent =
+          item.durationMs === undefined
+            ? ""
+            : `${item.durationMs} ms`;
+
+        row.append(
+          status,
+          content,
+          duration
+        );
+
+        $("results").append(row);
+
+      }
+
+      $("report").value = testReport
+        ? JSON.stringify({
+
+            storage: testReport,
+
+            cleanup: cleanupReport
+
+          }, null, 2)
+        : "";
+
+      updateControls();
+
+    }
+
+    /* ==============================================
+       Operation wrapper
+    ============================================== */
+
+    async function execute(operation) {
+
+      if (busy) return;
+
+      busy = true;
+
+      updateControls();
+
+      try {
+
+        await operation();
+
+      } catch (error) {
+
+        setMessage(
+          `Операция не выполнена: ${
+            error?.code || "OPERATION_FAILED"
+          }`,
+          "failed"
+        );
+
+      } finally {
+
+        busy = false;
+
+        render();
+
+      }
+
+    }
+
+    /* ==============================================
+       Connection
+    ============================================== */
+
+    async function connect() {
+
+      await execute(async () => {
+
+        connected = false;
+
+        setMessage(
+          "Проверка подключения…",
+          "running"
+        );
+
+        await connectivity.initialize();
+
+        if (
+          connectivity.getMode() !==
+          connectivity.modes.AUTO
+        ) {
+
+          setMessage(
+            "Переключите DUAL в режим AUTO.",
+            "warning"
+          );
+
+          return;
+
+        }
+
+        await initializeHosting();
+
+        const storages =
+          await getStorageStatuses();
+
+        const providers =
+          connectivity.getProviderStates();
+
+        connected = [
+          "data-01",
+          "media-01"
+        ].every(id =>
+
+          storages.some(storage =>
+            storage.id === id &&
+            storage.connected
+          ) &&
+
+          providers.some(provider =>
+            provider.id ===
+              `hosting.github.${id}` &&
+            provider.status === "verified"
+          )
+
+        );
+
+        setMessage(
+
+          connected
+
+            ? "Оба хранилища подключены."
+
+            : "Подключение не подтверждено. " +
+              "Проверьте сохранение токена " +
+              "в настройках DUAL.",
+
+          connected ? "passed" : "warning"
+
+        );
+
+      });
+
+    }
+
+    /* ==============================================
+       Run diagnostics
+    ============================================== */
+
+    async function run() {
+
+      if (
+        busy ||
+        !connected ||
+        pendingFiles()
+      ) return;
+
+      const confirmed = window.confirm(
+
+        "Запустить реальные операции " +
+        "чтения и записи в GitHub?\n\n" +
+
+        "Будут созданы тестовые файлы " +
+        "в папках data/_test и images/_test.\n\n" +
+
+        "После проверки их необходимо очистить."
+
+      );
+
+      if (!confirmed) return;
+
+      await execute(async () => {
+
+        setMessage(
+          "Выполняется диагностика Hosting…",
+          "running"
+        );
+
+        cleanupReport = null;
+
+        testReport =
+          await runHostingDiagnostics({
+            confirmed: true
+          });
+
+        const saved = savePendingReport();
+
+        setMessage(
+
+          `${testReport.passed} PASS · ` +
+          `${testReport.failed} FAIL · ` +
+          `${testReport.skipped} SKIP.` +
+
+          (
+            saved
+              ? ""
+              : " Не удалось сохранить список " +
+                "тестовых файлов. Не закрывайте страницу."
+          ),
+
+          testReport.failed
+            ? "failed"
+            : "passed"
+
+        );
+
+      });
+
+    }
+
+    /* ==============================================
+       Cleanup
+    ============================================== */
+
+    async function cleanup() {
+
+      if (
+        busy ||
+        !connected ||
+        !pendingFiles()
+      ) return;
+
+      const confirmed = window.confirm(
+
+        "Удалить диагностические файлы " +
+        "из двух репозиториев?\n\n" +
+
+        "Рабочие данные не затрагиваются."
+
+      );
+
+      if (!confirmed) return;
+
+      await execute(async () => {
+
+        setMessage(
+          "Очистка тестовых файлов…",
+          "running"
+        );
+
+        cleanupReport =
+          await cleanupHostingDiagnostics(
+            testReport,
+            {
+              confirmed: true
+            }
+          );
+
+        const failed =
+          cleanupReport.results.filter(
+            item => item.status !== "PASS"
+          );
+
+        testReport.testFiles =
+          failed.map(item => ({
+
+            storageId: item.storageId,
+
+            path: item.path
+
+          }));
+
+        testReport.cleanupRequired =
+          testReport.testFiles.length > 0;
+
+        const saved = savePendingReport();
+
+        setMessage(
+
+          `${cleanupReport.passed} файлов очищено. ` +
+          `${cleanupReport.failed} ошибок.` +
+
+          (
+            saved
+              ? ""
+              : " Не удалось обновить локальный журнал."
+          ),
+
+          cleanupReport.failed
+            ? "failed"
+            : "passed"
+
+        );
+
+      });
+
+    }
+
+    /* ==============================================
+       Events
+    ============================================== */
+
+    $("connect").addEventListener(
+      "click",
+      connect
+    );
+
+    $("run").addEventListener(
+      "click",
+      run
+    );
+
+    $("cleanup").addEventListener(
+      "click",
+      cleanup
+    );
+
+    $("copy").addEventListener(
+      "click",
+      async () => {
+
+        try {
+
+          await navigator.clipboard.writeText(
+            $("report").value
+          );
+
+          setMessage(
+            "Отчёт скопирован.",
+            "passed"
+          );
+
+        } catch {
+
+          $("report").focus();
+          $("report").select();
+
+        }
+
+      }
+    );
+
+    window.addEventListener(
+      "pagehide",
+      event => {
+
+        if (event.persisted) return;
+
+        disconnectAllStorages();
+
+        connectivity.destroy();
+
+      }
+    );
+
+    restorePendingReport();
+
+    render();
+
+  </script>
+
+</body>
+</html>
