@@ -103,7 +103,7 @@
 
   <footer class="diagnostics-footer">
     <span>DUAL. / Hosting / Local Performance</span>
-    <span>Version 1.0.1</span>
+    <span>Version 1.1.0</span>
   </footer>
 
 </main>
@@ -148,10 +148,18 @@
   import {
     createMediaPath
   } from "../../engines/hosting/media-model.js";
+  
+  import {
 
-  const VERSION = "1.0.1";
+    calculateImageHash,
 
-  const EXPECTED = 18;
+    PROCESSING_VERSION
+
+  } from "../../engines/hosting/processing.js";
+  
+  const VERSION = "1.1.0";
+
+  const EXPECTED = 23;
 
   const $ = id => document.getElementById(id);
 
@@ -851,7 +859,7 @@
 
       /* 11 */
 
-      await test("Space / Original removal requires explicit consent", async () => {
+      await test("Space / Invalid cleanup mode rejected", async () => {
 
         await rejects(
 
@@ -863,13 +871,13 @@
 
               ...options,
 
-              discardOriginal: false
+              discardOriginal: "yes"
 
             }
 
           ),
 
-          "CONFIRMATION_REQUIRED"
+          "INVALID_CLEANUP_MODE"
 
         );
 
@@ -998,6 +1006,196 @@
 
       });
 
+      /* ==========================================
+         Partial cleanup diagnostics
+      ========================================== */
+
+      await test("Partial cleanup / Confirmation required", async () => {
+
+        await rejects(
+
+          () => f.space.releasePublishedLocalMedia(
+
+            originalId,
+
+            {
+
+              ...options,
+
+              confirmed: false,
+
+              discardOriginal: false
+
+            }
+
+          ),
+
+          "CONFIRMATION_REQUIRED"
+
+        );
+
+      });
+
+      await test("Partial cleanup / Remote mismatch protects processed copy", async () => {
+
+        const path = published.media.destination.path;
+
+        const previous = f.remote.get(path);
+
+        f.remote.set(path, {
+
+          ...previous,
+
+          sha: "0".repeat(40)
+
+        });
+
+        try {
+
+          await rejects(
+
+            () => f.space.releasePublishedLocalMedia(
+
+              originalId,
+
+              {
+
+                ...options,
+
+                discardOriginal: false
+
+              }
+
+            ),
+
+            "REMOTE_CONTENT_MISMATCH"
+
+          );
+
+          const local = await f.files.getLocalMedia(originalId);
+
+          assert(local.processed instanceof Blob);
+
+        } finally {
+
+          f.remote.set(path, previous);
+
+        }
+
+      });
+
+      await test("Partial cleanup / Original preserved exactly", async () => {
+
+        const before = await f.files.getLocalMedia(originalId);
+
+        const result = await f.space.releasePublishedLocalMedia(
+
+          originalId,
+
+          {
+
+            ...options,
+
+            discardOriginal: false
+
+          }
+
+        );
+
+        const after = await f.files.getLocalMedia(originalId);
+
+        assert(result.removed);
+
+        assert(result.originalRetained);
+
+        assert(!result.originalDiscarded);
+
+        assert(result.releasedBytes === before.processed.size);
+
+        assert(after.original instanceof Blob);
+
+        assert(after.original.size === before.original.size);
+
+        assert(after.originalHash === before.originalHash);
+
+        assert(
+
+          await calculateImageHash(after.original) ===
+
+          before.originalHash
+
+        );
+
+        assert(after.originalName === before.originalName);
+
+        assert(after.createdAt === before.createdAt);
+
+        assert(after.processed === null);
+
+        assert(after.processedHash === null);
+
+        assert(after.processedMetadata === null);
+
+        assert(after.revision === before.revision + 1);
+
+        metrics.partialReleasedBytes = result.releasedBytes;
+
+        options.expectedRevision = after.revision;
+
+      });
+
+      await test("Partial cleanup / Repeated operation is idempotent", async () => {
+
+        const result = await f.space.releasePublishedLocalMedia(
+
+          originalId,
+
+          {
+
+            ...options,
+
+            discardOriginal: false
+
+          }
+
+        );
+
+        assert(!result.removed);
+
+        assert(result.alreadyAbsent);
+
+        assert(result.releasedBytes === 0);
+
+        assert(result.revision === options.expectedRevision);
+
+      });
+
+      await test("Partial cleanup / Remaining storage accurately counted", async () => {
+
+        const usage = await f.space.getLocalSpaceUsage();
+
+        const local = await f.files.getLocalMedia(originalId);
+
+        assert(usage.total === 5);
+
+        assert(usage.reclaimableProcessedBytes === 0);
+
+        assert(
+
+          usage.reclaimableOriginalBytes === local.original.size
+
+        );
+
+        assert(
+
+          usage.totalBytes ===
+
+          initialUsage.totalBytes - metrics.partialReleasedBytes
+
+        );
+
+      });
+      
       /* 16 */
 
       await test("Space / Confirmed local cleanup preserves publication", async () => {
@@ -1036,12 +1234,22 @@
         assert(
 
           usage.totalBytes ===
+          
+            initialUsage.totalBytes -
 
-            initialUsage.totalBytes - result.releasedBytes
+            metrics.partialReleasedBytes -
+
+            result.releasedBytes
 
         );
 
-        metrics.releasedBytes = result.releasedBytes;
+        metrics.fullReleasedBytes = result.releasedBytes;
+
+        metrics.releasedBytes =
+
+          metrics.partialReleasedBytes +
+
+          result.releasedBytes;
 
         metrics.afterCleanupBytes = usage.totalBytes;
 
@@ -1146,7 +1354,9 @@
       importEngineVersion: IMPORT_ENGINE_VERSION,
 
       localSpaceVersion: LOCAL_SPACE_VERSION,
-
+      
+      processingVersion: PROCESSING_VERSION,
+      
       browser: navigator.userAgent,
 
       total: results.length,
@@ -1192,7 +1402,11 @@
         publicationPreservation: true,
 
         originalRemovalConsent: true,
+        
+        partialCleanup: true,
 
+        originalPreservation: true,
+        
         simulatedRemote: true,
 
         realGitHubWrites: false,
