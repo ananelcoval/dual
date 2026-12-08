@@ -30,7 +30,10 @@ import notifications from "./core/notifications.js";
 import systemSettings from "./core/settings-system.js";
 import dataLifecycle from "./core/data-lifecycle.js";
 import trash from "./core/trash.js";
-import { initializeHosting } from "./engines/hosting/index.js";
+import {
+  initializeHosting,
+  destroyHosting
+} from "./engines/hosting/index.js";
 
 import {
   EVENTS,
@@ -4725,36 +4728,6 @@ function subscribe(eventName, handler) {
 
 function installSystemSubscriptions() {
 
-  // Restore Hosting connections when AUTO is enabled.
-
-  subscribe(
-
-    EVENTS.CONNECTION_MODE_CHANGED,
-
-    () => {
-
-      if (
-        destroyed ||
-        !CONFIG.connectivity.enabled ||
-        connectivity.getMode() !== connectivity.modes.AUTO
-      ) {
-
-        return;
-
-      }
-
-      void initializeHosting().catch(error => {
-
-        reportError(error, {
-          source: "hosting-connection-restoration"
-        });
-
-      });
-
-    }
-
-  );
-
   subscribe(
 
     EVENTS.LIFECYCLE_STATE_CHANGED,
@@ -5261,12 +5234,9 @@ async function performInitialization() {
 
     scheduleViewportUpdate();
 
-    // Restore Hosting connections without blocking startup.
+      // Initialize Hosting without blocking startup.
 
-    if (
-      CONFIG.connectivity.enabled &&
-      connectivity.getMode() === connectivity.modes.AUTO
-    ) {
+    if (CONFIG.connectivity.enabled) {
 
       void initializeHosting().catch(error => {
 
@@ -5436,6 +5406,8 @@ export function destroy() {
   illustrationResolver.destroy();
 
   sessionAppearance.destroy();
+
+  destroyHosting();
 
   connectivity.destroy();
 
