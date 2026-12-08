@@ -111,6 +111,12 @@ const GROUPS = [
     id: "security",
     name: "Модульность и безопасность",
     order: 120
+  },
+
+  {
+    id: "hosting",
+    name: "Hosting",
+    order: 130
   }
 
 ];
@@ -349,9 +355,52 @@ const SUITES = [
 
     automated: true
 
+
+  },
+
+  // --------------------------------------------------
+  // Hosting 02.1 — Storage
+  // --------------------------------------------------
+
+  {
+
+    id: "hosting-storage",
+
+    group: "hosting",
+
+    foundation: "02.1",
+
+    name: "Хранилища и GitHub",
+
+    description:
+      "Подключение репозиториев, чтение, запись, " +
+      "загрузка изображений, публичные ссылки " +
+      "и очистка тестовых файлов.",
+
+    type: DIAGNOSTIC_TYPES.PAGE,
+
+    path: "./hosting/index.html",
+
+    entry: null,
+
+    order: 10,
+
+    timeoutMs: 120000,
+
+    enabled: true,
+
+    isolation: false,
+
+    persistentStorage: false,
+
+    reloadRequired: false,
+
+    automated: false
+
   }
 
 ];
+
 
 // ==================================================
 // 04. IMMUTABLE REGISTRY
