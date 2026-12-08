@@ -30,6 +30,7 @@ import notifications from "./core/notifications.js";
 import systemSettings from "./core/settings-system.js";
 import dataLifecycle from "./core/data-lifecycle.js";
 import trash from "./core/trash.js";
+import { initializeHosting } from "./engines/hosting/index.js";
 
 import {
   EVENTS,
@@ -5227,6 +5228,23 @@ async function performInitialization() {
     scheduleWorkspaceUpdate();
 
     scheduleViewportUpdate();
+
+    // Restore Hosting connections without blocking startup.
+
+    if (
+      CONFIG.connectivity.enabled &&
+      connectivity.getMode() === connectivity.modes.AUTO
+    ) {
+
+      void initializeHosting().catch(error => {
+
+        reportError(error, {
+          source: "hosting-initialization"
+        });
+
+      });
+
+    }
 
     console.info(
 
