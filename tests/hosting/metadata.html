@@ -1,0 +1,2703 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+
+  <meta name="robots" content="noindex, nofollow">
+
+  <title>DUAL. — Metadata Diagnostics</title>
+
+  <link rel="stylesheet" href="../diagnostics.css">
+
+  <style>
+
+    .metadata-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 16px 0;
+    }
+
+    .metadata-note {
+      font-size: 13px;
+      line-height: 1.7;
+    }
+
+    .metadata-progress {
+      height: 7px;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #e3ded5;
+      margin: 16px 0;
+    }
+
+    #progress {
+      width: 0;
+      height: 100%;
+      background: #42694e;
+      transition: width .15s;
+    }
+
+    #report {
+      width: 100%;
+      min-height: 320px;
+      box-sizing: border-box;
+    }
+
+    .metadata-warning {
+      padding: 14px;
+      margin: 16px 0;
+      background: #f5efe3;
+      border-left: 3px solid #946921;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+<main class="diagnostics-shell">
+
+  <header class="diagnostics-header">
+
+    <div>
+
+      <div class="brand">DUAL.</div>
+
+      <div class="eyebrow">
+        Hosting / Performance
+      </div>
+
+      <h1 class="diagnostics-title">
+        Metadata Storage Diagnostics
+      </h1>
+
+      <p class="diagnostics-subtitle">
+        IndexedDB, индексация, контроль ревизий
+        и нагрузочная диагностика.
+      </p>
+
+    </div>
+
+    <a class="button secondary" href="./index.html">
+      Hosting Diagnostics
+    </a>
+
+  </header>
+
+  <section class="summary">
+
+    <div class="metric is-passed">
+
+      <div class="metric-label">PASS</div>
+
+      <div class="metric-value" id="passed">0</div>
+
+    </div>
+
+    <div class="metric is-failed">
+
+      <div class="metric-label">FAIL</div>
+
+      <div class="metric-value" id="failed">0</div>
+
+    </div>
+
+    <div class="metric">
+
+      <div class="metric-label">Записей</div>
+
+      <div class="metric-value" id="records">0</div>
+
+    </div>
+
+    <div class="metric">
+
+      <div class="metric-label">Поиск SHA-256</div>
+
+      <div class="metric-value" id="lookup">—</div>
+
+    </div>
+
+  </section>
+
+  <div class="metadata-warning">
+
+    Диагностика использует отдельную базу IndexedDB
+    и синтетические метаданные.
+
+    Реальные фотографии, рабочие записи DUAL
+    и удалённые репозитории не изменяются.
+
+  </div>
+
+  <section class="control-panel">
+
+    <h3>Автоматическая диагностика</h3>
+
+    <div class="metadata-actions">
+
+      <button class="button" id="run">
+        Запустить все тесты
+      </button>
+
+    </div>
+
+    <h3>Проверка восстановления</h3>
+
+    <div class="metadata-actions">
+
+      <button class="button secondary" id="checkpoint">
+        Создать контрольную точку
+      </button>
+
+      <button class="button secondary" id="reload">
+        Перезагрузить страницу
+      </button>
+
+      <button class="button" id="verify">
+        Проверить восстановление
+      </button>
+
+    </div>
+
+    <h3>Завершение</h3>
+
+    <div class="metadata-actions">
+
+      <button class="button secondary" id="cleanup">
+        Очистить тестовую базу
+      </button>
+
+      <button class="button secondary" id="copy">
+        Скопировать отчёт
+      </button>
+
+    </div>
+
+    <div class="metadata-progress">
+
+      <div id="progress"></div>
+
+    </div>
+
+    <p class="metadata-note" id="checkpoint-info">
+      Контрольная точка отсутствует.
+    </p>
+
+  </section>
+
+  <div class="message" id="message" role="status">
+    Диагностика готова.
+  </div>
+
+  <section id="results"></section>
+
+  <section class="section">
+
+    <div class="section-header">
+
+      <h2 class="section-title">
+        Диагностический отчёт
+      </h2>
+
+    </div>
+
+    <textarea
+      class="report-output"
+      id="report"
+      readonly
+      aria-label="Диагностический отчёт"
+    ></textarea>
+
+  </section>
+
+  <footer class="diagnostics-footer">
+
+    <span>DUAL. / Hosting / Metadata</span>
+
+    <span>Version 1.0.0</span>
+
+  </footer>
+
+</main>
+
+<script type="module">
+
+  import {
+
+    createHostingMetadataAdapter,
+
+    HOSTING_METADATA_VERSION
+
+  } from "../../engines/hosting/metadata-storage.js";
+
+  import {
+
+    registerAdapter,
+
+    readRecord,
+
+    write,
+
+    remove,
+
+    list,
+
+    exportRecords,
+
+    validateBackup,
+
+    getProviderInfo,
+
+    subscribeChanges
+
+  } from "../../core/storage.js";
+
+  /* ==============================================
+     Configuration
+  ============================================== */
+
+  const VERSION = "1.0.0";
+
+  const DATABASE =
+    "dual.diagnostics.hosting-metadata.v1";
+
+  const PROVIDER =
+    "diagnostic-hosting-metadata";
+
+  const REPORT_KEY =
+    "dual.diagnostics.hosting-metadata.report.v1";
+
+  const CHECKPOINT_KEY =
+    "dual.diagnostics.hosting-metadata.checkpoint.v1";
+
+  const LOCK_NAME =
+    "dual:diagnostics:hosting-metadata";
+
+  const SESSION_ID = crypto.randomUUID();
+
+  const TARGET = 10000;
+
+  const CHUNK_SIZE = 100;
+
+  const MEDIA_PREFIX =
+    "system/hosting/media/";
+
+  const QUEUE_PREFIX =
+    "system/hosting/upload-queue/";
+
+  const INTENT_PREFIX =
+    "system/hosting/publication-intents/";
+
+  const $ = id => document.getElementById(id);
+
+  const adapter = createHostingMetadataAdapter({
+
+    databaseName: DATABASE
+
+  });
+
+  const secondAdapter = createHostingMetadataAdapter({
+
+    databaseName: DATABASE
+
+  });
+
+  registerAdapter(
+
+    PROVIDER,
+
+    adapter,
+
+    {
+
+      type: "indexeddb",
+
+      visibility: "private",
+
+      writable: true,
+
+      capabilities: {
+
+        atomicRevisionCheck: true,
+
+        remote: false,
+
+        binary: false
+
+      }
+
+    }
+
+  );
+
+  let results = [];
+
+  let metrics = {};
+
+  let busy = false;
+
+  let recordCount = 0;
+
+  let automaticComplete = false;
+
+  let cleanupComplete = false;
+
+  /* ==============================================
+     Persistent diagnostic report
+  ============================================== */
+
+  try {
+
+    const saved = JSON.parse(
+
+      sessionStorage.getItem(REPORT_KEY) || "null"
+
+    );
+
+    if (saved) {
+
+      results = Array.isArray(saved.results)
+
+        ? saved.results
+
+        : [];
+
+      metrics = saved.metrics || {};
+
+      recordCount = saved.recordCount || 0;
+
+      automaticComplete =
+        saved.automaticComplete === true;
+
+      cleanupComplete =
+        saved.cleanupComplete === true;
+
+    }
+
+  } catch {
+
+    results = [];
+
+    metrics = {};
+
+  }
+
+  function checkpoint() {
+
+    const raw = localStorage.getItem(CHECKPOINT_KEY);
+
+    return raw ? JSON.parse(raw) : null;
+
+  }
+
+  function saveReport() {
+
+    sessionStorage.setItem(
+
+      REPORT_KEY,
+
+      JSON.stringify({
+
+        results,
+
+        metrics,
+
+        recordCount,
+
+        automaticComplete,
+
+        cleanupComplete
+
+      })
+
+    );
+
+  }
+
+  /* ==============================================
+     Assertions
+  ============================================== */
+
+  function assert(condition, message = "Assertion failed") {
+
+    if (!condition) {
+
+      throw new Error(message);
+
+    }
+
+  }
+
+  async function rejects(operation, expectedCode) {
+
+    try {
+
+      await operation();
+
+    } catch (error) {
+
+      assert(
+
+        error?.code === expectedCode,
+
+        `Expected ${expectedCode}, got ${error?.code}`
+
+      );
+
+      return;
+
+    }
+
+    throw new Error(
+
+      `Expected rejection: ${expectedCode}`
+
+    );
+
+  }
+
+  function equal(a, b) {
+
+    return JSON.stringify(a) === JSON.stringify(b);
+
+  }
+
+  function elapsed(started) {
+
+    return Number(
+
+      (performance.now() - started).toFixed(2)
+
+    );
+
+  }
+
+  async function test(
+
+    name,
+
+    operation,
+
+    group = "automatic"
+
+  ) {
+
+    const started = performance.now();
+
+    try {
+
+      const details = await operation();
+
+      results.push({
+
+        name,
+
+        group,
+
+        status: "PASS",
+
+        durationMs: elapsed(started),
+
+        ...(details || {})
+
+      });
+
+      return true;
+
+    } catch (error) {
+
+      results.push({
+
+        name,
+
+        group,
+
+        status: "FAIL",
+
+        durationMs: elapsed(started),
+
+        code: error?.code || "ASSERTION_FAILED",
+
+        error: error?.message || "Unknown error"
+
+      });
+
+      return false;
+
+    } finally {
+
+      saveReport();
+
+      render();
+
+    }
+
+  }
+
+  /* ==============================================
+     Synthetic records
+  ============================================== */
+
+  function hash(value) {
+
+    return value.toString(16).padStart(64, "0");
+
+  }
+
+  function mediaId(index) {
+
+    return "media-load-" +
+
+      String(index).padStart(5, "0");
+
+  }
+
+  function mediaKey(index) {
+
+    return MEDIA_PREFIX + mediaId(index);
+
+  }
+
+  function envelope(
+
+    data,
+
+    revision = 1
+
+  ) {
+
+    return {
+
+      schemaVersion: 1,
+
+      revision,
+
+      scope: "system",
+
+      visibility: "private",
+
+      createdAt: "2026-01-01T00:00:00.000Z",
+
+      updatedAt: new Date().toISOString(),
+
+      data
+
+    };
+
+  }
+
+  function mediaRecord(
+
+    index,
+
+    {
+
+      visibility = index % 2 === 0
+
+        ? "public"
+
+        : "private",
+
+      status = index % 4 < 2
+
+        ? "published"
+
+        : "queued",
+
+      originalHash = hash(index + 1),
+
+      processedHash = hash(index + TARGET + 1),
+
+      revision = 1
+
+    } = {}
+
+  ) {
+
+    return envelope({
+
+      schemaVersion: 1,
+
+      id: mediaId(index),
+
+      name: `Image ${index}`,
+
+      originalName: `Image ${index}.png`,
+
+      visibility,
+
+      status,
+
+      original: {
+
+        mimeType: "image/png",
+
+        width: 3464,
+
+        height: 3464,
+
+        size: 7000000,
+
+        hasAlpha: true,
+
+        sha256: originalHash
+
+      },
+
+      processed: {
+
+        mimeType: "image/png",
+
+        width: 1400,
+
+        height: 1400,
+
+        size: 1400000,
+
+        hasAlpha: true,
+
+        sha256: processedHash
+
+      },
+
+      destination: null,
+
+      createdAt: "2026-01-01T00:00:00.000Z",
+
+      updatedAt: "2026-01-01T00:00:00.000Z"
+
+    }, revision);
+
+  }
+
+  /* ==============================================
+     Diagnostic database lifecycle
+  ============================================== */
+
+  async function deleteTestDatabase() {
+
+    await adapter.close();
+
+    await secondAdapter.close();
+
+    return new Promise((resolve, reject) => {
+
+      const request = indexedDB.deleteDatabase(
+
+        DATABASE
+
+      );
+
+      request.onsuccess = () => resolve(true);
+
+      request.onerror = () => reject(
+
+        request.error ||
+
+        new Error("Не удалось удалить тестовую базу.")
+
+      );
+
+      request.onblocked = () => reject(
+
+        new Error(
+
+          "Тестовая база открыта в другой вкладке."
+
+        )
+
+      );
+
+    });
+
+  }
+
+  async function withDiagnosticLock(operation) {
+
+    if (!navigator.locks?.request) {
+
+      throw new Error(
+
+        "Web Locks недоступен в браузере."
+
+      );
+
+    }
+
+    return navigator.locks.request(
+
+      LOCK_NAME,
+
+      {
+
+        mode: "exclusive",
+
+        ifAvailable: true
+
+      },
+
+      async lock => {
+
+        if (!lock) {
+
+          throw new Error(
+
+            "Диагностика уже запущена в другой вкладке."
+
+          );
+
+        }
+
+        return operation();
+
+      }
+
+    );
+
+  }
+
+  function progress(value) {
+
+    $("progress").style.width =
+
+      `${Math.max(0, Math.min(100, value))}%`;
+
+  }
+
+  async function yieldToBrowser() {
+
+    await new Promise(
+
+      resolve => setTimeout(resolve, 0)
+
+    );
+
+  }
+
+  /* ==============================================
+     Automatic diagnostics
+  ============================================== */
+
+  async function runTests() {
+
+    if (checkpoint()) {
+
+      throw new Error(
+
+        "Сначала завершите проверку контрольной точки " +
+
+        "или очистите тестовую базу."
+
+      );
+
+    }
+
+    await deleteTestDatabase();
+
+    results = [];
+
+    metrics = {};
+
+    recordCount = 0;
+
+    automaticComplete = false;
+
+    cleanupComplete = false;
+
+    progress(0);
+
+    render();
+
+    const started = performance.now();
+
+    const key = MEDIA_PREFIX + "fixture-01";
+
+    const fixture = envelope({
+
+      id: "fixture-01",
+
+      name: "Original fixture",
+
+      visibility: "public",
+
+      status: "queued",
+
+      original: {
+
+        sha256: hash(90001)
+
+      },
+
+      processed: {
+
+        sha256: hash(90002)
+
+      }
+
+    });
+
+    /* 01 */
+
+    await test("Database / IndexedDB opens", async () => {
+
+      await adapter.open();
+
+      assert(await adapter.read(key) === null);
+
+    });
+
+    /* 02 */
+
+    await test("Records / Create and read", async () => {
+
+      await adapter.write(
+
+        key,
+
+        fixture,
+
+        {
+
+          expectedRevision: 0,
+
+          previous: null
+
+        }
+
+      );
+
+      const saved = await adapter.read(key);
+
+      assert(equal(saved, fixture));
+
+    });
+
+    /* 03 */
+
+    await test("Records / Returned data is isolated", async () => {
+
+      const saved = await adapter.read(key);
+
+      saved.data.name = "Changed in memory";
+
+      const current = await adapter.read(key);
+
+      assert(
+
+        current.data.name === "Original fixture"
+
+      );
+
+    });
+
+    /* 04 */
+
+    await test("Records / Update revision", async () => {
+
+      const previous = await adapter.read(key);
+
+      const next = {
+
+        ...previous,
+
+        revision: 2,
+
+        data: {
+
+          ...previous.data,
+
+          name: "Updated fixture"
+
+        }
+
+      };
+
+      await adapter.write(key, next, {
+
+        previous,
+
+        expectedRevision: 1
+
+      });
+
+      const current = await adapter.read(key);
+
+      assert(current.revision === 2);
+
+      assert(current.data.name === "Updated fixture");
+
+    });
+
+    /* 05 */
+
+    await test("Revision / Stale update rejected", async () => {
+
+      await rejects(
+
+        () => adapter.write(
+
+          key,
+
+          { ...fixture, revision: 2 },
+
+          {
+
+            previous: fixture,
+
+            expectedRevision: 1
+
+          }
+
+        ),
+
+        "REVISION_CONFLICT"
+
+      );
+
+      assert((await adapter.read(key)).revision === 2);
+
+    });
+
+    /* 06 */
+
+    await test("Revision / Same revision with changed previous rejected", async () => {
+
+      const current = await adapter.read(key);
+
+      const incorrect = {
+
+        ...current,
+
+        data: {
+
+          ...current.data,
+
+          name: "Incorrect previous value"
+
+        }
+
+      };
+
+      await rejects(
+
+        () => adapter.write(
+
+          key,
+
+          { ...current, revision: 3 },
+
+          {
+
+            previous: incorrect,
+
+            expectedRevision: 2
+
+          }
+
+        ),
+
+        "REVISION_CONFLICT"
+
+      );
+
+    });
+
+    /* 07 */
+
+    await test("Concurrency / Two database connections compete", async () => {
+
+      await secondAdapter.open();
+
+      const previous = await adapter.read(key);
+
+      const makeRecord = name => ({
+
+        ...previous,
+
+        revision: 3,
+
+        data: {
+
+          ...previous.data,
+
+          name
+
+        }
+
+      });
+
+      const attempts = await Promise.allSettled([
+
+        adapter.write(
+
+          key,
+
+          makeRecord("Writer A"),
+
+          {
+
+            previous,
+
+            expectedRevision: 2
+
+          }
+
+        ),
+
+        secondAdapter.write(
+
+          key,
+
+          makeRecord("Writer B"),
+
+          {
+
+            previous,
+
+            expectedRevision: 2
+
+          }
+
+        )
+
+      ]);
+
+      const successful = attempts.filter(
+
+        item => item.status === "fulfilled"
+
+      );
+
+      const failed = attempts.filter(
+
+        item => item.status === "rejected"
+
+      );
+
+      assert(successful.length === 1);
+
+      assert(failed.length === 1);
+
+      assert(
+
+        failed[0].reason.code === "REVISION_CONFLICT"
+
+      );
+
+      const saved = await adapter.read(key);
+
+      assert(saved.revision === 3);
+
+      assert(
+
+        ["Writer A", "Writer B"].includes(saved.data.name)
+
+      );
+
+    });
+
+    /* 08 */
+
+    await test("Keys / Non-hosting writes rejected", async () => {
+
+      await rejects(
+
+        () => adapter.write(
+
+          "system/settings/forbidden",
+
+          fixture
+
+        ),
+
+        "INVALID_HOSTING_KEY"
+
+      );
+
+    });
+
+    /* 09 */
+
+    await test("Index / Original hash lookup", async () => {
+
+      const found = await adapter.findByHash(
+
+        hash(90001),
+
+        {
+
+          visibility: "public",
+
+          type: "original"
+
+        }
+
+      );
+
+      assert(found.length === 1);
+
+      assert(found[0].data.id === "fixture-01");
+
+    });
+
+    /* 10 */
+
+    await test("Index / Processed hash lookup", async () => {
+
+      const found = await adapter.findByHash(
+
+        hash(90002),
+
+        {
+
+          visibility: "public",
+
+          type: "processed"
+
+        }
+
+      );
+
+      assert(found.length === 1);
+
+      assert(found[0].data.id === "fixture-01");
+
+    });
+
+    /* 11 */
+
+    await test("Privacy / Hash lookup separates visibility", async () => {
+
+      const privateKey = MEDIA_PREFIX + "private-fixture";
+
+      await adapter.write(
+
+        privateKey,
+
+        envelope({
+
+          ...fixture.data,
+
+          id: "private-fixture",
+
+          visibility: "private"
+
+        }),
+
+        {
+
+          previous: null,
+
+          expectedRevision: 0
+
+        }
+
+      );
+
+      const publicItems = await adapter.findByHash(
+
+        hash(90001),
+
+        { visibility: "public" }
+
+      );
+
+      const privateItems = await adapter.findByHash(
+
+        hash(90001),
+
+        { visibility: "private" }
+
+      );
+
+      assert(publicItems.length === 1);
+
+      assert(privateItems.length === 1);
+
+      assert(
+
+        publicItems[0].data.visibility === "public"
+
+      );
+
+      assert(
+
+        privateItems[0].data.visibility === "private"
+
+      );
+
+    });
+
+    /* 12 */
+
+    await test("Index / Update removes old index entry", async () => {
+
+      const previous = await adapter.read(key);
+
+      const updated = {
+
+        ...previous,
+
+        revision: previous.revision + 1,
+
+        data: {
+
+          ...previous.data,
+
+          status: "published",
+
+          original: {
+
+            sha256: hash(90003)
+
+          }
+
+        }
+
+      };
+
+      await adapter.write(key, updated, {
+
+        previous,
+
+        expectedRevision: previous.revision
+
+      });
+
+      const old = await adapter.findByHash(
+
+        hash(90001),
+
+        { visibility: "public" }
+
+      );
+
+      const current = await adapter.findByHash(
+
+        hash(90003),
+
+        { visibility: "public" }
+
+      );
+
+      assert(old.length === 0);
+
+      assert(current.length === 1);
+
+      const published = await adapter.query({
+
+        kind: "media",
+
+        visibility: "public",
+
+        status: "published"
+
+      });
+
+      assert(published.total === 1);
+
+    });
+
+    /* 13 */
+
+    await test("Records / Revision-protected removal", async () => {
+
+      const previous = await adapter.read(key);
+
+      await rejects(
+
+        () => adapter.remove(key, {
+
+          expectedRevision: 1
+
+        }),
+
+        "REVISION_CONFLICT"
+
+      );
+
+      assert(await adapter.read(key));
+
+      await adapter.remove(key, {
+
+        previous,
+
+        expectedRevision: previous.revision
+
+      });
+
+      assert(await adapter.read(key) === null);
+
+      const found = await adapter.findByHash(
+
+        hash(90003),
+
+        { visibility: "public" }
+
+      );
+
+      assert(found.length === 0);
+
+    });
+
+    /* 14 */
+
+    await test("Storage API / Managed record lifecycle", async () => {
+
+      const managedKey = "hosting/media/core-fixture";
+
+      const changes = [];
+
+      const unsubscribe = subscribeChanges(change => {
+
+        if (
+
+          change.provider === PROVIDER &&
+
+          change.key === managedKey
+
+        ) {
+
+          changes.push(change);
+
+        }
+
+      });
+
+      try {
+
+        const created = await write(
+
+          managedKey,
+
+          {
+
+            id: "core-fixture",
+
+            visibility: "private",
+
+            status: "local"
+
+          },
+
+          {
+
+            provider: PROVIDER,
+
+            scope: "system",
+
+            visibility: "private",
+
+            schemaVersion: 1,
+
+            expectedRevision: 0,
+
+            source: "diagnostic"
+
+          }
+
+        );
+
+        assert(created.revision === 1);
+
+        const updated = await write(
+
+          managedKey,
+
+          {
+
+            ...created.data,
+
+            status: "queued"
+
+          },
+
+          {
+
+            provider: PROVIDER,
+
+            scope: "system",
+
+            visibility: "private",
+
+            schemaVersion: 1,
+
+            expectedRevision: 1,
+
+            source: "diagnostic"
+
+          }
+
+        );
+
+        assert(updated.revision === 2);
+
+        const restored = await readRecord(
+
+          managedKey,
+
+          {
+
+            provider: PROVIDER,
+
+            scope: "system"
+
+          }
+
+        );
+
+        assert(restored.data.status === "queued");
+
+        assert(restored.revision === 2);
+
+        assert(restored.visibility === "private");
+
+        await rejects(
+
+          () => write(
+
+            managedKey,
+
+            created.data,
+
+            {
+
+              provider: PROVIDER,
+
+              scope: "system",
+
+              schemaVersion: 1,
+
+              expectedRevision: 1
+
+            }
+
+          ),
+
+          "REVISION_CONFLICT"
+
+        );
+
+        const keys = await list({
+
+          provider: PROVIDER,
+
+          scope: "system",
+
+          prefix: "hosting/media"
+
+        });
+
+        assert(keys.includes(managedKey));
+
+        await remove(managedKey, {
+
+          provider: PROVIDER,
+
+          scope: "system",
+
+          expectedRevision: 2,
+
+          confirmed: true,
+
+          source: "diagnostic"
+
+        });
+
+        assert(
+
+          await readRecord(managedKey, {
+
+            provider: PROVIDER,
+
+            scope: "system"
+
+          }) === null
+
+        );
+
+        assert(changes.length === 3);
+
+        assert(changes[0].action === "write");
+
+        assert(changes[1].action === "write");
+
+        assert(changes[2].action === "remove");
+
+      } finally {
+
+        unsubscribe();
+
+      }
+
+    });
+
+    /* 15 */
+
+    await test("Storage API / Adapter capabilities", async () => {
+
+      const info = getProviderInfo(PROVIDER);
+
+      assert(info.visibility === "private");
+
+      assert(info.type === "indexeddb");
+
+      assert(info.capabilities.remote === false);
+
+      assert(info.capabilities.atomicRevisionCheck === true);
+
+    });
+
+    /* 16 */
+
+    await test("Backup / Managed metadata export", async () => {
+
+      const backup = await exportRecords({
+
+        provider: PROVIDER,
+
+        scope: "system",
+
+        prefix: "hosting/media"
+
+      });
+
+      assert(backup.complete === true);
+
+      assert(backup.records.length === 1);
+
+      const verification = await validateBackup(backup);
+
+      assert(verification.valid === true);
+
+      assert(verification.recordCount === 1);
+
+    });
+
+    /* 17 */
+
+    await test("Queue / Phase index", async () => {
+
+      await adapter.write(
+
+        QUEUE_PREFIX + "queue-fixture",
+
+        envelope({
+
+          id: "queue-fixture",
+
+          phase: "staged",
+
+          visibility: "public"
+
+        }),
+
+        { expectedRevision: 0 }
+
+      );
+
+      const result = await adapter.query({
+
+        kind: "queue",
+
+        status: "staged"
+
+      });
+
+      assert(result.total === 1);
+
+      assert(result.items[0].data.phase === "staged");
+
+    });
+
+    /* 18 */
+
+    await test("Runtime / Active intent index", async () => {
+
+      for (const status of [
+
+        "active", "paused", "completed", "blocked"
+
+      ]) {
+
+        await adapter.write(
+
+          INTENT_PREFIX + `intent-${status}`,
+
+          envelope({
+
+            id: `intent-${status}`,
+
+            visibility: "public",
+
+            status
+
+          }),
+
+          { expectedRevision: 0 }
+
+        );
+
+      }
+
+      const result = await adapter.query({
+
+        kind: "intent",
+
+        status: "active"
+
+      });
+
+      assert(result.total === 1);
+
+      assert(
+
+        result.items[0].data.id === "intent-active"
+
+      );
+
+    });
+
+    /* 19 */
+
+    await test("Load / Create 10000 media records", async () => {
+
+      const begin = performance.now();
+
+      $("message").textContent =
+
+        "Создание 10 000 синтетических записей…";
+
+      for (
+
+        let offset = 0;
+
+        offset < TARGET;
+
+        offset += CHUNK_SIZE
+
+      ) {
+
+        const batch = [];
+
+        const end = Math.min(
+
+          TARGET,
+
+          offset + CHUNK_SIZE
+
+        );
+
+        for (let index = offset; index < end; index++) {
+
+          batch.push(
+
+            adapter.write(
+
+              mediaKey(index),
+
+              mediaRecord(index),
+
+              {
+
+                expectedRevision: 0,
+
+                previous: null
+
+              }
+
+            )
+
+          );
+
+        }
+
+        const outcomes = await Promise.allSettled(batch);
+
+        const failure = outcomes.find(
+
+          item => item.status === "rejected"
+
+        );
+
+        if (failure) throw failure.reason;
+
+        recordCount = end;
+
+        $("records").textContent =
+
+          recordCount.toLocaleString("ru-RU");
+
+        progress(end / TARGET * 100);
+
+        $("message").textContent =
+
+          `Создано ${end} из ${TARGET} записей.`;
+
+        await yieldToBrowser();
+
+      }
+
+      metrics.seedDurationMs = elapsed(begin);
+
+      const result = await adapter.query({
+
+        kind: "media",
+
+        limit: 1
+
+      });
+
+      assert(result.total === TARGET + 1);
+
+      return {
+
+        inserted: TARGET,
+
+        mediaCount: result.total
+
+      };
+
+    });
+
+    /* 20 */
+
+    await test("Pagination / First 50 records", async () => {
+
+      const begin = performance.now();
+
+      const result = await adapter.query({
+
+        kind: "media",
+
+        limit: 50
+
+      });
+
+      metrics.firstPageMs = elapsed(begin);
+
+      assert(result.items.length === 50);
+
+      assert(result.total === TARGET + 1);
+
+      assert(result.hasMore === true);
+
+    });
+
+    /* 21 */
+
+    await test("Pagination / Distant page", async () => {
+
+      const begin = performance.now();
+
+      const result = await adapter.query({
+
+        kind: "media",
+
+        offset: 9000,
+
+        limit: 50
+
+      });
+
+      metrics.distantPageMs = elapsed(begin);
+
+      assert(result.items.length === 50);
+
+      assert(result.total === TARGET + 1);
+
+      assert(
+
+        result.items[0].data.id === mediaId(9000)
+
+      );
+
+    });
+
+    /* 22 */
+
+    await test("Pagination / No repeated records between pages", async () => {
+
+      const first = await adapter.query({
+
+        kind: "media",
+
+        offset: 100,
+
+        limit: 100
+
+      });
+
+      const second = await adapter.query({
+
+        kind: "media",
+
+        offset: 200,
+
+        limit: 100
+
+      });
+
+      const ids = new Set([
+
+        ...first.items.map(item => item.data.id),
+
+        ...second.items.map(item => item.data.id)
+
+      ]);
+
+      assert(ids.size === 200);
+
+    });
+
+    /* 23 */
+
+    await test("Pagination / End of collection", async () => {
+
+      const result = await adapter.query({
+
+        kind: "media",
+
+        offset: TARGET - 5,
+
+        limit: 50
+
+      });
+
+      assert(result.items.length === 6);
+
+      assert(result.hasMore === false);
+
+    });
+
+    /* 24 */
+
+    await test("Pagination / Offset beyond collection", async () => {
+
+      const result = await adapter.query({
+
+        kind: "media",
+
+        offset: TARGET + 100,
+
+        limit: 50
+
+      });
+
+      assert(result.items.length === 0);
+
+      assert(result.hasMore === false);
+
+      assert(result.total === TARGET + 1);
+
+    });
+
+    /* 25 */
+
+    await test("Index / Visibility and status filter", async () => {
+
+      const begin = performance.now();
+
+      const result = await adapter.query({
+
+        kind: "media",
+
+        visibility: "public",
+
+        status: "published",
+
+        limit: 50
+
+      });
+
+      metrics.filteredPageMs = elapsed(begin);
+
+      assert(result.total === 2500);
+
+      assert(result.items.length === 50);
+
+      assert(result.items.every(item =>
+
+        item.data.visibility === "public" &&
+
+        item.data.status === "published"
+
+      ));
+
+    });
+
+    /* 26 */
+
+    await test("Index / Exact SHA-256 search in 10000 records", async () => {
+
+      const index = 6788;
+
+      const begin = performance.now();
+
+      const found = await adapter.findByHash(
+
+        hash(index + 1),
+
+        { visibility: "public" }
+
+      );
+
+      metrics.hashLookupMs = elapsed(begin);
+
+      assert(found.length === 1);
+
+      assert(found[0].data.id === mediaId(index));
+
+    });
+
+    /* 27 */
+
+    await test("Index / 100 repeated SHA-256 searches", async () => {
+
+      const timings = [];
+
+      for (let i = 0; i < 100; i++) {
+
+        const index = (i * 98) % TARGET;
+
+        const begin = performance.now();
+
+        const found = await adapter.findByHash(
+
+          hash(index + 1),
+
+          { visibility: "public" }
+
+        );
+
+        timings.push(elapsed(begin));
+
+        assert(found.length === 1);
+
+        assert(found[0].data.id === mediaId(index));
+
+      }
+
+      timings.sort((a, b) => a - b);
+
+      metrics.hashSearch = {
+
+        samples: timings.length,
+
+        meanMs: Number(
+
+          (
+
+            timings.reduce((a, b) => a + b, 0) /
+
+            timings.length
+
+          ).toFixed(2)
+
+        ),
+
+        medianMs: Number(
+
+          ((timings[49] + timings[50]) / 2).toFixed(2)
+
+        ),
+
+        p95Ms: timings[94],
+
+        maxMs: timings[99]
+
+      };
+
+    });
+
+    /* 28 */
+
+    await test("Index / Unknown SHA returns no records", async () => {
+
+      const result = await adapter.findByHash(
+
+        hash(9999999),
+
+        { visibility: "public" }
+
+      );
+
+      assert(result.length === 0);
+
+    });
+
+    /* 29 */
+
+    await test("Index / Active queue isolated from large registry", async () => {
+
+      const begin = performance.now();
+
+      const active = await adapter.query({
+
+        kind: "intent",
+
+        status: "active"
+
+      });
+
+      metrics.activeIntentQueryMs = elapsed(begin);
+
+      assert(active.total === 1);
+
+      assert(active.items.length === 1);
+
+      assert(active.items[0].data.status === "active");
+
+    });
+
+    /* 30 */
+
+    await test("Persistence / Close and reopen database", async () => {
+
+      await adapter.close();
+
+      await secondAdapter.close();
+
+      await adapter.open();
+
+      const saved = await adapter.read(mediaKey(9999));
+
+      assert(saved);
+
+      assert(saved.data.id === mediaId(9999));
+
+      assert(saved.revision === 1);
+
+      assert(saved.data.original.sha256 === hash(10000));
+
+      const result = await adapter.query({
+
+        kind: "media",
+
+        limit: 1
+
+      });
+
+      assert(result.total === TARGET + 1);
+
+    });
+
+    metrics.automaticDurationMs = elapsed(started);
+
+    automaticComplete =
+
+      results.filter(item =>
+
+        item.group === "automatic"
+
+      ).length === 30 &&
+
+      results.every(item => item.status === "PASS");
+
+    progress(100);
+
+    saveReport();
+
+    render();
+
+  }
+
+  /* ==============================================
+     Reload checkpoint
+  ============================================== */
+
+  async function prepareCheckpoint() {
+
+    assert(automaticComplete,
+
+      "Сначала успешно завершите автоматические тесты."
+
+    );
+
+    assert(!checkpoint(),
+
+      "Контрольная точка уже существует."
+
+    );
+
+    results = results.filter(
+
+      item => item.group !== "reload" &&
+
+        item.group !== "cleanup"
+
+    );
+
+    cleanupComplete = false;
+
+    await test("Reload / Checkpoint saved", async () => {
+
+      const first = await adapter.read(mediaKey(0));
+
+      const last = await adapter.read(mediaKey(9999));
+
+      const media = await adapter.query({
+
+        kind: "media",
+
+        limit: 1
+
+      });
+
+      const active = await adapter.query({
+
+        kind: "intent",
+
+        status: "active"
+
+      });
+
+      assert(first && last);
+
+      assert(media.total === TARGET + 1);
+
+      assert(active.total === 1);
+
+      localStorage.setItem(
+
+        CHECKPOINT_KEY,
+
+        JSON.stringify({
+
+          sessionId: SESSION_ID,
+
+          createdAt: new Date().toISOString(),
+
+          mediaCount: media.total,
+
+          first,
+
+          last,
+
+          activeIntent: active.items[0],
+
+          verified: false
+
+        })
+
+      );
+
+      assert(Boolean(checkpoint()));
+
+    }, "reload");
+
+  }
+
+  async function verifyCheckpoint() {
+
+    const saved = checkpoint();
+
+    assert(saved, "Контрольная точка отсутствует.");
+
+    assert(
+
+      saved.sessionId !== SESSION_ID,
+
+      "Сначала перезагрузите страницу."
+
+    );
+
+    results = results.filter(
+
+      item => item.group !== "reload" ||
+
+        item.name === "Reload / Checkpoint saved"
+
+    );
+
+    /* 31 + 1 */
+
+    await test("Reload / Actual page recreation", async () => {
+
+      assert(saved.sessionId !== SESSION_ID);
+
+    }, "reload");
+
+    /* 31 + 2 */
+
+    await test("Reload / All media metadata retained", async () => {
+
+      const current = await adapter.query({
+
+        kind: "media",
+
+        limit: 1
+
+      });
+
+      assert(current.total === saved.mediaCount);
+
+    }, "reload");
+
+    /* 31 + 3 */
+
+    await test("Reload / Original records and revisions unchanged", async () => {
+
+      const first = await adapter.read(mediaKey(0));
+
+      const last = await adapter.read(mediaKey(9999));
+
+      assert(equal(first, saved.first));
+
+      assert(equal(last, saved.last));
+
+    }, "reload");
+
+    /* 31 + 4 */
+
+    await test("Reload / Hash indexes retained", async () => {
+
+      const found = await adapter.findByHash(
+
+        hash(10000),
+
+        { visibility: "private" }
+
+      );
+
+      assert(found.length === 1);
+
+      assert(found[0].data.id === mediaId(9999));
+
+    }, "reload");
+
+    /* 31 + 5 */
+
+    await test("Reload / Active intent retained", async () => {
+
+      const result = await adapter.query({
+
+        kind: "intent",
+
+        status: "active"
+
+      });
+
+      assert(result.total === 1);
+
+      assert(equal(result.items[0], saved.activeIntent));
+
+    }, "reload");
+
+    const verified = results.filter(
+
+      item => item.group === "reload" &&
+
+        item.status === "PASS"
+
+    ).length === 6;
+
+    localStorage.setItem(
+
+      CHECKPOINT_KEY,
+
+      JSON.stringify({
+
+        ...saved,
+
+        verified
+
+      })
+
+    );
+
+    saveReport();
+
+    render();
+
+  }
+
+  /* ==============================================
+     Cleanup
+  ============================================== */
+
+  async function cleanup() {
+
+    if (!window.confirm(
+
+      "Удалить только диагностическую базу метаданных?\n\n" +
+
+      "Рабочие записи и фотографии DUAL не затрагиваются."
+
+    )) return;
+
+    results = results.filter(
+
+      item => item.group !== "cleanup"
+
+    );
+
+    cleanupComplete = false;
+
+    await test("Cleanup / Test database removed", async () => {
+
+      await deleteTestDatabase();
+
+      // Reopening the database must create
+      // an empty isolated store.
+
+      await adapter.open();
+
+      const keys = await adapter.list();
+
+      assert(keys.length === 0);
+
+      await deleteTestDatabase();
+
+      recordCount = 0;
+
+    }, "cleanup");
+
+    await test("Cleanup / Checkpoint removed", async () => {
+
+      localStorage.removeItem(CHECKPOINT_KEY);
+
+      assert(checkpoint() === null);
+
+    }, "cleanup");
+
+    cleanupComplete = results.filter(
+
+      item => item.group === "cleanup" &&
+
+        item.status === "PASS"
+
+    ).length === 2;
+
+    progress(0);
+
+    saveReport();
+
+    render();
+
+  }
+
+  /* ==============================================
+     Render
+  ============================================== */
+
+  function render() {
+
+    const passed = results.filter(
+
+      item => item.status === "PASS"
+
+    ).length;
+
+    const failed = results.filter(
+
+      item => item.status === "FAIL"
+
+    ).length;
+
+    const saved = checkpoint();
+
+    const reloadComplete = results.filter(
+
+      item => item.group === "reload" &&
+
+        item.status === "PASS"
+
+    ).length === 6;
+
+    $("passed").textContent = passed;
+
+    $("failed").textContent = failed;
+
+    $("records").textContent =
+
+      recordCount.toLocaleString("ru-RU");
+
+    $("lookup").textContent =
+
+      metrics.hashLookupMs === undefined
+
+        ? "—"
+
+        : `${metrics.hashLookupMs} ms`;
+
+    $("checkpoint-info").textContent = !saved
+
+      ? "Контрольная точка отсутствует."
+
+      : saved.verified
+
+        ? "Восстановление подтверждено."
+
+        : saved.sessionId === SESSION_ID
+
+          ? "Контрольная точка создана."
+
+          : "Контрольная точка восстановлена.";
+
+    $("results").replaceChildren();
+
+    for (const item of results) {
+
+      const row = document.createElement("div");
+
+      row.className =
+
+        `result is-${
+
+          item.status === "PASS" ? "passed" : "failed"
+
+        }`;
+
+      const status = document.createElement("span");
+
+      status.className = "result-status";
+
+      status.textContent = item.status;
+
+      const content = document.createElement("div");
+
+      content.textContent =
+
+        item.name +
+
+        (item.error ? ` · ${item.error}` : "");
+
+      const duration = document.createElement("span");
+
+      duration.className = "result-duration";
+
+      duration.textContent = `${item.durationMs} ms`;
+
+      row.append(status, content, duration);
+
+      $("results").append(row);
+
+    }
+
+    $("report").value = JSON.stringify({
+
+      suite: "hosting-metadata-diagnostics",
+
+      version: VERSION,
+
+      adapterVersion: HOSTING_METADATA_VERSION,
+
+      browser: navigator.userAgent,
+
+      timestamp: new Date().toISOString(),
+
+      sessionId: SESSION_ID,
+
+      total: results.length,
+
+      passed,
+
+      failed,
+
+      expectedTests: 38,
+
+      complete:
+
+        automaticComplete &&
+
+        reloadComplete &&
+
+        cleanupComplete &&
+
+        results.length === 38 &&
+
+        failed === 0,
+
+      coverage: {
+
+        indexedDB: true,
+
+        managedStorageAPI: true,
+
+        revisionProtection: true,
+
+        concurrentDatabaseConnections: true,
+
+        indexedHashLookup: true,
+
+        visibilityIsolation: true,
+
+        pagination: true,
+
+        queueIndex: true,
+
+        intentIndex: true,
+
+        managedMetadataBackup: true,
+
+        actualPageReload: reloadComplete,
+
+        cleanup: cleanupComplete,
+
+        realGitHubWrites: false,
+
+        productionMetadataMigration: false,
+
+        actualImageProcessing: false
+
+      },
+
+      loadTarget: TARGET,
+
+      remainingSyntheticRecords: recordCount,
+
+      checkpointPresent: Boolean(saved),
+
+      metrics,
+
+      results
+
+    }, null, 2);
+
+    $("run").disabled = busy || Boolean(saved);
+
+    $("checkpoint").disabled =
+
+      busy ||
+
+      !automaticComplete ||
+
+      cleanupComplete ||
+
+      Boolean(saved);
+
+    $("reload").disabled =
+
+      busy || !saved || saved.verified;
+
+    $("verify").disabled =
+
+      busy ||
+
+      !saved ||
+
+      saved.sessionId === SESSION_ID ||
+
+      saved.verified;
+
+    $("cleanup").disabled = busy;
+
+    $("copy").disabled = busy || !results.length;
+
+  }
+
+  /* ==============================================
+     Operations
+  ============================================== */
+
+  async function execute(operation) {
+
+    if (busy) return;
+
+    busy = true;
+
+    render();
+
+    $("message").textContent = "Выполняется диагностика…";
+
+    try {
+
+      await withDiagnosticLock(operation);
+
+      $("message").textContent =
+
+        "Операция завершена.";
+
+    } catch (error) {
+
+      $("message").textContent =
+
+        error?.message || "Ошибка диагностики.";
+
+    } finally {
+
+      busy = false;
+
+      saveReport();
+
+      render();
+
+    }
+
+  }
+
+  $("run").onclick = () => execute(runTests);
+
+  $("checkpoint").onclick = () =>
+
+    execute(prepareCheckpoint);
+
+  $("verify").onclick = () =>
+
+    execute(verifyCheckpoint);
+
+  $("cleanup").onclick = () => execute(cleanup);
+
+  $("reload").onclick = () => {
+
+    if (!busy && checkpoint()) {
+
+      saveReport();
+
+      location.reload();
+
+    }
+
+  };
+
+  $("copy").onclick = async () => {
+
+    try {
+
+      await navigator.clipboard.writeText(
+
+        $("report").value
+
+      );
+
+      $("message").textContent = "Отчёт скопирован.";
+
+    } catch {
+
+      $("report").focus();
+
+      $("report").select();
+
+      $("message").textContent =
+
+        "Нажмите ⌘C для копирования отчёта.";
+
+    }
+
+  };
+
+  window.addEventListener("pagehide", () => {
+
+    void adapter.close();
+
+    void secondAdapter.close();
+
+  });
+
+  render();
+
+</script>
+
+</body>
+</html>
