@@ -1,0 +1,2920 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  >
+
+  <meta name="robots" content="noindex, nofollow">
+
+  <title>DUAL. — Optimization Lab</title>
+
+  <link rel="stylesheet" href="../diagnostics.css">
+
+  <style>
+
+    .lab-drop {
+      padding: 36px 20px;
+      border: 2px dashed #a5ad9f;
+      border-radius: 14px;
+      background: #faf8f3;
+      text-align: center;
+      margin: 20px 0;
+    }
+
+    .lab-drop.active {
+      background: #e3ebe3;
+      border-color: #102e22;
+    }
+
+    .lab-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin: 16px 0;
+    }
+
+    .lab-controls label {
+      font-size: 13px;
+    }
+
+    .lab-controls select {
+      padding: 8px 12px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+    }
+
+    .lab-progress {
+      height: 8px;
+      background: #e3ded5;
+      border-radius: 10px;
+      overflow: hidden;
+      margin: 16px 0;
+    }
+
+    .lab-progress-value {
+      width: 0;
+      height: 100%;
+      background: #42694e;
+      transition: width .2s;
+    }
+
+    .lab-card {
+      margin: 24px 0;
+      border: 1px solid #d9d4ca;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #faf8f3;
+    }
+
+    .lab-card-header {
+      padding: 16px;
+      overflow-wrap: anywhere;
+    }
+
+    .lab-card-header h3 {
+      font-size: 15px;
+      margin: 0 0 8px;
+    }
+
+    .lab-grid {
+      display: grid;
+      grid-template-columns:
+        repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+      gap: 1px;
+      background: #d9d4ca;
+    }
+
+    .lab-variant {
+      min-width: 0;
+      background: #faf8f3;
+    }
+
+    .lab-preview {
+      height: 230px;
+      padding: 10px;
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: auto;
+      background-color: #fff;
+      background-image: conic-gradient(
+        #ddd 25%,
+        #fff 0 50%,
+        #ddd 0 75%,
+        #fff 0
+      );
+      background-size: 20px 20px;
+    }
+
+    .lab-preview img {
+      display: block;
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      cursor: zoom-in;
+    }
+
+    .lab-preview.actual {
+      display: block;
+    }
+
+    .lab-preview.actual img {
+      width: auto;
+      height: auto;
+      max-width: none;
+      max-height: none;
+    }
+
+    .lab-info {
+      padding: 12px;
+      font-size: 12px;
+      line-height: 1.7;
+    }
+
+    .lab-info strong {
+      display: block;
+      font-size: 14px;
+      margin-bottom: 5px;
+    }
+
+    .lab-positive {
+      color: #32694b;
+    }
+
+    .lab-negative {
+      color: #a22c43;
+    }
+
+    .lab-neutral {
+      color: #81796e;
+    }
+
+    .lab-table-wrap {
+      overflow-x: auto;
+      margin: 20px 0;
+    }
+
+    .lab-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .lab-table th,
+    .lab-table td {
+      padding: 12px;
+      border-bottom: 1px solid #ddd;
+      text-align: right;
+    }
+
+    .lab-table th:first-child,
+    .lab-table td:first-child {
+      text-align: left;
+    }
+
+    .lab-report {
+      width: 100%;
+      min-height: 240px;
+      box-sizing: border-box;
+    }
+
+    .lab-note {
+      font-size: 12px;
+      line-height: 1.7;
+      opacity: .8;
+    }
+
+    .lab-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background: rgba(0, 0, 0, .88);
+      display: none;
+      flex-direction: column;
+      padding: 20px;
+      box-sizing: border-box;
+    }
+
+    .lab-modal.open {
+      display: flex;
+    }
+
+    .lab-modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      color: white;
+      margin-bottom: 16px;
+    }
+
+    .lab-modal-content {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      text-align: center;
+      background: #ddd;
+    }
+
+    .lab-modal-content img {
+      display: block;
+      width: auto;
+      height: auto;
+      margin: auto;
+    }
+
+    @media (max-width: 600px) {
+
+      .lab-preview {
+        height: 180px;
+      }
+
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+  <main class="diagnostics-shell">
+
+    <header class="diagnostics-header">
+
+      <div>
+
+        <div class="brand">DUAL.</div>
+
+        <div class="eyebrow">
+          Hosting / Optimization Lab
+        </div>
+
+        <h1 class="diagnostics-title">
+          Лаборатория оптимизации
+        </h1>
+
+        <p class="diagnostics-subtitle">
+          Сравнение разрешений и локального
+          сжатия изображений без сторонних библиотек.
+        </p>
+
+      </div>
+
+      <a
+        class="button secondary"
+        href="./processing.html"
+      >
+        Image Processing
+      </a>
+
+    </header>
+
+    <section class="summary">
+
+      <div class="metric">
+
+        <div class="metric-label">
+          Изображения
+        </div>
+
+        <div class="metric-value" id="total">0</div>
+
+      </div>
+
+      <div class="metric">
+
+        <div class="metric-label">
+          Исходный объём
+        </div>
+
+        <div class="metric-value" id="original-size">
+          0 КБ
+        </div>
+
+      </div>
+
+      <div class="metric is-passed">
+
+        <div class="metric-label">
+          Проверено вариантов
+        </div>
+
+        <div class="metric-value" id="variants">
+          0
+        </div>
+
+      </div>
+
+      <div class="metric is-failed">
+
+        <div class="metric-label">Ошибки</div>
+
+        <div class="metric-value" id="failed">0</div>
+
+      </div>
+
+    </section>
+
+    <section class="lab-drop" id="drop-zone">
+
+      <h2>Перетащи коллекцию сюда</h2>
+
+      <p>
+        Из приложения «Фото» или Finder.
+        Изображения никуда не отправляются.
+      </p>
+
+      <input
+        type="file"
+        id="input"
+        accept="image/png,image/jpeg,image/webp"
+        multiple
+        hidden
+      >
+
+      <div class="lab-controls"
+           style="justify-content:center">
+
+        <button class="button" id="choose">
+          Выбрать файлы
+        </button>
+
+        <button class="button secondary" id="clear">
+          Очистить
+        </button>
+
+        <button
+          class="button secondary"
+          id="cancel"
+          disabled
+        >
+          Отменить
+        </button>
+
+      </div>
+
+    </section>
+
+    <section class="control-panel">
+
+      <h3>Проверяемые разрешения</h3>
+
+      <div class="lab-controls" id="resolutions">
+
+        <label>
+          <input type="checkbox" value="2048" checked>
+          2048 px
+        </label>
+
+        <label>
+          <input type="checkbox" value="1800" checked>
+          1800 px
+        </label>
+
+        <label>
+          <input type="checkbox" value="1600" checked>
+          1600 px
+        </label>
+
+        <label>
+          <input type="checkbox" value="1400" checked>
+          1400 px
+        </label>
+
+        <label>
+          <input type="checkbox" value="1200" checked>
+          1200 px
+        </label>
+
+        <label>
+          <input type="checkbox" value="1000" checked>
+          1000 px
+        </label>
+
+        <label>
+          <input type="checkbox" value="800" checked>
+          800 px
+        </label>
+
+      </div>
+
+      <div class="lab-controls">
+
+        <label>
+          <input type="checkbox" id="full-size" checked>
+          Оптимизация в исходном разрешении
+        </label>
+
+        <label>
+          <input type="checkbox" id="png-optimize" checked>
+          Дополнительное сжатие PNG
+        </label>
+
+        <label>
+          <input type="checkbox" id="jpeg-optimize" checked>
+          JPEG для непрозрачных изображений
+        </label>
+
+      </div>
+
+      <p class="lab-note">
+        Все варианты создаются независимо из оригинала.
+        Повторное сжатие уже уменьшенной версии
+        не производится.
+      </p>
+
+    </section>
+
+    <div class="lab-progress">
+
+      <div
+        class="lab-progress-value"
+        id="progress"
+      ></div>
+
+    </div>
+
+    <div class="message" id="message" role="status">
+      Ожидает изображений.
+    </div>
+
+    <section class="section">
+
+      <h2 class="section-title">
+        Сводное сравнение
+      </h2>
+
+      <div class="lab-table-wrap">
+
+        <table class="lab-table">
+
+          <thead>
+            <tr>
+              <th>Вариант</th>
+              <th>Файлов</th>
+              <th>Объём</th>
+              <th>Экономия</th>
+              <th>Время</th>
+            </tr>
+          </thead>
+
+          <tbody id="summary-body"></tbody>
+
+        </table>
+
+      </div>
+
+    </section>
+
+    <div class="lab-controls">
+
+      <button class="button secondary" data-bg="checker">
+        Шахматный
+      </button>
+
+      <button class="button secondary" data-bg="#ffffff">
+        Белый
+      </button>
+
+      <button class="button secondary" data-bg="#102e22">
+        Зелёный
+      </button>
+
+      <button class="button secondary" data-bg="#171717">
+        Чёрный
+      </button>
+
+      <label>
+        <input type="checkbox" id="actual">
+        Масштаб 100%
+      </label>
+
+    </div>
+
+    <section id="results"></section>
+
+    <section class="section">
+
+      <div class="section-header">
+
+        <h2 class="section-title">
+          Отчёт эксперимента
+        </h2>
+
+        <button class="button secondary" id="copy">
+          Скопировать отчёт
+        </button>
+
+      </div>
+
+      <textarea
+        class="report-output lab-report"
+        id="report"
+        readonly
+        aria-label="Отчёт эксперимента"
+      ></textarea>
+
+    </section>
+
+    <footer class="diagnostics-footer">
+
+      <span>DUAL. / Hosting / Optimization Lab</span>
+
+      <span>Version 1.0.0</span>
+
+    </footer>
+
+  </main>
+
+  <div class="lab-modal" id="modal">
+
+    <div class="lab-modal-header">
+
+      <span id="modal-title"></span>
+
+      <button
+        class="button secondary"
+        id="modal-close"
+      >
+        Закрыть
+      </button>
+
+    </div>
+
+    <div class="lab-modal-content" id="modal-content">
+
+      <img id="modal-image" alt="">
+
+    </div>
+
+  </div>
+
+  <script type="module">
+
+    const $ = id => document.getElementById(id);
+
+    const VERSION = "1.0.0";
+
+    const MAX_BYTES = 30 * 1024 * 1024;
+
+    const MAX_PIXELS = 25000000;
+
+    const MAX_FILES = 10;
+
+    const urls = new Set();
+
+    const records = [];
+
+    let controller = null;
+
+    let background = "checker";
+
+    /* ==============================================
+       Interface
+    ============================================== */
+
+    function element(tag, text = "", className = "") {
+
+      const node = document.createElement(tag);
+
+      node.textContent = text;
+
+      if (className) node.className = className;
+
+      return node;
+
+    }
+
+    function message(text, status = "") {
+
+      $("message").textContent = text;
+
+      $("message").className = status
+
+        ? `message is-${status}`
+
+        : "message";
+
+    }
+
+    function formatSize(bytes) {
+
+      return bytes >= 1000000
+
+        ? `${(bytes / 1000000).toFixed(2)} МБ`
+
+        : `${(bytes / 1000).toFixed(1)} КБ`;
+
+    }
+
+    function percent(before, after) {
+
+      if (!before) return 0;
+
+      return Number(
+
+        ((1 - after / before) * 100).toFixed(2)
+
+      );
+
+    }
+
+    function checkAbort(signal) {
+
+      if (signal?.aborted) {
+
+        throw new DOMException(
+
+          "Обработка отменена.",
+
+          "AbortError"
+
+        );
+
+      }
+
+    }
+
+    function setBusy(busy) {
+
+      $("choose").disabled = busy;
+
+      $("clear").disabled = busy;
+
+      $("cancel").disabled = !busy;
+
+      for (const input of document.querySelectorAll(
+
+        ".control-panel input"
+
+      )) {
+
+        input.disabled = busy;
+
+      }
+
+    }
+
+    function getOptions() {
+
+      return {
+
+        resolutions: Array.from(
+
+          document.querySelectorAll(
+
+            "#resolutions input:checked"
+
+          ),
+
+          input => Number(input.value)
+
+        ).sort((a, b) => b - a),
+
+        fullSize: $("full-size").checked,
+
+        optimizePNG: $("png-optimize").checked,
+
+        optimizeJPEG: $("jpeg-optimize").checked
+
+      };
+
+    }
+
+    function nextFrame() {
+
+      return new Promise(resolve => {
+
+        requestAnimationFrame(resolve);
+
+      });
+
+    }
+
+    /* ==============================================
+       Image decoding
+    ============================================== */
+
+    async function decode(blob, signal) {
+
+      checkAbort(signal);
+
+      const url = URL.createObjectURL(blob);
+
+      const image = new Image();
+
+      try {
+
+        await new Promise((resolve, reject) => {
+
+          function finish(error) {
+
+            image.onload = null;
+
+            image.onerror = null;
+
+            signal?.removeEventListener("abort", abort);
+
+            if (error) reject(error);
+
+            else resolve();
+
+          }
+
+          function abort() {
+
+            finish(new DOMException(
+
+              "Декодирование отменено.",
+
+              "AbortError"
+
+            ));
+
+          }
+
+          image.onload = () => finish();
+
+          image.onerror = () => finish(
+
+            new Error("Изображение не декодируется.")
+
+          );
+
+          signal?.addEventListener(
+
+            "abort",
+
+            abort,
+
+            { once: true }
+
+          );
+
+          if (signal?.aborted) {
+
+            abort();
+
+            return;
+
+          }
+
+          image.src = url;
+
+        });
+
+        if (
+
+          !image.naturalWidth ||
+
+          !image.naturalHeight ||
+
+          image.naturalWidth * image.naturalHeight >
+
+            MAX_PIXELS
+
+        ) {
+
+          throw new Error(
+
+            "Недопустимое разрешение изображения."
+
+          );
+
+        }
+
+        return image;
+
+      } finally {
+
+        URL.revokeObjectURL(url);
+
+      }
+
+    }
+
+    function dimensions(width, height, maxSide) {
+
+      const scale = maxSide === null
+
+        ? 1
+
+        : Math.min(
+
+            1,
+
+            maxSide / Math.max(width, height)
+
+          );
+
+      return {
+
+        width: Math.max(1, Math.round(width * scale)),
+
+        height: Math.max(1, Math.round(height * scale))
+
+      };
+
+    }
+
+    function surface(image, width, height) {
+
+      const canvas = document.createElement("canvas");
+
+      canvas.width = width;
+
+      canvas.height = height;
+
+      const context = canvas.getContext("2d", {
+
+        alpha: true,
+
+        willReadFrequently: true
+
+      });
+
+      if (!context) {
+
+        canvas.width = 0;
+
+        canvas.height = 0;
+
+        throw new Error("Canvas недоступен.");
+
+      }
+
+      try {
+
+        context.imageSmoothingEnabled = true;
+
+        context.imageSmoothingQuality = "high";
+
+        context.drawImage(image, 0, 0, width, height);
+
+        return { canvas, context };
+
+      } catch (error) {
+
+        canvas.width = 0;
+
+        canvas.height = 0;
+
+        throw error;
+
+      }
+
+    }
+
+    function release(item) {
+
+      if (!item) return;
+
+      item.canvas.width = 0;
+
+      item.canvas.height = 0;
+
+    }
+
+    function encode(item, type, quality) {
+
+      return new Promise((resolve, reject) => {
+
+        item.canvas.toBlob(
+
+          blob => blob
+
+            ? resolve(blob)
+
+            : reject(new Error("Ошибка кодирования.")),
+
+          type,
+
+          quality
+
+        );
+
+      });
+
+    }
+
+    /* ==============================================
+       Transparency inspection
+    ============================================== */
+
+    function alphaInfo(item, signal) {
+
+      const { canvas, context } = item;
+
+      let transparent = 0;
+
+      let partial = 0;
+
+      let opaque = 0;
+
+      for (let y = 0; y < canvas.height; y += 128) {
+
+        checkAbort(signal);
+
+        const data = context.getImageData(
+
+          0,
+
+          y,
+
+          canvas.width,
+
+          Math.min(128, canvas.height - y)
+
+        ).data;
+
+        for (let i = 3; i < data.length; i += 4) {
+
+          if (data[i] === 0) transparent++;
+
+          else if (data[i] < 255) partial++;
+
+          else opaque++;
+
+        }
+
+      }
+
+      return {
+
+        hasAlpha: transparent > 0 || partial > 0,
+
+        transparent,
+
+        partial,
+
+        opaque
+
+      };
+
+    }
+
+    function compare(reference, candidate, signal) {
+
+      const width = reference.canvas.width;
+
+      const height = reference.canvas.height;
+
+      if (
+
+        candidate.canvas.width !== width ||
+
+        candidate.canvas.height !== height
+
+      ) {
+
+        throw new Error("Размеры не совпадают.");
+
+      }
+
+      let alphaMismatch = 0;
+
+      let visibleMismatch = 0;
+
+      let colorError = 0;
+
+      let weight = 0;
+
+      for (let y = 0; y < height; y += 128) {
+
+        checkAbort(signal);
+
+        const rows = Math.min(128, height - y);
+
+        const a = reference.context.getImageData(
+
+          0, y, width, rows
+
+        ).data;
+
+        const b = candidate.context.getImageData(
+
+          0, y, width, rows
+
+        ).data;
+
+        for (let i = 0; i < a.length; i += 4) {
+
+          const alphaChanged = a[i + 3] !== b[i + 3];
+
+          if (alphaChanged) alphaMismatch++;
+
+          const visible =
+
+            a[i + 3] > 0 || b[i + 3] > 0;
+
+          if (!visible) continue;
+
+          const difference =
+
+            Math.abs(a[i] - b[i]) +
+
+            Math.abs(a[i + 1] - b[i + 1]) +
+
+            Math.abs(a[i + 2] - b[i + 2]);
+
+          if (alphaChanged || difference > 0) {
+
+            visibleMismatch++;
+
+          }
+
+          const opacity = a[i + 3] / 255;
+
+          colorError += difference * opacity;
+
+          weight += 3 * opacity;
+
+        }
+
+      }
+
+      return {
+
+        alphaMismatch,
+
+        alphaPreserved: alphaMismatch === 0,
+
+        visibleMismatch,
+
+        visiblePixelsExact:
+
+          visibleMismatch === 0 && alphaMismatch === 0,
+
+        meanColorError:
+
+          weight === 0 ? 0 : colorError / weight
+
+      };
+
+    }
+
+    async function verifyBlob(blob, reference, signal) {
+
+      const image = await decode(blob, signal);
+
+      const candidate = surface(
+
+        image,
+
+        image.naturalWidth,
+
+        image.naturalHeight
+
+      );
+
+      try {
+
+        return compare(reference, candidate, signal);
+
+      } finally {
+
+        release(candidate);
+
+      }
+
+    }
+
+    /* ==============================================
+       Native PNG optimization
+       No external dependencies
+    ============================================== */
+
+    const PNG_SIGNATURE = new Uint8Array([
+
+      137, 80, 78, 71, 13, 10, 26, 10
+
+    ]);
+
+    const CRC_TABLE = new Uint32Array(256);
+
+    for (let n = 0; n < 256; n++) {
+
+      let c = n;
+
+      for (let k = 0; k < 8; k++) {
+
+        c = c & 1
+
+          ? 0xedb88320 ^ (c >>> 1)
+
+          : c >>> 1;
+
+      }
+
+      CRC_TABLE[n] = c >>> 0;
+
+    }
+
+    function crc32(bytes) {
+
+      let crc = 0xffffffff;
+
+      for (let i = 0; i < bytes.length; i++) {
+
+        crc =
+
+          CRC_TABLE[(crc ^ bytes[i]) & 255] ^
+
+          (crc >>> 8);
+
+      }
+
+      return (crc ^ 0xffffffff) >>> 0;
+
+    }
+
+    function pngChunk(type, data) {
+
+      const result = new Uint8Array(data.length + 12);
+
+      const view = new DataView(result.buffer);
+
+      view.setUint32(0, data.length);
+
+      for (let i = 0; i < 4; i++) {
+
+        result[4 + i] = type.charCodeAt(i);
+
+      }
+
+      result.set(data, 8);
+
+      view.setUint32(
+
+        data.length + 8,
+
+        crc32(result.subarray(4, data.length + 8))
+
+      );
+
+      return result;
+
+    }
+
+    function concatenate(parts) {
+
+      const length = parts.reduce(
+
+        (sum, part) => sum + part.length,
+
+        0
+
+      );
+
+      const result = new Uint8Array(length);
+
+      let offset = 0;
+
+      for (const part of parts) {
+
+        result.set(part, offset);
+
+        offset += part.length;
+
+      }
+
+      return result;
+
+    }
+
+    function paeth(a, b, c) {
+
+      const p = a + b - c;
+
+      const pa = Math.abs(p - a);
+
+      const pb = Math.abs(p - b);
+
+      const pc = Math.abs(p - c);
+
+      if (pa <= pb && pa <= pc) return a;
+
+      if (pb <= pc) return b;
+
+      return c;
+
+    }
+
+    function filteredPixels(item, signal) {
+
+      const width = item.canvas.width;
+
+      const height = item.canvas.height;
+
+      const stride = width * 4;
+
+      const output = new Uint8Array(
+
+        (stride + 1) * height
+
+      );
+
+      let previous = new Uint8Array(stride);
+
+      const candidate = new Uint8Array(stride);
+
+      const best = new Uint8Array(stride);
+
+      for (let y = 0; y < height; y++) {
+
+        checkAbort(signal);
+
+        const row = new Uint8Array(
+
+          item.context.getImageData(
+
+            0, y, width, 1
+
+          ).data
+
+        );
+
+        // RGB data under completely transparent
+        // pixels does not affect visible appearance.
+
+        for (let x = 0; x < stride; x += 4) {
+
+          if (row[x + 3] === 0) {
+
+            row[x] = 0;
+
+            row[x + 1] = 0;
+
+            row[x + 2] = 0;
+
+          }
+
+        }
+
+        let bestScore = Infinity;
+
+        let bestFilter = 0;
+
+        for (let filter = 0; filter <= 4; filter++) {
+
+          let score = 0;
+
+          for (let i = 0; i < stride; i++) {
+
+            const left = i >= 4 ? row[i - 4] : 0;
+
+            const above = previous[i];
+
+            const corner = i >= 4
+
+              ? previous[i - 4]
+
+              : 0;
+
+            let prediction = 0;
+
+            if (filter === 1) prediction = left;
+
+            if (filter === 2) prediction = above;
+
+            if (filter === 3) {
+
+              prediction = (left + above) >>> 1;
+
+            }
+
+            if (filter === 4) {
+
+              prediction = paeth(left, above, corner);
+
+            }
+
+            const value = (row[i] - prediction) & 255;
+
+            candidate[i] = value;
+
+            score += Math.min(value, 256 - value);
+
+          }
+
+          if (score < bestScore) {
+
+            bestScore = score;
+
+            bestFilter = filter;
+
+            best.set(candidate);
+
+          }
+
+        }
+
+        const offset = y * (stride + 1);
+
+        output[offset] = bestFilter;
+
+        output.set(best, offset + 1);
+
+        previous = row;
+
+      }
+
+      return output;
+
+    }
+
+    async function optimizePNG(item, signal) {
+
+      if (typeof CompressionStream === "undefined") {
+
+        return null;
+
+      }
+
+      checkAbort(signal);
+
+      const raw = filteredPixels(item, signal);
+
+      const stream = new Blob([raw]).stream()
+
+        .pipeThrough(new CompressionStream("deflate"));
+
+      const compressed = new Uint8Array(
+
+        await new Response(stream).arrayBuffer()
+
+      );
+
+      checkAbort(signal);
+
+      const header = new Uint8Array(13);
+
+      const view = new DataView(header.buffer);
+
+      view.setUint32(0, item.canvas.width);
+
+      view.setUint32(4, item.canvas.height);
+
+      header[8] = 8;  // Bit depth
+
+      header[9] = 6;  // RGBA
+
+      header[10] = 0; // Compression
+
+      header[11] = 0; // Filter method
+
+      header[12] = 0; // No interlace
+
+      // Canvas pixel data uses the default sRGB space.
+
+      const bytes = concatenate([
+
+        PNG_SIGNATURE,
+
+        pngChunk("IHDR", header),
+
+        pngChunk("sRGB", new Uint8Array([0])),
+
+        pngChunk("IDAT", compressed),
+
+        pngChunk("IEND", new Uint8Array())
+
+      ]);
+
+      return new Blob([bytes], {
+
+        type: "image/png"
+
+      });
+
+    }
+
+    /* ==============================================
+       Format and animation checks
+    ============================================== */
+
+    async function inspectFormat(blob) {
+
+      const bytes = new Uint8Array(
+
+        await blob.arrayBuffer()
+
+      );
+
+      const view = new DataView(bytes.buffer);
+
+      const ascii = (offset, length) =>
+
+        String.fromCharCode(
+
+          ...bytes.subarray(offset, offset + length)
+
+        );
+
+      const png =
+
+        bytes.length >= 8 &&
+
+        PNG_SIGNATURE.every(
+
+          (value, i) => bytes[i] === value
+
+        );
+
+      if (png) {
+
+        let offset = 8;
+
+        while (offset + 12 <= bytes.length) {
+
+          const length = view.getUint32(offset);
+
+          const type = ascii(offset + 4, 4);
+
+          if (offset + length + 12 > bytes.length) {
+
+            throw new Error("Повреждённый PNG.");
+
+          }
+
+          if (type === "acTL") {
+
+            throw new Error("Анимированный PNG пропущен.");
+
+          }
+
+          if (type === "IEND") break;
+
+          offset += length + 12;
+
+        }
+
+        return "image/png";
+
+      }
+
+      if (
+
+        bytes[0] === 255 &&
+
+        bytes[1] === 216 &&
+
+        bytes[2] === 255
+
+      ) return "image/jpeg";
+
+      if (
+
+        ascii(0, 4) === "RIFF" &&
+
+        ascii(8, 4) === "WEBP"
+
+      ) {
+
+        let offset = 12;
+
+        while (offset + 8 <= bytes.length) {
+
+          const type = ascii(offset, 4);
+
+          const length = view.getUint32(
+
+            offset + 4,
+
+            true
+
+          );
+
+          if (offset + length + 8 > bytes.length) {
+
+            throw new Error("Повреждённый WebP.");
+
+          }
+
+          if (type === "ANIM" || type === "ANMF") {
+
+            throw new Error("Анимированный WebP пропущен.");
+
+          }
+
+          offset += 8 + length + (length % 2);
+
+        }
+
+        return "image/webp";
+
+      }
+
+      throw new Error(
+
+        "Поддерживаются статические PNG, JPEG и WebP."
+
+      );
+
+    }
+
+    /* ==============================================
+       Variant processing
+    ============================================== */
+
+    async function createVariant(
+
+      image,
+
+      original,
+
+      maxSide,
+
+      options,
+
+      signal
+
+    ) {
+
+      const started = performance.now();
+
+      const target = dimensions(
+
+        image.naturalWidth,
+
+        image.naturalHeight,
+
+        maxSide
+
+      );
+
+      const reference = surface(
+
+        image,
+
+        target.width,
+
+        target.height
+
+      );
+
+      try {
+
+        const alpha = alphaInfo(reference, signal);
+
+        if (
+
+          original.hasAlpha && !alpha.hasAlpha ||
+
+          original.partial > 0 && alpha.partial === 0 ||
+
+          original.transparent > 0 && alpha.transparent === 0
+
+        ) {
+
+          throw new Error(
+
+            "Масштабирование нарушило прозрачность."
+
+          );
+
+        }
+
+        // First encode using the browser's native PNG.
+
+        const native = await encode(
+
+          reference,
+
+          "image/png"
+
+        );
+
+        checkAbort(signal);
+
+        const nativeComparison = await verifyBlob(
+
+          native,
+
+          reference,
+
+          signal
+
+        );
+
+        if (!nativeComparison.visiblePixelsExact) {
+
+          throw new Error(
+
+            "PNG не прошёл проверку пикселей."
+
+          );
+
+        }
+
+        let selected = native;
+
+        let selectedComparison = nativeComparison;
+
+        let method = "native-png";
+
+        let customPNG = null;
+
+        let jpeg = null;
+
+        if (options.optimizePNG) {
+
+          const customStarted = performance.now();
+
+          try {
+
+            const optimized = await optimizePNG(
+
+              reference,
+
+              signal
+
+            );
+
+            if (optimized) {
+
+              const verification = await verifyBlob(
+
+                optimized,
+
+                reference,
+
+                signal
+
+              );
+
+              customPNG = {
+
+                size: optimized.size,
+
+                durationMs: Math.round(
+
+                  performance.now() - customStarted
+
+                ),
+
+                savingVsNative: percent(
+
+                  native.size,
+
+                  optimized.size
+
+                ),
+
+                ...verification
+
+              };
+
+              if (
+
+                verification.visiblePixelsExact &&
+
+                optimized.size < selected.size
+
+              ) {
+
+                selected = optimized;
+
+                selectedComparison = verification;
+
+                method = "optimized-png";
+
+              }
+
+            } else {
+
+              customPNG = {
+
+                unavailable: true
+
+              };
+
+            }
+
+          } catch (error) {
+
+            checkAbort(signal);
+
+            customPNG = {
+
+              error: error.message
+
+            };
+
+          }
+
+        }
+
+        if (options.optimizeJPEG && !alpha.hasAlpha) {
+
+          const jpegStarted = performance.now();
+
+          try {
+
+            const encoded = await encode(
+
+              reference,
+
+              "image/jpeg",
+
+              0.92
+
+            );
+
+            if (encoded.type === "image/jpeg") {
+
+              const verification = await verifyBlob(
+
+                encoded,
+
+                reference,
+
+                signal
+
+              );
+
+              jpeg = {
+
+                size: encoded.size,
+
+                durationMs: Math.round(
+
+                  performance.now() - jpegStarted
+
+                ),
+
+                ...verification
+
+              };
+
+              // JPEG is experimental and only
+              // considered for fully opaque images.
+
+              if (
+
+                verification.alphaPreserved &&
+
+                verification.meanColorError <= 2.5 &&
+
+                encoded.size < selected.size
+
+              ) {
+
+                selected = encoded;
+
+                selectedComparison = verification;
+
+                method = "native-jpeg";
+
+              }
+
+            }
+
+          } catch (error) {
+
+            checkAbort(signal);
+
+            jpeg = {
+
+              error: error.message
+
+            };
+
+          }
+
+        }
+
+        // Do not replace the source with a larger
+        // or insignificantly smaller result.
+
+        if (selected.size >= original.size * 0.90) {
+
+          return {
+
+            blob: null,
+
+            metadata: {
+
+              label: maxSide === null
+
+                ? "Full size"
+
+                : `${maxSide} px`,
+
+              maxSide,
+
+              width: original.width,
+
+              height: original.height,
+
+              size: original.size,
+
+              mimeType: original.mimeType,
+
+              method: "original-preserved",
+
+              optimized: false,
+
+              nativePNGBytes: native.size,
+
+              customPNG,
+
+              jpeg,
+
+              hasAlpha: original.hasAlpha,
+
+              alphaPreserved: true,
+
+              savedPercent: 0,
+
+              durationMs: Math.round(
+
+                performance.now() - started
+
+              )
+
+            }
+
+          };
+
+        }
+
+        return {
+
+          blob: selected,
+
+          metadata: {
+
+            label: maxSide === null
+
+              ? "Full size"
+
+              : `${maxSide} px`,
+
+            maxSide,
+
+            width: target.width,
+
+            height: target.height,
+
+            size: selected.size,
+
+            mimeType: selected.type,
+
+            method,
+
+            optimized: true,
+
+            nativePNGBytes: native.size,
+
+            customPNG,
+
+            jpeg,
+
+            hasAlpha: alpha.hasAlpha,
+
+            alphaPreserved:
+
+              selectedComparison.alphaPreserved,
+
+            comparison: selectedComparison,
+
+            savedPercent: percent(
+
+              original.size,
+
+              selected.size
+
+            ),
+
+            durationMs: Math.round(
+
+              performance.now() - started
+
+            )
+
+          }
+
+        };
+
+      } finally {
+
+        release(reference);
+
+      }
+
+    }
+
+    /* ==============================================
+       Visual comparison
+    ============================================== */
+
+    function previewURL(blob) {
+
+      const url = URL.createObjectURL(blob);
+
+      urls.add(url);
+
+      return url;
+
+    }
+
+    function applyBackground(node) {
+
+      node.style.backgroundColor =
+
+        background === "checker" ? "" : background;
+
+      node.style.backgroundImage =
+
+        background === "checker" ? "" : "none";
+
+      node.classList.toggle(
+
+        "actual",
+
+        $("actual").checked
+
+      );
+
+    }
+
+    function openPreview(url, title) {
+
+      $("modal-title").textContent = title;
+
+      $("modal-image").src = url;
+
+      $("modal-image").alt = title;
+
+      $("modal-content").style.background =
+
+        background === "checker"
+
+          ? "#ddd"
+
+          : background;
+
+      $("modal").classList.add("open");
+
+    }
+
+    function closePreview() {
+
+      $("modal").classList.remove("open");
+
+      $("modal-image").removeAttribute("src");
+
+    }
+
+    function renderVariant(grid, blob, info, name) {
+
+      const column = element(
+
+        "div", "", "lab-variant"
+
+      );
+
+      const preview = element(
+
+        "div", "", "lab-preview"
+
+      );
+
+      const image = document.createElement("img");
+
+      const url = previewURL(blob);
+
+      image.src = url;
+
+      image.loading = "lazy";
+
+      image.alt = `${name} — ${info.label}`;
+
+      image.addEventListener("click", () => {
+
+        openPreview(url, image.alt);
+
+      });
+
+      preview.append(image);
+
+      applyBackground(preview);
+
+      const details = element(
+
+        "div", "", "lab-info"
+
+      );
+
+      details.append(
+
+        element("strong", info.label),
+
+        element("div",
+
+          `${info.width} × ${info.height} px`
+
+        ),
+
+        element("div",
+
+          `${info.mimeType} · ${formatSize(info.size)}`
+
+        ),
+
+        element("div",
+
+          info.hasAlpha
+
+            ? "Прозрачность есть"
+
+            : "Без прозрачности"
+
+        ),
+
+        element(
+
+          "div",
+
+          `Экономия: ${info.savedPercent || 0}%`,
+
+          info.savedPercent > 0
+
+            ? "lab-positive"
+
+            : "lab-neutral"
+
+        ),
+
+        element("div",
+
+          {
+
+            original: "Исходник",
+
+            "native-png": "Canvas PNG",
+
+            "optimized-png": "Оптимизированный PNG",
+
+            "native-jpeg": "JPEG 92%",
+
+            "original-preserved": "Оригинал сохранён"
+
+          }[info.method] || info.method
+
+        )
+
+      );
+
+      if (info.customPNG?.size !== undefined) {
+
+        details.append(
+
+          element(
+
+            "div",
+
+            "Доп. PNG: " +
+
+              `${info.customPNG.savingVsNative}% ` +
+
+              "относительно Canvas",
+
+            "lab-neutral"
+
+          )
+
+        );
+
+      }
+
+      if (info.customPNG?.error) {
+
+        details.append(
+
+          element(
+
+            "div",
+
+            info.customPNG.error,
+
+            "lab-negative"
+
+          )
+
+        );
+
+      }
+
+      if (info.durationMs !== undefined) {
+
+        details.append(
+
+          element(
+
+            "div",
+
+            `${info.durationMs} мс`,
+
+            "lab-neutral"
+
+          )
+
+        );
+
+      }
+
+      column.append(preview, details);
+
+      grid.append(column);
+
+    }
+
+    /* ==============================================
+       Reports and statistics
+    ============================================== */
+
+    function summarize() {
+
+      const groups = new Map();
+
+      for (const record of records) {
+
+        if (!record.original) continue;
+
+        for (const variant of record.variants) {
+
+          if (variant.status !== "PASS") continue;
+
+          const label = variant.label;
+
+          if (!groups.has(label)) {
+
+            groups.set(label, {
+
+              label,
+
+              maxSide: variant.maxSide,
+
+              count: 0,
+
+              before: 0,
+
+              after: 0,
+
+              durationMs: 0,
+
+              nativePNGBytes: 0,
+
+              verifiedCustomPNGBytes: 0,
+
+              customNativeBytes: 0,
+
+              customCount: 0
+
+            });
+
+          }
+
+          const group = groups.get(label);
+
+          group.count++;
+
+          group.before += record.original.size;
+
+          group.after += variant.size;
+
+          group.durationMs += variant.durationMs;
+
+          group.nativePNGBytes +=
+
+            variant.nativePNGBytes || 0;
+
+          if (variant.customPNG?.visiblePixelsExact) {
+
+            group.verifiedCustomPNGBytes +=
+
+              variant.customPNG.size;
+
+            group.customNativeBytes +=
+
+              variant.nativePNGBytes;
+
+            group.customCount++;
+
+          }
+
+        }
+
+      }
+
+      return [...groups.values()]
+
+        .sort((a, b) => {
+
+          return (
+
+            (b.maxSide ?? Infinity) -
+
+            (a.maxSide ?? Infinity)
+
+          );
+
+        })
+
+        .map(group => ({
+
+          ...group,
+
+          savedPercent: percent(
+
+            group.before,
+
+            group.after
+
+          ),
+
+          customPNGSaving:
+
+            group.customNativeBytes
+
+              ? percent(
+
+                  group.customNativeBytes,
+
+                  group.verifiedCustomPNGBytes
+
+                )
+
+              : null
+
+        }));
+
+    }
+
+    function updateReport() {
+
+      const summary = summarize();
+
+      const originalBytes = records.reduce(
+
+        (sum, record) =>
+
+          sum + (record.original?.size || 0),
+
+        0
+
+      );
+
+      const variants = records.flatMap(
+
+        record => record.variants
+
+      );
+
+      const errors =
+
+        records.filter(record => record.error).length +
+
+        variants.filter(
+
+          variant => variant.status === "FAIL"
+
+        ).length;
+
+      $("total").textContent = records.length;
+
+      $("original-size").textContent =
+
+        formatSize(originalBytes);
+
+      $("variants").textContent =
+
+        variants.filter(
+
+          variant => variant.status === "PASS"
+
+        ).length;
+
+      $("failed").textContent = errors;
+
+      $("summary-body").replaceChildren();
+
+      if (records.length) {
+
+        const originalRow = element("tr");
+
+        for (const value of [
+
+          "Original",
+
+          String(records.filter(
+
+            record => record.original
+
+          ).length),
+
+          formatSize(originalBytes),
+
+          "0%",
+
+          "—"
+
+        ]) {
+
+          originalRow.append(element("td", value));
+
+        }
+
+        $("summary-body").append(originalRow);
+
+      }
+
+      for (const group of summary) {
+
+        const row = element("tr");
+
+        for (const value of [
+
+          group.label,
+
+          String(group.count),
+
+          formatSize(group.after),
+
+          `${group.savedPercent}%`,
+
+          `${(group.durationMs / 1000).toFixed(2)} с`
+
+        ]) {
+
+          row.append(element("td", value));
+
+        }
+
+        $("summary-body").append(row);
+
+      }
+
+      $("report").value = JSON.stringify({
+
+        suite: "hosting-optimization-lab",
+
+        version: VERSION,
+
+        browser: navigator.userAgent,
+
+        compressionStreamAvailable:
+
+          typeof CompressionStream !== "undefined",
+
+        total: records.length,
+
+        originalBytes,
+
+        errors,
+
+        summary,
+
+        files: records
+
+      }, null, 2);
+
+    }
+
+    /* ==============================================
+       Batch experiment
+    ============================================== */
+
+    async function inspectFile(
+
+      file,
+
+      options,
+
+      signal,
+
+      onProgress
+
+    ) {
+
+      const record = {
+
+        name: file.name || "Untitled image",
+
+        original: null,
+
+        variants: []
+
+      };
+
+      records.push(record);
+
+      const card = element(
+
+        "article", "", "lab-card"
+
+      );
+
+      const header = element(
+
+        "div", "", "lab-card-header"
+
+      );
+
+      header.append(element("h3", record.name));
+
+      const grid = element(
+
+        "div", "", "lab-grid"
+
+      );
+
+      card.append(header, grid);
+
+      $("results").append(card);
+
+      let source = null;
+
+      try {
+
+        checkAbort(signal);
+
+        if (
+
+          !(file instanceof Blob) ||
+
+          file.size === 0 ||
+
+          file.size > MAX_BYTES
+
+        ) {
+
+          throw new Error("Недопустимый размер файла.");
+
+        }
+
+        const mimeType = await inspectFormat(file);
+
+        const originalBlob = file.type === mimeType
+
+          ? file
+
+          : new Blob([file], { type: mimeType });
+
+        const image = await decode(originalBlob, signal);
+
+        source = surface(
+
+          image,
+
+          image.naturalWidth,
+
+          image.naturalHeight
+
+        );
+
+        const alpha = alphaInfo(source, signal);
+
+        record.original = {
+
+          width: image.naturalWidth,
+
+          height: image.naturalHeight,
+
+          size: originalBlob.size,
+
+          mimeType,
+
+          ...alpha
+
+        };
+
+        release(source);
+
+        source = null;
+
+        renderVariant(
+
+          grid,
+
+          originalBlob,
+
+          {
+
+            ...record.original,
+
+            label: "Original",
+
+            method: "original"
+
+          },
+
+          record.name
+
+        );
+
+        const sizes = [
+
+          ...(options.fullSize ? [null] : []),
+
+          ...options.resolutions
+
+        ];
+
+        for (const maxSide of sizes) {
+
+          checkAbort(signal);
+
+          await nextFrame();
+
+          try {
+
+            const variant = await createVariant(
+
+              image,
+
+              record.original,
+
+              maxSide,
+
+              options,
+
+              signal
+
+            );
+
+            record.variants.push({
+
+              status: "PASS",
+
+              ...variant.metadata
+
+            });
+
+            renderVariant(
+
+              grid,
+
+              variant.blob || originalBlob,
+
+              variant.metadata,
+
+              record.name
+
+            );
+
+          } catch (error) {
+
+            checkAbort(signal);
+
+            record.variants.push({
+
+              status: "FAIL",
+
+              label: maxSide === null
+
+                ? "Full size"
+
+                : `${maxSide} px`,
+
+              maxSide,
+
+              error: error.message
+
+            });
+
+          }
+
+          onProgress();
+
+          updateReport();
+
+        }
+
+      } catch (error) {
+
+        checkAbort(signal);
+
+        record.error = error.message;
+
+        header.append(
+
+          element("p", error.message, "lab-negative")
+
+        );
+
+      } finally {
+
+        release(source);
+
+        updateReport();
+
+      }
+
+    }
+
+    async function run(files) {
+
+      if (controller || !files.length) return;
+
+      if (files.length > MAX_FILES) {
+
+        message(
+
+          `Для эксперимента выбери не более ${MAX_FILES} файлов.`,
+
+          "warning"
+
+        );
+
+        return;
+
+      }
+
+      const options = getOptions();
+
+      const variantsPerFile =
+
+        options.resolutions.length +
+
+        Number(options.fullSize);
+
+      if (!variantsPerFile) {
+
+        message(
+
+          "Выбери хотя бы одно разрешение.",
+
+          "warning"
+
+        );
+
+        return;
+
+      }
+
+      const totalVariants =
+
+        files.length * variantsPerFile;
+
+      let completed = 0;
+
+      controller = new AbortController();
+
+      setBusy(true);
+
+      $("progress").style.width = "0%";
+
+      function progress() {
+
+        completed++;
+
+        $("progress").style.width =
+
+          `${completed / totalVariants * 100}%`;
+
+        message(
+
+          `Проверено ${completed} из ${totalVariants} вариантов.`,
+
+          "running"
+
+        );
+
+      }
+
+      try {
+
+        for (const file of files) {
+
+          checkAbort(controller.signal);
+
+          await inspectFile(
+
+            file,
+
+            options,
+
+            controller.signal,
+
+            progress
+
+          );
+
+        }
+
+        $("progress").style.width = "100%";
+
+        message(
+
+          "Эксперимент завершён. Проверь качество изображений.",
+
+          "passed"
+
+        );
+
+      } catch (error) {
+
+        message(
+
+          controller.signal.aborted
+
+            ? "Обработка отменена."
+
+            : error.message,
+
+          "warning"
+
+        );
+
+      } finally {
+
+        controller = null;
+
+        setBusy(false);
+
+        updateReport();
+
+      }
+
+    }
+
+    /* ==============================================
+       Event handlers
+    ============================================== */
+
+    const zone = $("drop-zone");
+
+    zone.addEventListener("dragover", event => {
+
+      event.preventDefault();
+
+      zone.classList.add("active");
+
+    });
+
+    zone.addEventListener("dragleave", () => {
+
+      zone.classList.remove("active");
+
+    });
+
+    zone.addEventListener("drop", event => {
+
+      event.preventDefault();
+
+      zone.classList.remove("active");
+
+      void run(
+
+        Array.from(event.dataTransfer?.files || [])
+
+      );
+
+    });
+
+    $("choose").addEventListener("click", () => {
+
+      $("input").click();
+
+    });
+
+    $("input").addEventListener("change", event => {
+
+      const files = Array.from(
+
+        event.target.files || []
+
+      );
+
+      event.target.value = "";
+
+      void run(files);
+
+    });
+
+    $("cancel").addEventListener("click", () => {
+
+      controller?.abort();
+
+    });
+
+    $("clear").addEventListener("click", () => {
+
+      if (controller) return;
+
+      closePreview();
+
+      for (const url of urls) {
+
+        URL.revokeObjectURL(url);
+
+      }
+
+      urls.clear();
+
+      records.length = 0;
+
+      $("results").replaceChildren();
+
+      $("progress").style.width = "0%";
+
+      updateReport();
+
+      message("Ожидает изображений.");
+
+    });
+
+    document.querySelectorAll("[data-bg]")
+
+      .forEach(button => {
+
+        button.addEventListener("click", () => {
+
+          background = button.dataset.bg;
+
+          document.querySelectorAll(".lab-preview")
+
+            .forEach(applyBackground);
+
+        });
+
+      });
+
+    $("actual").addEventListener("change", () => {
+
+      document.querySelectorAll(".lab-preview")
+
+        .forEach(applyBackground);
+
+    });
+
+    $("modal-close").addEventListener(
+
+      "click",
+
+      closePreview
+
+    );
+
+    document.addEventListener("keydown", event => {
+
+      if (event.key === "Escape") closePreview();
+
+    });
+
+    $("copy").addEventListener("click", async () => {
+
+      try {
+
+        await navigator.clipboard.writeText(
+
+          $("report").value
+
+        );
+
+        message("Отчёт скопирован.", "passed");
+
+      } catch {
+
+        $("report").focus();
+
+        $("report").select();
+
+      }
+
+    });
+
+    window.addEventListener("pagehide", event => {
+
+      if (event.persisted) return;
+
+      controller?.abort();
+
+      for (const url of urls) {
+
+        URL.revokeObjectURL(url);
+
+      }
+
+      urls.clear();
+
+    });
+
+    updateReport();
+
+  </script>
+
+</body>
+</html>
