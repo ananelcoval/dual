@@ -2,7 +2,7 @@
 /* ==================================================
    DUAL.
    Hosting — Media Model Diagnostics
-   Version 1.1.0
+   Version 1.2.0
 ================================================== */
 
 import {
@@ -413,12 +413,14 @@ export async function runMediaTests() {
 
     const item = queued();
 
+    const shard = item.id.slice(6, 8).toLowerCase();
+
+    const expected = `images/${shard}/${item.id}.webp`;
+
+    assert(createMediaPath(item) === expected);
+
     assert(
-
-      createMediaPath(item) ===
-
-      `images/${item.id}.webp`
-
+      createMediaPath(structuredClone(item)) === expected
     );
 
   });
@@ -813,7 +815,7 @@ export async function runMediaTests() {
 
     name: "Media Model Diagnostics",
 
-    version: "1.1.0",
+    version: "1.2.0",
 
     foundation: "02.03",
 
