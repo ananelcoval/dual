@@ -1,0 +1,1490 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+
+  <meta name="robots" content="noindex, nofollow">
+
+  <title>DUAL. — Duplicate Diagnostics</title>
+
+  <link rel="stylesheet" href="../diagnostics.css">
+
+  <style>
+
+    .duplicate-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 16px 0;
+    }
+
+    #report {
+      width: 100%;
+      min-height: 350px;
+      box-sizing: border-box;
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+<main class="diagnostics-shell">
+
+  <header class="diagnostics-header">
+
+    <div>
+
+      <div class="brand">DUAL.</div>
+
+      <div class="eyebrow">
+        Hosting / Performance
+      </div>
+
+      <h1 class="diagnostics-title">
+        Duplicate Detection
+      </h1>
+
+      <p class="diagnostics-subtitle">
+        Проверка совпадений содержимого,
+        видимости и индексированного хранения.
+      </p>
+
+    </div>
+
+    <a class="button secondary" href="./index.html">
+      Hosting Diagnostics
+    </a>
+
+  </header>
+
+  <section class="summary">
+
+    <div class="metric is-passed">
+
+      <div class="metric-label">PASS</div>
+
+      <div class="metric-value" id="passed">0</div>
+
+    </div>
+
+    <div class="metric is-failed">
+
+      <div class="metric-label">FAIL</div>
+
+      <div class="metric-value" id="failed">0</div>
+
+    </div>
+
+  </section>
+
+  <section class="control-panel">
+
+    <p>
+
+      Синтетические изображения обрабатываются локально.
+
+      Рабочая очередь не запускается.
+      Записи в GitHub не выполняются.
+
+      Проверка рабочего адаптера может выполнить
+      предусмотренный однократный перенос метаданных.
+
+    </p>
+
+    <div class="duplicate-actions">
+
+      <button class="button" id="run">
+        Запустить тесты
+      </button>
+
+      <button class="button secondary" id="copy">
+        Скопировать отчёт
+      </button>
+
+    </div>
+
+  </section>
+
+  <div class="message" id="message" role="status">
+    Диагностика готова.
+  </div>
+
+  <section id="results"></section>
+
+  <section class="section">
+
+    <h2 class="section-title">
+      Диагностический отчёт
+    </h2>
+
+    <textarea
+      class="report-output"
+      id="report"
+      readonly
+    ></textarea>
+
+  </section>
+
+  <footer class="diagnostics-footer">
+
+    <span>DUAL. / Hosting / Duplicates</span>
+
+    <span>Version 1.0.0</span>
+
+  </footer>
+
+</main>
+
+<script type="module">
+
+  import {
+
+    registerAdapter,
+
+    getProviderInfo
+
+  } from "../../core/storage.js";
+
+  import {
+
+    createHostingMetadataAdapter,
+
+    HOSTING_METADATA_PROVIDER
+
+  } from "../../engines/hosting/metadata-storage.js";
+
+  import {
+
+    metadataGateway
+
+  } from "../../engines/hosting/metadata-migration.js";
+
+  import productionMedia, {
+
+    createMediaRegistry
+
+  } from "../../engines/hosting/media-registry.js";
+
+  import productionQueue, {
+
+    createUploadQueue
+
+  } from "../../engines/hosting/upload-queue.js";
+
+  import {
+
+    createLocalMediaStore
+
+  } from "../../engines/hosting/local-media.js";
+
+  import {
+
+    createImportEngine
+
+  } from "../../engines/hosting/import-engine.js";
+
+  import {
+
+    createPublicationStore,
+
+    createUploadRuntime,
+
+    listPublicationIntents
+
+  } from "../../engines/hosting/upload-runtime.js";
+
+  import {
+
+    calculateImageHash
+
+  } from "../../engines/hosting/processing.js";
+
+  import {
+
+    createDuplicateDetector,
+
+    DUPLICATE_DETECTION_VERSION
+
+  } from "../../engines/hosting/duplicates.js";
+
+  const VERSION = "1.0.0";
+
+  const EXPECTED = 20;
+
+  const $ = id => document.getElementById(id);
+
+  let results = [];
+
+  let busy = false;
+
+  let durationMs = null;
+
+  let production = null;
+
+  let metrics = {};
+
+  let cleanupComplete = false;
+
+  function assert(condition, message = "Assertion failed") {
+
+    if (!condition) throw new Error(message);
+
+  }
+
+  async function rejects(operation, code) {
+
+    try {
+
+      await operation();
+
+    } catch (error) {
+
+      assert(
+
+        error?.code === code,
+
+        `Expected ${code}, got ${error?.code}`
+
+      );
+
+      return;
+
+    }
+
+    throw new Error(`Expected rejection: ${code}`);
+
+  }
+
+  async function test(name, operation) {
+
+    const started = performance.now();
+
+    try {
+
+      const details = await operation();
+
+      results.push({
+
+        name,
+
+        status: "PASS",
+
+        durationMs: Math.round(
+
+          performance.now() - started
+
+        ),
+
+        ...(details || {})
+
+      });
+
+    } catch (error) {
+
+      results.push({
+
+        name,
+
+        status: "FAIL",
+
+        code: error?.code || "ASSERTION_FAILED",
+
+        error: error?.message,
+
+        durationMs: Math.round(
+
+          performance.now() - started
+
+        )
+
+      });
+
+    }
+
+    render();
+
+  }
+
+  /* ==============================================
+     Test images
+  ============================================== */
+
+  async function createImage({
+
+    color = "#376b51",
+
+    transparent = true,
+
+    name = "fixture.png"
+
+  } = {}) {
+
+    const canvas = document.createElement("canvas");
+
+    canvas.width = 320;
+
+    canvas.height = 320;
+
+    const context = canvas.getContext("2d");
+
+    try {
+
+      if (!transparent) {
+
+        context.fillStyle = "#ffffff";
+
+        context.fillRect(0, 0, 320, 320);
+
+      }
+
+      context.fillStyle = color;
+
+      context.beginPath();
+
+      context.arc(160, 160, 110, 0, Math.PI * 2);
+
+      context.fill();
+
+      const blob = await new Promise((resolve, reject) => {
+
+        canvas.toBlob(value => {
+
+          if (value) resolve(value);
+
+          else reject(new Error("Canvas encoding failed"));
+
+        }, "image/png");
+
+      });
+
+      return new File(
+
+        [blob],
+
+        name,
+
+        { type: "image/png" }
+
+      );
+
+    } finally {
+
+      canvas.width = 0;
+
+      canvas.height = 0;
+
+    }
+
+  }
+
+  function renameFile(file, name) {
+
+    return new File(
+
+      [file],
+
+      name,
+
+      { type: file.type }
+
+    );
+
+  }
+
+  /* ==============================================
+     Isolated engines
+  ============================================== */
+
+  async function deleteDatabase(name) {
+
+    return new Promise((resolve, reject) => {
+
+      const request = indexedDB.deleteDatabase(name);
+
+      request.onsuccess = () => resolve();
+
+      request.onerror = () => reject(request.error);
+
+      request.onblocked = () => reject(
+
+        new Error("Test database is blocked")
+
+      );
+
+    });
+
+  }
+
+  function createFixture() {
+
+    const id = crypto.randomUUID();
+
+    const provider = `diagnostic-duplicates-${id}`;
+
+    const metadataName =
+
+      `dual.diagnostics.duplicates.metadata.${id}`;
+
+    const mediaName =
+
+      `dual.diagnostics.duplicates.binary.${id}`;
+
+    const metadata = createHostingMetadataAdapter({
+
+      databaseName: metadataName
+
+    });
+
+    registerAdapter(provider, metadata, {
+
+      visibility: "private",
+
+      writable: true,
+
+      type: "indexeddb",
+
+      capabilities: {
+
+        atomicRevisionCheck: true
+
+      }
+
+    });
+
+    const queue = createUploadQueue({
+
+      provider,
+
+      index: metadata
+
+    });
+
+    const media = createMediaRegistry({
+
+      provider,
+
+      index: metadata,
+
+      resolveStorage: async id => ({
+
+        id,
+
+        purpose: "media",
+
+        visibility: "public"
+
+      })
+
+    });
+
+    const files = createLocalMediaStore({
+
+      databaseName: mediaName
+
+    });
+
+    const importer = createImportEngine({
+
+      queue,
+
+      media,
+
+      files,
+
+      lock: operation => operation()
+
+    });
+
+    const detector = createDuplicateDetector({
+
+      queue,
+
+      media
+
+    });
+
+    const permissions = createPublicationStore({
+
+      provider,
+
+      index: metadata
+
+    });
+
+    let executionCount = 0;
+
+    const runtime = createUploadRuntime({
+
+      queue,
+
+      media,
+
+      store: permissions,
+
+      lock: operation => operation(),
+
+      permitted: () => true,
+
+      recover: importer.recoverImports,
+
+      engine: {
+
+        async publishImage() {
+
+          executionCount++;
+
+          return {
+
+            published: false,
+
+            code: "NETWORK_ERROR"
+
+          };
+
+        }
+
+      }
+
+    });
+
+    async function importOne(file, options = {}) {
+
+      const result = await importer.importImages(
+
+        [file],
+
+        {
+
+          visibility: "public",
+
+          mode: "smart",
+
+          requireTransparency: true,
+
+          ...options
+
+        }
+
+      );
+
+      assert(result.completed === 1);
+
+      assert(result.failed === 0);
+
+      return result.results[0].id;
+
+    }
+
+    async function markPublished(id) {
+
+      let record = await media.getMediaRecord(id);
+
+      const destination = {
+
+        storageId: "media-01",
+
+        path: `images/${id}.png`
+
+      };
+
+      record = await media.transitionMediaRecord(
+
+        id,
+
+        "uploading",
+
+        {
+
+          expectedRevision: record.revision,
+
+          destination
+
+        }
+
+      );
+
+      record = await media.transitionMediaRecord(
+
+        id,
+
+        "verifying",
+
+        { expectedRevision: record.revision }
+
+      );
+
+      return media.transitionMediaRecord(
+
+        id,
+
+        "published",
+
+        {
+
+          expectedRevision: record.revision,
+
+          destination: {
+
+            ...destination,
+
+            sha: "a".repeat(40),
+
+            verifiedAt: new Date().toISOString()
+
+          }
+
+        }
+
+      );
+
+    }
+
+    async function cleanup() {
+
+      runtime.stop();
+
+      await files.close();
+
+      await metadata.close();
+
+      await deleteDatabase(mediaName);
+
+      await deleteDatabase(metadataName);
+
+    }
+
+    return {
+
+      provider,
+
+      metadata,
+
+      queue,
+
+      media,
+
+      files,
+
+      importer,
+
+      detector,
+
+      permissions,
+
+      runtime,
+
+      importOne,
+
+      markPublished,
+
+      executionCount: () => executionCount,
+
+      cleanup
+
+    };
+
+  }
+
+  /* ==============================================
+     Diagnostics
+  ============================================== */
+
+  async function runTests() {
+
+    const started = performance.now();
+
+    results = [];
+
+    production = null;
+
+    metrics = {};
+
+    cleanupComplete = false;
+
+    const f = createFixture();
+
+    let original;
+
+    let renamed;
+
+    let different;
+
+    let originalId;
+
+    let privateId;
+
+    let detailId;
+
+    let opaqueId;
+
+    let originalHash;
+
+    let stagedId;
+
+    try {
+
+      /* 01 */
+
+      await test("Integration / Indexed storage opens", async () => {
+
+        await f.metadata.open();
+
+        await f.files.open();
+
+        assert((await f.metadata.list()).length === 0);
+
+      });
+
+      /* 02 */
+
+      await test("Integration / Real image imported into indexed registry", async () => {
+
+        original = await createImage();
+
+        renamed = renameFile(original, "another-name.png");
+
+        different = await createImage({
+
+          color: "#9d4352",
+
+          name: "fixture.png"
+
+        });
+
+        originalHash = await calculateImageHash(original);
+
+        originalId = await f.importOne(original);
+
+        const record = await f.media.getMediaRecord(
+
+          originalId
+
+        );
+
+        assert(record.media.original.sha256 === originalHash);
+
+        assert(record.media.status === "queued");
+
+      });
+
+      /* 03 */
+
+      await test("Duplicate / Exact original hash matched", async () => {
+
+        const result = await f.detector.inspectFile(
+
+          original,
+
+          { visibility: "public" }
+
+        );
+
+        assert(result.duplicate);
+
+        assert(result.reusable);
+
+        assert(result.recommended.id === originalId);
+
+      });
+
+      /* 04 */
+
+      await test("Duplicate / Changed filename still matches", async () => {
+
+        const result = await f.detector.inspectFile(
+
+          renamed,
+
+          { visibility: "public" }
+
+        );
+
+        assert(result.duplicate);
+
+        assert(result.recommended.id === originalId);
+
+      });
+
+      /* 05 */
+
+      await test("Duplicate / Same filename with different content is distinct", async () => {
+
+        const result = await f.detector.inspectFile(
+
+          different,
+
+          { visibility: "public" }
+
+        );
+
+        assert(!result.duplicate);
+
+        assert(result.matches.length === 0);
+
+      });
+
+      /* 06 */
+
+      await test("Duplicate / Different optimization mode not reused", async () => {
+
+        const result = await f.detector.inspectFile(
+
+          original,
+
+          {
+
+            visibility: "public",
+
+            mode: "detail"
+
+          }
+
+        );
+
+        assert(result.duplicate);
+
+        assert(!result.reusable);
+
+      });
+
+      /* 07 */
+
+      await test("Privacy / Public record excluded from private search", async () => {
+
+        const result = await f.detector.inspectFile(
+
+          original,
+
+          { visibility: "private" }
+
+        );
+
+        assert(!result.duplicate);
+
+      });
+
+      /* 08 */
+
+      await test("Privacy / Same content can exist separately", async () => {
+
+        privateId = await f.importOne(original, {
+
+          visibility: "private"
+
+        });
+
+        const result = await f.detector.inspectFile(
+
+          original,
+
+          { visibility: "private" }
+
+        );
+
+        assert(result.matches.length === 1);
+
+        assert(result.recommended.id === privateId);
+
+        assert(result.recommended.id !== originalId);
+
+      });
+
+      /* 09 */
+
+      await test("Duplicate / Published image preferred", async () => {
+
+        await f.markPublished(originalId);
+
+        detailId = await f.importOne(original, {
+
+          mode: "detail"
+
+        });
+
+        const result = await f.detector.inspectFile(
+
+          original,
+
+          { visibility: "public" }
+
+        );
+
+        assert(result.matches.length === 2);
+
+        assert(result.recommended.id === originalId);
+
+        assert(result.recommended.status === "published");
+
+      });
+
+      /* 10 */
+
+      await test("Duplicate / Matching detail version selected", async () => {
+
+        const result = await f.detector.inspectFile(
+
+          original,
+
+          {
+
+            visibility: "public",
+
+            mode: "detail"
+
+          }
+
+        );
+
+        assert(result.recommended.id === detailId);
+
+      });
+
+      /* 11 */
+
+      await test("Transparency / Opaque image not automatically reusable", async () => {
+
+        const opaque = await createImage({
+
+          transparent: false
+
+        });
+
+        opaqueId = await f.importOne(opaque, {
+
+          requireTransparency: false
+
+        });
+
+        const result = await f.detector.inspectFile(
+
+          opaque,
+
+          { visibility: "public" }
+
+        );
+
+        assert(result.duplicate);
+
+        assert(!result.reusable);
+
+        const relaxed = await f.detector.inspectFile(
+
+          opaque,
+
+          {
+
+            visibility: "public",
+
+            requireTransparency: false
+
+          }
+
+        );
+
+        assert(relaxed.recommended.id === opaqueId);
+
+      });
+
+      /* 12 */
+
+      await test("Registry / Indexed pagination", async () => {
+
+        const result = await f.media.listMediaRecords({
+
+          visibility: "public",
+
+          limit: 2
+
+        });
+
+        assert(result.total === 3);
+
+        assert(result.items.length === 2);
+
+        assert(result.hasMore);
+
+      });
+
+      /* 13 */
+
+      await test("Registry / Published status filter", async () => {
+
+        const result = await f.media.listMediaRecords({
+
+          visibility: "public",
+
+          status: "published"
+
+        });
+
+        assert(result.total === 1);
+
+        assert(result.items[0].media.id === originalId);
+
+      });
+
+      /* 14 */
+
+      await test("Queue / Only incomplete jobs selected", async () => {
+
+        const job = await f.queue.createUploadJob({
+
+          name: "Staged fixture",
+
+          originalName: "staged.png",
+
+          visibility: "public"
+
+        });
+
+        stagedId = job.job.id;
+
+        await f.files.stageOriginal(stagedId, different);
+
+        await f.queue.updateUploadJob(
+
+          stagedId,
+
+          { phase: "staged" },
+
+          { expectedRevision: job.revision }
+
+        );
+
+        const incomplete =
+
+          await f.queue.listIncompleteUploadJobs();
+
+        assert(incomplete.length === 1);
+
+        assert(incomplete[0].job.id === stagedId);
+
+      });
+
+      /* 15 */
+
+      await test("Recovery / Indexed incomplete import restored", async () => {
+
+        const result = await f.importer.recoverImports();
+
+        assert(result.recovered === 1);
+
+        assert(result.failed === 0);
+
+        const incomplete =
+
+          await f.queue.listIncompleteUploadJobs();
+
+        assert(incomplete.length === 0);
+
+      });
+
+      /* 16 */
+
+      await test("Runtime / Indexed active permissions", async () => {
+
+        await f.runtime.requestPublication(
+
+          [detailId, stagedId],
+
+          { confirmed: true }
+
+        );
+
+        await f.runtime.pausePublications([stagedId]);
+
+        const active = await f.permissions.active();
+
+        assert(active.length === 1);
+
+        assert(active[0].intent.id === detailId);
+
+        await f.runtime.runOnce();
+
+        assert(f.executionCount() === 1);
+
+        const paused = await f.permissions.get(stagedId);
+
+        assert(paused.intent.status === "paused");
+
+      });
+
+      /* 17 */
+
+      await test("Duplicate / Inspection makes no new records", async () => {
+
+        const before = await f.metadata.list();
+
+        await f.detector.inspectFile(
+
+          original,
+
+          { visibility: "public" }
+
+        );
+
+        const after = await f.metadata.list();
+
+        assert(JSON.stringify(before) === JSON.stringify(after));
+
+      });
+
+      /* 18 */
+
+      await test("Validation / Invalid hash rejected", async () => {
+
+        await rejects(
+
+          () => f.detector.inspectHash("incorrect"),
+
+          "INVALID_HASH_QUERY"
+
+        );
+
+      });
+
+      /* 19 */
+
+      await test("Production / Metadata gateway and engines connected", async () => {
+
+        const begin = performance.now();
+
+        const provider = getProviderInfo(
+
+          HOSTING_METADATA_PROVIDER
+
+        );
+
+        assert(provider?.type === "indexeddb");
+
+        assert(provider.capabilities.atomicRevisionCheck);
+
+        const migration = await metadataGateway.ensure();
+
+        const registry = await productionMedia.listMediaRecords({
+
+          limit: 1
+
+        });
+
+        const queue = await productionQueue.listUploadJobs({
+
+          limit: 1
+
+        });
+
+        const permissions = await listPublicationIntents();
+
+        const indexedMedia = await metadataGateway.query({
+
+          kind: "media",
+
+          limit: 1
+
+        });
+
+        const indexedQueue = await metadataGateway.query({
+
+          kind: "queue",
+
+          limit: 1
+
+        });
+
+        const indexedIntents = await metadataGateway.query({
+
+          kind: "intent",
+
+          limit: 1
+
+        });
+
+        assert(registry.total === indexedMedia.total);
+
+        assert(queue.total === indexedQueue.total);
+
+        assert(permissions.length === indexedIntents.total);
+
+        if (registry.items.length) {
+
+          assert(
+
+            registry.items[0].media.id ===
+
+              indexedMedia.items[0].data.id
+
+          );
+
+        }
+
+        production = {
+
+          provider: HOSTING_METADATA_PROVIDER,
+
+          migrationStatus: migration.status,
+
+          migratedRecords: migration.recordCount,
+
+          mediaRecords: registry.total,
+
+          queueRecords: queue.total,
+
+          publicationIntents: permissions.length
+
+        };
+
+        metrics.productionCheckMs = Math.round(
+
+          performance.now() - begin
+
+        );
+
+      });
+
+    } finally {
+
+      /* 20 */
+
+      await test("Cleanup / Isolated databases removed", async () => {
+
+        await f.cleanup();
+
+        cleanupComplete = true;
+
+      });
+
+      durationMs = Math.round(
+
+        performance.now() - started
+
+      );
+
+      render();
+
+    }
+
+  }
+
+  /* ==============================================
+     Interface
+  ============================================== */
+
+  function render() {
+
+    const passed = results.filter(
+
+      item => item.status === "PASS"
+
+    ).length;
+
+    const failed = results.filter(
+
+      item => item.status === "FAIL"
+
+    ).length;
+
+    $("passed").textContent = passed;
+
+    $("failed").textContent = failed;
+
+    $("results").replaceChildren();
+
+    for (const item of results) {
+
+      const row = document.createElement("div");
+
+      row.className =
+
+        `result is-${
+
+          item.status === "PASS" ? "passed" : "failed"
+
+        }`;
+
+      const status = document.createElement("span");
+
+      status.className = "result-status";
+
+      status.textContent = item.status;
+
+      const content = document.createElement("div");
+
+      content.textContent =
+
+        item.name +
+
+        (item.error ? ` · ${item.error}` : "");
+
+      const duration = document.createElement("span");
+
+      duration.className = "result-duration";
+
+      duration.textContent = `${item.durationMs} ms`;
+
+      row.append(status, content, duration);
+
+      $("results").append(row);
+
+    }
+
+    $("report").value = JSON.stringify({
+
+      suite: "hosting-duplicate-detection",
+
+      version: VERSION,
+
+      detectorVersion: DUPLICATE_DETECTION_VERSION,
+
+      browser: navigator.userAgent,
+
+      total: results.length,
+
+      expectedTests: EXPECTED,
+
+      passed,
+
+      failed,
+
+      complete:
+
+        results.length === EXPECTED &&
+
+        failed === 0 &&
+
+        cleanupComplete,
+
+      durationMs,
+
+      production,
+
+      metrics,
+
+      coverage: {
+
+        actualImageProcessing: true,
+
+        indexedMetadataIntegration: true,
+
+        exactContentDetection: true,
+
+        filenameIndependence: true,
+
+        visibilityProtection: true,
+
+        optimizationModeCompatibility: true,
+
+        transparencyProtection: true,
+
+        indexedQueueRecovery: true,
+
+        indexedRuntime: true,
+
+        productionGatewayCheck: production !== null,
+
+        automaticDuplicateSkipping: false,
+
+        realGitHubWrites: false
+
+      },
+
+      results
+
+    }, null, 2);
+
+    $("run").disabled = busy;
+
+    $("copy").disabled = busy || !results.length;
+
+  }
+
+  $("run").onclick = async () => {
+
+    if (busy) return;
+
+    busy = true;
+
+    render();
+
+    $("message").textContent =
+
+      "Выполняется диагностика…";
+
+    try {
+
+      await navigator.locks.request(
+
+        "dual:hosting:upload-engine",
+
+        { mode: "exclusive", ifAvailable: true },
+
+        async lock => {
+
+          assert(
+
+            lock,
+
+            "Закройте другие вкладки DUAL."
+
+          );
+
+          await runTests();
+
+        }
+
+      );
+
+      $("message").textContent =
+
+        "Диагностика завершена.";
+
+    } catch (error) {
+
+      $("message").textContent = error.message;
+
+    } finally {
+
+      busy = false;
+
+      render();
+
+    }
+
+  };
+
+  $("copy").onclick = async () => {
+
+    try {
+
+      await navigator.clipboard.writeText(
+
+        $("report").value
+
+      );
+
+      $("message").textContent =
+
+        "Отчёт скопирован.";
+
+    } catch {
+
+      $("report").focus();
+
+      $("report").select();
+
+    }
+
+  };
+
+  render();
+
+</script>
+
+</body>
+</html>
