@@ -3385,8 +3385,7 @@ Milena — Dark Cherry:
 
 Store identities:
 
-- SÓLE: #5B1D1D is not the approved token.
-- SÓLE approved: #5B1F1D
+- SÓLE: #5B1F1D
 - EXTRA: #634C58
 
 Базовые значения
