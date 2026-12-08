@@ -1,0 +1,1502 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+
+  <meta name="robots" content="noindex, nofollow">
+
+  <title>DUAL. — Load Performance</title>
+
+  <link rel="stylesheet" href="../diagnostics.css">
+
+  <style>
+
+    #report {
+      width: 100%;
+      min-height: 350px;
+      box-sizing: border-box;
+    }
+
+    .performance-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 16px 0;
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+<main class="diagnostics-shell">
+
+  <header class="diagnostics-header">
+
+    <div>
+
+      <div class="brand">DUAL.</div>
+
+      <div class="eyebrow">
+        Hosting / Performance
+      </div>
+
+      <h1 class="diagnostics-title">
+        Load Performance
+      </h1>
+
+      <p class="diagnostics-subtitle">
+        Нагрузочная диагностика Hosting:
+        метаданные, обработка и восстановление.
+      </p>
+
+    </div>
+
+    <a class="button secondary" href="./index.html">
+      Hosting Diagnostics
+    </a>
+
+  </header>
+
+  <section class="summary">
+
+    <div class="metric is-passed">
+
+      <div class="metric-label">PASS</div>
+
+      <div class="metric-value" id="passed">0</div>
+
+    </div>
+
+    <div class="metric is-failed">
+
+      <div class="metric-label">FAIL</div>
+
+      <div class="metric-value" id="failed">0</div>
+
+    </div>
+
+  </section>
+
+  <section class="control-panel">
+
+    <p>
+
+      Диагностика создаёт 10 000 синтетических
+      записей и обрабатывает тестовые изображения.
+
+      Рабочие данные DUAL и репозитории GitHub
+      не изменяются.
+
+    </p>
+
+    <div class="performance-actions">
+
+      <button class="button" id="run">
+        Запустить тесты
+      </button>
+
+      <button class="button secondary" id="copy">
+        Скопировать отчёт
+      </button>
+
+    </div>
+
+  </section>
+
+  <div class="message" id="message">
+    Диагностика готова.
+  </div>
+
+  <section id="results"></section>
+
+  <section class="section">
+
+    <h2 class="section-title">
+      Диагностический отчёт
+    </h2>
+
+    <textarea
+      id="report"
+      class="report-output"
+      readonly
+    ></textarea>
+
+  </section>
+
+  <footer class="diagnostics-footer">
+
+    <span>DUAL. / Hosting / Load Performance</span>
+
+    <span>Version 1.0.0</span>
+
+  </footer>
+
+</main>
+
+<script type="module">
+
+  import {
+
+    createHostingMetadataAdapter
+
+  } from "../../engines/hosting/metadata-storage.js";
+
+  import {
+
+    registerAdapter
+
+  } from "../../core/storage.js";
+
+  import {
+
+    createMediaRegistry
+
+  } from "../../engines/hosting/media-registry.js";
+
+  import {
+
+    createMedia,
+
+    transitionMedia,
+
+    createMediaPath,
+
+    MEDIA_MODEL_VERSION
+
+  } from "../../engines/hosting/media-model.js";
+
+  import {
+
+    processImage,
+
+    processImageBatch,
+
+    calculateImageHash,
+
+    PROCESSING_VERSION
+
+  } from "../../engines/hosting/processing.js";
+
+  const VERSION = "1.0.0";
+
+  const EXPECTED = 16;
+
+  const RECORD_COUNT = 10000;
+
+  const $ = id => document.getElementById(id);
+
+  let results = [];
+
+  let metrics = {};
+
+  let busy = false;
+
+  let cleanupComplete = false;
+
+  let durationMs = null;
+
+  function assert(condition, message = "Assertion failed") {
+
+    if (!condition) {
+
+      throw new Error(message);
+
+    }
+
+  }
+
+  function elapsed(started) {
+
+    return Number(
+
+      (performance.now() - started).toFixed(2)
+
+    );
+
+  }
+
+  function yieldBrowser() {
+
+    return new Promise(resolve => setTimeout(resolve, 0));
+
+  }
+
+  async function test(name, operation) {
+
+    const started = performance.now();
+
+    try {
+
+      const details = await operation();
+
+      results.push({
+
+        name,
+
+        status: "PASS",
+
+        durationMs: elapsed(started),
+
+        ...(details || {})
+
+      });
+
+    } catch (error) {
+
+      results.push({
+
+        name,
+
+        status: "FAIL",
+
+        code: error?.code || "ASSERTION_FAILED",
+
+        error: error?.message,
+
+        durationMs: elapsed(started)
+
+      });
+
+    }
+
+    render();
+
+  }
+
+  /* ==============================================
+     Synthetic metadata
+  ============================================== */
+
+  function syntheticHash(index) {
+
+    return index.toString(16).padStart(64, "0");
+
+  }
+
+  function syntheticId(index) {
+
+    const prefix = index.toString(16).padStart(8, "0");
+
+    return `media-${prefix}-0000-4000-8000-000000000001`;
+
+  }
+
+  function syntheticRecord(index) {
+
+    const id = syntheticId(index);
+
+    const visibility = index % 2 === 0
+
+      ? "public"
+
+      : "private";
+
+    const original = {
+
+      mimeType: "image/png",
+
+      width: 3200,
+
+      height: 2400,
+
+      size: 4000000,
+
+      hasAlpha: true,
+
+      sha256: syntheticHash(index)
+
+    };
+
+    const processed = {
+
+      mimeType: "image/png",
+
+      width: 1400,
+
+      height: 1050,
+
+      size: 800000,
+
+      hasAlpha: true,
+
+      sha256: syntheticHash(index + RECORD_COUNT)
+
+    };
+
+    let media = createMedia({
+
+      id,
+
+      name: `Load image ${index}`,
+
+      originalName: `load-${index}.png`,
+
+      visibility,
+
+      original
+
+    });
+
+    media = transitionMedia(media, "queued", {
+
+      processed
+
+    });
+
+    return {
+
+      schemaVersion: 1,
+
+      revision: 1,
+
+      scope: "system",
+
+      visibility: "private",
+
+      createdAt: media.createdAt,
+
+      updatedAt: media.updatedAt,
+
+      data: media
+
+    };
+
+  }
+
+  /* ==============================================
+     Synthetic images
+  ============================================== */
+
+  async function createImage(
+
+    width,
+
+    height,
+
+    index = 0
+
+  ) {
+
+    const canvas = document.createElement("canvas");
+
+    canvas.width = width;
+
+    canvas.height = height;
+
+    const context = canvas.getContext("2d");
+
+    assert(context, "Canvas unavailable");
+
+    try {
+
+      context.clearRect(0, 0, width, height);
+
+      const gradient = context.createLinearGradient(
+
+        0,
+
+        0,
+
+        width,
+
+        height
+
+      );
+
+      gradient.addColorStop(0, "#173b2d");
+
+      gradient.addColorStop(0.5, "#89a896");
+
+      gradient.addColorStop(1, "#c9ad83");
+
+      context.fillStyle = gradient;
+
+      context.beginPath();
+
+      context.ellipse(
+
+        width / 2,
+
+        height / 2,
+
+        width * 0.37,
+
+        height * 0.37,
+
+        0,
+
+        0,
+
+        Math.PI * 2
+
+      );
+
+      context.fill();
+
+      for (let i = 0; i < 20; i++) {
+
+        context.fillStyle =
+
+          i % 2 === 0
+
+            ? "rgba(255,255,255,0.25)"
+
+            : "rgba(10,30,20,0.45)";
+
+        context.fillRect(
+
+          width * 0.25 + i * width * 0.025,
+
+          height * 0.25,
+
+          width * 0.01,
+
+          height * 0.5
+
+        );
+
+      }
+
+      context.fillStyle = "#be8965";
+
+      context.fillRect(
+
+        width * 0.4,
+
+        height * 0.4,
+
+        Math.max(1, width * 0.01 + index),
+
+        height * 0.1
+
+      );
+
+      const blob = await new Promise((resolve, reject) => {
+
+        canvas.toBlob(value => {
+
+          if (value) resolve(value);
+
+          else reject(new Error("Image encoding failed"));
+
+        }, "image/png");
+
+      });
+
+      return new File(
+
+        [blob],
+
+        `load-${width}-${height}-${index}.png`,
+
+        {
+
+          type: "image/png"
+
+        }
+
+      );
+
+    } finally {
+
+      canvas.width = 0;
+
+      canvas.height = 0;
+
+    }
+
+  }
+
+  /* ==============================================
+     Test database lifecycle
+  ============================================== */
+
+  function deleteDatabase(name) {
+
+    return new Promise((resolve, reject) => {
+
+      const request = indexedDB.deleteDatabase(name);
+
+      request.onsuccess = () => resolve();
+
+      request.onerror = () => reject(request.error);
+
+      request.onblocked = () => reject(
+
+        new Error("Diagnostic database is blocked")
+
+      );
+
+    });
+
+  }
+
+  /* ==============================================
+     Load diagnostics
+  ============================================== */
+
+  async function runTests() {
+
+    const started = performance.now();
+
+    results = [];
+
+    metrics = {};
+
+    cleanupComplete = false;
+
+    durationMs = null;
+
+    const uuid = crypto.randomUUID();
+
+    const databaseName =
+
+      `dual.diagnostics.hosting-load.${uuid}`;
+
+    const provider =
+
+      `diagnostic-hosting-load-${uuid}`;
+
+    const adapter = createHostingMetadataAdapter({
+
+      databaseName
+
+    });
+
+    let registry;
+
+    let largeImage;
+
+    try {
+
+      /* 01 */
+
+      await test("Versions / Performance engines loaded", () => {
+
+        assert(MEDIA_MODEL_VERSION === "1.1.0");
+
+        assert(PROCESSING_VERSION === "1.4.0");
+
+      });
+
+      /* 02 */
+
+      await test("Storage / Isolated indexed registry opens", async () => {
+
+        await adapter.open();
+
+        registerAdapter(provider, adapter, {
+
+          type: "indexeddb",
+
+          visibility: "private",
+
+          writable: true,
+
+          capabilities: {
+
+            atomicRevisionCheck: true
+
+          }
+
+        });
+
+        registry = createMediaRegistry({
+
+          provider,
+
+          index: adapter
+
+        });
+
+        const page = await registry.listMediaRecords({
+
+          limit: 1
+
+        });
+
+        assert(page.total === 0);
+
+      });
+
+      /* 03 */
+
+      await test("Load / Insert 10000 valid media records", async () => {
+
+        const begin = performance.now();
+
+        for (let i = 0; i < RECORD_COUNT; i++) {
+
+          const record = syntheticRecord(i);
+
+          await adapter.write(
+
+            `system/hosting/media/${record.data.id}`,
+
+            record,
+
+            {
+
+              expectedRevision: 0,
+
+              previous: null
+
+            }
+
+          );
+
+          if ((i + 1) % 250 === 0) {
+
+            $("message").textContent =
+
+              `Метаданные: ${i + 1}/${RECORD_COUNT}`;
+
+            await yieldBrowser();
+
+          }
+
+        }
+
+        metrics.seedDurationMs = elapsed(begin);
+
+        const page = await registry.listMediaRecords({
+
+          limit: 1
+
+        });
+
+        assert(page.total === RECORD_COUNT);
+
+      });
+
+      /* 04 */
+
+      await test("Pagination / First 100 records", async () => {
+
+        const begin = performance.now();
+
+        const page = await registry.listMediaRecords({
+
+          offset: 0,
+
+          limit: 100
+
+        });
+
+        metrics.firstPageMs = elapsed(begin);
+
+        assert(page.total === RECORD_COUNT);
+
+        assert(page.items.length === 100);
+
+        assert(page.hasMore);
+
+        assert(page.items[0].media.id === syntheticId(0));
+
+      });
+
+      /* 05 */
+
+      await test("Pagination / Distant page remains accessible", async () => {
+
+        const begin = performance.now();
+
+        const page = await registry.listMediaRecords({
+
+          offset: 9900,
+
+          limit: 100
+
+        });
+
+        metrics.distantPageMs = elapsed(begin);
+
+        assert(page.items.length === 100);
+
+        assert(!page.hasMore);
+
+        assert(
+
+          page.items[99].media.id === syntheticId(9999)
+
+        );
+
+      });
+
+      /* 06 */
+
+      await test("Filters / Visibility and status indexes", async () => {
+
+        const begin = performance.now();
+
+        const page = await registry.listMediaRecords({
+
+          visibility: "public",
+
+          status: "queued",
+
+          limit: 100
+
+        });
+
+        metrics.filteredPageMs = elapsed(begin);
+
+        assert(page.total === 5000);
+
+        assert(page.items.length === 100);
+
+        assert(page.items.every(record =>
+
+          record.media.visibility === "public" &&
+
+          record.media.status === "queued"
+
+        ));
+
+      });
+
+      /* 07 */
+
+      await test("Hash / 100 indexed original lookups", async () => {
+
+        const times = [];
+
+        for (let i = 0; i < 100; i++) {
+
+          const index = i * 98;
+
+          const begin = performance.now();
+
+          const found = await registry.findMediaByHash(
+
+            syntheticHash(index),
+
+            {
+
+              visibility: "public",
+
+              type: "original"
+
+            }
+
+          );
+
+          times.push(elapsed(begin));
+
+          assert(found.length === 1);
+
+          assert(found[0].media.id === syntheticId(index));
+
+        }
+
+        times.sort((a, b) => a - b);
+
+        metrics.hashLookup100 = {
+
+          count: times.length,
+
+          totalMs: Number(
+
+            times.reduce((a, b) => a + b, 0).toFixed(2)
+
+          ),
+
+          medianMs: (times[49] + times[50]) / 2,
+
+          p95Ms: times[94],
+
+          maxMs: times[99]
+
+        };
+
+      });
+
+      /* 08 */
+
+      await test("Hash / Processed lookup and visibility isolation", async () => {
+
+        const hash = syntheticHash(RECORD_COUNT + 200);
+
+        const found = await registry.findMediaByHash(
+
+          hash,
+
+          {
+
+            visibility: "public",
+
+            type: "processed"
+
+          }
+
+        );
+
+        assert(found.length === 1);
+
+        assert(found[0].media.id === syntheticId(200));
+
+        const excluded = await registry.findMediaByHash(
+
+          hash,
+
+          {
+
+            visibility: "private",
+
+            type: "processed"
+
+          }
+
+        );
+
+        assert(excluded.length === 0);
+
+      });
+
+      /* 09 */
+
+      await test("Persistence / Database reopened without losing records", async () => {
+
+        const begin = performance.now();
+
+        await adapter.close();
+
+        await adapter.open();
+
+        const record = await registry.getMediaRecord(
+
+          syntheticId(9999)
+
+        );
+
+        const page = await registry.listMediaRecords({
+
+          limit: 1
+
+        });
+
+        assert(record.media.id === syntheticId(9999));
+
+        assert(record.revision === 1);
+
+        assert(page.total === RECORD_COUNT);
+
+        metrics.databaseReopenMs = elapsed(begin);
+
+      });
+
+      /* 10 */
+
+      await test("Processing / Large transparent image generated", async () => {
+
+        const begin = performance.now();
+
+        largeImage = await createImage(4000, 4000);
+
+        assert(largeImage instanceof Blob);
+
+        assert(largeImage.size > 0);
+
+        metrics.largeImage = {
+
+          width: 4000,
+
+          height: 4000,
+
+          pixels: 16000000,
+
+          bytes: largeImage.size,
+
+          creationMs: elapsed(begin)
+
+        };
+
+      });
+
+      /* 11 */
+
+      await test("Processing / Large image preserves transparency and integrity", async () => {
+
+        const begin = performance.now();
+
+        const result = await processImage(
+
+          largeImage,
+
+          {
+
+            mode: "smart",
+
+            requireTransparency: true
+
+          }
+
+        );
+
+        assert(result.original.width === 4000);
+
+        assert(result.original.height === 4000);
+
+        assert(result.original.hasAlpha === true);
+
+        assert(result.processed.hasAlpha === true);
+
+        assert(result.blob.size === result.processed.size);
+
+        assert(
+
+          await calculateImageHash(result.blob) ===
+
+          result.processed.sha256
+
+        );
+
+        if (result.optimized) {
+
+          assert(result.processed.width === 1400);
+
+          assert(result.processed.height === 1400);
+
+          assert(result.comparison.alphaPreserved);
+
+          assert(result.savedPercent >= 10);
+
+        } else {
+
+          assert(
+
+            result.processed.sha256 ===
+
+            result.original.sha256
+
+          );
+
+        }
+
+        metrics.largeImage.processingMs = elapsed(begin);
+
+        metrics.largeImage.processedBytes =
+
+          result.processed.size;
+
+        metrics.largeImage.savedPercent =
+
+          result.savedPercent;
+
+        metrics.largeImage.optimized = result.optimized;
+
+        metrics.largeImage.reason = result.reason;
+
+      });
+
+      /* 12 */
+
+      await test("Hash / Cached and independent calculations agree", async () => {
+
+        const independent = new Blob(
+
+          [await largeImage.arrayBuffer()],
+
+          { type: largeImage.type }
+
+        );
+
+        const begin = performance.now();
+
+        const expected = await calculateImageHash(independent);
+
+        metrics.independentHashMs = elapsed(begin);
+
+        assert(
+
+          await calculateImageHash(largeImage) === expected
+
+        );
+
+        const repeated = performance.now();
+
+        for (let i = 0; i < 100; i++) {
+
+          assert(
+
+            await calculateImageHash(largeImage) === expected
+
+          );
+
+        }
+
+        metrics.cachedHash100Ms = elapsed(repeated);
+
+        const modified = new Blob(
+
+          [
+
+            await largeImage.arrayBuffer(),
+
+            new Uint8Array([1])
+
+          ],
+
+          { type: largeImage.type }
+
+        );
+
+        assert(
+
+          await calculateImageHash(modified) !== expected
+
+        );
+
+      });
+
+      /* 13 */
+
+      await test("Processing / All modes remain compatible", async () => {
+
+        const file = await createImage(1800, 1200);
+
+        const modeMetrics = {};
+
+        for (const mode of [
+
+          "smart",
+
+          "detail",
+
+          "compact",
+
+          "original"
+
+        ]) {
+
+          const begin = performance.now();
+
+          const result = await processImage(file, {
+
+            mode,
+
+            requireTransparency: true
+
+          });
+
+          assert(result.mode === mode);
+
+          assert(result.processed.hasAlpha === true);
+
+          if (mode === "original") {
+
+            assert(
+
+              result.original.sha256 ===
+
+              result.processed.sha256
+
+            );
+
+          }
+
+          modeMetrics[mode] = {
+
+            durationMs: elapsed(begin),
+
+            width: result.processed.width,
+
+            height: result.processed.height,
+
+            bytes: result.processed.size,
+
+            savedPercent: result.savedPercent,
+
+            reason: result.reason
+
+          };
+
+          await yieldBrowser();
+
+        }
+
+        metrics.processingModes = modeMetrics;
+
+      });
+
+      /* 14 */
+
+      await test("Batch / Sequential processing of 20 images", async () => {
+
+        const files = [];
+
+        for (let i = 0; i < 20; i++) {
+
+          files.push(await createImage(1000, 1000, i));
+
+        }
+
+        let callbacks = 0;
+
+        const durations = [];
+
+        let previous = performance.now();
+
+        const begin = previous;
+
+        const result = await processImageBatch(files, {
+
+          mode: "smart",
+
+          requireTransparency: true,
+
+          collectResults: false,
+
+          onResult: async item => {
+
+            assert(item.status === "PASS");
+
+            assert(item.result.processed.hasAlpha === true);
+
+            callbacks++;
+
+            durations.push(elapsed(previous));
+
+            $("message").textContent =
+
+              `Обработка: ${callbacks}/20`;
+
+            await yieldBrowser();
+
+            previous = performance.now();
+
+          }
+
+        });
+
+        assert(result.total === 20);
+
+        assert(result.completed === 20);
+
+        assert(result.failed === 0);
+
+        assert(callbacks === 20);
+
+        assert(result.results.length === 0);
+
+        metrics.batch = {
+
+          total: result.total,
+
+          completed: result.completed,
+
+          durationMs: elapsed(begin),
+
+          originalBytes: result.originalBytes,
+
+          processedBytes: result.processedBytes,
+
+          savedBytes: result.savedBytes,
+
+          meanImageMs: Number(
+
+            (
+
+              durations.reduce((a, b) => a + b, 0) /
+
+              durations.length
+
+            ).toFixed(2)
+
+          ),
+
+          maxImageMs: Math.max(...durations),
+
+          retainedResults: result.results.length
+
+        };
+
+      });
+
+      /* 15 */
+
+      await test("Processing / Batch cancellation respected", async () => {
+
+        const controller = new AbortController();
+
+        const file = await createImage(320, 320);
+
+        let callbacks = 0;
+
+        let aborted = false;
+
+        try {
+
+          await processImageBatch(
+
+            [file, file, file],
+
+            {
+
+              signal: controller.signal,
+
+              collectResults: false,
+
+              onResult: () => {
+
+                callbacks++;
+
+                controller.abort();
+
+              }
+
+            }
+
+          );
+
+        } catch (error) {
+
+          assert(error.code === "PROCESSING_ABORTED");
+
+          aborted = true;
+
+        }
+
+        assert(aborted);
+
+        assert(callbacks === 1);
+
+      });
+
+    } finally {
+
+      largeImage = null;
+
+      /* 16 */
+
+      await test("Cleanup / Temporary database removed", async () => {
+
+        await adapter.close();
+
+        await deleteDatabase(databaseName);
+
+        cleanupComplete = true;
+
+      });
+
+      durationMs = elapsed(started);
+
+      render();
+
+    }
+
+  }
+
+  /* ==============================================
+     Diagnostics interface
+  ============================================== */
+
+  function render() {
+
+    const passed = results.filter(
+
+      item => item.status === "PASS"
+
+    ).length;
+
+    const failed = results.filter(
+
+      item => item.status === "FAIL"
+
+    ).length;
+
+    $("passed").textContent = passed;
+
+    $("failed").textContent = failed;
+
+    $("results").replaceChildren();
+
+    for (const item of results) {
+
+      const row = document.createElement("div");
+
+      row.className = `result is-${
+
+        item.status === "PASS" ? "passed" : "failed"
+
+      }`;
+
+      const status = document.createElement("span");
+
+      status.className = "result-status";
+
+      status.textContent = item.status;
+
+      const content = document.createElement("div");
+
+      content.textContent = item.name +
+
+        (item.error ? ` · ${item.error}` : "");
+
+      const duration = document.createElement("span");
+
+      duration.className = "result-duration";
+
+      duration.textContent = `${item.durationMs} ms`;
+
+      row.append(status, content, duration);
+
+      $("results").append(row);
+
+    }
+
+    $("report").value = JSON.stringify({
+
+      suite: "hosting-load-performance",
+
+      version: VERSION,
+
+      processingVersion: PROCESSING_VERSION,
+
+      mediaModelVersion: MEDIA_MODEL_VERSION,
+
+      browser: navigator.userAgent,
+
+      total: results.length,
+
+      expectedTests: EXPECTED,
+
+      passed,
+
+      failed,
+
+      complete:
+
+        results.length === EXPECTED &&
+
+        failed === 0 &&
+
+        cleanupComplete,
+
+      durationMs,
+
+      metrics,
+
+      coverage: {
+
+        validMetadataRecords10000: true,
+
+        indexedPagination: true,
+
+        indexedVisibilityFilter: true,
+
+        indexedHashSearch: true,
+
+        databaseReopen: true,
+
+        largeImage16000000Pixels: true,
+
+        transparencyProtection: true,
+
+        hashCacheConsistency: true,
+
+        sequentialBatch20: true,
+
+        streamingResultConsumption: true,
+
+        cancellation: true,
+
+        directHeapMeasurement: false,
+
+        actualBrowserReload: false,
+
+        realGitHubWrites: false,
+
+        productionDataMutation: false
+
+      },
+
+      results
+
+    }, null, 2);
+
+    $("run").disabled = busy;
+
+    $("copy").disabled = busy || !results.length;
+
+  }
+
+  $("run").onclick = async () => {
+
+    if (busy) return;
+
+    busy = true;
+
+    render();
+
+    $("message").textContent =
+
+      "Выполняется нагрузочная диагностика…";
+
+    try {
+
+      await navigator.locks.request(
+
+        "dual:diagnostics:hosting-load",
+
+        { mode: "exclusive" },
+
+        runTests
+
+      );
+
+      $("message").textContent =
+
+        "Диагностика завершена.";
+
+    } catch (error) {
+
+      $("message").textContent = error.message;
+
+    } finally {
+
+      busy = false;
+
+      render();
+
+    }
+
+  };
+
+  $("copy").onclick = async () => {
+
+    try {
+
+      await navigator.clipboard.writeText(
+
+        $("report").value
+
+      );
+
+      $("message").textContent =
+
+        "Отчёт скопирован.";
+
+    } catch {
+
+      $("report").focus();
+
+      $("report").select();
+
+    }
+
+  };
+
+  render();
+
+</script>
+
+</body>
+</html>
