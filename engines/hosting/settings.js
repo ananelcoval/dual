@@ -2,7 +2,7 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Settings
-   Version 1.1.0
+   Version 1.2.0
 ================================================== */
 
 import {
@@ -10,23 +10,24 @@ import {
 } from "../../core/settings-registry.js";
 
 import {
-  getProviderStates
-} from "../../core/connectivity.js";
-
-import {
   getStorageStatuses,
-  connectStorage,
-  disconnectStorage,
-  disconnectAllStorages
+  refreshStorageInfo
 } from "./storage-registry.js";
 
 import {
-  verifyGitHubStorage,
-  getRepositoryInfo,
-  getRememberedGitHubToken,
-  rememberGitHubToken,
-  forgetGitHubToken
-} from "./github-provider.js";
+  getAuthorizationState,
+  connectHosting,
+  disconnectHosting,
+  restoreHostingConnections,
+  forgetRememberedAuthorization,
+  addHostingStorage,
+  updateHostingStorage
+} from "./credentials.js";
+
+import {
+  EVENTS,
+  on
+} from "../../core/events.js";
 
 /* ==================================================
    Settings definitions
@@ -44,7 +45,7 @@ export function createGitHubConnectionSetting() {
 
     order: 20,
 
-    mount: mountGitHubConnection
+    mount: mountConnection
 
   };
 
@@ -62,275 +63,330 @@ export function createRemoteStorageSetting() {
 
     order: 60,
 
-    mount: mountRemoteStorages
+    mount: mountStorages
 
   };
 
 }
 
 /* ==================================================
-   Interface helpers
+   Interface utilities
 ================================================== */
 
-function element(tag, text, className) {
+function element(tag, text = "", className = "") {
 
   const node = document.createElement(tag);
 
-  if (text !== undefined) {
+  node.textContent = text;
 
-    node.textContent = text;
-
-  }
-
-  if (className) {
-
-    node.className = className;
-
-  }
+  if (className) node.className = className;
 
   return node;
 
 }
 
-function createRoot() {
+function rootElement() {
 
   const root = element(
     "div",
-    undefined,
+    "",
     "settings-inline-editor"
   );
 
-  root.style.display = "flex";
-  root.style.flexDirection = "column";
-  root.style.alignItems = "stretch";
-  root.style.gap = "12px";
-  root.style.width = "100%";
+  Object.assign(root.style, {
+
+    display: "flex",
+
+    flexDirection: "column",
+
+    alignItems: "stretch",
+
+    gap: "12px",
+
+    width: "100%"
+
+  });
 
   return root;
 
 }
 
-function createButton(text) {
+function button(text, handler) {
 
-  const button = element(
+  const node = element(
     "button",
     text,
     "settings-button"
   );
 
-  button.type = "button";
+  node.type = "button";
 
-  return button;
+  node.addEventListener("click", handler);
+
+  return node;
 
 }
 
-function createMessage() {
+function input(label, type = "text", value = "") {
 
-  const message = element(
+  const node = element(
+    "input",
+    "",
+    "settings-input"
+  );
+
+  node.type = type;
+
+  node.value = value;
+
+  node.setAttribute("aria-label", label);
+
+  node.placeholder = label;
+
+  node.spellcheck = false;
+
+  return node;
+
+}
+
+function select(label, options, value) {
+
+  const node = element(
+    "select",
+    "",
+    "settings-select"
+  );
+
+  node.setAttribute("aria-label", label);
+
+  for (const [id, name] of options) {
+
+    node.add(new Option(name, id));
+
+  }
+
+  node.value = value;
+
+  return node;
+
+}
+
+function field(label, control) {
+
+  const node = element("label");
+
+  Object.assign(node.style, {
+
+    display: "flex",
+
+    flexDirection: "column",
+
+    gap: "5px"
+
+  });
+
+  node.append(
+    element("small", label),
+    control
+  );
+
+  return node;
+
+}
+
+function checkbox(label, checked = false) {
+
+  const control = document.createElement("input");
+
+  control.type = "checkbox";
+  control.checked = checked;
+
+  const node = element("label");
+
+  Object.assign(node.style, {
+
+    display: "flex",
+
+    alignItems: "center",
+
+    gap: "8px",
+
+    fontSize: "12px"
+
+  });
+
+  node.append(
+    control,
+    document.createTextNode(label)
+  );
+
+  return { node, control };
+
+}
+
+function messageElement() {
+
+  const node = element(
     "span",
-    undefined,
+    "",
     "settings-field-message"
   );
 
-  message.setAttribute("role", "status");
-  message.setAttribute("aria-live", "polite");
+  node.setAttribute("role", "status");
+  node.setAttribute("aria-live", "polite");
 
-  return message;
+  return node;
 
 }
 
-function getStatusName(status) {
+function statusName(status) {
 
   return {
 
     verified: "Подключено",
+
     unknown: "Требуется проверка",
+
     checking: "Проверяется",
+
     unavailable: "Недоступно",
-    blocked: "OFFLINE"
+
+    blocked: "OFFLINE",
+
+    disconnected: "Не подключено",
+
+    error: "Ошибка подключения"
 
   }[status] || "Не подключено";
 
 }
 
+function summarize(result) {
+
+  if (result?.cancelled) {
+
+    return "Операция отменена.";
+
+  }
+
+  if (result?.deferred) {
+
+    return "Ожидается подключение к сети.";
+
+  }
+
+  if (!result?.results?.length) {
+
+    return "Нет подключённых хранилищ.";
+
+  }
+
+  return result.results.map(item =>
+
+    `${item.name}: ${statusName(item.status)}`
+
+  ).join(" · ");
+
+}
+
 /* ==================================================
-   GitHub connection
+   GitHub authorization
 ================================================== */
 
-function mountGitHubConnection({
-  container,
-  signal
-}) {
+function mountConnection({ container, signal }) {
 
   if (signal?.aborted) return;
 
   let disposed = false;
   let busy = false;
 
-  const root = createRoot();
+  const root = rootElement();
 
-  const description = element(
-    "small",
-    "Авторизация для доступа к хранилищам DUAL."
+  const token = input(
+    "Токен GitHub",
+    "password"
   );
 
-  const tokenInput = element(
-    "input",
-    undefined,
-    "settings-input"
+  token.autocomplete = "off";
+
+  const remember = checkbox(
+
+    "Запомнить токен на этом устройстве",
+
+    getAuthorizationState().remembered
+
   );
-
-  tokenInput.type = "password";
-  tokenInput.autocomplete = "off";
-  tokenInput.spellcheck = false;
-
-  tokenInput.setAttribute(
-    "aria-label",
-    "Токен GitHub"
-  );
-
-  const rememberLabel = element("label");
-
-  rememberLabel.style.display = "flex";
-  rememberLabel.style.alignItems = "center";
-  rememberLabel.style.gap = "8px";
-  rememberLabel.style.fontSize = "12px";
-
-  const remember = element("input");
-
-  remember.type = "checkbox";
-
-  remember.checked = Boolean(
-    getRememberedGitHubToken()
-  );
-
-  rememberLabel.append(
-    remember,
-    document.createTextNode(
-      "Запомнить токен на этом устройстве"
-    )
-  );
-
-  const securityNote = element(
-    "small",
-    "При запоминании токен хранится в браузере " +
-    "без шифрования. Используйте только на " +
-    "доверенном устройстве. Без запоминания " +
-    "токен действует до перезагрузки страницы."
-  );
-
-  securityNote.style.opacity = "0.7";
-  securityNote.style.lineHeight = "1.6";
 
   const status = element("strong");
+  const message = messageElement();
 
-  const message = createMessage();
+  const note = element(
 
-  const actions = element("div");
+    "small",
 
-  actions.style.display = "flex";
-  actions.style.flexWrap = "wrap";
-  actions.style.gap = "8px";
+    "Сохранённый токен хранится в браузере " +
+    "без шифрования. Без запоминания " +
+    "авторизация действует до перезагрузки."
 
-  const connectButton = createButton(
-    "Подключить"
   );
 
-  const verifyButton = createButton(
-    "Проверить"
-  );
-
-  const disconnectButton = createButton(
-    "Отключить токен"
-  );
-
-  actions.append(
-    connectButton,
-    verifyButton,
-    disconnectButton
-  );
-
-  function isActive() {
+  function active() {
 
     return !disposed && !signal?.aborted;
 
   }
 
-  function setBusy(value) {
+  async function refresh() {
 
-    busy = value;
+    const storages =
+      await getStorageStatuses();
 
-    for (const control of [
-      tokenInput,
-      remember,
-      connectButton,
-      verifyButton,
-      disconnectButton
-    ]) {
+    if (!active()) return;
 
-      control.disabled = value;
+    const authorization =
+      getAuthorizationState();
 
-    }
-
-  }
-
-  function setMessage(text) {
-
-    if (isActive()) {
-
-      message.textContent = text;
-
-    }
-
-  }
-
-  async function refreshStatus() {
-
-    const storages = await getStorageStatuses();
-
-    if (!isActive()) return;
-
-    const providers = getProviderStates();
-
-    const connected = storages.filter(storage =>
-
-      storage.connected &&
-      providers.some(provider =>
-
-        provider.id ===
-          `hosting.github.${storage.id}` &&
-
-        provider.status === "verified"
-
-      )
-
-    ).length;
-
-    const total = storages.filter(
+    const enabled = storages.filter(
       storage => storage.enabled
-    ).length;
-
-    const saved = Boolean(
-      getRememberedGitHubToken()
     );
 
-    status.textContent = connected
-      ? `Подключено хранилищ: ${connected} из ${total}`
-      : saved
-        ? "Токен сохранён. Требуется подключение."
-        : "GitHub не подключён";
+    const verified = enabled.filter(
+      storage => storage.status === "verified"
+    ).length;
 
-    tokenInput.placeholder = saved
-      ? "Токен сохранён на устройстве"
-      : "Введите токен GitHub";
+    status.textContent =
+
+      `Подключено: ${verified} из ${enabled.length}`;
+
+    remember.control.checked =
+      authorization.remembered;
+
+    token.placeholder =
+      authorization.remembered
+
+        ? "Токен сохранён"
+
+        : authorization.authorized
+
+          ? "Токен текущей сессии"
+
+          : "Введите токен GitHub";
 
   }
 
   async function run(operation) {
 
-    if (busy || !isActive()) return;
+    if (busy || !active()) return;
 
-    setBusy(true);
+    busy = true;
+
+    for (const control of
+      root.querySelectorAll("input, button")
+    ) {
+
+      control.disabled = true;
+
+    }
 
     try {
 
@@ -338,283 +394,215 @@ function mountGitHubConnection({
 
     } catch {
 
-      setMessage(
-        "Операция не выполнена. " +
-        "Проверьте подключение и разрешения токена."
-      );
+      if (active()) {
+
+        message.textContent =
+          "Операция не выполнена. " +
+          "Проверьте сеть и разрешения GitHub.";
+
+      }
 
     } finally {
 
-      if (isActive()) {
+      busy = false;
+
+      if (active()) {
 
         try {
 
-          await refreshStatus();
+          await refresh();
 
-        } catch {
+        } finally {
 
-          setMessage(
-            "Не удалось обновить статус подключения."
-          );
+          for (const control of
+            root.querySelectorAll("input, button")
+          ) {
 
-        }
-
-        setBusy(false);
-
-      }
-
-    }
-
-  }
-
-  async function connect() {
-
-    const token =
-      tokenInput.value.trim() ||
-      getRememberedGitHubToken();
-
-    if (!token) {
-
-      setMessage("Введите токен GitHub.");
-
-      return;
-
-    }
-
-    const shouldRemember = remember.checked;
-
-    tokenInput.value = "";
-
-    await run(async () => {
-
-      setMessage("Подключение…");
-
-      if (!shouldRemember) {
-
-        if (!forgetGitHubToken()) {
-
-          setMessage(
-            "Не удалось удалить сохранённый токен."
-          );
-
-          return;
-
-        }
-
-      }
-
-      const storages = (
-        await getStorageStatuses()
-      ).filter(storage => storage.enabled);
-
-      if (!storages.length) {
-
-        setMessage("Нет доступных хранилищ.");
-
-        return;
-
-      }
-
-      const results = [];
-
-      let verified = 0;
-
-      for (const storage of storages) {
-
-        if (!isActive()) return;
-
-        disconnectStorage(storage.id);
-
-        try {
-
-          const result = await connectStorage(
-            storage.id,
-            token
-          );
-
-          if (result.status !== "verified") {
-
-            throw new Error(
-              "Проверка не пройдена."
-            );
+            control.disabled = false;
 
           }
 
-          verified++;
-
-          results.push(
-            `${storage.name}: подключено`
-          );
-
-        } catch {
-
-          disconnectStorage(storage.id);
-
-          results.push(
-            `${storage.name}: ошибка подключения`
-          );
-
         }
 
       }
-
-      if (
-        shouldRemember &&
-        verified === storages.length &&
-        isActive()
-      ) {
-
-        if (rememberGitHubToken(token)) {
-
-          results.push("Токен сохранён");
-
-        } else {
-
-          results.push(
-            "Не удалось сохранить токен"
-          );
-
-        }
-
-      }
-
-      setMessage(results.join(" · "));
-
-    });
-
-  }
-
-  async function verify() {
-
-    await run(async () => {
-
-      const storages = await getStorageStatuses();
-
-      const results = [];
-
-      for (const storage of storages) {
-
-        if (!isActive()) return;
-
-        if (!storage.connected) continue;
-
-        try {
-
-          const state =
-            await verifyGitHubStorage(
-              storage.id
-            );
-
-          results.push(
-            `${storage.name}: ` +
-            getStatusName(state.status)
-          );
-
-        } catch {
-
-          results.push(
-            `${storage.name}: ошибка проверки`
-          );
-
-        }
-
-      }
-
-      setMessage(
-
-        results.length
-          ? results.join(" · ")
-          : "Нет подключённых хранилищ."
-
-      );
-
-    });
-
-  }
-
-  async function disconnect() {
-
-    await run(async () => {
-
-      disconnectAllStorages();
-
-      const removed = forgetGitHubToken();
-
-      tokenInput.value = "";
-      remember.checked = false;
-
-      setMessage(
-
-        removed
-          ? "GitHub отключён. Токен удалён из браузера."
-          : "GitHub отключён, но удалить сохранённый " +
-            "токен не удалось."
-
-      );
-
-    });
-
-  }
-
-  function updateRemember() {
-
-    if (!remember.checked) {
-
-      const removed = forgetGitHubToken();
-
-      setMessage(
-
-        removed
-          ? "Запоминание токена отключено."
-          : "Не удалось удалить сохранённый токен."
-
-      );
-
-      void refreshStatus().catch(() => {});
 
     }
 
   }
 
-  connectButton.addEventListener(
-    "click",
-    connect
+  const connect = button(
+
+    "Подключить",
+
+    () => {
+
+      const secret = token.value;
+
+      const shouldRemember =
+        remember.control.checked;
+
+      token.value = "";
+
+      void run(async () => {
+
+        const result = await connectHosting(
+          secret,
+          { remember: shouldRemember }
+        );
+
+        if (active()) {
+
+          message.textContent =
+            summarize(result) +
+
+            (
+              shouldRemember
+                ? result.remembered
+                  ? " · Токен сохранён"
+                  : " · Токен не сохранён"
+                : ""
+            );
+
+        }
+
+      });
+
+    }
+
   );
 
-  verifyButton.addEventListener(
-    "click",
-    verify
+  const verify = button(
+
+    "Проверить",
+
+    () => void run(async () => {
+
+      const result =
+        await restoreHostingConnections({
+
+          force: true
+
+        });
+
+      if (active()) {
+
+        message.textContent =
+          summarize(result);
+
+      }
+
+    })
+
   );
 
-  disconnectButton.addEventListener(
-    "click",
-    disconnect
+  const disconnect = button(
+
+    "Отключить токен",
+
+    () => {
+
+      token.value = "";
+
+      void run(async () => {
+
+        const removed =
+          disconnectHosting();
+
+        message.textContent = removed
+
+          ? "GitHub отключён. Токен удалён."
+
+          : "GitHub отключён, но сохранённый " +
+            "токен удалить не удалось.";
+
+      });
+
+    }
+
   );
 
-  remember.addEventListener(
+  remember.control.addEventListener(
     "change",
-    updateRemember
+    () => {
+
+      if (!remember.control.checked) {
+
+        const removed =
+          forgetRememberedAuthorization();
+
+        message.textContent = removed
+
+          ? "Запоминание отключено."
+
+          : "Не удалось удалить сохранённый токен.";
+
+      } else {
+
+        message.textContent =
+          "Нажмите «Подключить» для сохранения токена.";
+
+      }
+
+    }
   );
+
+  const actions = element("div");
+
+  Object.assign(actions.style, {
+
+    display: "flex",
+
+    flexWrap: "wrap",
+
+    gap: "8px"
+
+  });
+
+  actions.append(connect, verify, disconnect);
 
   root.append(
-    description,
+
     status,
-    tokenInput,
-    rememberLabel,
-    securityNote,
+
+    token,
+
+    remember.node,
+
+    note,
+
     actions,
+
     message
+
   );
 
   container.append(root);
 
-  void refreshStatus().catch(() => {
+  function refreshSafely() {
 
-    setMessage(
-      "Не удалось проверить подключение."
-    );
+    if (!busy && active()) {
 
-  });
+      void refresh().catch(() => {});
+
+    }
+
+  }
+
+  const unsubscribe = [
+
+    on(
+      EVENTS.CONNECTION_MODE_CHANGED,
+      refreshSafely
+    ),
+
+    on(
+      EVENTS.NETWORK_AVAILABILITY_CHANGED,
+      refreshSafely
+    )
+
+  ];
+
+  refreshSafely();
 
   function dispose() {
 
@@ -622,27 +610,17 @@ function mountGitHubConnection({
 
     disposed = true;
 
-    tokenInput.value = "";
+    token.value = "";
 
-    connectButton.removeEventListener(
-      "click",
-      connect
-    );
+    for (const remove of unsubscribe) {
 
-    verifyButton.removeEventListener(
-      "click",
-      verify
-    );
+      if (typeof remove === "function") {
 
-    disconnectButton.removeEventListener(
-      "click",
-      disconnect
-    );
+        remove();
 
-    remember.removeEventListener(
-      "change",
-      updateRemember
-    );
+      }
+
+    }
 
     signal?.removeEventListener(
       "abort",
@@ -664,196 +642,317 @@ function mountGitHubConnection({
 }
 
 /* ==================================================
-   Remote storage information
+   Remote storage management
 ================================================== */
 
-function mountRemoteStorages({
-  container,
-  signal
-}) {
+function mountStorages({ container, signal }) {
 
   if (signal?.aborted) return;
 
   let disposed = false;
   let busy = false;
 
-  const root = createRoot();
+  const root = rootElement();
 
   const list = element(
     "div",
-    undefined,
+    "",
     "settings-application-list"
   );
 
-  const message = createMessage();
+  const message = messageElement();
 
-  const refreshButton = createButton(
-    "Обновить"
-  );
-
-  function isActive() {
+  function active() {
 
     return !disposed && !signal?.aborted;
 
   }
 
-  async function refresh() {
+  async function render() {
 
-    if (!isActive() || busy) return;
+    const storages =
+      await getStorageStatuses();
 
-    busy = true;
-    refreshButton.disabled = true;
+    if (!active()) return;
 
-    message.textContent = "Загрузка…";
+    const fragment =
+      document.createDocumentFragment();
 
-    try {
+    for (const storage of storages) {
 
-      const storages =
-        await getStorageStatuses();
+      const details = element("details");
 
-      if (!isActive()) return;
+      details.style.padding = "12px";
 
-      const providers = getProviderStates();
+      details.style.border =
+        "1px solid var(--settings-border, #9995)";
 
-      const fragment =
-        document.createDocumentFragment();
+      details.style.borderRadius = "8px";
 
-      for (const storage of storages) {
+      const summary = element(
+        "summary",
+        `${storage.name} · ${statusName(storage.status)}`
+      );
 
-        const row = element(
-          "div",
-          undefined,
-          "settings-application-row"
-        );
+      summary.style.cursor = "pointer";
 
-        row.style.flexWrap = "wrap";
-        row.style.gap = "12px";
+      const body = rootElement();
 
-        const details = element("div");
+      body.style.paddingTop = "12px";
 
-        details.style.flex = "1 1 180px";
-        details.style.minWidth = "0";
-        details.style.overflowWrap = "anywhere";
+      const description = element(
 
-        const title = element(
-          "strong",
-          storage.name
-        );
+        "small",
 
-        const repository = element(
-          "small",
-          `${storage.owner}/${storage.repository}`
-        );
+        `${storage.owner}/${storage.repository}` +
 
-        repository.style.display = "block";
+        ` · ${storage.branch}` +
 
-        const purpose = element(
-          "small",
-          storage.purpose === "media"
-            ? "Публичные изображения"
-            : "Приватные данные"
-        );
+        ` · ${storage.visibility}`
 
-        purpose.style.display = "block";
+      );
 
-        details.append(
-          title,
-          repository,
-          purpose
-        );
+      const capacity = element(
 
-        const provider = providers.find(item =>
+        "small",
 
-          item.id ===
-          `hosting.github.${storage.id}`
+        storage.sizeKB === null
 
-        );
+          ? "Размер репозитория неизвестен"
 
-        const information = element(
-          "div"
-        );
+          : `Размер: ${(
+              storage.sizeKB / 1000
+            ).toFixed(2)} МБ` +
 
-        information.style.textAlign = "right";
+            (
+              storage.maxSizeKB !== null
 
-        const status = element(
-          "small",
-          getStatusName(provider?.status)
-        );
+                ? ` / ${(
+                    storage.maxSizeKB / 1000
+                  ).toFixed(0)} МБ`
 
-        status.style.display = "block";
+                : ""
+            )
 
-        information.append(status);
+      );
 
-        if (
-          storage.connected &&
-          provider?.status === "verified"
-        ) {
+      const writeStatus = element(
 
-          try {
+        "small",
 
-            const info = await getRepositoryInfo(
-              storage.id
-            );
+        {
 
-            if (!isActive()) return;
+          verified: "Право записи проверено",
 
-            if (Number.isFinite(info.sizeKB)) {
+          denied: "Запись не подтверждена",
 
-              const size = element(
-                "small",
-                `${info.sizeKB} КБ · размер репозитория`
-              );
+          unknown: "Право записи ещё не проверено"
 
-              size.style.display = "block";
+        }[storage.writeAccess]
 
-              information.append(size);
+      );
+
+      const name = input(
+
+        "Название",
+
+        "text",
+
+        storage.name
+
+      );
+
+      const priority = input(
+
+        "Приоритет",
+
+        "number",
+
+        String(storage.priority)
+
+      );
+
+      priority.min = "0";
+      priority.max = "10000";
+      priority.step = "1";
+
+      const limit = input(
+
+        "Лимит, МБ",
+
+        "number",
+
+        storage.maxSizeKB === null
+
+          ? ""
+
+          : String(storage.maxSizeKB / 1000)
+
+      );
+
+      limit.min = "0.001";
+      limit.step = "any";
+
+      const enabled = checkbox(
+
+        "Хранилище включено",
+
+        storage.enabled
+
+      );
+
+      const writable = checkbox(
+
+        "Разрешить запись",
+
+        storage.writable
+
+      );
+
+      const uploads = checkbox(
+
+        "Принимать новые загрузки",
+
+        storage.acceptUploads
+
+      );
+
+      const save = button(
+
+        "Сохранить",
+
+        () => void run(async () => {
+
+          await updateHostingStorage(
+
+            storage.id,
+
+            {
+
+              name: name.value,
+
+              enabled: enabled.control.checked,
+
+              writable: writable.control.checked,
+
+              acceptUploads: uploads.control.checked,
+
+              priority: Number(priority.value),
+
+              maxSizeKB:
+
+                limit.value.trim() === ""
+
+                  ? null
+
+                  : Math.round(
+                      Number(limit.value) * 1000
+                    )
 
             }
 
-          } catch {
+          );
 
-            information.append(
-              element(
-                "small",
-                "Размер недоступен"
-              )
-            );
+          message.textContent =
+            "Настройки хранилища сохранены.";
 
-          }
+        })
 
-        }
+      );
 
-        row.append(
-          details,
-          information
-        );
+      body.append(
 
-        fragment.append(row);
+        description,
 
-      }
+        capacity,
 
-      if (!isActive()) return;
+        writeStatus,
 
-      list.replaceChildren(fragment);
+        field("Название", name),
 
-      message.textContent = "";
+        field("Приоритет", priority),
+
+        field("Лимит, МБ", limit),
+
+        enabled.node,
+
+        writable.node,
+
+        uploads.node,
+
+        save
+
+      );
+
+      details.append(summary, body);
+
+      fragment.append(details);
+
+    }
+
+    if (!active()) return;
+
+    list.replaceChildren(fragment);
+
+  }
+
+  async function run(operation) {
+
+    if (busy || !active()) return;
+
+    busy = true;
+
+    message.textContent = "Выполняется…";
+
+    for (const control of root.querySelectorAll(
+      "button, input, select"
+    )) {
+
+      control.disabled = true;
+
+    }
+
+    try {
+
+      await operation();
 
     } catch {
 
-      if (isActive()) {
+      if (active()) {
 
         message.textContent =
-          "Не удалось получить список хранилищ.";
+          "Не удалось выполнить операцию. " +
+          "Проверьте параметры и подключение.";
 
       }
 
     } finally {
 
-      busy = false;
+      if (active()) {
 
-      if (isActive()) {
+        try {
 
-        refreshButton.disabled = false;
+          await render();
+
+        } finally {
+
+          busy = false;
+
+          for (const control of
+            root.querySelectorAll(
+              "button, input, select"
+            )
+          ) {
+
+            control.disabled = false;
+
+          }
+
+        }
+
+      } else {
+
+        busy = false;
 
       }
 
@@ -861,31 +960,221 @@ function mountRemoteStorages({
 
   }
 
-  refreshButton.addEventListener(
-    "click",
-    refresh
+  const refreshButton = button(
+
+    "Обновить",
+
+    () => void run(async () => {
+
+      await restoreHostingConnections();
+
+      const storages =
+        await getStorageStatuses();
+
+      let failures = 0;
+
+      for (const storage of storages) {
+
+        if (!storage.connected) continue;
+
+        try {
+
+          await refreshStorageInfo(storage.id);
+
+        } catch {
+
+          failures++;
+
+        }
+
+      }
+
+      message.textContent = failures
+
+        ? "Некоторые размеры недоступны."
+
+        : "Состояние хранилищ обновлено.";
+
+    })
+
+  );
+
+  /* ==============================================
+     Add storage
+  ============================================== */
+
+  const addDetails = element("details");
+
+  const addSummary = element(
+    "summary",
+    "Добавить хранилище"
+  );
+
+  addSummary.style.cursor = "pointer";
+
+  const addBody = rootElement();
+
+  const name = input("Название");
+
+  const owner = input(
+    "Владелец",
+    "text",
+    "ananelcoval"
+  );
+
+  const repository = input("Репозиторий");
+
+  const branch = input(
+    "Ветка",
+    "text",
+    "main"
+  );
+
+  const purpose = select(
+
+    "Назначение",
+
+    [
+      ["media", "Изображения"],
+      ["data", "Данные"]
+    ],
+
+    "media"
+
+  );
+
+  const visibility = select(
+
+    "Видимость",
+
+    [
+      ["public", "Публичное"],
+      ["private", "Приватное"]
+    ],
+
+    "public"
+
+  );
+
+  purpose.addEventListener("change", () => {
+
+    if (purpose.value === "data") {
+
+      visibility.value = "private";
+
+    }
+
+  });
+
+  const add = button(
+
+    "Добавить",
+
+    () => void run(async () => {
+
+      await addHostingStorage({
+
+        id:
+          `storage-${crypto.randomUUID()}`,
+
+        name: name.value,
+
+        provider: "github",
+
+        owner: owner.value,
+
+        repository: repository.value,
+
+        branch: branch.value,
+
+        purpose: purpose.value,
+
+        visibility: visibility.value,
+
+        enabled: true,
+
+        writable: true,
+
+        acceptUploads: true,
+
+        priority: 100
+
+      });
+
+      name.value = "";
+      repository.value = "";
+
+      addDetails.open = false;
+
+      message.textContent =
+        "Хранилище добавлено.";
+
+    })
+
+  );
+
+  addBody.append(
+
+    field("Название", name),
+
+    field("Владелец", owner),
+
+    field("Репозиторий", repository),
+
+    field("Ветка", branch),
+
+    field("Назначение", purpose),
+
+    field("Видимость", visibility),
+
+    element(
+
+      "small",
+
+      "Репозиторий должен быть заранее создан " +
+      "на GitHub и разрешён в настройках токена."
+
+    ),
+
+    add
+
+  );
+
+  addDetails.append(
+    addSummary,
+    addBody
   );
 
   root.append(
+
     list,
+
     refreshButton,
+
+    addDetails,
+
     message
+
   );
 
   container.append(root);
 
-  void refresh();
+  void render().catch(() => {
+
+    if (active()) {
+
+      message.textContent =
+        "Не удалось прочитать реестр.";
+
+    }
+
+  });
 
   function dispose() {
 
     if (disposed) return;
 
     disposed = true;
-
-    refreshButton.removeEventListener(
-      "click",
-      refresh
-    );
 
     signal?.removeEventListener(
       "abort",
