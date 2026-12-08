@@ -1,0 +1,3243 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+
+  <meta charset="UTF-8">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+
+  <meta name="robots" content="noindex, nofollow">
+
+  <title>DUAL. — Real Publication Diagnostics</title>
+
+  <link rel="stylesheet" href="../diagnostics.css">
+
+  <style>
+
+    .publication-drop {
+      padding: 36px 20px;
+      border: 2px dashed #a5ad9f;
+      border-radius: 14px;
+      background: #faf8f3;
+      text-align: center;
+      margin: 20px 0;
+    }
+
+    .publication-drop.active {
+      background: #e3ebe3;
+      border-color: #102e22;
+    }
+
+    .publication-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin: 16px 0;
+    }
+
+    .publication-actions label {
+      font-size: 13px;
+    }
+
+    .publication-actions select {
+      padding: 9px 12px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+    }
+
+    .publication-item {
+      padding: 16px;
+      border: 1px solid #d9d4ca;
+      border-radius: 10px;
+      margin: 10px 0;
+      background: #faf8f3;
+      overflow-wrap: anywhere;
+    }
+
+    .publication-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .publication-meta {
+      font-size: 12px;
+      line-height: 1.8;
+      margin-top: 8px;
+    }
+
+    .publication-status {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: #e8e4dc;
+      font-size: 11px;
+    }
+
+    .publication-status.published {
+      color: #32694b;
+      background: #e3ebe3;
+    }
+
+    .publication-status.warning {
+      color: #946921;
+      background: #f5ead5;
+    }
+
+    .publication-status.failed {
+      color: #a22c43;
+      background: #f4e1e6;
+    }
+
+    .publication-note {
+      font-size: 12px;
+      line-height: 1.7;
+      opacity: .85;
+    }
+
+    .publication-link {
+      display: block;
+      font-size: 11px;
+      margin-top: 8px;
+      overflow-wrap: anywhere;
+    }
+
+    .publication-preview {
+      display: flex;
+      justify-content: center;
+      padding: 16px;
+      margin-top: 12px;
+      border-radius: 8px;
+      background-color: #fff;
+      background-image: conic-gradient(
+        #ddd 25%,
+        #fff 0 50%,
+        #ddd 0 75%,
+        #fff 0
+      );
+      background-size: 20px 20px;
+    }
+
+    .publication-preview img {
+      display: block;
+      max-width: 100%;
+      max-height: 320px;
+      object-fit: contain;
+    }
+
+    .publication-report {
+      width: 100%;
+      min-height: 300px;
+      box-sizing: border-box;
+    }
+
+    .publication-progress {
+      height: 7px;
+      background: #e3ded5;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .publication-progress div {
+      height: 100%;
+      width: 0;
+      background: #42694e;
+      transition: width .2s;
+    }
+
+    .publication-warning {
+      border-left: 3px solid #946921;
+      padding: 12px 16px;
+      font-size: 13px;
+      line-height: 1.6;
+      background: #f5efe3;
+      margin: 16px 0;
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+<main class="diagnostics-shell">
+
+  <header class="diagnostics-header">
+
+    <div>
+
+      <div class="brand">DUAL.</div>
+
+      <div class="eyebrow">
+        Hosting / Real Publication
+      </div>
+
+      <h1 class="diagnostics-title">
+        Публикация изображений
+      </h1>
+
+      <p class="diagnostics-subtitle">
+        Сквозная проверка реального фотохостинга.
+      </p>
+
+    </div>
+
+    <a class="button secondary" href="../index.html">
+      Центр диагностики
+    </a>
+
+  </header>
+
+  <div class="publication-warning">
+
+    <strong>Реальная публикация.</strong>
+
+    Изображения, публикация которых подтверждена,
+    будут доступны через публичные ссылки GitHub.
+
+    Не используйте личные или конфиденциальные фотографии.
+
+    Импортированные, но не подтверждённые изображения
+    останутся локальными.
+
+  </div>
+
+  <section class="summary">
+
+    <div class="metric">
+
+      <div class="metric-label">Всего</div>
+
+      <div class="metric-value" id="total">0</div>
+
+    </div>
+
+    <div class="metric">
+
+      <div class="metric-label">В очереди</div>
+
+      <div class="metric-value" id="pending">0</div>
+
+    </div>
+
+    <div class="metric is-passed">
+
+      <div class="metric-label">Опубликовано</div>
+
+      <div class="metric-value" id="published">0</div>
+
+    </div>
+
+    <div class="metric is-failed">
+
+      <div class="metric-label">Требуют внимания</div>
+
+      <div class="metric-value" id="attention">0</div>
+
+    </div>
+
+  </section>
+
+  <section class="summary">
+
+    <div class="metric">
+
+      <div class="metric-label">До обработки</div>
+
+      <div class="metric-value" id="before">0 КБ</div>
+
+    </div>
+
+    <div class="metric">
+
+      <div class="metric-label">После обработки</div>
+
+      <div class="metric-value" id="after">0 КБ</div>
+
+    </div>
+
+    <div class="metric is-passed">
+
+      <div class="metric-label">Экономия</div>
+
+      <div class="metric-value" id="saving">0%</div>
+
+    </div>
+
+  </section>
+
+  <section class="control-panel">
+
+    <div class="publication-actions">
+
+      <button class="button secondary" id="connect">
+        Проверить подключение
+      </button>
+
+      <button class="button secondary" id="refresh">
+        Обновить очередь
+      </button>
+
+      <button class="button secondary" id="recover">
+        Восстановить импорт
+      </button>
+
+      <button class="button secondary" id="reload">
+        Перезагрузить страницу
+      </button>
+
+    </div>
+
+    <p class="publication-note" id="connection">
+      Подключение проверяется…
+    </p>
+
+    <div class="publication-actions">
+
+      <label for="mode">Оптимизация</label>
+
+      <select id="mode">
+
+        <option value="smart">Smart · 1400 px</option>
+
+        <option value="detail">Detail · 1600 px</option>
+
+        <option value="compact">Compact · 1200 px</option>
+
+        <option value="original">Original</option>
+
+      </select>
+
+      <label>
+
+        <input type="checkbox" id="transparency" checked>
+
+        Требуется прозрачность
+
+      </label>
+
+    </div>
+
+  </section>
+
+  <section class="publication-drop" id="drop">
+
+    <h2>Перетащи коллекцию сюда</h2>
+
+    <p>Из приложения «Фото» или Finder.</p>
+
+    <p class="publication-note">
+      Импорт не запускает публикацию автоматически.
+    </p>
+
+    <input type="file"
+           id="input"
+           accept="image/*"
+           multiple
+           hidden>
+
+    <div class="publication-actions"
+         style="justify-content:center">
+
+      <button class="button" id="choose">
+        Выбрать изображения
+      </button>
+
+      <button class="button secondary" id="cancel-import">
+        Остановить импорт
+      </button>
+
+    </div>
+
+  </section>
+
+  <div class="publication-progress">
+
+    <div id="progress"></div>
+
+  </div>
+
+  <div class="message" id="message" role="status">
+    Инициализация…
+  </div>
+
+  <section class="control-panel">
+
+    <div class="publication-actions">
+
+      <button class="button secondary" id="select-all">
+        Выбрать подготовленные
+      </button>
+
+      <button class="button secondary" id="deselect">
+        Снять выбор
+      </button>
+
+      <button class="button secondary" id="approve">
+        Разрешить без прозрачности
+      </button>
+
+      <button class="button" id="publish">
+        Опубликовать выбранные
+      </button>
+
+      <button class="button secondary" id="pause">
+        Приостановить очередь
+      </button>
+
+      <button class="button secondary" id="retry">
+        Повторить выбранные
+      </button>
+
+    </div>
+
+    <p class="publication-note">
+
+      Подтверждённые загрузки продолжаются
+      после восстановления подключения.
+
+      Пауза применяется между операциями.
+      Уже отправленный запрос может завершиться.
+
+    </p>
+
+    <div class="publication-actions">
+
+      <button class="button secondary" id="copy-links">
+        Скопировать все ссылки
+      </button>
+
+      <button class="button secondary" id="verify">
+        Проверить публикации
+      </button>
+
+      <button class="button secondary" id="idempotency">
+        Проверить повторную публикацию
+      </button>
+
+    </div>
+
+  </section>
+
+  <section id="results"></section>
+
+  <section class="section">
+
+    <div class="section-header">
+
+      <h2 class="section-title">
+        Диагностический отчёт
+      </h2>
+
+      <button class="button secondary" id="copy-report">
+        Скопировать отчёт
+      </button>
+
+    </div>
+
+    <textarea
+      class="report-output publication-report"
+      id="report"
+      aria-label="Диагностический отчёт"
+      readonly
+    ></textarea>
+
+  </section>
+
+  <footer class="diagnostics-footer">
+
+    <span>DUAL. / Hosting / Real Publication</span>
+
+    <span>Version 1.0.0</span>
+
+  </footer>
+
+</main>
+
+<script type="module">
+
+  import connectivity, {
+
+    getConnectivityState
+
+  } from "../../core/connectivity.js";
+
+  import {
+
+    EVENTS,
+
+    on
+
+  } from "../../core/events.js";
+
+  import {
+
+    registerAdapter
+
+  } from "../../core/storage.js";
+
+  import {
+
+    restoreHostingConnections
+
+  } from "../../engines/hosting/credentials.js";
+
+  import {
+
+    getStorageStatuses
+
+  } from "../../engines/hosting/storage-registry.js";
+
+  import {
+
+    createLocalMediaStore
+
+  } from "../../engines/hosting/local-media.js";
+
+  import {
+
+    createMediaRegistry
+
+  } from "../../engines/hosting/media-registry.js";
+
+  import {
+
+    createUploadQueue,
+
+    withUploadLock
+
+  } from "../../engines/hosting/upload-queue.js";
+
+  import {
+
+    createImportEngine
+
+  } from "../../engines/hosting/import-engine.js";
+
+  import {
+
+    createUploadEngine
+
+  } from "../../engines/hosting/upload-engine.js";
+
+  import {
+
+    createPublicationStore,
+
+    createUploadRuntime
+
+  } from "../../engines/hosting/upload-runtime.js";
+
+  import {
+
+    calculateImageHash
+
+  } from "../../engines/hosting/processing.js";
+
+  import {
+
+    inspectRemoteFile,
+
+    verifyPublicImage,
+
+    verifyGitHubStorage
+
+  } from "../../engines/hosting/github-provider.js";
+
+  /* ==============================================
+     Diagnostic configuration
+  ============================================== */
+
+  const VERSION = "1.0.0";
+
+  const PROVIDER = "diagnostic-real-publication";
+
+  const DATA_KEY =
+    "dual.diagnostics.real-publication.records.v1";
+
+  const REPORT_KEY =
+    "dual.diagnostics.real-publication.results.v1";
+
+  const SESSION_KEY =
+    "dual.diagnostics.real-publication.sessions.v1";
+
+  const DATABASE_NAME =
+    "dual.diagnostics.real-publication.media";
+
+  const STORAGE_ID = "media-01";
+
+  const SESSION_ID = crypto.randomUUID();
+
+  const $ = id => document.getElementById(id);
+
+  const selected = new Set();
+
+  const previewIds = new Set();
+
+  const previewURLs = new Set();
+
+  let rows = [];
+
+  let checks = [];
+
+  let sessions = [];
+
+  let storages = [];
+
+  let busy = false;
+
+  let initialized = false;
+
+  let importController = null;
+
+  let refreshTimer = null;
+
+  let refreshTask = null;
+
+  let renderSignature = "";
+
+  let reconnectTask = null;
+
+  let subscriptions = [];
+
+  /* ==============================================
+     Isolated persistent metadata adapter
+  ============================================== */
+
+  function readData() {
+
+    const raw = localStorage.getItem(DATA_KEY);
+
+    if (raw === null) return {};
+
+    const data = JSON.parse(raw);
+
+    if (
+
+      !data ||
+
+      typeof data !== "object" ||
+
+      Array.isArray(data)
+
+    ) {
+
+      throw new Error("Диагностические данные повреждены.");
+
+    }
+
+    return data;
+
+  }
+
+  function writeData(data) {
+
+    localStorage.setItem(
+
+      DATA_KEY,
+
+      JSON.stringify(data)
+
+    );
+
+  }
+
+  registerAdapter(
+
+    PROVIDER,
+
+    {
+
+      async read(key) {
+
+        return structuredClone(
+
+          readData()[key] ?? null
+
+        );
+
+      },
+
+      async write(key, record) {
+
+        const data = readData();
+
+        data[key] = structuredClone(record);
+
+        writeData(data);
+
+        return structuredClone(record);
+
+      },
+
+      async remove(key) {
+
+        const data = readData();
+
+        delete data[key];
+
+        writeData(data);
+
+      },
+
+      async list(prefix = "") {
+
+        return Object.keys(readData())
+
+          .filter(key => key.startsWith(prefix));
+
+      }
+
+    },
+
+    {
+
+      visibility: "private",
+
+      writable: true
+
+    }
+
+  );
+
+  /* ==============================================
+     Isolated engine instances
+  ============================================== */
+
+  const files = createLocalMediaStore({
+
+    databaseName: DATABASE_NAME
+
+  });
+
+  const queue = createUploadQueue({
+
+    provider: PROVIDER
+
+  });
+
+  const media = createMediaRegistry({
+
+    provider: PROVIDER
+
+  });
+
+  const permissions = createPublicationStore({
+
+    provider: PROVIDER
+
+  });
+
+  const importer = createImportEngine({
+
+    queue,
+
+    media,
+
+    files
+
+  });
+
+  const uploader = createUploadEngine({
+
+    queue,
+
+    media,
+
+    files,
+
+    candidates: async options => {
+
+      const { getUploadCandidates } = await import(
+
+        "../../engines/hosting/storage-registry.js"
+
+      );
+
+      const available = await getUploadCandidates(options);
+
+      // This diagnostic publishes only to media-01.
+
+      return available.filter(
+
+        storage => storage.id === STORAGE_ID
+
+      );
+
+    }
+
+  });
+
+  const runtimeUploader = createUploadEngine({
+
+    queue,
+
+    media,
+
+    files,
+
+    lock: operation => operation(),
+
+    candidates: async options => {
+
+      const { getUploadCandidates } = await import(
+
+        "../../engines/hosting/storage-registry.js"
+
+      );
+
+      return (
+
+        await getUploadCandidates(options)
+
+      ).filter(
+
+        storage => storage.id === STORAGE_ID
+
+      );
+
+    }
+
+  });
+
+  const runtime = createUploadRuntime({
+
+    store: permissions,
+
+    queue,
+
+    media,
+
+    engine: runtimeUploader,
+
+    recover: importer.recoverImports
+
+  });
+
+  /* ==============================================
+     Diagnostic history
+  ============================================== */
+
+  function readHistory(key) {
+
+    const raw = localStorage.getItem(key);
+
+    if (!raw) return [];
+
+    const value = JSON.parse(raw);
+
+    return Array.isArray(value) ? value : [];
+
+  }
+
+  function saveHistory() {
+
+    localStorage.setItem(
+
+      REPORT_KEY,
+
+      JSON.stringify(checks)
+
+    );
+
+    localStorage.setItem(
+
+      SESSION_KEY,
+
+      JSON.stringify(sessions)
+
+    );
+
+  }
+
+  function errorCode(error) {
+
+    const code = error?.code;
+
+    return typeof code === "string" &&
+
+      /^[A-Z0-9_]{1,100}$/.test(code)
+
+        ? code
+
+        : "OPERATION_FAILED";
+
+  }
+
+  function assert(condition, code) {
+
+    if (condition) return;
+
+    const error = new Error(code);
+
+    error.code = code;
+
+    throw error;
+
+  }
+
+  function addCheck(name, status, details = {}) {
+
+    checks.push({
+
+      name,
+
+      status,
+
+      sessionId: SESSION_ID,
+
+      timestamp: new Date().toISOString(),
+
+      ...details
+
+    });
+
+    saveHistory();
+
+  }
+
+  async function test(name, operation) {
+
+    const started = performance.now();
+
+    try {
+
+      const details = await operation();
+
+      addCheck(name, "PASS", {
+
+        durationMs: Math.round(
+
+          performance.now() - started
+
+        ),
+
+        ...(details || {})
+
+      });
+
+      return true;
+
+    } catch (error) {
+
+      addCheck(name, "FAIL", {
+
+        code: errorCode(error),
+
+        durationMs: Math.round(
+
+          performance.now() - started
+
+        )
+
+      });
+
+      return false;
+
+    }
+
+  }
+
+  /* ==============================================
+     Interface helpers
+  ============================================== */
+
+  function element(tag, text = "", className = "") {
+
+    const node = document.createElement(tag);
+
+    node.textContent = text;
+
+    if (className) node.className = className;
+
+    return node;
+
+  }
+
+  function button(text, action, disabled = false) {
+
+    const node = element(
+
+      "button",
+
+      text,
+
+      "button secondary"
+
+    );
+
+    node.type = "button";
+
+    node.disabled = disabled;
+
+    node.addEventListener("click", action);
+
+    return node;
+
+  }
+
+  function message(text, status = "") {
+
+    $("message").textContent = text;
+
+    $("message").className = status
+
+      ? `message is-${status}`
+
+      : "message";
+
+  }
+
+  function size(bytes) {
+
+    return bytes >= 1000000
+
+      ? `${(bytes / 1000000).toFixed(2)} МБ`
+
+      : `${(bytes / 1000).toFixed(1)} КБ`;
+
+  }
+
+  async function copy(text) {
+
+    if (!text) return;
+
+    try {
+
+      await navigator.clipboard.writeText(text);
+
+      message("Скопировано.", "passed");
+
+    } catch {
+
+      const area = document.createElement("textarea");
+
+      area.value = text;
+
+      area.style.width = "100%";
+
+      area.readOnly = true;
+
+      $("report").before(area);
+
+      area.focus();
+
+      area.select();
+
+      message(
+
+        "Автоматическое копирование недоступно. " +
+
+        "Нажмите ⌘C в выделенном поле.",
+
+        "warning"
+
+      );
+
+      area.addEventListener("blur", () => {
+
+        area.remove();
+
+      }, { once: true });
+
+    }
+
+  }
+
+  function progress(value) {
+
+    $("progress").style.width =
+
+      `${Math.max(0, Math.min(100, value))}%`;
+
+  }
+
+  function isPublished(row) {
+
+    return row.media?.status === "published";
+
+  }
+
+  function needsTransparency(row) {
+
+    return (
+
+      row.job.requireTransparency &&
+
+      !row.job.allowOpaque &&
+
+      row.media?.processed?.hasAlpha !== true
+
+    );
+
+  }
+
+  function isPrepared(row) {
+
+    return (
+
+      row.job.phase === "prepared" &&
+
+      Boolean(row.media?.processed)
+
+    );
+
+  }
+
+  function needsAttention(row) {
+
+    return !isPublished(row) && (
+
+      !isPrepared(row) ||
+
+      needsTransparency(row) ||
+
+      row.intent?.status === "blocked" ||
+
+      row.media?.status === "failed" ||
+
+      Boolean(row.job.lastError)
+
+    );
+
+  }
+
+  function selectedRows() {
+
+    return rows.filter(row =>
+
+      selected.has(row.job.id)
+
+    );
+
+  }
+
+  function setControls() {
+
+    for (const id of [
+
+      "connect",
+
+      "refresh",
+
+      "recover",
+
+      "reload",
+
+      "choose",
+
+      "select-all",
+
+      "deselect",
+
+      "approve",
+
+      "publish",
+
+      "pause",
+
+      "retry",
+
+      "verify",
+
+      "idempotency"
+
+    ]) {
+
+      $(id).disabled = busy || !initialized;
+
+    }
+
+    $("mode").disabled = busy;
+
+    $("transparency").disabled = busy;
+
+    $("cancel-import").disabled = !importController;
+
+    $("approve").disabled = busy ||
+
+      !selectedRows().some(needsTransparency);
+
+    $("publish").disabled = busy ||
+
+      !selectedRows().some(row =>
+
+        isPrepared(row) && !isPublished(row)
+
+      );
+
+    $("retry").disabled = $("publish").disabled;
+
+    $("pause").disabled = busy ||
+
+      !rows.some(row => row.intent?.status === "active");
+
+    $("copy-links").disabled =
+
+      !rows.some(row => Boolean(row.url));
+
+    $("verify").disabled = busy ||
+
+      !rows.some(isPublished);
+
+    $("idempotency").disabled = busy ||
+
+      !rows.some(isPublished);
+
+    $("copy-report").disabled = !initialized;
+
+  }
+
+  /* ==============================================
+     Authorization and connectivity
+  ============================================== */
+
+  async function restoreConnection(force = false) {
+
+    if (reconnectTask) return reconnectTask;
+
+    const task = (async () => {
+
+      if (
+
+        !getConnectivityState()
+
+          .remoteOperationsPermitted
+
+      ) {
+
+        storages = await getStorageStatuses();
+
+        return null;
+
+      }
+
+      const result = await restoreHostingConnections({
+
+        force
+
+      });
+
+      storages = await getStorageStatuses();
+
+      runtime.wake();
+
+      return result;
+
+    })();
+
+    reconnectTask = task;
+
+    try {
+
+      return await task;
+
+    } finally {
+
+      if (reconnectTask === task) {
+
+        reconnectTask = null;
+
+      }
+
+    }
+
+  }
+
+  function renderConnection() {
+
+    const state = getConnectivityState();
+
+    const storage = storages.find(
+
+      item => item.id === STORAGE_ID
+
+    );
+
+    const permitted =
+
+      state.remoteOperationsPermitted === true;
+
+    const connected =
+
+      permitted &&
+
+      storage?.connected &&
+
+      storage.status === "verified";
+
+    $("connection").textContent = [
+
+      permitted ? "Сеть доступна" : "OFFLINE / ожидание сети",
+
+      connected
+
+        ? "dual-media-01 подключён"
+
+        : "Хранилище не подтверждено",
+
+      runtime.getRuntimeState().running
+
+        ? "Runtime выполняет операции"
+
+        : "Runtime ожидает"
+
+    ].join(" · ");
+
+  }
+
+  /* ==============================================
+     Read diagnostic queue
+  ============================================== */
+
+  async function loadRows() {
+
+    const ids = await queue.listUploadJobIds();
+
+    const intents = new Map(
+
+      (await permissions.all()).map(record => [
+
+        record.intent.id,
+
+        record.intent
+
+      ])
+
+    );
+
+    const output = [];
+
+    for (const id of ids) {
+
+      const record = await queue.getUploadJob(id);
+
+      if (!record) continue;
+
+      const mediaRecord = await media.getMediaRecord(id);
+
+      const item = mediaRecord?.media ?? null;
+
+      let publication = null;
+
+      if (item?.status === "published") {
+
+        publication = await uploader.getPublishedImage(id);
+
+      }
+
+      output.push({
+
+        job: record.job,
+
+        jobRevision: record.revision,
+
+        media: item,
+
+        mediaRevision: mediaRecord?.revision ?? null,
+
+        intent: intents.get(id) ?? null,
+
+        url: publication?.url ?? null
+
+      });
+
+    }
+
+    return output.sort((a, b) =>
+
+      a.job.createdAt.localeCompare(b.job.createdAt)
+
+    );
+
+  }
+
+  /* ==============================================
+     Report
+  ============================================== */
+
+  function updateReport() {
+
+    const before = rows.reduce(
+
+      (sum, row) => sum + (row.media?.original?.size || 0),
+
+      0
+
+    );
+
+    const after = rows.reduce(
+
+      (sum, row) => sum + (row.media?.processed?.size || 0),
+
+      0
+
+    );
+
+    const saving = before
+
+      ? Number(((1 - after / before) * 100).toFixed(2))
+
+      : 0;
+
+    const published = rows.filter(isPublished).length;
+
+    const pending = rows.filter(row =>
+
+      isPrepared(row) && !isPublished(row)
+
+    ).length;
+
+    const attention = rows.filter(needsAttention).length;
+
+    $("total").textContent = rows.length;
+
+    $("published").textContent = published;
+
+    $("pending").textContent = pending;
+
+    $("attention").textContent = attention;
+
+    $("before").textContent = size(before);
+
+    $("after").textContent = size(after);
+
+    $("saving").textContent = `${saving}%`;
+
+    const passed = checks.filter(
+
+      item => item.status === "PASS"
+
+    ).length;
+
+    const failed = checks.filter(
+
+      item => item.status === "FAIL"
+
+    ).length;
+
+    $("report").value = JSON.stringify({
+
+      suite: "hosting-real-publication",
+
+      version: VERSION,
+
+      browser: navigator.userAgent,
+
+      sessionId: SESSION_ID,
+
+      sessions,
+
+      timestamp: new Date().toISOString(),
+
+      diagnosticIsolation: {
+
+        provider: PROVIDER,
+
+        database: DATABASE_NAME,
+
+        destination: STORAGE_ID
+
+      },
+
+      connectivity: {
+
+        remotePermitted:
+
+          getConnectivityState()
+
+            .remoteOperationsPermitted === true,
+
+        storages: storages.map(storage => ({
+
+          id: storage.id,
+
+          connected: storage.connected,
+
+          status: storage.status,
+
+          sizeKB: storage.sizeKB,
+
+          eligibleForUpload: storage.eligibleForUpload
+
+        }))
+
+      },
+
+      runtime: runtime.getRuntimeState(),
+
+      total: rows.length,
+
+      published,
+
+      pending,
+
+      attention,
+
+      originalBytes: before,
+
+      processedBytes: after,
+
+      savedPercent: saving,
+
+      diagnosticChecks: {
+
+        total: checks.length,
+
+        passed,
+
+        failed,
+
+        results: checks
+
+      },
+
+      files: rows
+
+    }, null, 2);
+
+  }
+
+  /* ==============================================
+     Preview on demand
+  ============================================== */
+
+  function releasePreviews() {
+
+    for (const url of previewURLs) {
+
+      URL.revokeObjectURL(url);
+
+    }
+
+    previewURLs.clear();
+
+  }
+
+  async function renderPreview(row, container) {
+
+    try {
+
+      const local = await files.getLocalMedia(
+
+        row.job.id
+
+      );
+
+      const blob = local?.processed || local?.original;
+
+      if (!(blob instanceof Blob)) {
+
+        container.textContent =
+
+          "Локальное изображение недоступно.";
+
+        return;
+
+      }
+
+      if (
+
+        !container.isConnected ||
+
+        !previewIds.has(row.job.id)
+
+      ) return;
+
+      const url = URL.createObjectURL(blob);
+
+      previewURLs.add(url);
+
+      const image = document.createElement("img");
+
+      image.src = url;
+
+      image.alt = row.job.name;
+
+      container.replaceChildren(image);
+
+    } catch {
+
+      container.textContent =
+
+        "Не удалось открыть изображение.";
+
+    }
+
+  }
+
+  /* ==============================================
+     Render queue cards
+  ============================================== */
+
+  function statusFor(row) {
+
+    if (isPublished(row)) {
+
+      return ["Опубликовано", "published"];
+
+    }
+
+    if (row.intent?.status === "paused") {
+
+      return ["Пауза", "warning"];
+
+    }
+
+    if (row.intent?.status === "blocked") {
+
+      return ["Заблокировано", "failed"];
+
+    }
+
+    if (!isPrepared(row)) {
+
+      return [
+
+        row.job.phase === "awaiting-file"
+
+          ? "Ожидает оригинала"
+
+          : "Не завершён импорт",
+
+        "warning"
+
+      ];
+
+    }
+
+    if (needsTransparency(row)) {
+
+      return ["Подтвердить фон", "warning"];
+
+    }
+
+    if (row.media.status === "uncertain") {
+
+      return ["Требуется проверка GitHub", "warning"];
+
+    }
+
+    if (row.media.status === "failed") {
+
+      return ["Ошибка загрузки", "failed"];
+
+    }
+
+    if (row.media.status === "uploading") {
+
+      return ["Загружается", ""];
+
+    }
+
+    if (row.media.status === "verifying") {
+
+      return ["Проверяется", ""];
+
+    }
+
+    if (row.intent?.status === "active") {
+
+      return ["Разрешено к публикации", ""];
+
+    }
+
+    return ["Готово · черновик", ""];
+
+  }
+
+  function renderRows(force = false) {
+
+    const signature = JSON.stringify(rows);
+
+    if (!force && signature === renderSignature) {
+
+      return;
+
+    }
+
+    renderSignature = signature;
+
+    releasePreviews();
+
+    const fragment = document.createDocumentFragment();
+
+    for (const row of rows) {
+
+      const id = row.job.id;
+
+      const card = element(
+
+        "article", "", "publication-item"
+
+      );
+
+      const title = element(
+
+        "div", "", "publication-title"
+
+      );
+
+      const checkbox = document.createElement("input");
+
+      checkbox.type = "checkbox";
+
+      checkbox.checked = selected.has(id);
+
+      checkbox.disabled = isPublished(row);
+
+      checkbox.setAttribute("aria-label", row.job.name);
+
+      checkbox.addEventListener("change", () => {
+
+        if (checkbox.checked) selected.add(id);
+
+        else selected.delete(id);
+
+        setControls();
+
+      });
+
+      const [status, className] = statusFor(row);
+
+      title.append(
+
+        checkbox,
+
+        element("span", row.job.name),
+
+        element(
+
+          "span",
+
+          status,
+
+          `publication-status ${className}`
+
+        )
+
+      );
+
+      card.append(title);
+
+      const meta = element(
+
+        "div", "", "publication-meta"
+
+      );
+
+      meta.append(
+
+        element("div", `ID: ${id}`),
+
+        element("div", `Режим: ${row.job.mode}`),
+
+        element("div", `Попыток: ${row.job.attempts}`)
+
+      );
+
+      if (row.media?.processed) {
+
+        const original = row.media.original;
+
+        const processed = row.media.processed;
+
+        meta.append(
+
+          element(
+
+            "div",
+
+            `${size(original.size)} → ${size(processed.size)}`
+
+          ),
+
+          element(
+
+            "div",
+
+            `${processed.width} × ${processed.height} px`
+
+          ),
+
+          element(
+
+            "div",
+
+            `Формат: ${processed.mimeType}`
+
+          ),
+
+          element(
+
+            "div",
+
+            processed.hasAlpha === true
+
+              ? "Прозрачность сохранена"
+
+              : processed.hasAlpha === false
+
+                ? "Без прозрачности"
+
+                : "Прозрачность не определена"
+
+          )
+
+        );
+
+      }
+
+      if (row.job.lastError || row.intent?.lastError) {
+
+        meta.append(
+
+          element(
+
+            "div",
+
+            "Состояние: " +
+
+            (row.intent?.lastError || row.job.lastError)
+
+          )
+
+        );
+
+      }
+
+      if (row.job.warnings?.length) {
+
+        meta.append(
+
+          element(
+
+            "div",
+
+            `Предупреждения: ${row.job.warnings.join(", ")}`
+
+          )
+
+        );
+
+      }
+
+      if (row.intent?.nextAttemptAt > Date.now()) {
+
+        meta.append(
+
+          element(
+
+            "div",
+
+            "Следующая попытка: " +
+
+            new Date(
+
+              row.intent.nextAttemptAt
+
+            ).toLocaleTimeString()
+
+          )
+
+        );
+
+      }
+
+      card.append(meta);
+
+      if (row.url) {
+
+        const link = element(
+
+          "a",
+
+          row.url,
+
+          "publication-link"
+
+        );
+
+        link.href = row.url;
+
+        link.target = "_blank";
+
+        link.rel = "noopener noreferrer";
+
+        card.append(link);
+
+      }
+
+      const actions = element(
+
+        "div", "", "publication-actions"
+
+      );
+
+      actions.append(
+
+        button(
+
+          previewIds.has(id)
+
+            ? "Скрыть фото"
+
+            : "Показать фото",
+
+          () => {
+
+            if (previewIds.has(id)) {
+
+              previewIds.delete(id);
+
+            } else {
+
+              previewIds.add(id);
+
+            }
+
+            renderRows(true);
+
+          }
+
+        )
+
+      );
+
+      if (row.url) {
+
+        actions.append(
+
+          button(
+
+            "Скопировать ссылку",
+
+            () => copy(row.url)
+
+          )
+
+        );
+
+      }
+
+      card.append(actions);
+
+      if (previewIds.has(id)) {
+
+        const preview = element(
+
+          "div", "", "publication-preview"
+
+        );
+
+        preview.textContent = "Загрузка изображения…";
+
+        card.append(preview);
+
+        // Defer until the card is attached.
+
+        queueMicrotask(() => {
+
+          void renderPreview(row, preview);
+
+        });
+
+      }
+
+      fragment.append(card);
+
+    }
+
+    $("results").replaceChildren(fragment);
+
+  }
+
+  /* ==============================================
+     Refresh without overlapping reads
+  ============================================== */
+
+  async function refresh(force = false) {
+
+    if (refreshTask) return refreshTask;
+
+    const task = (async () => {
+
+      rows = await loadRows();
+
+      storages = await getStorageStatuses();
+
+      for (const id of [...selected]) {
+
+        if (!rows.some(row =>
+
+          row.job.id === id && !isPublished(row)
+
+        )) {
+
+          selected.delete(id);
+
+        }
+
+      }
+
+      renderRows(force);
+
+      renderConnection();
+
+      updateReport();
+
+      setControls();
+
+    })();
+
+    refreshTask = task;
+
+    try {
+
+      await task;
+
+    } finally {
+
+      if (refreshTask === task) {
+
+        refreshTask = null;
+
+      }
+
+    }
+
+  }
+
+  async function execute(operation) {
+
+    if (busy || !initialized) return;
+
+    busy = true;
+
+    setControls();
+
+    try {
+
+      await operation();
+
+    } catch (error) {
+
+      message(
+
+        `Операция не выполнена: ${errorCode(error)}`,
+
+        "warning"
+
+      );
+
+    } finally {
+
+      busy = false;
+
+      await refresh(true);
+
+      setControls();
+
+    }
+
+  }
+
+  /* ==============================================
+     Real collection import
+  ============================================== */
+
+  async function importCollection(input) {
+
+    const items = Array.from(input || []);
+
+    if (!items.length) return;
+
+    await execute(async () => {
+
+      importController = new AbortController();
+
+      setControls();
+
+      progress(0);
+
+      message("Сохранение оригиналов…", "running");
+
+      try {
+
+        const result = await importer.importImages(
+
+          items,
+
+          {
+
+            visibility: "public",
+
+            mode: $("mode").value,
+
+            requireTransparency:
+
+              $("transparency").checked,
+
+            allowOpaque: false,
+
+            preferredStorageId: STORAGE_ID,
+
+            signal: importController.signal,
+
+            onProgress: value => {
+
+              const stage = value.phase === "staging";
+
+              const ratio = value.total
+
+                ? (
+
+                    value.completed +
+
+                    (stage ? 0 : value.failed)
+
+                  ) / value.total
+
+                : 0;
+
+              progress(
+
+                stage ? ratio * 30 : 30 + ratio * 70
+
+              );
+
+              message(
+
+                stage
+
+                  ? `Сохранено: ${value.completed}/${value.total}`
+
+                  : `Подготовлено: ${value.completed} · ` +
+
+                    `Ошибок: ${value.failed}`,
+
+                "running"
+
+              );
+
+            }
+
+          }
+
+        );
+
+        for (const item of result.results) {
+
+          addCheck(
+
+            "Import / Collection item",
+
+            item.ready ? "PASS" : "FAIL",
+
+            {
+
+              id: item.id ?? null,
+
+              index: item.index,
+
+              code: item.code ?? null
+
+            }
+
+          );
+
+          if (item.ready) selected.add(item.id);
+
+        }
+
+        progress(100);
+
+        message(
+
+          `Подготовлено ${result.completed} из ${result.total}. ` +
+
+          `Ошибок: ${result.failed}.`,
+
+          result.failed ? "warning" : "passed"
+
+        );
+
+      } catch (error) {
+
+        if (importController.signal.aborted) {
+
+          message(
+
+            "Импорт остановлен. Сохранённые оригиналы не удалены.",
+
+            "warning"
+
+          );
+
+        } else {
+
+          throw error;
+
+        }
+
+      } finally {
+
+        importController = null;
+
+        setControls();
+
+      }
+
+    });
+
+  }
+
+  /* ==============================================
+     Explicit permission
+  ============================================== */
+
+  async function authorizeSelection(retryFailed = false) {
+
+    await execute(async () => {
+
+      const items = selectedRows().filter(row =>
+
+        isPrepared(row) && !isPublished(row)
+
+      );
+
+      if (!items.length) return;
+
+      if (items.some(needsTransparency)) {
+
+        message(
+
+          "Сначала подтвердите изображения без прозрачности.",
+
+          "warning"
+
+        );
+
+        return;
+
+      }
+
+      const confirmed = window.confirm(
+
+        `Разрешить публикацию ${items.length} изображений ` +
+
+        "в публичном репозитории dual-media-01?\n\n" +
+
+        "Загрузка продолжится после возвращения сети " +
+
+        "или повторного открытия диагностики."
+
+      );
+
+      if (!confirmed) return;
+
+      const result = await runtime.requestPublication(
+
+        items.map(row => row.job.id),
+
+        {
+
+          confirmed: true,
+
+          retryFailed
+
+        }
+
+      );
+
+      addCheck(
+
+        "Permission / Explicit authorization",
+
+        "PASS",
+
+        {
+
+          authorized: result.authorized,
+
+          retryFailed
+
+        }
+
+      );
+
+      selected.clear();
+
+      runtime.wake();
+
+      message(
+
+        `Разрешена публикация ${result.total} изображений.`,
+
+        "passed"
+
+      );
+
+    });
+
+  }
+
+  /* ==============================================
+     Verification of actual GitHub files
+  ============================================== */
+
+  async function verifyPublishedFiles() {
+
+    await execute(async () => {
+
+      assert(
+
+        getConnectivityState().remoteOperationsPermitted,
+
+        "REMOTE_DEFERRED"
+
+      );
+
+      const items = rows.filter(isPublished);
+
+      let passed = 0;
+
+      for (const row of items) {
+
+        const item = row.media;
+
+        const destination = item.destination;
+
+        message(
+
+          `Проверка: ${item.name}`,
+
+          "running"
+
+        );
+
+        const valid = await test(
+
+          "GitHub / Binary and public URL verification",
+
+          async () => {
+
+            assert(
+
+              destination.storageId === STORAGE_ID,
+
+              "INVALID_MEDIA_STORAGE"
+
+            );
+
+            const local = await files.getLocalMedia(item.id);
+
+            assert(
+
+              local?.original instanceof Blob,
+
+              "ORIGINAL_FILE_MISSING"
+
+            );
+
+            assert(
+
+              local?.processed instanceof Blob,
+
+              "PROCESSED_FILE_MISSING"
+
+            );
+
+            assert(
+
+              await calculateImageHash(local.original) ===
+
+                item.original.sha256,
+
+              "ORIGINAL_HASH_MISMATCH"
+
+            );
+
+            assert(
+
+              await calculateImageHash(local.processed) ===
+
+                item.processed.sha256,
+
+              "PROCESSED_HASH_MISMATCH"
+
+            );
+
+            const state = await verifyGitHubStorage(
+
+              destination.storageId
+
+            );
+
+            assert(
+
+              state.status === "verified",
+
+              "PROVIDER_NOT_VERIFIED"
+
+            );
+
+            const remote = await inspectRemoteFile(
+
+              destination.storageId,
+
+              destination.path
+
+            );
+
+            assert(remote, "REMOTE_FILE_ABSENT");
+
+            assert(
+
+              remote.sha === destination.sha,
+
+              "REMOTE_CONTENT_MISMATCH"
+
+            );
+
+            assert(
+
+              remote.size === item.processed.size,
+
+              "REMOTE_SIZE_MISMATCH"
+
+            );
+
+            const publicResult = await verifyPublicImage(
+
+              destination.storageId,
+
+              destination.path,
+
+              {
+
+                expectedSha: destination.sha,
+
+                expectedSize: item.processed.size
+
+              }
+
+            );
+
+            assert(
+
+              publicResult.verified === true,
+
+              "PUBLIC_VERIFICATION_FAILED"
+
+            );
+
+            assert(
+
+              publicResult.url === row.url,
+
+              "PUBLIC_URL_MISMATCH"
+
+            );
+
+            return {
+
+              id: item.id,
+
+              path: destination.path,
+
+              sha: destination.sha,
+
+              size: remote.size,
+
+              url: publicResult.url
+
+            };
+
+          }
+
+        );
+
+        if (valid) passed++;
+
+      }
+
+      message(
+
+        `Проверено: ${passed}/${items.length}.`,
+
+        passed === items.length ? "passed" : "warning"
+
+      );
+
+    });
+
+  }
+
+  /* ==============================================
+     Repeated publication verification
+  ============================================== */
+
+  async function verifyIdempotency() {
+
+    await execute(async () => {
+
+      const items = rows.filter(isPublished);
+
+      for (const row of items) {
+
+        await test(
+
+          "Publication / Repeated published request",
+
+          async () => {
+
+            const id = row.job.id;
+
+            const before = await queue.getUploadJob(id);
+
+            const previous = await media.getMediaRecord(id);
+
+            const result = await uploader.publishImage(id, {
+
+              confirmed: true
+
+            });
+
+            const after = await queue.getUploadJob(id);
+
+            const current = await media.getMediaRecord(id);
+
+            assert(
+
+              result.published === true,
+
+              "PUBLICATION_NOT_CONFIRMED"
+
+            );
+
+            assert(
+
+              result.url === row.url,
+
+              "PUBLIC_URL_MISMATCH"
+
+            );
+
+            assert(
+
+              result.sha === previous.media.destination.sha,
+
+              "REMOTE_CONTENT_MISMATCH"
+
+            );
+
+            assert(
+
+              after.job.attempts === before.job.attempts,
+
+              "DUPLICATE_UPLOAD_ATTEMPT"
+
+            );
+
+            assert(
+
+              current.revision === previous.revision,
+
+              "UNEXPECTED_MEDIA_MUTATION"
+
+            );
+
+            return {
+
+              id,
+
+              url: result.url,
+
+              attempts: after.job.attempts
+
+            };
+
+          }
+
+        );
+
+      }
+
+      message("Проверка повторной публикации завершена.");
+
+    });
+
+  }
+
+  /* ==============================================
+     Reload recovery checkpoint
+  ============================================== */
+
+  async function verifyReload(previousSession) {
+
+    if (!previousSession?.files?.length) return;
+
+    await test(
+
+      "Reload / Persistent queue and binaries restored",
+
+      async () => {
+
+        const restored = [];
+
+        for (const expected of previousSession.files) {
+
+          const job = await queue.getUploadJob(expected.id);
+
+          assert(job, "UPLOAD_JOB_NOT_FOUND");
+
+          const local = await files.getLocalMedia(expected.id);
+
+          if (expected.originalHash) {
+
+            assert(
+
+              local?.original instanceof Blob,
+
+              "ORIGINAL_FILE_MISSING"
+
+            );
+
+            assert(
+
+              await calculateImageHash(local.original) ===
+
+                expected.originalHash,
+
+              "ORIGINAL_HASH_MISMATCH"
+
+            );
+
+          }
+
+          if (expected.processedHash) {
+
+            assert(
+
+              local?.processed instanceof Blob,
+
+              "PROCESSED_FILE_MISSING"
+
+            );
+
+            assert(
+
+              await calculateImageHash(local.processed) ===
+
+                expected.processedHash,
+
+              "PROCESSED_HASH_MISMATCH"
+
+            );
+
+          }
+
+          const intent = await permissions.get(expected.id);
+
+          if (expected.intentStatus === "paused") {
+
+            assert(
+
+              intent?.intent.status === "paused",
+
+              "PAUSE_NOT_RESTORED"
+
+            );
+
+          }
+
+          if (expected.intentStatus === null) {
+
+            assert(
+
+              intent === null,
+
+              "UNAUTHORIZED_PUBLICATION_INTENT"
+
+            );
+
+          }
+
+          if (expected.intentStatus === "active") {
+
+            assert(
+
+              intent?.intent.status === "active",
+
+              "PUBLICATION_PERMISSION_NOT_RESTORED"
+
+            );
+
+          }
+
+          if (expected.url) {
+
+            const publication =
+
+              await uploader.getPublishedImage(expected.id);
+
+            assert(
+
+              publication?.url === expected.url,
+
+              "PUBLIC_URL_MISMATCH"
+
+            );
+
+          }
+
+          restored.push(expected.id);
+
+        }
+
+        return {
+
+          previousSessionId: previousSession.sessionId,
+
+          restored
+
+        };
+
+      }
+
+    );
+
+  }
+
+  async function saveReloadCheckpoint() {
+
+    const snapshot = await withUploadLock(async () => {
+
+      const current = await loadRows();
+
+      const items = [];
+
+      for (const row of current) {
+
+        const local = await files.getLocalMedia(row.job.id);
+
+        items.push({
+
+          id: row.job.id,
+
+          originalHash: local?.originalHash ?? null,
+
+          processedHash: local?.processedHash ?? null,
+
+          intentStatus: row.intent?.status ?? null,
+
+          url: row.url
+
+        });
+
+      }
+
+      return {
+
+        sessionId: SESSION_ID,
+
+        timestamp: new Date().toISOString(),
+
+        files: items
+
+      };
+
+    });
+
+    const index = sessions.findIndex(
+
+      item => item.sessionId === SESSION_ID
+
+    );
+
+    if (index >= 0) sessions[index] = snapshot;
+
+    else sessions.push(snapshot);
+
+    saveHistory();
+
+  }
+
+  /* ==============================================
+     UI events
+  ============================================== */
+
+  const drop = $("drop");
+
+  drop.addEventListener("dragover", event => {
+
+    event.preventDefault();
+
+    if (!busy) drop.classList.add("active");
+
+  });
+
+  drop.addEventListener("dragleave", () => {
+
+    drop.classList.remove("active");
+
+  });
+
+  drop.addEventListener("drop", event => {
+
+    event.preventDefault();
+
+    drop.classList.remove("active");
+
+    if (busy || !initialized) return;
+
+    void importCollection(
+
+      event.dataTransfer?.files
+
+    );
+
+  });
+
+  $("choose").onclick = () => $("input").click();
+
+  $("input").onchange = event => {
+
+    const input = Array.from(event.target.files || []);
+
+    event.target.value = "";
+
+    void importCollection(input);
+
+  };
+
+  $("cancel-import").onclick = () => {
+
+    importController?.abort();
+
+  };
+
+  $("connect").onclick = () => execute(async () => {
+
+    await restoreConnection(true);
+
+    const storage = storages.find(
+
+      item => item.id === STORAGE_ID
+
+    );
+
+    const connected =
+
+      storage?.connected &&
+
+      storage.status === "verified";
+
+    addCheck(
+
+      "GitHub / Storage connection",
+
+      connected ? "PASS" : "FAIL",
+
+      { storageId: STORAGE_ID }
+
+    );
+
+    message(
+
+      connected
+
+        ? "Хранилище подтверждено."
+
+        : "Проверьте режим AUTO и авторизацию в DUAL.",
+
+      connected ? "passed" : "warning"
+
+    );
+
+  });
+
+  $("refresh").onclick = () => execute(async () => {
+
+    await refresh(true);
+
+    runtime.wake();
+
+    message("Очередь обновлена.");
+
+  });
+
+  $("recover").onclick = () => execute(async () => {
+
+    const result = await importer.recoverImports();
+
+    addCheck(
+
+      "Import / Recovery",
+
+      result.failed ? "FAIL" : "PASS",
+
+      {
+
+        total: result.total,
+
+        recovered: result.recovered,
+
+        failed: result.failed,
+
+        results: result.results
+
+      }
+
+    );
+
+    message(
+
+      `Восстановлено: ${result.recovered}. ` +
+
+      `Ошибок: ${result.failed}.`,
+
+      result.failed ? "warning" : "passed"
+
+    );
+
+  });
+
+  $("select-all").onclick = () => {
+
+    for (const row of rows) {
+
+      if (isPrepared(row) && !isPublished(row)) {
+
+        selected.add(row.job.id);
+
+      }
+
+    }
+
+    renderRows(true);
+
+    setControls();
+
+  };
+
+  $("deselect").onclick = () => {
+
+    selected.clear();
+
+    renderRows(true);
+
+    setControls();
+
+  };
+
+  $("approve").onclick = () => execute(async () => {
+
+    const items = selectedRows().filter(
+
+      needsTransparency
+
+    );
+
+    if (!items.length) return;
+
+    if (!window.confirm(
+
+      `Разрешить ${items.length} изображений ` +
+
+      "без подтверждённой прозрачности?"
+
+    )) return;
+
+    for (const row of items) {
+
+      await uploader.approveOpaque(row.job.id, {
+
+        confirmed: true
+
+      });
+
+      addCheck(
+
+        "Transparency / Explicit approval",
+
+        "PASS",
+
+        { id: row.job.id }
+
+      );
+
+    }
+
+    message("Изображения подтверждены.", "passed");
+
+  });
+
+  $("publish").onclick = () => {
+
+    void authorizeSelection(false);
+
+  };
+
+  $("retry").onclick = () => {
+
+    void authorizeSelection(true);
+
+  };
+
+  $("pause").onclick = () => execute(async () => {
+
+    const result = await runtime.pausePublications();
+
+    addCheck(
+
+      "Runtime / Pause queue",
+
+      "PASS",
+
+      { paused: result.paused }
+
+    );
+
+    message(
+
+      `Приостановлено загрузок: ${result.paused}.`,
+
+      "warning"
+
+    );
+
+  });
+
+  $("verify").onclick = verifyPublishedFiles;
+
+  $("idempotency").onclick = verifyIdempotency;
+
+  $("copy-links").onclick = () => copy(
+
+    rows.filter(row => row.url)
+
+      .map(row => row.url)
+
+      .join("\n")
+
+  );
+
+  $("copy-report").onclick = () => {
+
+    updateReport();
+
+    void copy($("report").value);
+
+  };
+
+  $("reload").onclick = () => execute(async () => {
+
+    runtime.stop();
+
+    try {
+
+      await saveReloadCheckpoint();
+
+      location.reload();
+
+    } catch (error) {
+
+      runtime.start();
+
+      throw error;
+
+    }
+
+  });
+
+  /* ==============================================
+     Browser lifecycle
+  ============================================== */
+
+  function handleConnectivity() {
+
+    if (!initialized) return;
+
+    void restoreConnection(true)
+
+      .then(() => refresh())
+
+      .catch(() => {
+
+        message(
+
+          "Подключение не подтверждено. Очередь сохранена.",
+
+          "warning"
+
+        );
+
+      });
+
+  }
+
+  function handleStorage(event) {
+
+    if (
+
+      event.storageArea !== localStorage ||
+
+      event.key !==
+
+        "dual.hosting.github.credential.v1"
+
+    ) return;
+
+    // Do not keep an old runtime credential
+    // after an authorization change in another tab.
+
+    runtime.stop();
+
+    message(
+
+      "Авторизация изменилась. Перезагрузите диагностику.",
+
+      "warning"
+
+    );
+
+  }
+
+  function startRefresh() {
+
+    clearInterval(refreshTimer);
+
+    refreshTimer = setInterval(() => {
+
+      if (!busy && initialized) {
+
+        void refresh().catch(() => {});
+
+      }
+
+    }, 2000);
+
+  }
+
+  window.addEventListener("pagehide", () => {
+
+    runtime.stop();
+
+    importController?.abort();
+
+    clearInterval(refreshTimer);
+
+    releasePreviews();
+
+  });
+
+  window.addEventListener("pageshow", event => {
+
+    if (event.persisted && initialized) {
+
+      runtime.start();
+
+      startRefresh();
+
+      handleConnectivity();
+
+    }
+
+  });
+
+  window.addEventListener("storage", handleStorage);
+
+  /* ==============================================
+     Initialization
+  ============================================== */
+
+  async function initialize() {
+
+    try {
+
+      checks = readHistory(REPORT_KEY);
+
+      sessions = readHistory(SESSION_KEY);
+
+      const previousSession =
+
+        sessions[sessions.length - 1] || null;
+
+      await connectivity.initialize();
+
+      await files.open();
+
+      await verifyReload(previousSession);
+
+      subscriptions = [
+
+        on(
+
+          EVENTS.CONNECTION_MODE_CHANGED,
+
+          handleConnectivity
+
+        ),
+
+        on(
+
+          EVENTS.NETWORK_AVAILABILITY_CHANGED,
+
+          handleConnectivity
+
+        )
+
+      ];
+
+      await restoreConnection();
+
+      initialized = true;
+
+      await refresh(true);
+
+      runtime.start();
+
+      startRefresh();
+
+      message(
+
+        "Диагностика готова. Импортируйте изображения.",
+
+        "passed"
+
+      );
+
+    } catch (error) {
+
+      runtime.stop();
+
+      message(
+
+        `Ошибка инициализации: ${errorCode(error)}`,
+
+        "failed"
+
+      );
+
+    } finally {
+
+      setControls();
+
+    }
+
+  }
+
+  setControls();
+
+  void initialize();
+
+</script>
+
+</body>
+</html>
