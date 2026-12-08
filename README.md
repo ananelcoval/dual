@@ -262,24 +262,26 @@ implemented functionality.
 
 ## Documentation
 
-- [Architecture](docs/architecture.md)
-- [Design specification](docs/design.md)
-
-Additional technical documentation is being
-prepared following Foundation completion:
-
-- Foundation reference.
-- Application development guide.
-- Development roadmap.
-- Testing and acceptance.
-- Application specifications.
-- Release history.
+| Document | Purpose |
+|---|---|
+| [Architecture](docs/architecture.md) | System architecture and long-term requirements |
+| [Foundation](docs/foundation.md) | Implemented system foundation and integration contracts |
+| [Design specification](docs/design.md) | Visual identity and interface requirements |
+| [Development guide](docs/development.md) | Development and integration standards |
+| [Development roadmap](docs/roadmap.md) | Releases, priorities, dependencies and progress |
+| [Testing and Diagnostics](docs/testing.md) | Testing standards and acceptance history |
+| [Changelog](CHANGELOG.md) | Release history and significant changes |
 
 Architecture defines the long-term system concept
 and permanent architectural requirements.
 
+Foundation documents the accepted system baseline.
+
 Design defines the approved visual language
 and interface requirements.
+
+Application-specific specifications are introduced
+progressively with their corresponding releases.
 
 Technical documentation distinguishes
 implemented capabilities from reserved functionality.
