@@ -2,7 +2,7 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Import Engine
-   Version 1.2.0
+   Version 1.2.1
 ================================================== */
 
 import {
@@ -37,7 +37,7 @@ import {
   createDuplicateDetector
 } from "./duplicates.js";
 
-export const IMPORT_ENGINE_VERSION = "1.2.0";
+export const IMPORT_ENGINE_VERSION = "1.2.1";
 
 function fail(message, code) {
 
@@ -589,7 +589,19 @@ export function createImportEngine({
       const results = [];
 
       let failed = 0;
+      const seen = new Map();
 
+      if (!["report", "allow"].includes(duplicatePolicy)) {
+
+        fail(
+
+          "Некорректная политика дубликатов.",
+
+          "INVALID_DUPLICATE_POLICY"
+
+        );
+
+      }
       // Stage the collection before optimization.
 
       for (let index = 0; index < items.length; index++) {
