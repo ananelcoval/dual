@@ -1,0 +1,1436 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+
+  <meta name="robots" content="noindex, nofollow">
+
+  <title>DUAL. — Runtime Diagnostics</title>
+
+  <link rel="stylesheet" href="../diagnostics.css">
+
+  <style>
+
+    .runtime-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 16px 0;
+    }
+
+    .runtime-note {
+      font-size: 13px;
+      line-height: 1.7;
+    }
+
+    #report {
+      width: 100%;
+      min-height: 280px;
+      box-sizing: border-box;
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+<main class="diagnostics-shell">
+
+  <header class="diagnostics-header">
+
+    <div>
+
+      <div class="brand">DUAL.</div>
+
+      <div class="eyebrow">
+        Hosting / Runtime & Recovery
+      </div>
+
+      <h1 class="diagnostics-title">
+        Диагностика восстановления
+      </h1>
+
+      <p class="diagnostics-subtitle">
+        Проверка постоянных разрешений
+        и автоматической очереди.
+      </p>
+
+    </div>
+
+    <a class="button secondary" href="./upload.html">
+      Upload Diagnostics
+    </a>
+
+  </header>
+
+  <section class="summary">
+
+    <div class="metric is-passed">
+
+      <div class="metric-label">PASS</div>
+
+      <div class="metric-value" id="passed">0</div>
+
+    </div>
+
+    <div class="metric is-failed">
+
+      <div class="metric-label">FAIL</div>
+
+      <div class="metric-value" id="failed">0</div>
+
+    </div>
+
+    <div class="metric">
+
+      <div class="metric-label">Контрольная точка</div>
+
+      <div class="metric-value" id="checkpoint">—</div>
+
+    </div>
+
+  </section>
+
+  <section class="control-panel">
+
+    <h3>Автоматические проверки</h3>
+
+    <div class="runtime-actions">
+
+      <button class="button" id="run">
+        Запустить тесты
+      </button>
+
+    </div>
+
+    <h3>Проверка перезагрузки</h3>
+
+    <p class="runtime-note">
+      Создайте контрольную точку, перезагрузите
+      страницу и проверьте восстановление.
+    </p>
+
+    <div class="runtime-actions">
+
+      <button class="button secondary" id="prepare">
+        Создать контрольную точку
+      </button>
+
+      <button class="button secondary" id="reload">
+        Перезагрузить страницу
+      </button>
+
+      <button class="button" id="verify">
+        Проверить восстановление
+      </button>
+
+      <button class="button secondary" id="cleanup">
+        Очистить тестовые данные
+      </button>
+
+    </div>
+
+    <p class="runtime-note">
+      Реальные записи в GitHub не выполняются.
+      Рабочая очередь DUAL не используется.
+    </p>
+
+  </section>
+
+  <div class="message" id="message" role="status">
+    Диагностика готова.
+  </div>
+
+  <section id="results"></section>
+
+  <section class="section">
+
+    <div class="runtime-actions">
+
+      <h3>Отчёт</h3>
+
+      <button class="button secondary" id="copy">
+        Скопировать отчёт
+      </button>
+
+    </div>
+
+    <textarea id="report"
+              class="report-output"
+              readonly></textarea>
+
+  </section>
+
+  <footer class="diagnostics-footer">
+
+    <span>DUAL. / Hosting / Runtime Diagnostics</span>
+
+    <span>Version 1.0.0</span>
+
+  </footer>
+
+</main>
+
+<script type="module">
+
+  import {
+    registerAdapter
+  } from "../../core/storage.js";
+
+  import {
+
+    createPublicationStore,
+
+    createUploadRuntime
+
+  } from "../../engines/hosting/upload-runtime.js";
+
+  const $ = id => document.getElementById(id);
+
+  const TEST_KEY =
+
+    "dual.diagnostics.publication-runtime.v1";
+
+  const CHECKPOINT_KEY =
+
+    "dual.diagnostics.publication-checkpoint.v1";
+
+  const SESSION_ID = crypto.randomUUID();
+
+  const REPORT_KEY =
+
+    "dual.diagnostics.publication-report.v1";
+
+  const SHA = "a".repeat(64);
+
+  let results = [];
+
+  let busy = false;
+
+  try {
+
+    results = JSON.parse(
+
+      sessionStorage.getItem(REPORT_KEY) || "[]"
+
+    );
+
+    if (!Array.isArray(results)) results = [];
+
+  } catch {
+
+    results = [];
+
+  }
+
+  /* ==============================================
+     Isolated persistence
+  ============================================== */
+
+  function persistentData() {
+
+    return JSON.parse(
+
+      localStorage.getItem(TEST_KEY) || "{}"
+
+    );
+
+  }
+
+  function persistentAdapter() {
+
+    return {
+
+      async read(key) {
+
+        return persistentData()[key] ?? null;
+
+      },
+
+      async write(key, record) {
+
+        const data = persistentData();
+
+        data[key] = structuredClone(record);
+
+        localStorage.setItem(
+
+          TEST_KEY,
+
+          JSON.stringify(data)
+
+        );
+
+        return structuredClone(record);
+
+      },
+
+      async remove(key) {
+
+        const data = persistentData();
+
+        delete data[key];
+
+        localStorage.setItem(
+
+          TEST_KEY,
+
+          JSON.stringify(data)
+
+        );
+
+      },
+
+      async list(prefix = "") {
+
+        return Object.keys(persistentData())
+
+          .filter(key => key.startsWith(prefix));
+
+      }
+
+    };
+
+  }
+
+  function memoryAdapter() {
+
+    const data = new Map();
+
+    return {
+
+      async read(key) {
+
+        return structuredClone(data.get(key) ?? null);
+
+      },
+
+      async write(key, record) {
+
+        data.set(key, structuredClone(record));
+
+        return structuredClone(record);
+
+      },
+
+      async remove(key) {
+
+        data.delete(key);
+
+      },
+
+      async list(prefix = "") {
+
+        return [...data.keys()].filter(
+
+          key => key.startsWith(prefix)
+
+        );
+
+      }
+
+    };
+
+  }
+
+  const persistentProvider = "diagnostic-runtime-persistent";
+
+  registerAdapter(
+
+    persistentProvider,
+
+    persistentAdapter(),
+
+    { visibility: "private", writable: true }
+
+  );
+
+  /* ==============================================
+     Assertions
+  ============================================== */
+
+  function assert(condition, message = "Assertion failed") {
+
+    if (!condition) throw new Error(message);
+
+  }
+
+  async function rejects(operation, code) {
+
+    try {
+
+      await operation();
+
+    } catch (error) {
+
+      assert(
+
+        error.code === code,
+
+        `Expected ${code}, got ${error.code}`
+
+      );
+
+      return;
+
+    }
+
+    throw new Error("Expected rejection");
+
+  }
+
+  async function test(name, operation, group = "automatic") {
+
+    const started = performance.now();
+
+    try {
+
+      await operation();
+
+      results.push({
+
+        name,
+
+        group,
+
+        status: "PASS",
+
+        durationMs: Math.round(
+
+          performance.now() - started
+
+        )
+
+      });
+
+    } catch (error) {
+
+      results.push({
+
+        name,
+
+        group,
+
+        status: "FAIL",
+
+        error: error.message
+
+      });
+
+    }
+
+    render();
+
+  }
+
+  /* ==============================================
+     Isolated runtime fixtures
+  ============================================== */
+
+  function fixture({
+
+    provider = null,
+
+    id = `media-${crypto.randomUUID()}`,
+
+    online = true
+
+  } = {}) {
+
+    if (!provider) {
+
+      provider = `diagnostic-runtime-${crypto.randomUUID()}`;
+
+      registerAdapter(
+
+        provider,
+
+        memoryAdapter(),
+
+        { visibility: "private", writable: true }
+
+      );
+
+    }
+
+    const store = createPublicationStore({ provider });
+
+    const item = {
+
+      id,
+
+      status: "queued",
+
+      visibility: "public",
+
+      processed: {
+
+        sha256: SHA,
+
+        hasAlpha: true
+
+      }
+
+    };
+
+    const job = {
+
+      id,
+
+      phase: "prepared",
+
+      visibility: "public",
+
+      requireTransparency: true,
+
+      allowOpaque: false
+
+    };
+
+    let calls = 0;
+
+    let recoveries = 0;
+
+    let responseCode = null;
+
+    let failedStatus = false;
+
+    let retryPermission = null;
+
+    let now = Date.now();
+
+    const runtime = createUploadRuntime({
+
+      store,
+
+      queue: {
+
+        async getUploadJob(value) {
+
+          return value === id
+
+            ? { job: structuredClone(job) }
+
+            : null;
+
+        }
+
+      },
+
+      media: {
+
+        async getMediaRecord(value) {
+
+          return value === id
+
+            ? { media: structuredClone(item) }
+
+            : null;
+
+        }
+
+      },
+
+      lock: operation => operation(),
+
+      permitted: () => online,
+
+      clock: () => now,
+
+      recover: async () => {
+
+        recoveries++;
+
+        return {};
+
+      },
+
+      engine: {
+
+        async publishImage(value, options) {
+
+          assert(value === id);
+
+          assert(options.confirmed === true);
+
+          calls++;
+
+          retryPermission = options.retryFailed;
+
+          if (responseCode) {
+
+            if (failedStatus) {
+
+              item.status = "failed";
+
+            }
+
+            return {
+
+              published: false,
+
+              code: responseCode
+
+            };
+
+          }
+
+          item.status = "published";
+
+          return {
+
+            published: true,
+
+            status: "published"
+
+          };
+
+        }
+
+      }
+
+    });
+
+    return {
+
+      id,
+
+      item,
+
+      job,
+
+      store,
+
+      runtime,
+
+      calls: () => calls,
+
+      recoveries: () => recoveries,
+
+      retryPermission: () => retryPermission,
+
+      authorize: options =>
+
+        runtime.requestPublication(
+
+          [id],
+
+          { confirmed: true, ...options }
+
+        ),
+
+      intent: async () =>
+
+        (await store.get(id))?.intent,
+
+      setOnline(value) {
+
+        online = value;
+
+      },
+
+      setFailure(code, failed = false) {
+
+        responseCode = code;
+
+        failedStatus = failed;
+
+      },
+
+      advance(ms) {
+
+        now += ms;
+
+      }
+
+    };
+
+  }
+
+  /* ==============================================
+     Automatic test suite
+  ============================================== */
+
+  async function runTests() {
+
+    results = results.filter(
+
+      item => item.group !== "automatic"
+
+    );
+
+    await test("Draft / No publication without permission", async () => {
+
+      const f = fixture();
+
+      await f.runtime.runOnce();
+
+      assert(f.calls() === 0);
+
+    });
+
+    await test("Permission / Confirmation required", async () => {
+
+      const f = fixture();
+
+      await rejects(
+
+        () => f.runtime.requestPublication([f.id]),
+
+        "CONFIRMATION_REQUIRED"
+
+      );
+
+      assert(!await f.intent());
+
+    });
+
+    await test("Permission / SHA and visibility recorded", async () => {
+
+      const f = fixture();
+
+      await f.authorize();
+
+      const intent = await f.intent();
+
+      assert(intent.status === "active");
+
+      assert(intent.sha256 === SHA);
+
+      assert(intent.visibility === "public");
+
+    });
+
+    await test("Publication / Authorized image published", async () => {
+
+      const f = fixture();
+
+      await f.authorize();
+
+      const result = await f.runtime.runOnce();
+
+      assert(result.completed === 1);
+
+      assert(f.calls() === 1);
+
+      assert((await f.intent()).status === "completed");
+
+    });
+
+    await test("Publication / Completed item not repeated", async () => {
+
+      const f = fixture();
+
+      await f.authorize();
+
+      await f.runtime.runOnce();
+
+      await f.runtime.runOnce();
+
+      assert(f.calls() === 1);
+
+    });
+
+    await test("Offline / Permission retained without writes", async () => {
+
+      const f = fixture({ online: false });
+
+      await f.authorize();
+
+      await f.runtime.runOnce();
+
+      assert(f.calls() === 0);
+
+      assert((await f.intent()).status === "active");
+
+    });
+
+    await test("Offline / Reconnection continues authorized upload", async () => {
+
+      const f = fixture({ online: false });
+
+      await f.authorize();
+
+      await f.runtime.runOnce();
+
+      f.setOnline(true);
+
+      await f.runtime.runOnce();
+
+      assert(f.calls() === 1);
+
+      assert((await f.intent()).status === "completed");
+
+    });
+
+    await test("Pause / Paused image not published", async () => {
+
+      const f = fixture();
+
+      await f.authorize();
+
+      await f.runtime.pausePublications([f.id]);
+
+      await f.runtime.runOnce();
+
+      assert(f.calls() === 0);
+
+      assert((await f.intent()).status === "paused");
+
+    });
+
+    await test("Pause / Explicit resume", async () => {
+
+      const f = fixture();
+
+      await f.authorize();
+
+      await f.runtime.pausePublications();
+
+      await f.authorize();
+
+      await f.runtime.runOnce();
+
+      assert(f.calls() === 1);
+
+    });
+
+    await test("Integrity / Changed binary requires new approval", async () => {
+
+      const f = fixture();
+
+      await f.authorize();
+
+      f.item.processed.sha256 = "b".repeat(64);
+
+      await f.runtime.runOnce();
+
+      assert(f.calls() === 0);
+
+      assert((await f.intent()).status === "blocked");
+
+    });
+
+    await test("Privacy / Changed visibility blocks publication", async () => {
+
+      const f = fixture();
+
+      await f.authorize();
+
+      f.item.visibility = "private";
+
+      await f.runtime.runOnce();
+
+      assert(f.calls() === 0);
+
+      assert((await f.intent()).status === "blocked");
+
+    });
+
+    await test("Transparency / Opaque approval required", async () => {
+
+      const f = fixture();
+
+      f.item.processed.hasAlpha = false;
+
+      await rejects(
+
+        () => f.authorize(),
+
+        "TRANSPARENCY_CONFIRMATION_REQUIRED"
+
+      );
+
+      assert(!await f.intent());
+
+    });
+
+    await test("Retry / Temporary failure is deferred", async () => {
+
+      const f = fixture();
+
+      await f.authorize();
+
+      f.setFailure("NETWORK_ERROR");
+
+      await f.runtime.runOnce();
+
+      const intent = await f.intent();
+
+      assert(intent.status === "active");
+
+      assert(intent.failures === 1);
+
+      assert(intent.nextAttemptAt > 0);
+
+    });
+
+    await test("Retry / Backoff prevents rapid requests", async () => {
+
+      const f = fixture();
+
+      await f.authorize();
+
+      f.setFailure("NETWORK_ERROR");
+
+      await f.runtime.runOnce();
+
+      await f.runtime.runOnce();
+
+      assert(f.calls() === 1);
+
+      f.advance(15001);
+
+      await f.runtime.runOnce();
+
+      assert(f.calls() === 2);
+
+    });
+
+    await test("Retry / Permanent conflict blocks queue item", async () => {
+
+      const f = fixture();
+
+      await f.authorize();
+
+      f.setFailure("REMOTE_CONTENT_MISMATCH");
+
+      await f.runtime.runOnce();
+
+      f.advance(300001);
+
+      await f.runtime.runOnce();
+
+      assert(f.calls() === 1);
+
+      assert((await f.intent()).status === "blocked");
+
+    });
+
+    await test("Retry / Failed write is not automatically repeated", async () => {
+
+      const f = fixture();
+
+      await f.authorize();
+
+      f.setFailure("REMOTE_FILE_ABSENT", true);
+
+      await f.runtime.runOnce();
+
+      f.advance(300001);
+
+      await f.runtime.runOnce();
+
+      assert(f.calls() === 1);
+
+      assert((await f.intent()).status === "blocked");
+
+    });
+
+    await test("Retry / Explicit retry permission is consumed", async () => {
+
+      const f = fixture();
+
+      f.item.status = "failed";
+
+      await rejects(
+
+        () => f.authorize(),
+
+        "RETRY_CONFIRMATION_REQUIRED"
+
+      );
+
+      await f.authorize({ retryFailed: true });
+
+      f.setFailure("NETWORK_ERROR", true);
+
+      await f.runtime.runOnce();
+
+      assert(f.retryPermission() === true);
+
+      assert((await f.intent()).retryFailed === false);
+
+      assert((await f.intent()).status === "blocked");
+
+    });
+
+    await test("Lifecycle / Start runs recovery and authorized queue", async () => {
+
+      const f = fixture();
+
+      await f.authorize();
+
+      try {
+
+        f.runtime.start();
+
+        const deadline = Date.now() + 3000;
+
+        while (
+
+          f.calls() === 0 &&
+
+          Date.now() < deadline
+
+        ) {
+
+          await new Promise(resolve => setTimeout(resolve, 20));
+
+        }
+
+        assert(f.recoveries() === 1);
+
+        assert(f.calls() === 1);
+
+      } finally {
+
+        f.runtime.stop();
+
+      }
+
+    });
+
+    await test("Lifecycle / Stopped runtime does not start upload", async () => {
+
+      const f = fixture();
+
+      await f.authorize();
+
+      f.runtime.start();
+
+      f.runtime.stop();
+
+      await new Promise(resolve => setTimeout(resolve, 100));
+
+      assert(f.calls() === 0);
+
+      assert(!f.runtime.getRuntimeState().started);
+
+    });
+
+    await test("Integrity / Permission contains no credentials or binary", async () => {
+
+      const f = fixture();
+
+      await f.authorize();
+
+      const intent = await f.intent();
+
+      assert(!Object.hasOwn(intent, "token"));
+
+      assert(!Object.hasOwn(intent, "blob"));
+
+      assert(!Object.hasOwn(intent, "original"));
+
+      assert(!Object.hasOwn(intent, "processed"));
+
+    });
+
+  }
+
+  /* ==============================================
+     Real page reload checkpoint
+  ============================================== */
+
+  async function prepareCheckpoint() {
+
+    if (localStorage.getItem(CHECKPOINT_KEY)) {
+
+      throw new Error(
+
+        "Сначала очистите существующую контрольную точку."
+
+      );
+
+    }
+
+    results = results.filter(
+
+      item => item.group !== "reload"
+
+    );
+
+    const active = fixture({
+
+      provider: persistentProvider,
+
+      online: false
+
+    });
+
+    const paused = fixture({
+
+      provider: persistentProvider,
+
+      online: false
+
+    });
+
+    const draft = fixture({
+
+      provider: persistentProvider,
+
+      online: false
+
+    });
+
+    await active.authorize();
+
+    await paused.authorize();
+
+    await paused.runtime.pausePublications([paused.id]);
+
+    localStorage.setItem(
+
+      CHECKPOINT_KEY,
+
+      JSON.stringify({
+
+        sessionId: SESSION_ID,
+
+        activeId: active.id,
+
+        pausedId: paused.id,
+
+        draftId: draft.id,
+
+        createdAt: new Date().toISOString()
+
+      })
+
+    );
+
+    await test("Reload / Checkpoint saved", async () => {
+
+      assert((await active.intent()).status === "active");
+
+      assert((await paused.intent()).status === "paused");
+
+      assert(!await draft.intent());
+
+    }, "reload");
+
+  }
+
+  async function verifyCheckpoint() {
+
+    const checkpoint = JSON.parse(
+
+      localStorage.getItem(CHECKPOINT_KEY) || "null"
+
+    );
+
+    if (!checkpoint) {
+
+      throw new Error("Контрольная точка отсутствует.");
+
+    }
+
+    if (checkpoint.sessionId === SESSION_ID) {
+
+      throw new Error(
+
+        "Сначала необходимо перезагрузить страницу."
+
+      );
+
+    }
+
+    results = results.filter(
+
+      item => item.group !== "reload" ||
+
+        item.name === "Reload / Checkpoint saved"
+
+    );
+
+    const active = fixture({
+
+      provider: persistentProvider,
+
+      id: checkpoint.activeId
+
+    });
+
+    const paused = fixture({
+
+      provider: persistentProvider,
+
+      id: checkpoint.pausedId
+
+    });
+
+    const draft = fixture({
+
+      provider: persistentProvider,
+
+      id: checkpoint.draftId
+
+    });
+
+    await test("Reload / Actual page recreation confirmed", async () => {
+
+      assert(checkpoint.sessionId !== SESSION_ID);
+
+    }, "reload");
+
+    await test("Reload / Active permission restored", async () => {
+
+      const intent = await active.intent();
+
+      assert(intent.status === "active");
+
+      assert(intent.sha256 === SHA);
+
+      assert(intent.visibility === "public");
+
+    }, "reload");
+
+    await test("Reload / Paused permission restored", async () => {
+
+      assert((await paused.intent()).status === "paused");
+
+    }, "reload");
+
+    await test("Reload / Draft remains unauthorized", async () => {
+
+      assert(!await draft.intent());
+
+    }, "reload");
+
+    await test("Reload / Authorized publication continues", async () => {
+
+      // Only the active record is eligible.
+      // Other records remain paused or absent.
+
+      await active.runtime.runOnce();
+
+      assert(active.calls() === 1);
+
+      assert((await active.intent()).status === "completed");
+
+      assert((await paused.intent()).status === "paused");
+
+      assert(!await draft.intent());
+
+    }, "reload");
+
+  }
+
+  /* ==============================================
+     Interface
+  ============================================== */
+
+  function render() {
+
+    $("passed").textContent = results.filter(
+
+      item => item.status === "PASS"
+
+    ).length;
+
+    $("failed").textContent = results.filter(
+
+      item => item.status === "FAIL"
+
+    ).length;
+
+    const checkpoint = JSON.parse(
+
+      localStorage.getItem(CHECKPOINT_KEY) || "null"
+
+    );
+
+    $("checkpoint").textContent =
+
+      !checkpoint ? "Нет" :
+
+      checkpoint.sessionId === SESSION_ID
+
+        ? "Сохранена"
+
+        : "Восстановлена";
+
+    $("results").replaceChildren();
+
+    for (const item of results) {
+
+      const row = document.createElement("div");
+
+      row.className =
+
+        `result is-${item.status === "PASS"
+
+          ? "passed" : "failed"}`;
+
+      const status = document.createElement("span");
+
+      status.className = "result-status";
+
+      status.textContent = item.status;
+
+      const content = document.createElement("div");
+
+      content.textContent =
+
+        item.name + (item.error ? ` · ${item.error}` : "");
+
+      row.append(status, content);
+
+      $("results").append(row);
+
+    }
+
+    $("report").value = JSON.stringify({
+
+      suite: "hosting-upload-runtime",
+
+      version: "1.0.0",
+
+      browser: navigator.userAgent,
+
+      total: results.length,
+
+      passed: results.filter(
+
+        item => item.status === "PASS"
+
+      ).length,
+
+      failed: results.filter(
+
+        item => item.status === "FAIL"
+
+      ).length,
+
+      checkpointPresent: Boolean(checkpoint),
+
+      results
+
+    }, null, 2);
+
+    sessionStorage.setItem(
+
+      REPORT_KEY,
+
+      JSON.stringify(results)
+
+    );
+
+    $("prepare").disabled = busy || Boolean(checkpoint);
+
+    $("reload").disabled = busy || !checkpoint;
+
+    $("verify").disabled =
+
+      busy ||
+
+      !checkpoint ||
+
+      checkpoint.sessionId === SESSION_ID ||
+
+      results.some(
+
+        item => item.name ===
+
+          "Reload / Authorized publication continues" &&
+
+          item.status === "PASS"
+
+      );
+
+    $("run").disabled = busy;
+
+    $("cleanup").disabled = busy;
+
+  }
+
+  async function execute(operation) {
+
+    if (busy) return;
+
+    busy = true;
+
+    render();
+
+    $("message").textContent = "Выполняется…";
+
+    try {
+
+      await operation();
+
+      $("message").textContent = "Проверка завершена.";
+
+    } catch (error) {
+
+      $("message").textContent = error.message;
+
+    } finally {
+
+      busy = false;
+
+      render();
+
+    }
+
+  }
+
+  $("run").onclick = () => execute(runTests);
+
+  $("prepare").onclick = () => execute(prepareCheckpoint);
+
+  $("verify").onclick = () => execute(verifyCheckpoint);
+
+  $("reload").onclick = () => location.reload();
+
+  $("cleanup").onclick = () => execute(async () => {
+
+    localStorage.removeItem(TEST_KEY);
+
+    localStorage.removeItem(CHECKPOINT_KEY);
+
+    await test("Cleanup / Diagnostic records removed", async () => {
+
+      assert(localStorage.getItem(TEST_KEY) === null);
+
+      assert(localStorage.getItem(CHECKPOINT_KEY) === null);
+
+    }, "cleanup");
+
+  });
+
+  $("copy").onclick = async () => {
+
+    try {
+
+      await navigator.clipboard.writeText(
+
+        $("report").value
+
+      );
+
+      $("message").textContent = "Отчёт скопирован.";
+
+    } catch {
+
+      $("report").focus();
+
+      $("report").select();
+
+    }
+
+  };
+
+  render();
+
+</script>
+
+</body>
+</html>
