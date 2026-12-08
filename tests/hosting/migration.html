@@ -1,0 +1,1454 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+
+  <meta name="robots" content="noindex, nofollow">
+
+  <title>DUAL. — Metadata Migration</title>
+
+  <link rel="stylesheet" href="../diagnostics.css">
+
+  <style>
+
+    #report {
+      width: 100%;
+      min-height: 350px;
+      box-sizing: border-box;
+    }
+
+    .migration-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 16px 0;
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+<main class="diagnostics-shell">
+
+  <header class="diagnostics-header">
+
+    <div>
+
+      <div class="brand">DUAL.</div>
+
+      <div class="eyebrow">
+        Hosting / Performance
+      </div>
+
+      <h1 class="diagnostics-title">
+        Metadata Migration
+      </h1>
+
+      <p class="diagnostics-subtitle">
+        Безопасный перенос метаданных
+        и восстановление прерванных операций.
+      </p>
+
+    </div>
+
+    <a class="button secondary" href="./index.html">
+      Hosting Diagnostics
+    </a>
+
+  </header>
+
+  <section class="summary">
+
+    <div class="metric is-passed">
+
+      <div class="metric-label">PASS</div>
+
+      <div class="metric-value" id="passed">0</div>
+
+    </div>
+
+    <div class="metric is-failed">
+
+      <div class="metric-label">FAIL</div>
+
+      <div class="metric-value" id="failed">0</div>
+
+    </div>
+
+  </section>
+
+  <section class="control-panel">
+
+    <p>
+      Используются изолированные тестовые записи.
+      Рабочее хранилище DUAL не изменяется.
+    </p>
+
+    <div class="migration-actions">
+
+      <button class="button" id="run">
+        Запустить тесты
+      </button>
+
+      <button class="button secondary" id="copy">
+        Скопировать отчёт
+      </button>
+
+    </div>
+
+  </section>
+
+  <div class="message" id="message" role="status">
+    Диагностика готова.
+  </div>
+
+  <section id="results"></section>
+
+  <section class="section">
+
+    <h2 class="section-title">
+      Диагностический отчёт
+    </h2>
+
+    <textarea
+      class="report-output"
+      id="report"
+      readonly
+    ></textarea>
+
+  </section>
+
+  <footer class="diagnostics-footer">
+
+    <span>DUAL. / Hosting / Migration</span>
+
+    <span>Version 1.0.0</span>
+
+  </footer>
+
+</main>
+
+<script type="module">
+
+  import {
+
+    createHostingMetadataAdapter
+
+  } from "../../engines/hosting/metadata-storage.js";
+
+  import {
+
+    createMetadataMigration,
+
+    createMetadataGateway,
+
+    readMigrationMarker,
+
+    METADATA_MIGRATION_VERSION
+
+  } from "../../engines/hosting/metadata-migration.js";
+
+  import {
+
+    registerAdapter,
+
+    readRecord,
+
+    write,
+
+    remove,
+
+    list,
+
+    exportRecords,
+
+    validateBackup
+
+  } from "../../core/storage.js";
+
+  const VERSION = "1.0.0";
+
+  const EXPECTED = 15;
+
+  const $ = id => document.getElementById(id);
+
+  const MEDIA_ID =
+    "media-00000000-0000-4000-8000-000000000001";
+
+  const MEDIA_KEY =
+    `hosting/media/${MEDIA_ID}`;
+
+  const QUEUE_KEY =
+    `hosting/upload-queue/${MEDIA_ID}`;
+
+  const INTENT_KEY =
+    `hosting/publication-intents/${MEDIA_ID}`;
+
+  const FULL_MEDIA_KEY =
+    `system/${MEDIA_KEY}`;
+
+  const SHA = "a".repeat(64);
+
+  const DATE = "2026-01-01T00:00:00.000Z";
+
+  let results = [];
+
+  let busy = false;
+
+  let durationMs = null;
+
+  let createdDatabases = 0;
+
+  let deletedDatabases = 0;
+
+  function assert(condition, message = "Assertion failed") {
+
+    if (!condition) throw new Error(message);
+
+  }
+
+  function equal(a, b) {
+
+    return JSON.stringify(a) === JSON.stringify(b);
+
+  }
+
+  async function rejects(operation, code) {
+
+    try {
+
+      await operation();
+
+    } catch (error) {
+
+      assert(
+
+        error?.code === code,
+
+        `Expected ${code}, got ${error?.code}`
+
+      );
+
+      return;
+
+    }
+
+    throw new Error(`Expected rejection: ${code}`);
+
+  }
+
+  function failure(code) {
+
+    const error = new Error(code);
+
+    error.code = code;
+
+    return error;
+
+  }
+
+  function envelope(data, revision) {
+
+    return {
+
+      schemaVersion: 1,
+
+      revision,
+
+      scope: "system",
+
+      visibility: "private",
+
+      createdAt: DATE,
+
+      updatedAt: DATE,
+
+      data: {
+
+        schemaVersion: 1,
+
+        id: MEDIA_ID,
+
+        ...data
+
+      }
+
+    };
+
+  }
+
+  function createRecords() {
+
+    return new Map([
+
+      [
+
+        MEDIA_KEY,
+
+        envelope({
+
+          name: "Test image",
+
+          originalName: "Test image.png",
+
+          visibility: "public",
+
+          status: "published",
+
+          original: {
+
+            sha256: SHA,
+
+            size: 1000,
+
+            mimeType: "image/png",
+
+            width: 100,
+
+            height: 100,
+
+            hasAlpha: true
+
+          },
+
+          processed: {
+
+            sha256: SHA,
+
+            size: 1000,
+
+            mimeType: "image/png",
+
+            width: 100,
+
+            height: 100,
+
+            hasAlpha: true
+
+          },
+
+          destination: {
+
+            storageId: "media-01",
+
+            path: `images/${MEDIA_ID}.png`,
+
+            visibility: "public",
+
+            sha: "b".repeat(40),
+
+            verifiedAt: DATE
+
+          },
+
+          createdAt: DATE,
+
+          updatedAt: DATE
+
+        }, 7)
+
+      ],
+
+      [
+
+        QUEUE_KEY,
+
+        envelope({
+
+          visibility: "public",
+
+          phase: "prepared",
+
+          attempts: 1,
+
+          lastError: null
+
+        }, 6)
+
+      ],
+
+      [
+
+        INTENT_KEY,
+
+        envelope({
+
+          visibility: "public",
+
+          status: "completed",
+
+          sha256: SHA,
+
+          retryFailed: false,
+
+          failures: 0,
+
+          nextAttemptAt: 0,
+
+          lastError: null,
+
+          errorHistory: [
+
+            {
+
+              code: "NETWORK_ERROR",
+
+              action: "deferred",
+
+              timestamp: DATE
+
+            }
+
+          ],
+
+          confirmedAt: DATE,
+
+          updatedAt: DATE
+
+        }, 4)
+
+      ]
+
+    ]);
+
+  }
+
+  /* ==============================================
+     Isolated source
+  ============================================== */
+
+  function createSource(records = createRecords()) {
+
+    let marker = null;
+
+    let markerFailure = false;
+
+    return {
+
+      records,
+
+      async listKeys() {
+
+        return [...records.keys()].sort();
+
+      },
+
+      async read(key) {
+
+        return structuredClone(
+
+          records.get(key) ?? null
+
+        );
+
+      },
+
+      async readMarker() {
+
+        return structuredClone(marker);
+
+      },
+
+      async saveMarker(value) {
+
+        if (markerFailure) {
+
+          markerFailure = false;
+
+          throw failure("SIMULATED_MARKER_FAILURE");
+
+        }
+
+        if (marker) {
+
+          throw failure("MARKER_ALREADY_EXISTS");
+
+        }
+
+        marker = structuredClone(value);
+
+      },
+
+      failNextMarkerWrite() {
+
+        markerFailure = true;
+
+      }
+
+    };
+
+  }
+
+  /* ==============================================
+     Database lifecycle
+  ============================================== */
+
+  async function deleteDatabase(name) {
+
+    return new Promise((resolve, reject) => {
+
+      const request = indexedDB.deleteDatabase(name);
+
+      request.onsuccess = () => resolve();
+
+      request.onerror = () => reject(request.error);
+
+      request.onblocked = () => reject(
+
+        failure("DATABASE_DELETE_BLOCKED")
+
+      );
+
+    });
+
+  }
+
+  async function withFixture(operation, options = {}) {
+
+    const databaseName =
+
+      "dual.diagnostics.metadata-migration." +
+
+      crypto.randomUUID();
+
+    createdDatabases++;
+
+    const target = createHostingMetadataAdapter({
+
+      databaseName
+
+    });
+
+    const source = createSource(
+
+      options.empty ? new Map() : createRecords()
+
+    );
+
+    let writeCount = 0;
+
+    let failAt = null;
+
+    const wrappedTarget = {
+
+      ...target,
+
+      async write(...args) {
+
+        writeCount++;
+
+        if (writeCount === failAt) {
+
+          throw failure("SIMULATED_INTERRUPTION");
+
+        }
+
+        return target.write(...args);
+
+      }
+
+    };
+
+    function createMigration() {
+
+      return createMetadataMigration({
+
+        target: wrappedTarget,
+
+        source,
+
+        lock: operation => operation()
+
+      });
+
+    }
+
+    try {
+
+      await operation({
+
+        target,
+
+        source,
+
+        createMigration,
+
+        writes: () => writeCount,
+
+        interruptAt(value) {
+
+          failAt = value;
+
+        },
+
+        async recreateDatabase() {
+
+          await target.close();
+
+          await deleteDatabase(databaseName);
+
+          await target.open();
+
+        }
+
+      });
+
+    } finally {
+
+      await target.close();
+
+      await deleteDatabase(databaseName);
+
+      deletedDatabases++;
+
+    }
+
+  }
+
+  async function test(name, operation) {
+
+    const started = performance.now();
+
+    try {
+
+      await operation();
+
+      results.push({
+
+        name,
+
+        status: "PASS",
+
+        durationMs: Math.round(
+
+          performance.now() - started
+
+        )
+
+      });
+
+    } catch (error) {
+
+      results.push({
+
+        name,
+
+        status: "FAIL",
+
+        code: error?.code || "ASSERTION_FAILED",
+
+        error: error?.message,
+
+        durationMs: Math.round(
+
+          performance.now() - started
+
+        )
+
+      });
+
+    }
+
+    render();
+
+  }
+
+  /* ==============================================
+     Migration diagnostics
+  ============================================== */
+
+  async function runTests() {
+
+    const started = performance.now();
+
+    results = [];
+
+    createdDatabases = 0;
+
+    deletedDatabases = 0;
+
+    durationMs = null;
+
+    /* 01 */
+
+    await test("Migration / All record types copied", async () => {
+
+      await withFixture(async f => {
+
+        const result = await f.createMigration().ensure();
+
+        assert(result.status === "completed");
+
+        assert(result.recordCount === 3);
+
+        assert(result.copied === 3);
+
+        for (const [key, record] of f.source.records) {
+
+          assert(equal(
+
+            await f.target.read(`system/${key}`),
+
+            record
+
+          ));
+
+        }
+
+      });
+
+    });
+
+    /* 02 */
+
+    await test("Migration / Original revisions preserved", async () => {
+
+      await withFixture(async f => {
+
+        await f.createMigration().ensure();
+
+        assert(
+
+          (await f.target.read(FULL_MEDIA_KEY)).revision === 7
+
+        );
+
+        assert(
+
+          (await f.target.read(`system/${QUEUE_KEY}`)).revision === 6
+
+        );
+
+        assert(
+
+          (await f.target.read(`system/${INTENT_KEY}`)).revision === 4
+
+        );
+
+      });
+
+    });
+
+    /* 03 */
+
+    await test("Migration / Source records are not removed", async () => {
+
+      await withFixture(async f => {
+
+        const before = structuredClone(
+
+          [...f.source.records]
+
+        );
+
+        await f.createMigration().ensure();
+
+        assert(equal(
+
+          [...f.source.records],
+
+          before
+
+        ));
+
+      });
+
+    });
+
+    /* 04 */
+
+    await test("Migration / Existing paths and history preserved", async () => {
+
+      await withFixture(async f => {
+
+        await f.createMigration().ensure();
+
+        const media = await f.target.read(FULL_MEDIA_KEY);
+
+        const intent = await f.target.read(
+
+          `system/${INTENT_KEY}`
+
+        );
+
+        assert(
+
+          media.data.destination.path ===
+
+            `images/${MEDIA_ID}.png`
+
+        );
+
+        assert(media.data.status === "published");
+
+        assert(intent.data.status === "completed");
+
+        assert(intent.data.errorHistory.length === 1);
+
+        assert(
+
+          intent.data.errorHistory[0].code === "NETWORK_ERROR"
+
+        );
+
+      });
+
+    });
+
+    /* 05 */
+
+    await test("Migration / Interrupted migration resumes", async () => {
+
+      await withFixture(async f => {
+
+        f.interruptAt(2);
+
+        await rejects(
+
+          () => f.createMigration().ensure(),
+
+          "SIMULATED_INTERRUPTION"
+
+        );
+
+        assert(await f.source.readMarker() === null);
+
+        assert(await readMigrationMarker(f.target) === null);
+
+        const result = await f.createMigration().ensure();
+
+        assert(result.recordCount === 3);
+
+        assert(result.reused === 1);
+
+        assert(result.copied === 2);
+
+      });
+
+    });
+
+    /* 06 */
+
+    await test("Migration / Conflicting destination is not overwritten", async () => {
+
+      await withFixture(async f => {
+
+        const record = await f.source.read(MEDIA_KEY);
+
+        record.data.name = "Conflicting record";
+
+        await f.target.write(
+
+          FULL_MEDIA_KEY,
+
+          record,
+
+          { expectedRevision: 0 }
+
+        );
+
+        await rejects(
+
+          () => f.createMigration().ensure(),
+
+          "MIGRATION_RECORD_CONFLICT"
+
+        );
+
+        assert(
+
+          (await f.target.read(FULL_MEDIA_KEY))
+
+            .data.name === "Conflicting record"
+
+        );
+
+        assert(await f.source.readMarker() === null);
+
+      });
+
+    });
+
+    /* 07 */
+
+    await test("Migration / Completion markers match", async () => {
+
+      await withFixture(async f => {
+
+        await f.createMigration().ensure();
+
+        const first = await f.source.readMarker();
+
+        const second = await readMigrationMarker(f.target);
+
+        assert(first.completed === true);
+
+        assert(equal(first, second));
+
+      });
+
+    });
+
+    /* 08 */
+
+    await test("Migration / Interrupted completion is repaired", async () => {
+
+      await withFixture(async f => {
+
+        f.source.failNextMarkerWrite();
+
+        await rejects(
+
+          () => f.createMigration().ensure(),
+
+          "SIMULATED_MARKER_FAILURE"
+
+        );
+
+        assert(await f.source.readMarker() === null);
+
+        assert(await readMigrationMarker(f.target));
+
+        const previousWrites = f.writes();
+
+        const result = await f.createMigration().ensure();
+
+        assert(result.status === "already-completed");
+
+        assert(f.writes() === previousWrites);
+
+        assert(equal(
+
+          await f.source.readMarker(),
+
+          await readMigrationMarker(f.target)
+
+        ));
+
+      });
+
+    });
+
+    /* 09 */
+
+    await test("Migration / New revisions survive subsequent startup", async () => {
+
+      await withFixture(async f => {
+
+        await f.createMigration().ensure();
+
+        const previous = await f.target.read(FULL_MEDIA_KEY);
+
+        const updated = {
+
+          ...previous,
+
+          revision: previous.revision + 1,
+
+          data: {
+
+            ...previous.data,
+
+            name: "Renamed image"
+
+          }
+
+        };
+
+        await f.target.write(FULL_MEDIA_KEY, updated, {
+
+          expectedRevision: previous.revision,
+
+          previous
+
+        });
+
+        await f.target.close();
+
+        const result = await f.createMigration().ensure();
+
+        assert(result.status === "already-completed");
+
+        assert(equal(
+
+          await f.target.read(FULL_MEDIA_KEY),
+
+          updated
+
+        ));
+
+      });
+
+    });
+
+    /* 10 */
+
+    await test("Migration / Deleted records are not resurrected", async () => {
+
+      await withFixture(async f => {
+
+        await f.createMigration().ensure();
+
+        await f.target.remove(FULL_MEDIA_KEY, {
+
+          expectedRevision: 7
+
+        });
+
+        await f.createMigration().ensure();
+
+        assert(await f.target.read(FULL_MEDIA_KEY) === null);
+
+        assert(await f.source.read(MEDIA_KEY));
+
+      });
+
+    });
+
+    /* 11 */
+
+    await test("Migration / Missing destination fails safely", async () => {
+
+      await withFixture(async f => {
+
+        await f.createMigration().ensure();
+
+        await f.recreateDatabase();
+
+        await rejects(
+
+          () => f.createMigration().ensure(),
+
+          "MIGRATED_DATABASE_MISSING"
+
+        );
+
+        assert(await f.target.read(FULL_MEDIA_KEY) === null);
+
+      });
+
+    });
+
+    /* 12 */
+
+    await test("Migration / Empty source is supported", async () => {
+
+      await withFixture(async f => {
+
+        const result = await f.createMigration().ensure();
+
+        assert(result.completed === true);
+
+        assert(result.recordCount === 0);
+
+        assert(result.copied === 0);
+
+      }, { empty: true });
+
+    });
+
+    /* 13 */
+
+    await test("Gateway / Managed Storage and index integration", async () => {
+
+      await withFixture(async f => {
+
+        const gateway = createMetadataGateway({
+
+          target: f.target,
+
+          migration: f.createMigration()
+
+        });
+
+        const provider =
+
+          `diagnostic-migration-${crypto.randomUUID()}`;
+
+        registerAdapter(provider, gateway, {
+
+          type: "indexeddb",
+
+          visibility: "private",
+
+          writable: true,
+
+          capabilities: {
+
+            atomicRevisionCheck: true
+
+          }
+
+        });
+
+        const record = await readRecord(MEDIA_KEY, {
+
+          provider,
+
+          scope: "system"
+
+        });
+
+        assert(record.revision === 7);
+
+        const updated = await write(
+
+          MEDIA_KEY,
+
+          {
+
+            ...record.data,
+
+            name: "Updated through Storage"
+
+          },
+
+          {
+
+            provider,
+
+            scope: "system",
+
+            expectedRevision: 7,
+
+            schemaVersion: 1,
+
+            visibility: "private"
+
+          }
+
+        );
+
+        assert(updated.revision === 8);
+
+        const found = await gateway.findByHash(SHA, {
+
+          visibility: "public"
+
+        });
+
+        assert(found.length === 1);
+
+        assert(found[0].revision === 8);
+
+        const keys = await list({
+
+          provider,
+
+          scope: "system"
+
+        });
+
+        assert(keys.length === 3);
+
+        assert(keys.includes(MEDIA_KEY));
+
+        const privateMatches = await gateway.findByHash(
+
+          SHA,
+
+          { visibility: "private" }
+
+        );
+
+        assert(privateMatches.length === 0);
+
+        const backup = await exportRecords({
+
+          provider,
+
+          scope: "system"
+
+        });
+
+        const verification = await validateBackup(backup);
+
+        assert(verification.valid === true);
+
+        assert(verification.recordCount === 3);
+
+        await remove(MEDIA_KEY, {
+
+          provider,
+
+          scope: "system",
+
+          confirmed: true,
+
+          expectedRevision: 8
+
+        });
+
+        assert(
+
+          await gateway.read(FULL_MEDIA_KEY) === null
+
+        );
+
+      });
+
+    });
+
+    /* 14 */
+
+    await test("Gateway / Concurrent startup shares migration", async () => {
+
+      await withFixture(async f => {
+
+        const migration = f.createMigration();
+
+        const gateway = createMetadataGateway({
+
+          target: f.target,
+
+          migration
+
+        });
+
+        const [record, keys, found] = await Promise.all([
+
+          gateway.read(FULL_MEDIA_KEY),
+
+          gateway.list(),
+
+          gateway.findByHash(SHA, {
+
+            visibility: "public"
+
+          })
+
+        ]);
+
+        assert(record.revision === 7);
+
+        assert(keys.length === 3);
+
+        assert(found.length === 1);
+
+        assert(f.writes() === 3);
+
+      });
+
+    });
+
+    /* 15 */
+
+    await test("Cleanup / All isolated databases removed", async () => {
+
+      assert(createdDatabases === 14);
+
+      assert(deletedDatabases === createdDatabases);
+
+    });
+
+    durationMs = Math.round(
+
+      performance.now() - started
+
+    );
+
+    render();
+
+  }
+
+  /* ==============================================
+     Interface
+  ============================================== */
+
+  function render() {
+
+    const passed = results.filter(
+
+      item => item.status === "PASS"
+
+    ).length;
+
+    const failed = results.filter(
+
+      item => item.status === "FAIL"
+
+    ).length;
+
+    $("passed").textContent = passed;
+
+    $("failed").textContent = failed;
+
+    $("results").replaceChildren();
+
+    for (const item of results) {
+
+      const row = document.createElement("div");
+
+      row.className =
+
+        `result is-${
+
+          item.status === "PASS" ? "passed" : "failed"
+
+        }`;
+
+      const status = document.createElement("span");
+
+      status.className = "result-status";
+
+      status.textContent = item.status;
+
+      const content = document.createElement("div");
+
+      content.textContent = item.name +
+
+        (item.error ? ` · ${item.error}` : "");
+
+      const duration = document.createElement("span");
+
+      duration.className = "result-duration";
+
+      duration.textContent = `${item.durationMs} ms`;
+
+      row.append(status, content, duration);
+
+      $("results").append(row);
+
+    }
+
+    $("report").value = JSON.stringify({
+
+      suite: "hosting-metadata-migration",
+
+      version: VERSION,
+
+      migrationVersion: METADATA_MIGRATION_VERSION,
+
+      browser: navigator.userAgent,
+
+      total: results.length,
+
+      expectedTests: EXPECTED,
+
+      passed,
+
+      failed,
+
+      complete:
+
+        results.length === EXPECTED &&
+
+        failed === 0,
+
+      durationMs,
+
+      createdDatabases,
+
+      deletedDatabases,
+
+      coverage: {
+
+        recordPreservation: true,
+
+        revisionPreservation: true,
+
+        interruptedMigration: true,
+
+        completionRecovery: true,
+
+        conflictProtection: true,
+
+        staleRecordProtection: true,
+
+        missingDatabaseProtection: true,
+
+        managedStorageIntegration: true,
+
+        actualProductionMigration: false,
+
+        realGitHubWrites: false
+
+      },
+
+      results
+
+    }, null, 2);
+
+    $("run").disabled = busy;
+
+    $("copy").disabled = busy || !results.length;
+
+  }
+
+  $("run").onclick = async () => {
+
+    if (busy) return;
+
+    busy = true;
+
+    render();
+
+    $("message").textContent =
+
+      "Выполняется диагностика…";
+
+    try {
+
+      await navigator.locks.request(
+
+        "dual:diagnostics:metadata-migration",
+
+        { mode: "exclusive" },
+
+        runTests
+
+      );
+
+      $("message").textContent =
+
+        "Диагностика завершена.";
+
+    } catch (error) {
+
+      $("message").textContent = error.message;
+
+    } finally {
+
+      busy = false;
+
+      render();
+
+    }
+
+  };
+
+  $("copy").onclick = async () => {
+
+    try {
+
+      await navigator.clipboard.writeText(
+
+        $("report").value
+
+      );
+
+      $("message").textContent = "Отчёт скопирован.";
+
+    } catch {
+
+      $("report").focus();
+
+      $("report").select();
+
+    }
+
+  };
+
+  render();
+
+</script>
+
+</body>
+</html>
