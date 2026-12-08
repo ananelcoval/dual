@@ -1,8 +1,8 @@
 
 /* ==================================================
-   DUAL
+   DUAL.
    Hosting Engine — Storage Registry
-   Version 1.0.0
+   Version 1.1.0
 ================================================== */
 
 import {
@@ -11,18 +11,27 @@ import {
 } from "../../core/storage.js";
 
 import {
+  getProviderStates,
+  getConnectivityState
+} from "../../core/connectivity.js";
+
+import {
   connectGitHubStorage,
   disconnectGitHubStorage,
   getGitHubStorages,
-  verifyGitHubStorage
+  verifyGitHubStorage,
+  getRepositoryInfo
 } from "./github-provider.js";
-
-/* ==================================================
-   Configuration
-================================================== */
 
 const STORAGE_KEY = "hosting/storage-registry";
 const SCHEMA_VERSION = 1;
+
+const INFO_TTL = 60000;
+const DEFAULT_MEDIA_LIMIT_KB = 800000;
+
+const repositoryInfo = new Map();
+const connectionVersions = new Map();
+const writeChecks = new Map();
 
 const DEFAULT_STORAGES = [
   {
@@ -37,7 +46,8 @@ const DEFAULT_STORAGES = [
     writable: true,
     enabled: true,
     acceptUploads: true,
-    priority: 10
+    priority: 10,
+    maxSizeKB: DEFAULT_MEDIA_LIMIT_KB
   },
   {
     id: "data-01",
@@ -51,7 +61,8 @@ const DEFAULT_STORAGES = [
     writable: true,
     enabled: true,
     acceptUploads: true,
-    priority: 10
+    priority: 10,
+    maxSizeKB: null
   }
 ];
 
@@ -61,25 +72,78 @@ function clone(value) {
 
 }
 
+function connectionVersion(id) {
+
+  return connectionVersions.get(id) || 0;
+
+}
+
+function invalidateStorageInfo(id) {
+
+  connectionVersions.set(
+    id,
+    connectionVersion(id) + 1
+  );
+
+  repositoryInfo.delete(id);
+  writeChecks.delete(id);
+
+}
+
 /* ==================================================
    Validation
 ================================================== */
 
 function normalizeStorage(input) {
 
+  const purpose = input?.purpose;
+
+  const limit = input?.maxSizeKB === undefined
+
+    ? purpose === "media"
+      ? DEFAULT_MEDIA_LIMIT_KB
+      : null
+
+    : input.maxSizeKB;
+
   const storage = {
+
     id: String(input?.id || "").trim(),
+
     name: String(input?.name || "").trim(),
-    provider: String(input?.provider || "github"),
+
+    provider: String(
+      input?.provider || "github"
+    ),
+
     owner: String(input?.owner || "").trim(),
-    repository: String(input?.repository || "").trim(),
-    branch: String(input?.branch || "main").trim(),
-    purpose: input?.purpose,
+
+    repository: String(
+      input?.repository || ""
+    ).trim(),
+
+    branch: String(
+      input?.branch || "main"
+    ).trim(),
+
+    purpose,
+
     visibility: input?.visibility,
+
     writable: input?.writable === true,
+
     enabled: input?.enabled !== false,
-    acceptUploads: input?.acceptUploads !== false,
-    priority: Number(input?.priority ?? 100)
+
+    acceptUploads:
+      input?.acceptUploads !== false,
+
+    priority: Number(
+      input?.priority ?? 100
+    ),
+
+    maxSizeKB:
+      limit === null ? null : Number(limit)
+
   };
 
   if (!/^[a-z][a-z0-9-]{0,63}$/.test(storage.id)) {
@@ -90,25 +154,42 @@ function normalizeStorage(input) {
 
   if (!storage.name || storage.name.length > 120) {
 
-    throw new Error("Некорректное название хранилища.");
+    throw new Error("Некорректное название.");
 
   }
 
   if (storage.provider !== "github") {
 
-    throw new Error("Провайдер пока не поддерживается.");
+    throw new Error("Провайдер не поддерживается.");
 
   }
 
   if (!/^[a-zA-Z0-9-]+$/.test(storage.owner)) {
 
-    throw new Error("Некорректный владелец репозитория.");
+    throw new Error("Некорректный владелец.");
 
   }
 
-  if (!/^[a-zA-Z0-9_.-]+$/.test(storage.repository)) {
+  if (
+    !/^[a-zA-Z0-9_.-]+$/.test(
+      storage.repository
+    )
+  ) {
 
-    throw new Error("Некорректное имя репозитория.");
+    throw new Error("Некорректный репозиторий.");
+
+  }
+
+  if (
+    storage.owner.toLowerCase() === "ananelcoval" &&
+    ["dual", "ananel-hosting"].includes(
+      storage.repository.toLowerCase()
+    )
+  ) {
+
+    throw new Error(
+      "Системный и прежний репозитории защищены."
+    );
 
   }
 
@@ -136,7 +217,7 @@ function normalizeStorage(input) {
   ) {
 
     throw new Error(
-      "Хранилище пользовательских данных должно быть приватным."
+      "Хранилище данных должно быть приватным."
     );
 
   }
@@ -148,6 +229,18 @@ function normalizeStorage(input) {
   ) {
 
     throw new Error("Некорректный приоритет.");
+
+  }
+
+  if (
+    storage.maxSizeKB !== null &&
+    (
+      !Number.isSafeInteger(storage.maxSizeKB) ||
+      storage.maxSizeKB <= 0
+    )
+  ) {
+
+    throw new Error("Некорректный лимит размера.");
 
   }
 
@@ -168,11 +261,13 @@ function normalizeRegistry(data) {
     !Array.isArray(data.storages)
   ) {
 
-    throw new Error("Некорректная структура реестра.");
+    throw new Error("Некорректный реестр.");
 
   }
 
-  const storages = data.storages.map(normalizeStorage);
+  const storages = data.storages.map(
+    normalizeStorage
+  );
 
   const ids = new Set();
   const destinations = new Set();
@@ -181,21 +276,27 @@ function normalizeRegistry(data) {
 
     if (ids.has(storage.id)) {
 
-      throw new Error("Повторяющийся ID хранилища.");
+      throw new Error("Повторяющийся ID.");
 
     }
 
     ids.add(storage.id);
 
     const destination = [
+
       storage.owner.toLowerCase(),
+
       storage.repository.toLowerCase(),
+
       storage.branch
+
     ].join("/");
 
     if (destinations.has(destination)) {
 
-      throw new Error("Репозиторий уже зарегистрирован.");
+      throw new Error(
+        "Репозиторий уже зарегистрирован."
+      );
 
     }
 
@@ -224,27 +325,30 @@ async function loadState() {
     }
   );
 
-  if (record === null) {
+  if (record == null) {
 
     return {
+
       revision: 0,
-      data: {
+
+      data: normalizeRegistry({
+
         version: SCHEMA_VERSION,
+
         storages: clone(DEFAULT_STORAGES)
-      }
+
+      })
+
     };
 
   }
 
-  if (!record || typeof record !== "object") {
-
-    throw new Error("Не удалось прочитать реестр.");
-
-  }
-
   return {
+
     revision: record.revision,
+
     data: normalizeRegistry(record.data)
+
   };
 
 }
@@ -271,53 +375,35 @@ async function saveState(data, expectedRevision) {
 }
 
 /* ==================================================
-   Public registry access
+   Registry access
 ================================================== */
 
 export async function getStorages() {
 
-  const state = await loadState();
-
-  return clone(state.data.storages);
+  return clone(
+    (await loadState()).data.storages
+  );
 
 }
 
-export async function getStorage(storageId) {
+export async function getStorage(id) {
 
-  const storages = await getStorages();
-
-  return storages.find(
-    storage => storage.id === storageId
+  return (await getStorages()).find(
+    storage => storage.id === id
   ) || null;
 
 }
 
 export async function getStorageRegistry() {
 
-  const state = await loadState();
-
-  return clone(state.data);
+  return clone((await loadState()).data);
 
 }
-
-/* ==================================================
-   Register new storage
-================================================== */
 
 export async function addStorage(input) {
 
   const storage = normalizeStorage(input);
   const state = await loadState();
-
-  if (
-    state.data.storages.some(
-      item => item.id === storage.id
-    )
-  ) {
-
-    throw new Error("Хранилище уже существует.");
-
-  }
 
   state.data.storages.push(storage);
 
@@ -330,16 +416,12 @@ export async function addStorage(input) {
 
 }
 
-/* ==================================================
-   Update storage settings
-================================================== */
-
-export async function updateStorage(storageId, changes) {
+export async function updateStorage(id, changes) {
 
   const state = await loadState();
 
   const index = state.data.storages.findIndex(
-    item => item.id === storageId
+    storage => storage.id === id
   );
 
   if (index < 0) {
@@ -351,6 +433,7 @@ export async function updateStorage(storageId, changes) {
   const current = state.data.storages[index];
 
   const updated = normalizeStorage({
+
     ...current,
 
     name: changes.name ?? current.name,
@@ -365,7 +448,13 @@ export async function updateStorage(storageId, changes) {
       changes.acceptUploads ?? current.acceptUploads,
 
     priority:
-      changes.priority ?? current.priority
+      changes.priority ?? current.priority,
+
+    maxSizeKB:
+      changes.maxSizeKB === undefined
+        ? current.maxSizeKB
+        : changes.maxSizeKB
+
   });
 
   state.data.storages[index] = updated;
@@ -380,11 +469,82 @@ export async function updateStorage(storageId, changes) {
     current.writable !== updated.writable
   ) {
 
-    disconnectGitHubStorage(storageId);
+    disconnectStorage(id);
 
   }
 
   return clone(updated);
+
+}
+
+/* ==================================================
+   Remote information
+================================================== */
+
+export async function refreshStorageInfo(id) {
+
+  const version = connectionVersion(id);
+
+  const info = await getRepositoryInfo(id);
+
+  if (connectionVersion(id) !== version) {
+
+    throw new Error("Подключение изменилось.");
+
+  }
+
+  const result = {
+
+    sizeKB:
+      Number.isFinite(info.sizeKB)
+        ? info.sizeKB
+        : null,
+
+    checkedAt: Date.now()
+
+  };
+
+  repositoryInfo.set(id, result);
+
+  return clone(result);
+
+}
+
+export function recordStorageWriteCheck(
+  id,
+  confirmed
+) {
+
+  if (
+    confirmed !== true &&
+    confirmed !== false
+  ) {
+
+    throw new Error(
+      "Необходимо указать результат проверки."
+    );
+
+  }
+
+  if (
+    !getGitHubStorages().some(
+      storage => storage.id === id
+    )
+  ) {
+
+    return false;
+
+  }
+
+  writeChecks.set(id, {
+
+    confirmed,
+
+    checkedAt: Date.now()
+
+  });
+
+  return true;
 
 }
 
@@ -397,22 +557,105 @@ export async function getStorageStatuses() {
   const storages = await getStorages();
 
   const connectedIds = new Set(
-    getGitHubStorages().map(storage => storage.id)
+    getGitHubStorages().map(
+      storage => storage.id
+    )
   );
 
-  return storages.map(storage => ({
+  const providers = new Map(
+    getProviderStates().map(
+      provider => [provider.id, provider]
+    )
+  );
 
-    ...storage,
+  const remotePermitted =
+    getConnectivityState()
+      .remoteOperationsPermitted;
 
-    connected: connectedIds.has(storage.id),
+  return storages.map(storage => {
 
-    eligibleForUpload:
+    const connected =
+      connectedIds.has(storage.id);
+
+    const provider = providers.get(
+      `hosting.github.${storage.id}`
+    );
+
+    const info = repositoryInfo.get(storage.id);
+
+    const sizeKB = info?.sizeKB ?? null;
+
+    const sizeFresh = Boolean(
+      info &&
+      Date.now() - info.checkedAt <= INFO_TTL
+    );
+
+    const capacityReached = Boolean(
+      sizeKB !== null &&
+      storage.maxSizeKB !== null &&
+      sizeKB >= storage.maxSizeKB
+    );
+
+    const configuredForUpload = Boolean(
       storage.enabled &&
       storage.writable &&
-      storage.acceptUploads &&
-      connectedIds.has(storage.id)
+      storage.acceptUploads
+    );
 
-  }));
+    const writeCheck =
+      writeChecks.get(storage.id);
+
+    const writeAccess =
+
+      writeCheck === undefined
+        ? "unknown"
+        : writeCheck.confirmed
+          ? "verified"
+          : "denied";
+
+    return {
+
+      ...storage,
+
+      connected,
+
+      status:
+        provider?.status || "disconnected",
+
+      sizeKB,
+
+      sizeFresh,
+
+      capacityReached,
+
+      writeAccess,
+
+      configuredForUpload,
+
+      eligibleForUpload: Boolean(
+
+        configuredForUpload &&
+
+        connected &&
+
+        remotePermitted &&
+
+        provider?.remoteOperationsAllowed &&
+
+        writeAccess !== "denied" &&
+
+        !capacityReached &&
+
+        (
+          storage.maxSizeKB === null ||
+          (sizeFresh && sizeKB !== null)
+        )
+
+      )
+
+    };
+
+  });
 
 }
 
@@ -423,44 +666,137 @@ export async function getStorageStatuses() {
 export async function getUploadCandidates({
 
   purpose = "media",
+
   visibility = "public",
-  preferredStorageId = null
+
+  preferredStorageId = null,
+
+  estimatedBytes = 0
 
 } = {}) {
 
-  const storages = await getStorageStatuses();
+  if (
+    !Number.isFinite(estimatedBytes) ||
+    estimatedBytes < 0
+  ) {
 
-  const candidates = storages.filter(storage =>
+    throw new Error(
+      "Некорректный размер будущей загрузки."
+    );
+
+  }
+
+  if (
+    !getConnectivityState()
+      .remoteOperationsPermitted
+  ) {
+
+    return [];
+
+  }
+
+  const candidates = (
+    await getStorageStatuses()
+  ).filter(storage =>
 
     storage.purpose === purpose &&
+
     storage.visibility === visibility &&
-    storage.eligibleForUpload
+
+    storage.configuredForUpload &&
+
+    storage.connected
 
   );
 
-  return candidates.sort((a, b) => {
+  for (const storage of candidates) {
 
-    if (a.id === preferredStorageId) return -1;
+    try {
 
-    if (b.id === preferredStorageId) return 1;
+      if (storage.status !== "verified") {
 
-    return (
-      a.priority - b.priority ||
-      a.id.localeCompare(b.id)
-    );
+        const state =
+          await verifyGitHubStorage(storage.id);
 
-  });
+        if (state.status !== "verified") {
+          continue;
+        }
+
+      }
+
+      if (
+        storage.maxSizeKB !== null &&
+        !storage.sizeFresh
+      ) {
+
+        await refreshStorageInfo(storage.id);
+
+      }
+
+    } catch {
+
+      // Unavailable candidates remain ineligible.
+
+    }
+
+  }
+
+  return (await getStorageStatuses())
+
+    .filter(storage =>
+
+      storage.purpose === purpose &&
+
+      storage.visibility === visibility &&
+
+      storage.eligibleForUpload &&
+
+      (
+        storage.maxSizeKB === null ||
+
+        (
+          storage.sizeKB !== null &&
+
+          storage.sizeKB +
+            Math.ceil(estimatedBytes / 1024) <
+            storage.maxSizeKB
+
+        )
+      )
+
+    )
+
+    .sort((a, b) => {
+
+      if (a.id === b.id) return 0;
+
+      if (a.id === preferredStorageId) return -1;
+
+      if (b.id === preferredStorageId) return 1;
+
+      return (
+
+        a.priority - b.priority ||
+
+        a.id.localeCompare(b.id)
+
+      );
+
+    });
 
 }
 
-export async function selectUploadStorage(options = {}) {
+export async function selectUploadStorage(
+  options = {}
+) {
 
-  const candidates = await getUploadCandidates(options);
+  const candidates =
+    await getUploadCandidates(options);
 
   if (!candidates.length) {
 
     throw new Error(
-      "Нет подключённых хранилищ для новой загрузки."
+      "Нет доступного хранилища для загрузки."
     );
 
   }
@@ -473,31 +809,55 @@ export async function selectUploadStorage(options = {}) {
    Connections
 ================================================== */
 
-export async function connectStorage(storageId, token) {
+export async function connectStorage(
+  id,
+  token,
+  { isCurrent = () => true } = {}
+) {
 
-  const storage = await getStorage(storageId);
+  const storage = await getStorage(id);
 
-  if (!storage) {
+  if (!storage || !storage.enabled) {
 
-    throw new Error("Хранилище не найдено.");
+    throw new Error("Хранилище недоступно.");
+
+  }
+
+  if (!isCurrent()) {
+
+    throw new Error("Подключение отменено.");
 
   }
 
-  if (!storage.enabled) {
-
-    throw new Error("Хранилище отключено.");
-
-  }
+  invalidateStorageInfo(id);
 
   connectGitHubStorage(storage, token);
 
+  const version = connectionVersion(id);
+
   try {
 
-    return await verifyGitHubStorage(storageId);
+    const result =
+      await verifyGitHubStorage(id);
+
+    if (
+      !isCurrent() ||
+      connectionVersion(id) !== version
+    ) {
+
+      throw new Error("Подключение изменилось.");
+
+    }
+
+    return result;
 
   } catch (error) {
 
-    disconnectGitHubStorage(storageId);
+    if (connectionVersion(id) === version) {
+
+      disconnectStorage(id);
+
+    }
 
     throw error;
 
@@ -505,9 +865,11 @@ export async function connectStorage(storageId, token) {
 
 }
 
-export function disconnectStorage(storageId) {
+export function disconnectStorage(id) {
 
-  return disconnectGitHubStorage(storageId);
+  invalidateStorageInfo(id);
+
+  return disconnectGitHubStorage(id);
 
 }
 
@@ -515,7 +877,7 @@ export function disconnectAllStorages() {
 
   for (const storage of getGitHubStorages()) {
 
-    disconnectGitHubStorage(storage.id);
+    disconnectStorage(storage.id);
 
   }
 
