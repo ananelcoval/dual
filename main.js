@@ -4722,7 +4722,39 @@ function subscribe(eventName, handler) {
 
 }
 
+
 function installSystemSubscriptions() {
+
+  // Restore Hosting connections when AUTO is enabled.
+
+  subscribe(
+
+    EVENTS.CONNECTION_MODE_CHANGED,
+
+    () => {
+
+      if (
+        destroyed ||
+        !CONFIG.connectivity.enabled ||
+        connectivity.getMode() !== connectivity.modes.AUTO
+      ) {
+
+        return;
+
+      }
+
+      void initializeHosting().catch(error => {
+
+        reportError(error, {
+          source: "hosting-connection-restoration"
+        });
+
+      });
+
+    }
+
+  );
+
   subscribe(
 
     EVENTS.LIFECYCLE_STATE_CHANGED,
