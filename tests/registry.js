@@ -5,7 +5,7 @@
 // Version: 1.0.0
 // ==================================================
 
-export const DIAGNOSTICS_REGISTRY_VERSION = "1.2.0";
+export const DIAGNOSTICS_REGISTRY_VERSION = "1.3.0";
 
 // ==================================================
 // 01. EXECUTION TYPES
@@ -396,6 +396,83 @@ const SUITES = [
     reloadRequired: false,
 
     automated: false
+
+
+  },
+
+  // --------------------------------------------------
+  // Hosting 02.03 — Media Data Model
+  // --------------------------------------------------
+
+  {
+
+    id: "hosting-media-model",
+
+    group: "hosting",
+
+    foundation: "02.03",
+
+    name: "Модель медиаобъектов",
+
+    description:
+      "Идентичность, метаданные, форматы, " +
+      "прозрачность, статусы и целостность.",
+
+    type: DIAGNOSTIC_TYPES.MODULE,
+
+    path: "./hosting/media-model.test.js",
+
+    entry: "runMediaTests",
+
+    order: 20,
+
+    timeoutMs: 60000,
+
+    enabled: true,
+
+    isolation: true,
+
+    persistentStorage: false,
+
+    reloadRequired: false,
+
+    automated: true
+
+  },
+
+  {
+
+    id: "hosting-media-registry",
+
+    group: "hosting",
+
+    foundation: "02.03",
+
+    name: "Реестр медиаобъектов",
+
+    description:
+      "Хранение метаданных, ревизии, " +
+      "приватность, маршрутизация и пагинация.",
+
+    type: DIAGNOSTIC_TYPES.MODULE,
+
+    path: "./hosting/media-registry.test.js",
+
+    entry: "runMediaRegistryTests",
+
+    order: 30,
+
+    timeoutMs: 60000,
+
+    enabled: true,
+
+    isolation: true,
+
+    persistentStorage: false,
+
+    reloadRequired: false,
+
+    automated: true
 
   }
 
