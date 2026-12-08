@@ -2,7 +2,7 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Storage Registry
-   Version 1.1.0
+   Version 1.2.0
 ================================================== */
 
 import {
@@ -543,6 +543,12 @@ export function recordStorageWriteCheck(
     checkedAt: Date.now()
 
   });
+
+  if (confirmed === true) {
+
+    repositoryInfo.delete(id);
+
+  }
 
   return true;
 
