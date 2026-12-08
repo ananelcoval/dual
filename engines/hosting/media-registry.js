@@ -2,7 +2,7 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Media Registry
-   Version 1.1.0
+   Version 1.2.0
 ================================================== */
 
 import {
@@ -22,6 +22,16 @@ import {
 import {
   getStorage
 } from "./storage-registry.js";
+
+import {
+  HOSTING_METADATA_PROVIDER
+} from "./metadata-storage.js";
+
+import {
+  registerMetadataGateway
+} from "./metadata-migration.js";
+
+export const MEDIA_REGISTRY_VERSION = "1.2.0";
 
 const PREFIX = "hosting/media";
 
@@ -69,11 +79,41 @@ function descriptor(record) {
 
 }
 
+function validatePagination(offset, limit) {
+
+  if (
+
+    !Number.isSafeInteger(offset) ||
+
+    offset < 0 ||
+
+    !Number.isSafeInteger(limit) ||
+
+    limit < 1 ||
+
+    limit > 500
+
+  ) {
+
+    fail(
+
+      "Некорректные параметры страницы.",
+
+      "INVALID_PAGINATION"
+
+    );
+
+  }
+
+}
+
 export function createMediaRegistry({
 
   provider = "local",
 
-  resolveStorage = getStorage
+  resolveStorage = getStorage,
+
+  index = null
 
 } = {}) {
 
@@ -82,7 +122,9 @@ export function createMediaRegistry({
     if (!media.destination) return;
 
     const storage = await resolveStorage(
+
       media.destination.storageId
+
     );
 
     if (
@@ -183,10 +225,7 @@ export function createMediaRegistry({
 
   }
 
-  async function requireRecord(
-    id,
-    expectedRevision
-  ) {
+  async function requireRecord(id, expectedRevision) {
 
     if (
 
@@ -325,11 +364,15 @@ export function createMediaRegistry({
     return keys
 
       .filter(value =>
+
         value.startsWith(`${PREFIX}/`)
+
       )
 
       .map(value =>
+
         value.slice(PREFIX.length + 1)
+
       )
 
       .filter(id =>
@@ -341,6 +384,10 @@ export function createMediaRegistry({
       .sort();
 
   }
+
+  /* ==============================================
+     Indexed pagination
+  ============================================== */
 
   async function listMediaRecords({
 
@@ -354,35 +401,67 @@ export function createMediaRegistry({
 
   } = {}) {
 
-    if (
+    validatePagination(offset, limit);
 
-      !Number.isSafeInteger(offset) ||
+    if (index?.query) {
 
-      offset < 0 ||
+      const result = await index.query({
 
-      !Number.isSafeInteger(limit) ||
+        kind: "media",
 
-      limit < 1 ||
+        visibility,
 
-      limit > 500
+        status,
 
-    ) {
+        offset,
 
-      fail(
+        limit
 
-        "Некорректные параметры страницы.",
+      });
 
-        "INVALID_PAGINATION"
+      return {
 
-      );
+        ...result,
+
+        items: result.items.map(descriptor)
+
+      };
 
     }
+
+    // Compatibility with legacy and test providers.
 
     const ids = await listMediaIds();
 
     const items = [];
 
     let matched = 0;
+
+    if (visibility === null && status === null) {
+
+      for (const id of ids.slice(offset, offset + limit)) {
+
+        const record = await getMediaRecord(id);
+
+        if (record) items.push(record);
+
+      }
+
+      return {
+
+        items,
+
+        total: ids.length,
+
+        offset,
+
+        limit,
+
+        hasMore: offset + limit < ids.length
+
+      };
+
+    }
 
     for (const id of ids) {
 
@@ -440,6 +519,94 @@ export function createMediaRegistry({
 
   }
 
+  /* ==============================================
+     Exact content lookup
+  ============================================== */
+
+  async function findMediaByHash(
+
+    hash,
+
+    {
+
+      visibility = "private",
+
+      type = "original"
+
+    } = {}
+
+  ) {
+
+    if (
+
+      typeof hash !== "string" ||
+
+      !/^[a-f0-9]{64}$/i.test(hash) ||
+
+      !["public", "private"].includes(visibility) ||
+
+      !["original", "processed"].includes(type)
+
+    ) {
+
+      fail(
+
+        "Некорректный поиск изображения.",
+
+        "INVALID_HASH_QUERY"
+
+      );
+
+    }
+
+    const normalized = hash.toLowerCase();
+
+    if (index?.findByHash) {
+
+      const records = await index.findByHash(
+
+        normalized,
+
+        { visibility, type }
+
+      );
+
+      return records.map(descriptor).filter(record =>
+
+        record.media.visibility === visibility &&
+
+        record.media[type]?.sha256 === normalized
+
+      );
+
+    }
+
+    const ids = await listMediaIds();
+
+    const items = [];
+
+    for (const id of ids) {
+
+      const record = await getMediaRecord(id);
+
+      if (
+
+        record?.media.visibility === visibility &&
+
+        record.media[type]?.sha256 === normalized
+
+      ) {
+
+        items.push(record);
+
+      }
+
+    }
+
+    return items;
+
+  }
+
   return Object.freeze({
 
     registerMedia,
@@ -452,13 +619,27 @@ export function createMediaRegistry({
 
     listMediaIds,
 
-    listMediaRecords
+    listMediaRecords,
+
+    findMediaByHash
 
   });
 
 }
 
-export const mediaRegistry = createMediaRegistry();
+/* ==============================================
+   Production registry
+============================================== */
+
+const metadata = registerMetadataGateway();
+
+export const mediaRegistry = createMediaRegistry({
+
+  provider: HOSTING_METADATA_PROVIDER,
+
+  index: metadata
+
+});
 
 export const {
 
@@ -472,7 +653,9 @@ export const {
 
   listMediaIds,
 
-  listMediaRecords
+  listMediaRecords,
+
+  findMediaByHash
 
 } = mediaRegistry;
 
