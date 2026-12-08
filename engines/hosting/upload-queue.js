@@ -2,7 +2,7 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Persistent Upload Queue
-   Version 1.0.0
+   Version 1.1.0
 ================================================== */
 
 import {
@@ -15,7 +15,15 @@ import {
   PROCESSING_POLICIES
 } from "./processing.js";
 
-export const UPLOAD_QUEUE_VERSION = "1.0.0";
+import {
+  HOSTING_METADATA_PROVIDER
+} from "./metadata-storage.js";
+
+import {
+  registerMetadataGateway
+} from "./metadata-migration.js";
+
+export const UPLOAD_QUEUE_VERSION = "1.1.0";
 
 export const UPLOAD_QUEUE_SCHEMA = 1;
 
@@ -35,10 +43,6 @@ const SCOPE = "system";
 
 const LOCK_NAME = "dual:hosting:upload-engine";
 
-/* ==================================================
-   Validation
-================================================== */
-
 function fail(message, code) {
 
   const error = new Error(message);
@@ -52,13 +56,19 @@ function fail(message, code) {
 function identifier(value) {
 
   if (
+
     typeof value !== "string" ||
+
     !/^media-[a-f0-9-]{36}$/i.test(value)
+
   ) {
 
     fail(
+
       "Некорректный ID загрузки.",
+
       "INVALID_UPLOAD_ID"
+
     );
 
   }
@@ -70,14 +80,21 @@ function identifier(value) {
 function normalizeText(value, max = 255) {
 
   if (
+
     typeof value !== "string" ||
+
     !value.trim() ||
+
     value.trim().length > max
+
   ) {
 
     fail(
+
       "Некорректное текстовое поле.",
+
       "INVALID_UPLOAD_TEXT"
+
     );
 
   }
@@ -89,13 +106,19 @@ function normalizeText(value, max = 255) {
 function normalizeDate(value) {
 
   if (
+
     typeof value !== "string" ||
+
     !Number.isFinite(Date.parse(value))
+
   ) {
 
     fail(
+
       "Некорректная дата.",
+
       "INVALID_UPLOAD_DATE"
+
     );
 
   }
@@ -107,13 +130,19 @@ function normalizeDate(value) {
 function normalizeJob(value) {
 
   if (
+
     !value ||
+
     value.schemaVersion !== UPLOAD_QUEUE_SCHEMA
+
   ) {
 
     fail(
+
       "Некорректная запись очереди.",
+
       "INVALID_UPLOAD_JOB"
+
     );
 
   }
@@ -123,8 +152,11 @@ function normalizeJob(value) {
   if (!["public", "private"].includes(value.visibility)) {
 
     fail(
+
       "Некорректная видимость.",
+
       "INVALID_VISIBILITY"
+
     );
 
   }
@@ -132,8 +164,11 @@ function normalizeJob(value) {
   if (!Object.hasOwn(PROCESSING_POLICIES, value.mode)) {
 
     fail(
+
       "Некорректный режим обработки.",
+
       "INVALID_MODE"
+
     );
 
   }
@@ -141,32 +176,47 @@ function normalizeJob(value) {
   if (!Object.values(UPLOAD_PHASE).includes(value.phase)) {
 
     fail(
+
       "Некорректная стадия импорта.",
+
       "INVALID_UPLOAD_PHASE"
+
     );
 
   }
 
   if (
+
     typeof value.requireTransparency !== "boolean" ||
+
     typeof value.allowOpaque !== "boolean"
+
   ) {
 
     fail(
+
       "Некорректная политика прозрачности.",
+
       "INVALID_TRANSPARENCY_POLICY"
+
     );
 
   }
 
   if (
+
     !Number.isSafeInteger(value.attempts) ||
+
     value.attempts < 0
+
   ) {
 
     fail(
+
       "Некорректное количество попыток.",
+
       "INVALID_UPLOAD_ATTEMPTS"
+
     );
 
   }
@@ -178,8 +228,11 @@ function normalizeJob(value) {
   if (updatedAt < createdAt) {
 
     fail(
+
       "Нарушена хронология очереди.",
+
       "INVALID_UPLOAD_DATE"
+
     );
 
   }
@@ -188,16 +241,25 @@ function normalizeJob(value) {
     value.preferredStorageId ?? null;
 
   if (
+
     preferredStorageId !== null &&
+
     (
+
       typeof preferredStorageId !== "string" ||
+
       !/^[a-z][a-z0-9-]{0,63}$/.test(preferredStorageId)
+
     )
+
   ) {
 
     fail(
+
       "Некорректное хранилище.",
+
       "INVALID_STORAGE_ID"
+
     );
 
   }
@@ -227,7 +289,9 @@ function normalizeJob(value) {
     attempts: value.attempts,
 
     lastError: value.lastError == null
+
       ? null
+
       : normalizeText(value.lastError, 120),
 
     warnings: Array.isArray(value.warnings)
@@ -237,6 +301,7 @@ function normalizeJob(value) {
           value.warnings.filter(item =>
 
             typeof item === "string" &&
+
             /^[A-Z0-9_]{1,100}$/.test(item)
 
           )
@@ -273,17 +338,20 @@ function descriptor(record) {
 
 }
 
-/* ==================================================
+/* ==============================================
    Cross-tab coordination
-================================================== */
+============================================== */
 
 export async function withUploadLock(operation) {
 
   if (!navigator.locks?.request) {
 
     fail(
+
       "Безопасная очередь недоступна.",
+
       "UPLOAD_LOCK_UNAVAILABLE"
+
     );
 
   }
@@ -305,8 +373,11 @@ export async function withUploadLock(operation) {
       if (!lock) {
 
         fail(
+
           "Загрузка выполняется в другой вкладке.",
+
           "UPLOAD_LOCK_BUSY"
+
         );
 
       }
@@ -319,13 +390,15 @@ export async function withUploadLock(operation) {
 
 }
 
-/* ==================================================
+/* ==============================================
    Queue factory
-================================================== */
+============================================== */
 
 export function createUploadQueue({
 
-  provider = "local"
+  provider = "local",
+
+  index = null
 
 } = {}) {
 
@@ -360,10 +433,6 @@ export function createUploadQueue({
     return descriptor(record);
 
   }
-
-  /* ==============================================
-     Creation
-  ============================================== */
 
   async function createUploadJob({
 
@@ -423,10 +492,6 @@ export function createUploadQueue({
 
   }
 
-  /* ==============================================
-     Reading
-  ============================================== */
-
   async function getUploadJob(id) {
 
     const record = await readRecord(
@@ -450,8 +515,11 @@ export function createUploadQueue({
     if (result && result.job.id !== id) {
 
       fail(
+
         "Идентификатор записи не совпадает.",
+
         "UPLOAD_ID_MISMATCH"
+
       );
 
     }
@@ -463,13 +531,19 @@ export function createUploadQueue({
   async function requireJob(id, expectedRevision) {
 
     if (
+
       !Number.isSafeInteger(expectedRevision) ||
+
       expectedRevision < 1
+
     ) {
 
       fail(
+
         "Необходима текущая ревизия.",
+
         "REVISION_REQUIRED"
+
       );
 
     }
@@ -479,8 +553,11 @@ export function createUploadQueue({
     if (!record) {
 
       fail(
+
         "Загрузка не найдена.",
+
         "UPLOAD_JOB_NOT_FOUND"
+
       );
 
     }
@@ -488,8 +565,11 @@ export function createUploadQueue({
     if (record.revision !== expectedRevision) {
 
       fail(
+
         "Запись очереди изменилась.",
+
         "UPLOAD_REVISION_CONFLICT"
+
       );
 
     }
@@ -497,10 +577,6 @@ export function createUploadQueue({
     return record;
 
   }
-
-  /* ==============================================
-     Controlled updates
-  ============================================== */
 
   async function updateUploadJob(
 
@@ -537,8 +613,11 @@ export function createUploadQueue({
     if (!allowed[current.phase].includes(phase)) {
 
       fail(
+
         "Переход стадии запрещён.",
+
         "INVALID_UPLOAD_PHASE_TRANSITION"
+
       );
 
     }
@@ -547,13 +626,19 @@ export function createUploadQueue({
       changes.attempts ?? current.attempts;
 
     if (
+
       attempts < current.attempts ||
+
       attempts > current.attempts + 1
+
     ) {
 
       fail(
+
         "Некорректное изменение счётчика.",
+
         "INVALID_UPLOAD_ATTEMPTS"
+
       );
 
     }
@@ -592,10 +677,6 @@ export function createUploadQueue({
 
   }
 
-  /* ==============================================
-     Queue listing
-  ============================================== */
-
   async function listUploadJobIds() {
 
     const keys = await list({
@@ -632,7 +713,13 @@ export function createUploadQueue({
 
   }
 
+  /* ==============================================
+     Indexed queue listing
+  ============================================== */
+
   async function listUploadJobs({
+
+    phase = null,
 
     offset = 0,
 
@@ -655,9 +742,54 @@ export function createUploadQueue({
     ) {
 
       fail(
+
         "Некорректная пагинация.",
+
         "INVALID_PAGINATION"
+
       );
+
+    }
+
+    if (
+
+      phase !== null &&
+
+      !Object.values(UPLOAD_PHASE).includes(phase)
+
+    ) {
+
+      fail(
+
+        "Некорректная стадия очереди.",
+
+        "INVALID_UPLOAD_PHASE"
+
+      );
+
+    }
+
+    if (index?.query) {
+
+      const result = await index.query({
+
+        kind: "queue",
+
+        status: phase,
+
+        offset,
+
+        limit
+
+      });
+
+      return {
+
+        ...result,
+
+        items: result.items.map(descriptor)
+
+      };
 
     }
 
@@ -665,11 +797,53 @@ export function createUploadQueue({
 
     const items = [];
 
-    for (const id of ids.slice(offset, offset + limit)) {
+    if (phase === null) {
+
+      for (const id of ids.slice(offset, offset + limit)) {
+
+        const record = await getUploadJob(id);
+
+        if (record) items.push(record);
+
+      }
+
+      return {
+
+        items,
+
+        total: ids.length,
+
+        offset,
+
+        limit,
+
+        hasMore: offset + limit < ids.length
+
+      };
+
+    }
+
+    let matched = 0;
+
+    for (const id of ids) {
 
       const record = await getUploadJob(id);
 
-      if (record) items.push(record);
+      if (record?.job.phase !== phase) continue;
+
+      if (
+
+        matched >= offset &&
+
+        items.length < limit
+
+      ) {
+
+        items.push(record);
+
+      }
+
+      matched++;
 
     }
 
@@ -677,15 +851,63 @@ export function createUploadQueue({
 
       items,
 
-      total: ids.length,
+      total: matched,
 
       offset,
 
       limit,
 
-      hasMore: offset + limit < ids.length
+      hasMore: offset + items.length < matched
 
     };
+
+  }
+
+  /* ==============================================
+     Incomplete imports
+  ============================================== */
+
+  async function listIncompleteUploadJobs() {
+
+    const result = [];
+
+    for (const phase of [
+
+      UPLOAD_PHASE.AWAITING_FILE,
+
+      UPLOAD_PHASE.STAGED
+
+    ]) {
+
+      let offset = 0;
+
+      while (true) {
+
+        const page = await listUploadJobs({
+
+          phase,
+
+          offset,
+
+          limit: 500
+
+        });
+
+        result.push(...page.items);
+
+        if (!page.hasMore || !page.items.length) break;
+
+        offset += page.items.length;
+
+      }
+
+    }
+
+    return result.sort((a, b) =>
+
+      a.job.createdAt.localeCompare(b.job.createdAt)
+
+    );
 
   }
 
@@ -699,13 +921,23 @@ export function createUploadQueue({
 
     listUploadJobIds,
 
-    listUploadJobs
+    listUploadJobs,
+
+    listIncompleteUploadJobs
 
   });
 
 }
 
-export const uploadQueue = createUploadQueue();
+const metadata = registerMetadataGateway();
+
+export const uploadQueue = createUploadQueue({
+
+  provider: HOSTING_METADATA_PROVIDER,
+
+  index: metadata
+
+});
 
 export const {
 
@@ -717,7 +949,9 @@ export const {
 
   listUploadJobIds,
 
-  listUploadJobs
+  listUploadJobs,
+
+  listIncompleteUploadJobs
 
 } = uploadQueue;
 
