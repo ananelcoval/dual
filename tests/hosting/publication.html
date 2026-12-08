@@ -452,7 +452,7 @@
 
     <span>DUAL. / Hosting / Real Publication</span>
 
-    <span>Version 1.0.0</span>
+    <span>Version 1.1.0</span>
 
   </footer>
 
@@ -552,7 +552,7 @@
      Diagnostic configuration
   ============================================== */
 
-  const VERSION = "1.0.0";
+  const VERSION = "1.1.0";
 
   const PROVIDER = "diagnostic-real-publication";
 
@@ -1202,13 +1202,7 @@
 
     const task = (async () => {
 
-      if (
-
-        !getConnectivityState()
-
-          .remoteOperationsPermitted
-
-      ) {
+      if (!getConnectivityState().remoteOperationsPermitted) {
 
         storages = await getStorageStatuses();
 
@@ -1216,13 +1210,19 @@
 
       }
 
-      const result = await restoreHostingConnections({
+      const result = await withUploadLock(async () => {
 
-        force
+        const restored = await restoreHostingConnections({
+
+          force
+
+        });
+
+        storages = await getStorageStatuses();
+
+        return restored;
 
       });
-
-      storages = await getStorageStatuses();
 
       runtime.wake();
 
@@ -1462,6 +1462,14 @@
 
           sizeKB: storage.sizeKB,
 
+          sizeFresh: storage.sizeFresh,
+
+          capacityReached: storage.capacityReached,
+
+          configuredForUpload: storage.configuredForUpload,
+
+          writeAccess: storage.writeAccess,
+
           eligibleForUpload: storage.eligibleForUpload
 
         }))
@@ -1491,6 +1499,10 @@
         passed,
 
         failed,
+
+        skipped: checks.filter(
+          item => item.status === "SKIP"
+        ).length,
 
         results: checks
 
@@ -1640,7 +1652,19 @@
 
     }
 
-    if (row.intent?.status === "active") {
+     if (row.intent?.status === "active") {
+
+      if (!getConnectivityState().remoteOperationsPermitted) {
+
+        return ["Ожидает подключения", "warning"];
+
+      }
+
+      if (row.intent.nextAttemptAt > Date.now()) {
+
+        return ["Ожидает повторной проверки", "warning"];
+
+      }
 
       return ["Разрешено к публикации", ""];
 
@@ -2832,29 +2856,38 @@
 
     );
 
+    const permitted =
+      getConnectivityState().remoteOperationsPermitted === true;
+
     const connected =
-
+      permitted &&
       storage?.connected &&
-
       storage.status === "verified";
 
     addCheck(
 
       "GitHub / Storage connection",
 
-      connected ? "PASS" : "FAIL",
+      !permitted
+        ? "SKIP"
+        : connected
+          ? "PASS"
+          : "FAIL",
 
-      { storageId: STORAGE_ID }
+      {
+        storageId: STORAGE_ID,
+        remotePermitted: permitted
+      }
 
     );
 
     message(
 
-      connected
-
-        ? "Хранилище подтверждено."
-
-        : "Проверьте режим AUTO и авторизацию в DUAL.",
+      !permitted
+        ? "OFFLINE. Очередь сохранена."
+        : connected
+          ? "Хранилище подтверждено."
+          : "Проверьте режим AUTO и авторизацию в DUAL.",
 
       connected ? "passed" : "warning"
 
@@ -3064,7 +3097,7 @@
 
     if (!initialized) return;
 
-    void restoreConnection(true)
+    void restoreConnection(false)
 
       .then(() => refresh())
 
