@@ -16,7 +16,8 @@ import media from "./media.js";
 import appearance from "./session-appearance.js";
 import trash from "./trash.js";
 import {
-  createHostingSettingsSection
+  createGitHubConnectionSetting,
+  createRemoteStorageSetting
 } from "../engines/hosting/settings.js";
 export const SYSTEM_SETTINGS_VERSION = "1.1.0";
 
@@ -1213,7 +1214,9 @@ function createConnectionSection() {
             "удалённого хранилища.",
           order: 10
         }
-      )
+      ),
+
+      createGitHubConnectionSetting()
 
     ]
 
@@ -1340,7 +1343,9 @@ function createStorageSection() {
         {
           order: 50
         }
-      )
+      ),
+
+      createRemoteStorageSetting()
 
     ]
 
@@ -2114,8 +2119,6 @@ export function initializeSystemSettings({
     createConnectionSection(),
 
     createStorageSection(),
-
-    createHostingSettingsSection(),
 
     createTrashSection(),
 
