@@ -106,6 +106,40 @@
 
     </section>
 
+    <!-- HOSTING DIAGNOSTIC NAVIGATION -->
+
+    <section class="control-panel">
+
+      <div class="actions">
+
+        <a class="button secondary" href="./processing.html">
+          Image Processing
+        </a>
+
+        <a class="button secondary" href="./optimization.html">
+          Optimization Lab
+        </a>
+
+        <a class="button secondary" href="./import.html">
+          Import Diagnostics
+        </a>
+
+        <a class="button secondary" href="./upload.html">
+          Upload Diagnostics
+        </a>
+
+        <a class="button secondary" href="./runtime.html">
+          Runtime &amp; Recovery
+        </a>
+
+        <a class="button secondary" href="./publication.html">
+          Real Publication
+        </a>
+
+      </div>
+
+    </section>
+
     <!-- CONTROLS -->
 
     <section class="control-panel">
@@ -219,7 +253,7 @@
       </span>
 
       <span>
-        Version 1.1.0
+        Version 1.2.0
       </span>
 
     </footer>
@@ -232,8 +266,8 @@
       from "../../core/connectivity.js";
 
     import {
-      initializeHosting
-    } from "../../engines/hosting/index.js";
+      restoreHostingConnections
+    } from "../../engines/hosting/credentials.js";
 
     import {
       getStorageStatuses,
@@ -532,7 +566,7 @@
 
         }
 
-        await initializeHosting();
+        await restoreHostingConnections();
 
         const storages =
           await getStorageStatuses();
