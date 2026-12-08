@@ -919,3 +919,67 @@ export function getPublicURL(storageId, path) {
   );
 
 }
+
+/* ==================================================
+   Optional credential persistence
+================================================== */
+
+const CREDENTIAL_KEY =
+  "dual.hosting.github.credential.v1";
+
+export function getRememberedGitHubToken() {
+
+  try {
+
+    return localStorage.getItem(
+      CREDENTIAL_KEY
+    ) || "";
+
+  } catch {
+
+    return "";
+
+  }
+
+}
+
+export function rememberGitHubToken(token) {
+
+  const value = String(token || "").trim();
+
+  if (!value) return false;
+
+  try {
+
+    localStorage.setItem(
+      CREDENTIAL_KEY,
+      value
+    );
+
+    return true;
+
+  } catch {
+
+    return false;
+
+  }
+
+}
+
+export function forgetGitHubToken() {
+
+  try {
+
+    localStorage.removeItem(
+      CREDENTIAL_KEY
+    );
+
+    return true;
+
+  } catch {
+
+    return false;
+
+  }
+
+}
