@@ -15,6 +15,9 @@ import typography from "./typography.js";
 import media from "./media.js";
 import appearance from "./session-appearance.js";
 import trash from "./trash.js";
+import {
+  createHostingSettingsSection
+} from "../engines/hosting/settings.js";
 export const SYSTEM_SETTINGS_VERSION = "1.1.0";
 
 const TYPES = settingsRegistry.types;
@@ -2111,6 +2114,8 @@ export function initializeSystemSettings({
     createConnectionSection(),
 
     createStorageSection(),
+
+    createHostingSettingsSection(),
 
     createTrashSection(),
 
