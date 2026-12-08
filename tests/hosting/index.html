@@ -126,6 +126,21 @@
         >
           Запустить тесты
         </button>
+        
+        <button
+          class="button secondary"
+          id="checkpoint"
+          disabled
+        >
+          Проверка восстановления
+        </button>
+
+        <button
+          class="button secondary"
+          id="recover"
+        >
+          Восстановить журнал
+        </button>
 
         <button
           class="button danger"
@@ -204,7 +219,7 @@
       </span>
 
       <span>
-        Version 1.0.0
+        Version 1.1.0
       </span>
 
     </footer>
@@ -229,6 +244,13 @@
       runHostingDiagnostics,
       cleanupHostingDiagnostics
     } from "./storage.js";
+    
+    import {
+
+      readPendingReport,
+      recoverDiagnosticRun
+
+    } from "./journal.js";
 
     const $ = id =>
       document.getElementById(id);
@@ -270,6 +292,15 @@
         busy ||
         !connected ||
         pendingFiles() > 0;
+  
+      $("checkpoint").disabled =
+        busy ||
+        !connected ||
+        pendingFiles() > 0;
+
+      $("recover").disabled =
+        busy ||
+        pendingFiles() > 0;
 
       $("cleanup").disabled =
         busy ||
@@ -281,59 +312,33 @@
 
     }
 
-    function savePendingReport() {
-
-      try {
-
-        if (pendingFiles()) {
-
-          localStorage.setItem(
-            REPORT_KEY,
-            JSON.stringify(testReport)
-          );
-
-        } else {
-
-          localStorage.removeItem(REPORT_KEY);
-
-        }
-
-        return true;
-
-      } catch {
-
-        return false;
-
-      }
-
-    }
-
+ 
     function restorePendingReport() {
 
       try {
 
-        const raw =
-          localStorage.getItem(REPORT_KEY);
+        const pending = readPendingReport();
 
-        if (!raw) return;
+        if (pending) {
 
-        const parsed = JSON.parse(raw);
+          testReport = pending;
 
-        if (
-          parsed?.suite === "hosting-storage" &&
-          Array.isArray(parsed.testFiles) &&
-          Array.isArray(parsed.results)
-        ) {
+        } else if (testReport) {
 
-          testReport = parsed;
+          testReport.testFiles = [];
+
+          testReport.cleanupRequired = false;
 
         }
 
       } catch {
 
         setMessage(
-          "Не удалось восстановить предыдущий отчёт.",
+
+          "Не удалось прочитать журнал диагностики.",
+
           "warning"
+
         );
 
       }
@@ -477,6 +482,7 @@
         await operation();
 
       } catch (error) {
+        restorePendingReport();
 
         setMessage(
           `Операция не выполнена: ${
@@ -574,8 +580,8 @@
        Run diagnostics
     ============================================== */
 
-    async function run() {
-
+    async function run(stopAfterCreate = false) {
+      
       if (
         busy ||
         !connected ||
@@ -605,29 +611,36 @@
 
         cleanupReport = null;
 
+    
         testReport =
           await runHostingDiagnostics({
-            confirmed: true
-          });
 
-        const saved = savePendingReport();
+            confirmed: true,
+
+            stopAfterCreate
+
+          });
 
         setMessage(
 
-          `${testReport.passed} PASS · ` +
-          `${testReport.failed} FAIL · ` +
-          `${testReport.skipped} SKIP.` +
+          stopAfterCreate
 
-          (
-            saved
-              ? ""
-              : " Не удалось сохранить список " +
-                "тестовых файлов. Не закрывайте страницу."
-          ),
+            ? "Контрольная точка сохранена. " +
+              "Перезагрузите страницу."
+
+            : `${testReport.passed} PASS · ` +
+              `${testReport.failed} FAIL · ` +
+              `${testReport.skipped} SKIP.`,
 
           testReport.failed
+
             ? "failed"
-            : "passed"
+
+            : stopAfterCreate
+
+              ? "warning"
+
+              : "passed"
 
         );
 
@@ -673,35 +686,18 @@
             }
           );
 
-        const failed =
-          cleanupReport.results.filter(
-            item => item.status !== "PASS"
-          );
-
+   
         testReport.testFiles =
-          failed.map(item => ({
-
-            storageId: item.storageId,
-
-            path: item.path
-
-          }));
+          cleanupReport.remainingFiles;
 
         testReport.cleanupRequired =
           testReport.testFiles.length > 0;
 
-        const saved = savePendingReport();
-
         setMessage(
 
           `${cleanupReport.passed} файлов очищено. ` +
-          `${cleanupReport.failed} ошибок.` +
 
-          (
-            saved
-              ? ""
-              : " Не удалось обновить локальный журнал."
-          ),
+          `${cleanupReport.failed} ошибок.`,
 
           cleanupReport.failed
             ? "failed"
@@ -722,9 +718,65 @@
       connect
     );
 
+  
     $("run").addEventListener(
       "click",
-      run
+      () => run(false)
+    );
+
+    $("checkpoint").addEventListener(
+      "click",
+      () => run(true)
+    );
+
+    $("recover").addEventListener(
+      "click",
+      async () => {
+
+        if (busy || pendingFiles()) return;
+
+        const testId = window.prompt(
+          "Введите UUID предыдущего тестового запуска."
+        );
+
+        if (!testId?.trim()) return;
+
+        await execute(async () => {
+
+          testReport = await recoverDiagnosticRun(
+            testId.trim()
+          );
+
+          cleanupReport = null;
+
+          setMessage(
+            "Журнал восстановлен. Запустите очистку.",
+            "warning"
+          );
+
+        });
+
+      }
+    );
+
+    window.addEventListener(
+      "storage",
+      event => {
+
+        if (
+          busy ||
+          event.storageArea !== localStorage ||
+          (
+            event.key !== null &&
+            event.key !== REPORT_KEY
+          )
+        ) return;
+
+        restorePendingReport();
+
+        render();
+
+      }
     );
 
     $("cleanup").addEventListener(
