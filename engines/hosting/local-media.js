@@ -2,7 +2,7 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Local Media Storage
-   Version 1.0.0
+   Version 1.1.0
 ================================================== */
 
 import {
@@ -696,7 +696,159 @@ export function createLocalMediaStore({
     );
 
   }
+   
+  /* ==============================================
+     Release processed version only
+  ============================================== */
 
+  async function removeProcessed(
+
+    id,
+
+    {
+
+      expectedRevision,
+
+      confirmed = false
+
+    } = {}
+
+  ) {
+
+    validateId(id);
+
+    if (confirmed !== true) {
+
+      throw fail(
+
+        "Удаление требует подтверждения.",
+
+        "CONFIRMATION_REQUIRED"
+
+      );
+
+    }
+
+    validateRevision(expectedRevision);
+
+    return transaction(
+
+      "readwrite",
+
+      (store, setResult, abort) => {
+
+        const request = store.get(id);
+
+        request.onsuccess = () => {
+
+          const current = request.result;
+
+          if (!current) {
+
+            abort(fail(
+
+              "Локальная запись не найдена.",
+
+              "LOCAL_MEDIA_NOT_FOUND"
+
+            ));
+
+            return;
+
+          }
+
+          if (current.revision !== expectedRevision) {
+
+            abort(fail(
+
+              "Локальная запись изменилась.",
+
+              "LOCAL_REVISION_CONFLICT"
+
+            ));
+
+            return;
+
+          }
+
+          if (!(current.original instanceof Blob) ||
+
+              current.original.size === 0) {
+
+            abort(fail(
+
+              "Оригинал отсутствует.",
+
+              "ORIGINAL_FILE_MISSING"
+
+            ));
+
+            return;
+
+          }
+
+          if (!current.processed) {
+
+            setResult({
+
+              id,
+
+              removed: false,
+
+              alreadyAbsent: true,
+
+              revision: current.revision,
+
+              releasedBytes: 0
+
+            });
+
+            return;
+
+          }
+
+          const releasedBytes = current.processed.size;
+
+          const updated = {
+
+            ...current,
+
+            revision: current.revision + 1,
+
+            processed: null,
+
+            processedMetadata: null,
+
+            processedHash: null,
+
+            updatedAt: new Date().toISOString()
+
+          };
+
+          store.put(updated);
+
+          setResult({
+
+            id,
+
+            removed: true,
+
+            alreadyAbsent: false,
+
+            revision: updated.revision,
+
+            releasedBytes
+
+          });
+
+        };
+
+      }
+
+    );
+
+  }
+   
   /* ==============================================
      Runtime lifecycle
   ============================================== */
@@ -736,6 +888,8 @@ export function createLocalMediaStore({
     listLocalMediaIds,
 
     removeLocalMedia,
+
+    removeProcessed,
 
     close
 
