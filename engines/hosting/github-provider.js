@@ -2,14 +2,16 @@
 /* ==================================================
    DUAL
    Hosting Engine — GitHub Provider
-   Version 1.0.0
+   Version 1.1.0
 ================================================== */
 
 import {
   registerConnectivityProvider,
   unregisterConnectivityProvider,
   verifyProvider,
-  runRemoteOperation
+  runRemoteOperation,
+  getConnectionMode,
+  CONNECTION_MODES
 } from "../../core/connectivity.js";
 
 const API_URL = "https://api.github.com";
@@ -488,56 +490,122 @@ export function getGitHubStorages() {
 }
 
 
+
+/* ==================================================
+   Reliable remote operations
+================================================== */
+
+const RETRY_LIMIT = 3;
+
+const INTERRUPTED_CODES = new Set([
+  "CONNECTIVITY_CONTEXT_CHANGED",
+  "CONNECTIVITY_STATE_UNAVAILABLE",
+  "PROVIDER_PROBE_ABORTED",
+  "PROVIDER_PROBE_TIMEOUT",
+  "PROVIDER_NOT_VERIFIED",
+  "REQUEST_ABORTED",
+  "NETWORK_ERROR",
+  "REMOTE_OPERATION_RESULT_UNCERTAIN"
+]);
+
+function assertSameConnection(storageId, connection) {
+
+  if (
+    connections.get(storageId) !== connection
+  ) {
+
+    throw fail(
+      "Подключение хранилища изменилось.",
+      "STORAGE_CONNECTION_CHANGED"
+    );
+
+  }
+
+}
+
+function retryPermitted(error) {
+
+  return (
+    navigator.onLine !== false &&
+    getConnectionMode() === CONNECTION_MODES.AUTO &&
+    (
+      INTERRUPTED_CODES.has(error?.code) ||
+      error?.status === 502 ||
+      error?.status === 503 ||
+      error?.status === 504
+    )
+  );
+
+}
+
+function waitBeforeRetry(attempt) {
+
+  return new Promise(resolve => {
+
+    setTimeout(resolve, 500 * attempt);
+
+  });
+
+}
+
+async function calculateBlobSHA(bytes) {
+
+  const header = new TextEncoder().encode(
+    `blob ${bytes.length}\0`
+  );
+
+  const content = new Uint8Array(
+    header.length + bytes.length
+  );
+
+  content.set(header, 0);
+  content.set(bytes, header.length);
+
+  const digest = await crypto.subtle.digest(
+    "SHA-1",
+    content
+  );
+
+  return Array.from(
+    new Uint8Array(digest),
+    byte => byte.toString(16).padStart(2, "0")
+  ).join("");
+
+}
+
 export async function verifyGitHubStorage(storageId) {
 
   const connection = requireConnection(storageId);
 
-  const maxAttempts = 3;
-
   for (
     let attempt = 1;
-    attempt <= maxAttempts;
+    attempt <= RETRY_LIMIT;
     attempt++
   ) {
 
-    if (
-      connections.get(storageId) !== connection
-    ) {
-
-      throw fail(
-        "Подключение хранилища изменилось.",
-        "STORAGE_CONNECTION_CHANGED"
-      );
-
-    }
+    assertSameConnection(storageId, connection);
 
     try {
 
-      return await verifyProvider(
+      const state = await verifyProvider(
         providerId(storageId),
         { force: true }
       );
 
+      assertSameConnection(storageId, connection);
+
+      return state;
+
     } catch (error) {
 
-      const retryable =
-        error?.code ===
-        "CONNECTIVITY_CONTEXT_CHANGED";
-
       if (
-        !retryable ||
-        attempt === maxAttempts
+        attempt === RETRY_LIMIT ||
+        !retryPermitted(error)
       ) {
-
         throw error;
-
       }
 
-      await new Promise(resolve => {
-
-        setTimeout(resolve, 350 * attempt);
-
-      });
+      await waitBeforeRetry(attempt);
 
     }
 
@@ -545,17 +613,206 @@ export async function verifyGitHubStorage(storageId) {
 
 }
 
+/* ==================================================
+   Read-only operations
+================================================== */
+
 async function remote(storageId, operation) {
 
   const connection = requireConnection(storageId);
 
-  return runRemoteOperation(
-    providerId(storageId),
-    ({ signal }) => operation(
-      connection,
-      signal
-    )
-  );
+  for (
+    let attempt = 1;
+    attempt <= RETRY_LIMIT;
+    attempt++
+  ) {
+
+    assertSameConnection(storageId, connection);
+
+    try {
+
+      const result = await runRemoteOperation(
+
+        providerId(storageId),
+
+        async ({ signal }) => {
+
+          assertSameConnection(
+            storageId,
+            connection
+          );
+
+          return operation(connection, signal);
+
+        }
+
+      );
+
+      assertSameConnection(storageId, connection);
+
+      return result;
+
+    } catch (error) {
+
+      if (
+        attempt === RETRY_LIMIT ||
+        !retryPermitted(error)
+      ) {
+        throw error;
+      }
+
+      await waitBeforeRetry(attempt);
+
+    }
+
+  }
+
+}
+
+/* ==================================================
+   Remote file inspection
+================================================== */
+
+export async function inspectRemoteFile(
+  storageId,
+  path
+) {
+
+  const connection = requireConnection(storageId);
+
+  try {
+
+    const file = await getFile(storageId, path);
+
+    assertSameConnection(storageId, connection);
+
+    return file;
+
+  } catch (error) {
+
+    if (error?.status !== 404) {
+      throw error;
+    }
+
+    assertSameConnection(storageId, connection);
+
+    // Confirm repository access before interpreting
+    // a missing file as genuinely absent.
+
+    await listDirectory(storageId);
+
+    assertSameConnection(storageId, connection);
+
+    return null;
+
+  }
+
+}
+
+/* ==================================================
+   Remote mutations
+================================================== */
+
+async function mutate(
+  storageId,
+  operation,
+  reconcile
+) {
+
+  const connection = requireConnection(storageId);
+
+  for (
+    let attempt = 1;
+    attempt <= RETRY_LIMIT;
+    attempt++
+  ) {
+
+    assertSameConnection(storageId, connection);
+
+    let dispatched = false;
+
+    try {
+
+      const result = await runRemoteOperation(
+
+        providerId(storageId),
+
+        async ({ signal }) => {
+
+          assertSameConnection(
+            storageId,
+            connection
+          );
+
+          dispatched = true;
+
+          return operation(connection, signal);
+
+        }
+
+      );
+
+      assertSameConnection(storageId, connection);
+
+      return result;
+
+    } catch (error) {
+
+      if (!dispatched) {
+
+        if (
+          attempt === RETRY_LIMIT ||
+          !retryPermitted(error)
+        ) {
+          throw error;
+        }
+
+        await waitBeforeRetry(attempt);
+
+        continue;
+
+      }
+
+      const uncertain =
+        INTERRUPTED_CODES.has(error?.code) ||
+        error?.code === "WRITE_RESULT_UNCERTAIN" ||
+        error?.code === "DELETE_RESULT_UNCERTAIN" ||
+        error?.name === "AbortError" ||
+        error?.name === "SyntaxError" ||
+        error instanceof TypeError ||
+        error?.status >= 500;
+
+      if (!uncertain) {
+        throw error;
+      }
+
+      // Never repeat a dispatched mutation blindly.
+
+      if (
+        navigator.onLine === false ||
+        getConnectionMode() !== CONNECTION_MODES.AUTO
+      ) {
+
+        throw fail(
+          "Результат операции требует проверки.",
+          "REMOTE_OPERATION_RESULT_UNCERTAIN"
+        );
+
+      }
+
+      await waitBeforeRetry(1);
+
+      assertSameConnection(storageId, connection);
+
+      const result = await reconcile();
+
+      assertSameConnection(storageId, connection);
+
+      return result;
+
+    }
+
+  }
 
 }
 
@@ -653,21 +910,12 @@ export async function getFile(storageId, path) {
 
 export async function fileExists(storageId, path) {
 
-  try {
-
-    await getFile(storageId, path);
-
-    return true;
-
-  } catch (error) {
-
-    if (error.status === 404) return false;
-
-    throw error;
-
-  }
+  return (
+    await inspectRemoteFile(storageId, path)
+  ) !== null;
 
 }
+
 
 export async function readJSON(storageId, path) {
 
@@ -761,6 +1009,7 @@ export async function listDirectory(
    Write files
 ================================================== */
 
+
 async function writeFile(
   storageId,
   path,
@@ -778,8 +1027,29 @@ async function writeFile(
     path
   );
 
-  return remote(
+  if (
+    sha !== null &&
+    !/^[a-f0-9]{40}$/i.test(sha)
+  ) {
+
+    throw fail(
+      "Некорректная версия файла.",
+      "INVALID_REVISION"
+    );
+
+  }
+
+  const bytes = base64ToBytes(content);
+
+  const expectedSha =
+    await calculateBlobSHA(bytes);
+
+  assertSameConnection(storageId, connection);
+
+  return mutate(
+
     storageId,
+
     async (active, signal) => {
 
       const body = {
@@ -788,7 +1058,9 @@ async function writeFile(
         branch: active.storage.branch
       };
 
-      if (sha) body.sha = sha;
+      if (sha) {
+        body.sha = sha;
+      }
 
       const result = await request(
         active,
@@ -804,7 +1076,10 @@ async function writeFile(
         }
       );
 
-      if (!result?.content?.sha) {
+      if (
+        result?.content?.sha !== expectedSha ||
+        result?.content?.size !== bytes.length
+      ) {
 
         throw fail(
           "Результат записи требует проверки.",
@@ -818,10 +1093,54 @@ async function writeFile(
         path: safePath,
         sha: result.content.sha,
         commitSha: result.commit?.sha || null,
-        size: result.content.size
+        size: result.content.size,
+        reconciled: false
       };
 
+    },
+
+    async () => {
+
+      const current = await inspectRemoteFile(
+        storageId,
+        safePath
+      );
+
+      if (
+        current?.sha === expectedSha &&
+        current?.size === bytes.length
+      ) {
+
+        return {
+          storageId,
+          path: safePath,
+          sha: expectedSha,
+          commitSha: null,
+          size: bytes.length,
+          reconciled: true
+        };
+
+      }
+
+      if (
+        current &&
+        current.sha !== sha
+      ) {
+
+        throw fail(
+          "Обнаружено изменение удалённого файла.",
+          "VERSION_CONFLICT"
+        );
+
+      }
+
+      throw fail(
+        "Запись файла не подтверждена.",
+        "WRITE_RESULT_UNCERTAIN"
+      );
+
     }
+
   );
 
 }
@@ -968,6 +1287,80 @@ export function getPublicURL(storageId, path) {
 }
 
 /* ==================================================
+   Public image verification
+================================================== */
+
+export async function verifyPublicImage(
+  storageId,
+  path,
+  {
+    expectedSha = null,
+    expectedSize = null
+  } = {}
+) {
+
+  const url = getPublicURL(storageId, path);
+
+  return remote(
+    storageId,
+    async (connection, signal) => {
+
+      const response = await fetch(url, {
+        method: "GET",
+        credentials: "omit",
+        cache: "no-store",
+        redirect: "error",
+        signal
+      });
+
+      if (!response.ok) {
+        throw fail(
+          "Публичное изображение недоступно.",
+          "PUBLIC_IMAGE_UNAVAILABLE",
+          response.status
+        );
+      }
+
+      const bytes = new Uint8Array(
+        await response.arrayBuffer()
+      );
+
+      const sha = await calculateBlobSHA(bytes);
+
+      if (
+        expectedSize !== null &&
+        bytes.length !== expectedSize
+      ) {
+        throw fail(
+          "Размер изображения не совпадает.",
+          "PUBLIC_IMAGE_SIZE_MISMATCH"
+        );
+      }
+
+      if (
+        expectedSha !== null &&
+        sha !== expectedSha
+      ) {
+        throw fail(
+          "Содержимое изображения не совпадает.",
+          "PUBLIC_IMAGE_CONTENT_MISMATCH"
+        );
+      }
+
+      return {
+        verified: true,
+        storageId,
+        path,
+        url,
+        size: bytes.length,
+        sha
+      };
+
+    }
+  );
+
+}
+/* ==================================================
    Optional credential persistence
 ================================================== */
 
@@ -1093,8 +1486,10 @@ export async function deleteDiagnosticFile(
 
   }
 
-  return remote(
+
+  return mutate(
     storageId,
+
     async (active, signal) => {
 
       const result = await request(
@@ -1107,41 +1502,56 @@ export async function deleteDiagnosticFile(
         {
           method: "DELETE",
           signal,
-
           body: {
-
             message:
               "DUAL: remove hosting diagnostic file",
-
             sha,
-
             branch: active.storage.branch
-
           }
-
         }
       );
 
       if (!result?.commit?.sha) {
-
         throw fail(
           "Результат удаления требует проверки.",
           "DELETE_RESULT_UNCERTAIN"
         );
-
       }
 
       return {
-
         storageId,
-
         path: safePath,
-
-        commitSha: result.commit.sha
-
+        commitSha: result.commit.sha,
+        reconciled: false
       };
 
+    },
+
+    async () => {
+
+      const current = await inspectRemoteFile(
+        storageId,
+        safePath
+      );
+
+      if (current === null) {
+
+        return {
+          storageId,
+          path: safePath,
+          commitSha: null,
+          reconciled: true
+        };
+
+      }
+
+      throw fail(
+        "Удаление не подтверждено. Файл сохранён.",
+        "DELETE_RESULT_UNCERTAIN"
+      );
+
     }
+
   );
 
 }
