@@ -2,7 +2,7 @@
 /* ==================================================
    DUAL.
    Hosting — Media Model Diagnostics
-   Version 1.0.0
+   Version 1.1.0
 ================================================== */
 
 import {
@@ -16,15 +16,19 @@ import {
   MEDIA_STATUS
 } from "../../engines/hosting/media-model.js";
 
+/* ==================================================
+   Diagnostic suite
+================================================== */
+
 export async function runMediaTests() {
 
   const results = [];
 
-  function assert(condition) {
+  function assert(condition, message = "Assertion failed") {
 
     if (!condition) {
 
-      throw new Error("Assertion failed");
+      throw new Error(message);
 
     }
 
@@ -38,7 +42,10 @@ export async function runMediaTests() {
 
     } catch (error) {
 
-      assert(error.code === code);
+      assert(
+        error.code === code,
+        `Expected ${code}, received ${error.code}`
+      );
 
       return;
 
@@ -88,30 +95,52 @@ export async function runMediaTests() {
 
   }
 
+  /* ==============================================
+     Diagnostic fixtures
+  ============================================== */
+
   const original = {
+
     mimeType: "image/png",
+
     width: 1200,
+
     height: 1600,
+
     size: 1000000,
+
     hasAlpha: true,
+
     sha256: null
+
   };
 
   const processed = {
+
     ...original,
+
     mimeType: "image/webp",
+
     size: 200000
+
   };
 
   const fresh = () => createMedia({
+
     name: "Diagnostic image",
+
     original
+
   });
 
   const queued = () => transitionMedia(
+
     fresh(),
+
     MEDIA_STATUS.QUEUED,
+
     { processed }
+
   );
 
   function uploading() {
@@ -119,17 +148,30 @@ export async function runMediaTests() {
     const item = queued();
 
     return transitionMedia(
+
       item,
+
       MEDIA_STATUS.UPLOADING,
+
       {
+
         destination: {
+
           storageId: "media-01",
+
           path: createMediaPath(item)
+
         }
+
       }
+
     );
 
   }
+
+  /* ==============================================
+     01. Creation and identity
+  ============================================== */
 
   await test("Creation / Stable unique IDs", () => {
 
@@ -157,23 +199,36 @@ export async function runMediaTests() {
 
   await test("Creation / Original metadata preserved", () => {
 
-    assert(fresh().original.width === 1200);
+    const item = fresh();
 
-    assert(fresh().original.height === 1600);
+    assert(item.original.width === 1200);
 
-    assert(fresh().original.hasAlpha === true);
+    assert(item.original.height === 1600);
+
+    assert(item.original.hasAlpha === true);
 
   });
+
+  /* ==============================================
+     02. Validation
+  ============================================== */
 
   await test("Validation / Invalid ID", () => {
 
     rejects(
+
       () => createMedia({
+
         id: "../invalid",
+
         name: "Test",
+
         original
+
       }),
+
       "INVALID_ID"
+
     );
 
   });
@@ -181,11 +236,17 @@ export async function runMediaTests() {
   await test("Validation / Empty name", () => {
 
     rejects(
+
       () => createMedia({
+
         name: "",
+
         original
+
       }),
+
       "INVALID_TEXT"
+
     );
 
   });
@@ -193,11 +254,17 @@ export async function runMediaTests() {
   await test("Validation / Invalid visibility", () => {
 
     rejects(
+
       () => normalizeMedia({
+
         ...fresh(),
+
         visibility: "unknown"
+
       }),
+
       "INVALID_VISIBILITY"
+
     );
 
   });
@@ -205,14 +272,23 @@ export async function runMediaTests() {
   await test("Validation / Invalid format", () => {
 
     rejects(
+
       () => createMedia({
+
         name: "Test",
+
         original: {
+
           ...original,
+
           mimeType: "image/svg+xml"
+
         }
+
       }),
+
       "INVALID_FORMAT"
+
     );
 
   });
@@ -220,14 +296,23 @@ export async function runMediaTests() {
   await test("Validation / Invalid dimensions", () => {
 
     rejects(
+
       () => createMedia({
+
         name: "Test",
+
         original: {
+
           ...original,
+
           width: 0
+
         }
+
       }),
+
       "INVALID_NUMBER"
+
     );
 
   });
@@ -235,14 +320,23 @@ export async function runMediaTests() {
   await test("Validation / Empty image", () => {
 
     rejects(
+
       () => createMedia({
+
         name: "Test",
+
         original: {
+
           ...original,
+
           size: 0
+
         }
+
       }),
+
       "INVALID_NUMBER"
+
     );
 
   });
@@ -250,32 +344,57 @@ export async function runMediaTests() {
   await test("Validation / Invalid hash", () => {
 
     rejects(
+
       () => createMedia({
+
         name: "Test",
+
         original: {
+
           ...original,
+
           sha256: "incorrect"
+
         }
+
       }),
+
       "INVALID_HASH"
+
     );
 
   });
 
+  /* ==============================================
+     03. Processing metadata
+  ============================================== */
+
   await test("Processing / Transparency protected", () => {
 
     rejects(
+
       () => transitionMedia(
+
         fresh(),
+
         MEDIA_STATUS.QUEUED,
+
         {
+
           processed: {
+
             ...processed,
+
             hasAlpha: false
+
           }
+
         }
+
       ),
+
       "ALPHA_LOST"
+
     );
 
   });
@@ -295,8 +414,11 @@ export async function runMediaTests() {
     const item = queued();
 
     assert(
+
       createMediaPath(item) ===
+
       `images/${item.id}.webp`
+
     );
 
   });
@@ -304,16 +426,27 @@ export async function runMediaTests() {
   await test("Processing / Unprepared path rejected", () => {
 
     rejects(
+
       () => createMediaPath(fresh()),
+
       "PROCESSING_REQUIRED"
+
     );
 
   });
 
+  /* ==============================================
+     04. Statistics
+  ============================================== */
+
   await test("Statistics / Saved bytes", () => {
 
     assert(
-      getMediaStatistics(queued()).savedBytes === 800000
+
+      getMediaStatistics(queued()).savedBytes ===
+
+      800000
+
     );
 
   });
@@ -321,7 +454,9 @@ export async function runMediaTests() {
   await test("Statistics / Compression percentage", () => {
 
     assert(
+
       getMediaStatistics(queued()).savedPercent === 80
+
     );
 
   });
@@ -329,10 +464,16 @@ export async function runMediaTests() {
   await test("Statistics / Unprocessed image", () => {
 
     assert(
+
       getMediaStatistics(fresh()).savedPercent === null
+
     );
 
   });
+
+  /* ==============================================
+     05. Upload lifecycle
+  ============================================== */
 
   await test("Lifecycle / Local to queued", () => {
 
@@ -349,11 +490,17 @@ export async function runMediaTests() {
   await test("Lifecycle / Direct publication rejected", () => {
 
     rejects(
+
       () => transitionMedia(
+
         fresh(),
+
         MEDIA_STATUS.PUBLISHED
+
       ),
+
       "INVALID_TRANSITION"
+
     );
 
   });
@@ -361,11 +508,17 @@ export async function runMediaTests() {
   await test("Lifecycle / Upload requires destination", () => {
 
     rejects(
+
       () => transitionMedia(
+
         queued(),
+
         MEDIA_STATUS.UPLOADING
+
       ),
+
       "DESTINATION_REQUIRED"
+
     );
 
   });
@@ -373,10 +526,15 @@ export async function runMediaTests() {
   await test("Lifecycle / Upload failure", () => {
 
     assert(
+
       transitionMedia(
+
         uploading(),
+
         MEDIA_STATUS.FAILED
+
       ).status === "failed"
+
     );
 
   });
@@ -384,10 +542,15 @@ export async function runMediaTests() {
   await test("Lifecycle / Uncertain result", () => {
 
     assert(
+
       transitionMedia(
+
         uploading(),
+
         MEDIA_STATUS.UNCERTAIN
+
       ).status === "uncertain"
+
     );
 
   });
@@ -395,15 +558,23 @@ export async function runMediaTests() {
   await test("Lifecycle / Uncertain result verification", () => {
 
     const item = transitionMedia(
+
       uploading(),
+
       MEDIA_STATUS.UNCERTAIN
+
     );
 
     assert(
+
       transitionMedia(
+
         item,
+
         MEDIA_STATUS.VERIFYING
+
       ).status === "verifying"
+
     );
 
   });
@@ -411,32 +582,53 @@ export async function runMediaTests() {
   await test("Lifecycle / Retry failed upload", () => {
 
     const item = transitionMedia(
+
       uploading(),
+
       MEDIA_STATUS.FAILED
+
     );
 
     assert(
+
       transitionMedia(
+
         item,
+
         MEDIA_STATUS.QUEUED
+
       ).status === "queued"
+
     );
 
   });
 
+  /* ==============================================
+     06. Publication and destination integrity
+  ============================================== */
+
   await test("Publication / Verification required", () => {
 
     const item = transitionMedia(
+
       uploading(),
+
       MEDIA_STATUS.VERIFYING
+
     );
 
     rejects(
+
       () => transitionMedia(
+
         item,
+
         MEDIA_STATUS.PUBLISHED
+
       ),
+
       "VERIFICATION_REQUIRED"
+
     );
 
   });
@@ -444,23 +636,40 @@ export async function runMediaTests() {
   await test("Publication / Confirmed publication", () => {
 
     const item = transitionMedia(
+
       uploading(),
+
       MEDIA_STATUS.VERIFYING
+
     );
 
     const published = transitionMedia(
+
       item,
+
       MEDIA_STATUS.PUBLISHED,
+
       {
+
         destination: {
+
           ...item.destination,
+
           sha: "a".repeat(40),
+
           verifiedAt: new Date().toISOString()
+
         }
+
       }
+
     );
 
     assert(published.status === "published");
+
+    assert(published.destination.sha === "a".repeat(40));
+
+    assert(published.destination.verifiedAt !== null);
 
   });
 
@@ -469,17 +678,29 @@ export async function runMediaTests() {
     const item = uploading();
 
     rejects(
+
       () => transitionMedia(
+
         item,
+
         MEDIA_STATUS.VERIFYING,
+
         {
+
           destination: {
+
             ...item.destination,
+
             storageId: "media-02"
+
           }
+
         }
+
       ),
+
       "DESTINATION_LOCKED"
+
     );
 
   });
@@ -487,10 +708,16 @@ export async function runMediaTests() {
   await test("Publication / Published state protected", () => {
 
     assert(
+
       !canTransitionMedia("published", "uploading")
+
     );
 
   });
+
+  /* ==============================================
+     07. Naming
+  ============================================== */
 
   await test("Naming / Rename preserves identity", () => {
 
@@ -513,20 +740,31 @@ export async function runMediaTests() {
     const renamed = renameMedia(item, "New name");
 
     assert(
+
       renamed.destination.path ===
+
       item.destination.path
+
     );
 
   });
+
+  /* ==============================================
+     08. Integrity
+  ============================================== */
 
   await test("Integrity / Input remains unchanged", () => {
 
     const item = fresh();
 
     transitionMedia(
+
       item,
+
       MEDIA_STATUS.QUEUED,
+
       { processed }
+
     );
 
     assert(item.status === "local");
@@ -538,26 +776,95 @@ export async function runMediaTests() {
   await test("Integrity / Unsupported schema rejected", () => {
 
     rejects(
+
       () => normalizeMedia({
+
         ...fresh(),
+
         schemaVersion: 99
+
       }),
+
       "INVALID_MEDIA"
+
     );
 
   });
 
+  /* ==============================================
+     09. Diagnostic report
+  ============================================== */
+
+  const passed = results.filter(
+
+    item => item.status === "PASS"
+
+  ).length;
+
+  const failed = results.filter(
+
+    item => item.status === "FAIL"
+
+  ).length;
+
   return {
-    suite: "hosting-media",
+
+    suite: "hosting-media-model",
+
+    name: "Media Model Diagnostics",
+
+    version: "1.1.0",
+
+    foundation: "02.03",
+
+    valid: failed === 0,
+
     total: results.length,
-    passed: results.filter(
-      item => item.status === "PASS"
-    ).length,
-    failed: results.filter(
-      item => item.status === "FAIL"
-    ).length,
+
+    passed,
+
+    failed,
+
     skipped: 0,
+
+    coverage: {
+
+      identity: true,
+
+      validation: true,
+
+      metadataPrivacy: true,
+
+      originalMetadata: true,
+
+      transparencyPolicy: true,
+
+      processingMetadata: true,
+
+      compressionStatistics: true,
+
+      uploadLifecycle: true,
+
+      destinationIntegrity: true,
+
+      publicationPolicy: true,
+
+      naming: true,
+
+      inputIntegrity: true,
+
+      schemaValidation: true,
+
+      actualImageProcessing: false,
+
+      persistentRegistry: false,
+
+      remoteUpload: false
+
+    },
+
     results
+
   };
 
 }
