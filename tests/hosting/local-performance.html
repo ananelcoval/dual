@@ -1,0 +1,1268 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+
+  <meta charset="UTF-8">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+
+  <title>DUAL. — Local Performance</title>
+
+  <link rel="stylesheet" href="../diagnostics.css">
+
+  <style>
+    #report {
+      width: 100%;
+      min-height: 350px;
+      box-sizing: border-box;
+    }
+    .performance-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 16px 0;
+    }
+  </style>
+
+</head>
+
+<body>
+
+<main class="diagnostics-shell">
+
+  <header class="diagnostics-header">
+    <div>
+      <div class="brand">DUAL.</div>
+      <div class="eyebrow">Hosting / Performance</div>
+      <h1 class="diagnostics-title">Local Performance</h1>
+      <p class="diagnostics-subtitle">
+        Дубликаты, импорт и локальное пространство.
+      </p>
+    </div>
+
+    <a class="button secondary" href="./index.html">
+      Hosting Diagnostics
+    </a>
+  </header>
+
+  <section class="summary">
+
+    <div class="metric is-passed">
+      <div class="metric-label">PASS</div>
+      <div class="metric-value" id="passed">0</div>
+    </div>
+
+    <div class="metric is-failed">
+      <div class="metric-label">FAIL</div>
+      <div class="metric-value" id="failed">0</div>
+    </div>
+
+  </section>
+
+  <section class="control-panel">
+
+    <p>
+      Все операции выполняются в изолированных
+      диагностических базах. Записи в GitHub
+      и удаление рабочих файлов не производятся.
+    </p>
+
+    <div class="performance-actions">
+
+      <button class="button" id="run">
+        Запустить тесты
+      </button>
+
+      <button class="button secondary" id="copy">
+        Скопировать отчёт
+      </button>
+
+    </div>
+
+  </section>
+
+  <div class="message" id="message">
+    Диагностика готова.
+  </div>
+
+  <section id="results"></section>
+
+  <section class="section">
+
+    <h2 class="section-title">Диагностический отчёт</h2>
+
+    <textarea
+      id="report"
+      class="report-output"
+      readonly
+    ></textarea>
+
+  </section>
+
+  <footer class="diagnostics-footer">
+    <span>DUAL. / Hosting / Local Performance</span>
+    <span>Version 1.0.0</span>
+  </footer>
+
+</main>
+
+<script type="module">
+
+  import {
+    registerAdapter
+  } from "../../core/storage.js";
+
+  import {
+    createHostingMetadataAdapter
+  } from "../../engines/hosting/metadata-storage.js";
+
+  import {
+    createMediaRegistry
+  } from "../../engines/hosting/media-registry.js";
+
+  import {
+    createUploadQueue
+  } from "../../engines/hosting/upload-queue.js";
+
+  import {
+    createLocalMediaStore
+  } from "../../engines/hosting/local-media.js";
+
+  import {
+    createImportEngine,
+    IMPORT_ENGINE_VERSION
+  } from "../../engines/hosting/import-engine.js";
+
+  import {
+    createLocalSpaceManager,
+    LOCAL_SPACE_VERSION
+  } from "../../engines/hosting/local-space.js";
+
+  import {
+    calculateGitBlobSHA,
+    createUploadEngine
+  } from "../../engines/hosting/upload-engine.js";
+
+  import {
+    createMediaPath
+  } from "../../engines/hosting/media-model.js";
+
+  const VERSION = "1.0.0";
+
+  const EXPECTED = 18;
+
+  const $ = id => document.getElementById(id);
+
+  let results = [];
+
+  let busy = false;
+
+  let durationMs = null;
+
+  let metrics = {};
+
+  let cleanupComplete = false;
+
+  function assert(condition, message = "Assertion failed") {
+
+    if (!condition) throw new Error(message);
+
+  }
+
+  async function rejects(operation, code) {
+
+    try {
+
+      await operation();
+
+    } catch (error) {
+
+      assert(
+        error?.code === code,
+        `Expected ${code}, got ${error?.code}`
+      );
+
+      return;
+
+    }
+
+    throw new Error(`Expected rejection: ${code}`);
+
+  }
+
+  async function test(name, operation) {
+
+    const started = performance.now();
+
+    try {
+
+      const details = await operation();
+
+      results.push({
+
+        name,
+
+        status: "PASS",
+
+        durationMs: Math.round(
+          performance.now() - started
+        ),
+
+        ...(details || {})
+
+      });
+
+    } catch (error) {
+
+      results.push({
+
+        name,
+
+        status: "FAIL",
+
+        code: error?.code || "ASSERTION_FAILED",
+
+        error: error?.message,
+
+        durationMs: Math.round(
+          performance.now() - started
+        )
+
+      });
+
+    }
+
+    render();
+
+  }
+
+  async function image(color, name = "fixture.png") {
+
+    const canvas = document.createElement("canvas");
+
+    canvas.width = 320;
+    canvas.height = 320;
+
+    const context = canvas.getContext("2d");
+
+    try {
+
+      context.fillStyle = color;
+
+      context.fillRect(40, 40, 240, 240);
+
+      const blob = await new Promise((resolve, reject) => {
+
+        canvas.toBlob(value => {
+
+          if (value) resolve(value);
+
+          else reject(new Error("Image encoding failed"));
+
+        }, "image/png");
+
+      });
+
+      return new File([blob], name, {
+        type: "image/png"
+      });
+
+    } finally {
+
+      canvas.width = 0;
+      canvas.height = 0;
+
+    }
+
+  }
+
+  function renamed(file, name) {
+
+    return new File([file], name, {
+      type: file.type
+    });
+
+  }
+
+  function deleteDatabase(name) {
+
+    return new Promise((resolve, reject) => {
+
+      const request = indexedDB.deleteDatabase(name);
+
+      request.onsuccess = () => resolve();
+
+      request.onerror = () => reject(request.error);
+
+      request.onblocked = () => reject(
+        new Error("Database is blocked")
+      );
+
+    });
+
+  }
+
+  function createFixture() {
+
+    const uuid = crypto.randomUUID();
+
+    const provider = `diagnostic-local-performance-${uuid}`;
+
+    const metadataName =
+      `dual.diagnostics.performance.metadata.${uuid}`;
+
+    const binaryName =
+      `dual.diagnostics.performance.binary.${uuid}`;
+
+    const metadata = createHostingMetadataAdapter({
+      databaseName: metadataName
+    });
+
+    registerAdapter(provider, metadata, {
+
+      visibility: "private",
+
+      writable: true,
+
+      type: "indexeddb",
+
+      capabilities: {
+        atomicRevisionCheck: true
+      }
+
+    });
+
+    const storage = {
+
+      id: "media-01",
+
+      owner: "diagnostic",
+
+      repository: "fixture",
+
+      branch: "main",
+
+      purpose: "media",
+
+      visibility: "public",
+
+      enabled: true,
+
+      writable: true,
+
+      acceptUploads: true
+
+    };
+
+    const media = createMediaRegistry({
+
+      provider,
+
+      index: metadata,
+
+      resolveStorage: async () => storage
+
+    });
+
+    const queue = createUploadQueue({
+
+      provider,
+
+      index: metadata
+
+    });
+
+    const files = createLocalMediaStore({
+
+      databaseName: binaryName
+
+    });
+
+    const importer = createImportEngine({
+
+      media,
+
+      queue,
+
+      files,
+
+      defaultDuplicatePolicy: "report",
+
+      lock: operation => operation()
+
+    });
+
+    const uploader = createUploadEngine({
+
+      media,
+
+      queue,
+
+      files,
+
+      resolveStorage: async () => storage,
+
+      lock: operation => operation()
+
+    });
+
+    const remote = new Map();
+
+    let online = true;
+
+    let publicAvailable = true;
+
+    const space = createLocalSpaceManager({
+
+      media,
+
+      files,
+
+      lock: operation => operation(),
+
+      permitted: () => online,
+
+      verifyStorage: async () => ({
+        status: "verified"
+      }),
+
+      inspect: async (storageId, path) =>
+        remote.get(path) || null,
+
+      verifyPublic: async (storageId, path) => ({
+
+        ...(remote.get(path) || {}),
+
+        verified:
+          publicAvailable && remote.has(path)
+
+      })
+
+    });
+
+    async function importFiles(input, options = {}) {
+
+      return importer.importImages(input, {
+
+        visibility: "public",
+
+        mode: "smart",
+
+        requireTransparency: true,
+
+        ...options
+
+      });
+
+    }
+
+    async function publishFixture(id) {
+
+      let record = await media.getMediaRecord(id);
+
+      const local = await files.getLocalMedia(id);
+
+      const sha = await calculateGitBlobSHA(local.processed);
+
+      const destination = {
+
+        storageId: storage.id,
+
+        path: createMediaPath(record.media)
+
+      };
+
+      record = await media.transitionMediaRecord(
+
+        id,
+
+        "uploading",
+
+        {
+
+          expectedRevision: record.revision,
+
+          destination
+
+        }
+
+      );
+
+      record = await media.transitionMediaRecord(
+
+        id,
+
+        "verifying",
+
+        {
+          expectedRevision: record.revision
+        }
+
+      );
+
+      record = await media.transitionMediaRecord(
+
+        id,
+
+        "published",
+
+        {
+
+          expectedRevision: record.revision,
+
+          destination: {
+
+            ...destination,
+
+            sha,
+
+            verifiedAt: new Date().toISOString()
+
+          }
+
+        }
+
+      );
+
+      remote.set(destination.path, {
+
+        sha,
+
+        size: local.processed.size
+
+      });
+
+      return record;
+
+    }
+
+    async function cleanup() {
+
+      await files.close();
+
+      await metadata.close();
+
+      await deleteDatabase(binaryName);
+
+      await deleteDatabase(metadataName);
+
+    }
+
+    return {
+
+      metadata,
+
+      media,
+
+      queue,
+
+      files,
+
+      importer,
+
+      uploader,
+
+      space,
+
+      remote,
+
+      importFiles,
+
+      publishFixture,
+
+      cleanup,
+
+      setOnline(value) {
+        online = value;
+      },
+
+      setPublicAvailable(value) {
+        publicAvailable = value;
+      }
+
+    };
+
+  }
+
+  async function runTests() {
+
+    const started = performance.now();
+
+    results = [];
+
+    metrics = {};
+
+    cleanupComplete = false;
+
+    const f = createFixture();
+
+    let original;
+
+    let other;
+
+    let originalId;
+
+    let published;
+
+    let localRevision;
+
+    let initialUsage;
+
+    try {
+
+      /* 01 */
+
+      await test("Import / New image prepared", async () => {
+
+        original = await image("#376b51");
+
+        other = await image("#953b48", "other.png");
+
+        const result = await f.importFiles([original]);
+
+        assert(result.completed === 1);
+
+        assert(result.failed === 0);
+
+        assert(result.duplicates === 0);
+
+        originalId = result.results[0].id;
+
+      });
+
+      /* 02 */
+
+      await test("Duplicate / Existing image not imported twice", async () => {
+
+        const before = await f.queue.listUploadJobIds();
+
+        const result = await f.importFiles([original]);
+
+        assert(result.completed === 0);
+
+        assert(result.failed === 0);
+
+        assert(result.duplicates === 1);
+
+        assert(result.results[0].id === originalId);
+
+        assert(
+          result.results[0].duplicateSource === "registry"
+        );
+
+        const after = await f.queue.listUploadJobIds();
+
+        assert(before.length === after.length);
+
+      });
+
+      /* 03 */
+
+      await test("Duplicate / Changed filename detected", async () => {
+
+        const result = await f.importFiles([
+
+          renamed(original, "renamed.png")
+
+        ]);
+
+        assert(result.duplicates === 1);
+
+        assert(result.results[0].id === originalId);
+
+      });
+
+      /* 04 */
+
+      await test("Duplicate / Matching files in one collection", async () => {
+
+        const result = await f.importFiles([
+
+          other,
+
+          renamed(other, "other-copy.png"),
+
+          renamed(other, "other-copy-2.png")
+
+        ]);
+
+        assert(result.total === 3);
+
+        assert(result.completed === 1);
+
+        assert(result.duplicates === 2);
+
+        assert(result.failed === 0);
+
+        assert(
+          result.results[1].id === result.results[0].id
+        );
+
+        assert(
+          result.results[2].id === result.results[0].id
+        );
+
+      });
+
+      /* 05 */
+
+      await test("Duplicate / Explicit copy allowed", async () => {
+
+        const result = await f.importFiles([original], {
+
+          duplicatePolicy: "allow"
+
+        });
+
+        assert(result.completed === 1);
+
+        assert(result.duplicates === 0);
+
+        assert(result.results[0].id !== originalId);
+
+      });
+
+      /* 06 */
+
+      await test("Duplicate / Different processing mode allowed", async () => {
+
+        const result = await f.importFiles([original], {
+
+          mode: "detail"
+
+        });
+
+        assert(result.completed === 1);
+
+        assert(result.duplicates === 0);
+
+      });
+
+      /* 07 */
+
+      await test("Privacy / Independent private version allowed", async () => {
+
+        const result = await f.importFiles([original], {
+
+          visibility: "private"
+
+        });
+
+        assert(result.completed === 1);
+
+        assert(result.duplicates === 0);
+
+      });
+
+      /* 08 */
+
+      await test("Space / Protected byte accounting", async () => {
+
+        initialUsage = await f.space.getLocalSpaceUsage();
+
+        assert(initialUsage.total === 5);
+
+        assert(initialUsage.protectedCount === 5);
+
+        assert(initialUsage.totalBytes > 0);
+
+        assert(
+          initialUsage.protectedBytes === initialUsage.totalBytes
+        );
+
+        assert(
+          initialUsage.potentiallyReclaimableBytes === 0
+        );
+
+        metrics.beforeCleanupBytes = initialUsage.totalBytes;
+
+      });
+
+      /* 09 */
+
+      await test("Space / Unpublished image cannot be removed", async () => {
+
+        const local = await f.files.getLocalMedia(originalId);
+
+        localRevision = local.revision;
+
+        await rejects(
+
+          () => f.space.releasePublishedLocalMedia(
+
+            originalId,
+
+            {
+
+              confirmed: true,
+
+              discardOriginal: true,
+
+              expectedRevision: localRevision
+
+            }
+
+          ),
+
+          "LOCAL_MEDIA_PROTECTED"
+
+        );
+
+        assert(await f.files.getLocalMedia(originalId));
+
+      });
+
+      /* 10 */
+
+      await test("Space / Published bytes become reclaimable", async () => {
+
+        published = await f.publishFixture(originalId);
+
+        const usage = await f.space.getLocalSpaceUsage();
+
+        assert(usage.publishedCount === 1);
+
+        assert(usage.protectedCount === 4);
+
+        assert(usage.potentiallyReclaimableBytes > 0);
+
+      });
+
+      const options = {
+
+        confirmed: true,
+
+        discardOriginal: true,
+
+        expectedRevision: localRevision
+
+      };
+
+      /* 11 */
+
+      await test("Space / Original removal requires explicit consent", async () => {
+
+        await rejects(
+
+          () => f.space.releasePublishedLocalMedia(
+
+            originalId,
+
+            {
+
+              ...options,
+
+              discardOriginal: false
+
+            }
+
+          ),
+
+          "CONFIRMATION_REQUIRED"
+
+        );
+
+      });
+
+      /* 12 */
+
+      await test("Space / Stale local revision rejected", async () => {
+
+        await rejects(
+
+          () => f.space.releasePublishedLocalMedia(
+
+            originalId,
+
+            {
+
+              ...options,
+
+              expectedRevision: localRevision + 1
+
+            }
+
+          ),
+
+          "LOCAL_REVISION_CONFLICT"
+
+        );
+
+      });
+
+      /* 13 */
+
+      await test("Space / Offline cleanup rejected", async () => {
+
+        f.setOnline(false);
+
+        try {
+
+          await rejects(
+
+            () => f.space.releasePublishedLocalMedia(
+              originalId,
+              options
+            ),
+
+            "REMOTE_DEFERRED"
+
+          );
+
+          assert(await f.files.getLocalMedia(originalId));
+
+        } finally {
+
+          f.setOnline(true);
+
+        }
+
+      });
+
+      /* 14 */
+
+      await test("Space / Remote mismatch protects local bytes", async () => {
+
+        const path = published.media.destination.path;
+
+        const previous = f.remote.get(path);
+
+        f.remote.set(path, {
+
+          ...previous,
+
+          sha: "0".repeat(40)
+
+        });
+
+        try {
+
+          await rejects(
+
+            () => f.space.releasePublishedLocalMedia(
+              originalId,
+              options
+            ),
+
+            "REMOTE_CONTENT_MISMATCH"
+
+          );
+
+          assert(await f.files.getLocalMedia(originalId));
+
+        } finally {
+
+          f.remote.set(path, previous);
+
+        }
+
+      });
+
+      /* 15 */
+
+      await test("Space / Unavailable public URL protects local bytes", async () => {
+
+        f.setPublicAvailable(false);
+
+        try {
+
+          await rejects(
+
+            () => f.space.releasePublishedLocalMedia(
+              originalId,
+              options
+            ),
+
+            "PUBLIC_VERIFICATION_FAILED"
+
+          );
+
+          assert(await f.files.getLocalMedia(originalId));
+
+        } finally {
+
+          f.setPublicAvailable(true);
+
+        }
+
+      });
+
+      /* 16 */
+
+      await test("Space / Confirmed local cleanup preserves publication", async () => {
+
+        const before = await f.uploader.getPublishedImage(
+          originalId
+        );
+
+        const result = await f.space.releasePublishedLocalMedia(
+          originalId,
+          options
+        );
+
+        assert(result.removed);
+
+        assert(result.releasedBytes > 0);
+
+        assert(
+          await f.files.getLocalMedia(originalId) === null
+        );
+
+        const after = await f.uploader.getPublishedImage(
+          originalId
+        );
+
+        assert(after.published);
+
+        assert(after.url === before.url);
+
+        assert(after.sha === before.sha);
+
+        const usage = await f.space.getLocalSpaceUsage();
+
+        assert(usage.total === 4);
+
+        assert(
+
+          usage.totalBytes ===
+
+            initialUsage.totalBytes - result.releasedBytes
+
+        );
+
+        metrics.releasedBytes = result.releasedBytes;
+
+        metrics.afterCleanupBytes = usage.totalBytes;
+
+      });
+
+      /* 17 */
+
+      await test("Duplicate / Published image matched after local cleanup", async () => {
+
+        const result = await f.importFiles([original]);
+
+        assert(result.duplicates === 1);
+
+        assert(result.completed === 0);
+
+        assert(result.failed === 0);
+
+        assert(result.results[0].id === originalId);
+
+        assert(
+          result.results[0].existingStatus === "published"
+        );
+
+      });
+
+    } finally {
+
+      /* 18 */
+
+      await test("Cleanup / Diagnostic databases removed", async () => {
+
+        await f.cleanup();
+
+        cleanupComplete = true;
+
+      });
+
+      durationMs = Math.round(
+        performance.now() - started
+      );
+
+      render();
+
+    }
+
+  }
+
+  function render() {
+
+    const passed = results.filter(
+      item => item.status === "PASS"
+    ).length;
+
+    const failed = results.filter(
+      item => item.status === "FAIL"
+    ).length;
+
+    $("passed").textContent = passed;
+
+    $("failed").textContent = failed;
+
+    $("results").replaceChildren();
+
+    for (const item of results) {
+
+      const row = document.createElement("div");
+
+      row.className = `result is-${
+        item.status === "PASS" ? "passed" : "failed"
+      }`;
+
+      const status = document.createElement("span");
+
+      status.className = "result-status";
+
+      status.textContent = item.status;
+
+      const content = document.createElement("div");
+
+      content.textContent = item.name +
+
+        (item.error ? ` · ${item.error}` : "");
+
+      const duration = document.createElement("span");
+
+      duration.className = "result-duration";
+
+      duration.textContent = `${item.durationMs} ms`;
+
+      row.append(status, content, duration);
+
+      $("results").append(row);
+
+    }
+
+    $("report").value = JSON.stringify({
+
+      suite: "hosting-local-performance",
+
+      version: VERSION,
+
+      importEngineVersion: IMPORT_ENGINE_VERSION,
+
+      localSpaceVersion: LOCAL_SPACE_VERSION,
+
+      browser: navigator.userAgent,
+
+      total: results.length,
+
+      expectedTests: EXPECTED,
+
+      passed,
+
+      failed,
+
+      complete:
+
+        results.length === EXPECTED &&
+
+        failed === 0 &&
+
+        cleanupComplete,
+
+      durationMs,
+
+      metrics,
+
+      coverage: {
+
+        indexedImport: true,
+
+        existingDuplicateDetection: true,
+
+        collectionDuplicateDetection: true,
+
+        explicitDuplicateCopy: true,
+
+        visibilityIsolation: true,
+
+        optimizationModeIsolation: true,
+
+        localByteAccounting: true,
+
+        unpublishedFileProtection: true,
+
+        remoteVerificationBeforeCleanup: true,
+
+        publicationPreservation: true,
+
+        originalRemovalConsent: true,
+
+        simulatedRemote: true,
+
+        realGitHubWrites: false,
+
+        productionCleanup: false
+
+      },
+
+      results
+
+    }, null, 2);
+
+    $("run").disabled = busy;
+
+    $("copy").disabled = busy || !results.length;
+
+  }
+
+  $("run").onclick = async () => {
+
+    if (busy) return;
+
+    busy = true;
+
+    render();
+
+    $("message").textContent = "Выполняется диагностика…";
+
+    try {
+
+      await navigator.locks.request(
+
+        "dual:diagnostics:local-performance",
+
+        { mode: "exclusive" },
+
+        runTests
+
+      );
+
+      $("message").textContent = "Диагностика завершена.";
+
+    } catch (error) {
+
+      $("message").textContent = error.message;
+
+    } finally {
+
+      busy = false;
+
+      render();
+
+    }
+
+  };
+
+  $("copy").onclick = async () => {
+
+    try {
+
+      await navigator.clipboard.writeText(
+        $("report").value
+      );
+
+      $("message").textContent = "Отчёт скопирован.";
+
+    } catch {
+
+      $("report").focus();
+
+      $("report").select();
+
+    }
+
+  };
+
+  render();
+
+</script>
+
+</body>
+</html>
