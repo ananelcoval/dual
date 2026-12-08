@@ -2,7 +2,7 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Upload Runtime & Recovery
-   Version 1.0.0
+   Version 1.1.0
 ================================================== */
 
 import {
@@ -30,7 +30,7 @@ import {
   recoverImports
 } from "./import-engine.js";
 
-export const UPLOAD_RUNTIME_VERSION = "1.0.0";
+export const UPLOAD_RUNTIME_VERSION = "1.1.0";
 
 const PREFIX = "hosting/publication-intents";
 
@@ -79,6 +79,8 @@ const RETRYABLE_CODES = new Set([
   "RATE_LIMIT",
 
   "GITHUB_ERROR",
+
+  "PUBLIC_VERIFICATION_FAILED",
 
   "UPLOAD_ABORTED"
 
@@ -129,7 +131,45 @@ function validateId(id) {
   return id;
 
 }
+const ERROR_HISTORY_LIMIT = 20;
 
+function normalizeErrorHistory(value) {
+
+  if (!Array.isArray(value)) return [];
+
+  return value.filter(item =>
+
+    item &&
+    typeof item.code === "string" &&
+    /^[A-Z0-9_]{1,100}$/.test(item.code) &&
+    ["deferred", "blocked"].includes(item.action) &&
+    Number.isFinite(Date.parse(item.timestamp))
+
+  ).slice(-ERROR_HISTORY_LIMIT).map(item => ({
+
+    code: item.code,
+    action: item.action,
+    timestamp: item.timestamp
+
+  }));
+
+}
+
+function appendError(intent, code, action, timestamp) {
+
+  return normalizeErrorHistory([
+
+    ...(intent.errorHistory || []),
+
+    {
+      code,
+      action,
+      timestamp: new Date(timestamp).toISOString()
+    }
+
+  ]);
+
+}
 function normalizeIntent(value) {
 
   if (
@@ -188,6 +228,10 @@ function normalizeIntent(value) {
     nextAttemptAt: value.nextAttemptAt,
 
     lastError: value.lastError ?? null,
+
+    errorHistory: normalizeErrorHistory(
+      value.errorHistory
+    ),
 
     confirmedAt: value.confirmedAt,
 
@@ -423,7 +467,14 @@ export function createUploadRuntime({
 
       lastError: code,
 
-      nextAttemptAt: 0
+      nextAttemptAt: 0,
+
+      errorHistory: appendError(
+        record.intent,
+        code,
+        "blocked",
+        clock()
+      )
 
     });
 
@@ -447,14 +498,14 @@ export function createUploadRuntime({
 
   async function defer(record, code) {
 
-    const failures = record.intent.failures + 1;
+    const failures = Math.min(
+      record.intent.failures + 1,
+      Number.MAX_SAFE_INTEGER
+    );
 
     const delay = Math.min(
-
       MAX_RETRY_DELAY,
-
       CHECK_INTERVAL * 2 ** Math.min(failures - 1, 5)
-
     );
 
     return update(record, {
@@ -463,7 +514,14 @@ export function createUploadRuntime({
 
       nextAttemptAt: clock() + delay,
 
-      lastError: code
+      lastError: code,
+
+      errorHistory: appendError(
+        record.intent,
+        code,
+        "deferred",
+        clock()
+      )
 
     });
 
@@ -635,6 +693,8 @@ export function createUploadRuntime({
           nextAttemptAt: 0,
 
           lastError: null,
+
+          errorHistory: previous?.intent.errorHistory || [],
 
           confirmedAt: now,
 
