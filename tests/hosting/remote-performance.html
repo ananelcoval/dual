@@ -1,0 +1,1936 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+
+  <meta charset="UTF-8">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+
+  <title>DUAL. — Remote Performance</title>
+
+  <link rel="stylesheet" href="../diagnostics.css">
+
+  <style>
+
+    #report {
+      width: 100%;
+      min-height: 350px;
+      box-sizing: border-box;
+    }
+
+    .performance-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 16px 0;
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+<main class="diagnostics-shell">
+
+  <header class="diagnostics-header">
+
+    <div>
+
+      <div class="brand">DUAL.</div>
+
+      <div class="eyebrow">
+        Hosting / Performance
+      </div>
+
+      <h1 class="diagnostics-title">
+        Remote Performance
+      </h1>
+
+      <p class="diagnostics-subtitle">
+        Масштабирование хранилищ, распределение
+        путей и контроль вместимости.
+      </p>
+
+    </div>
+
+    <a class="button secondary" href="./index.html">
+      Hosting Diagnostics
+    </a>
+
+  </header>
+
+  <section class="summary">
+
+    <div class="metric is-passed">
+
+      <div class="metric-label">PASS</div>
+
+      <div class="metric-value" id="passed">0</div>
+
+    </div>
+
+    <div class="metric is-failed">
+
+      <div class="metric-label">FAIL</div>
+
+      <div class="metric-value" id="failed">0</div>
+
+    </div>
+
+  </section>
+
+  <section class="control-panel">
+
+    <p>
+
+      Проверки выполняются локально.
+
+      Реальные репозитории GitHub, рабочие
+      изображения и настройки хранилищ
+      не изменяются.
+
+    </p>
+
+    <div class="performance-actions">
+
+      <button class="button" id="run">
+        Запустить тесты
+      </button>
+
+      <button class="button secondary" id="copy">
+        Скопировать отчёт
+      </button>
+
+    </div>
+
+  </section>
+
+  <div class="message" id="message">
+    Диагностика готова.
+  </div>
+
+  <section id="results"></section>
+
+  <section class="section">
+
+    <h2 class="section-title">
+      Диагностический отчёт
+    </h2>
+
+    <textarea
+      id="report"
+      class="report-output"
+      readonly
+    ></textarea>
+
+  </section>
+
+  <footer class="diagnostics-footer">
+
+    <span>DUAL. / Hosting / Remote Performance</span>
+
+    <span>Version 1.0.0</span>
+
+  </footer>
+
+</main>
+
+<script type="module">
+
+  import {
+
+    MEDIA_MODEL_VERSION,
+
+    MEDIA_SCHEMA_VERSION,
+
+    MEDIA_FORMATS,
+
+    createMedia,
+
+    createMediaPath,
+
+    normalizeMedia,
+
+    transitionMedia,
+
+    renameMedia
+
+  } from "../../engines/hosting/media-model.js";
+
+  import {
+
+    STORAGE_REGISTRY_VERSION,
+
+    calculateStorageCapacity,
+
+    getStorageStatuses
+
+  } from "../../engines/hosting/storage-registry.js";
+
+  import {
+
+    UPLOAD_ENGINE_VERSION,
+
+    createUploadEngine,
+
+    calculateGitBlobSHA
+
+  } from "../../engines/hosting/upload-engine.js";
+
+  import {
+
+    calculateImageHash
+
+  } from "../../engines/hosting/processing.js";
+
+  const VERSION = "1.0.0";
+
+  const EXPECTED = 26;
+
+  const FIXED_ID =
+    "media-ab000000-0000-4000-8000-000000000001";
+
+  const SHA = "a".repeat(64);
+
+  const GIT_SHA = "b".repeat(40);
+
+  const DATE = "2026-01-01T00:00:00.000Z";
+
+  const $ = id => document.getElementById(id);
+
+  let busy = false;
+
+  let results = [];
+
+  let metrics = {};
+
+  let durationMs = null;
+
+  function assert(condition, message = "Assertion failed") {
+
+    if (!condition) throw new Error(message);
+
+  }
+
+  async function rejects(operation, code = null) {
+
+    try {
+
+      await operation();
+
+    } catch (error) {
+
+      if (code !== null) {
+
+        assert(
+
+          error?.code === code,
+
+          `Expected ${code}, got ${error?.code}`
+
+        );
+
+      }
+
+      return;
+
+    }
+
+    throw new Error("Expected rejection");
+
+  }
+
+  async function test(name, operation) {
+
+    const started = performance.now();
+
+    try {
+
+      const details = await operation();
+
+      results.push({
+
+        name,
+
+        status: "PASS",
+
+        durationMs: Math.round(
+
+          performance.now() - started
+
+        ),
+
+        ...(details || {})
+
+      });
+
+    } catch (error) {
+
+      results.push({
+
+        name,
+
+        status: "FAIL",
+
+        code: error?.code || "ASSERTION_FAILED",
+
+        error: error?.message,
+
+        durationMs: Math.round(
+
+          performance.now() - started
+
+        )
+
+      });
+
+    }
+
+    render();
+
+  }
+
+  /* ==============================================
+     Media fixtures
+  ============================================== */
+
+  function imageMetadata(
+
+    mimeType = "image/png",
+
+    size = 4096,
+
+    hash = SHA
+
+  ) {
+
+    return {
+
+      mimeType,
+
+      width: 100,
+
+      height: 100,
+
+      size,
+
+      hasAlpha: true,
+
+      sha256: hash
+
+    };
+
+  }
+
+  function queued({
+
+    id = FIXED_ID,
+
+    visibility = "public",
+
+    mimeType = "image/png",
+
+    metadata = imageMetadata(mimeType)
+
+  } = {}) {
+
+    const item = createMedia({
+
+      id,
+
+      name: "Diagnostic image",
+
+      originalName: "fixture.png",
+
+      visibility,
+
+      original: metadata
+
+    });
+
+    return transitionMedia(item, "queued", {
+
+      processed: metadata
+
+    });
+
+  }
+
+  function assigned({
+
+    legacy = false,
+
+    storageId = "media-01"
+
+  } = {}) {
+
+    const item = queued();
+
+    return transitionMedia(item, "uploading", {
+
+      destination: {
+
+        storageId,
+
+        path: legacy
+
+          ? `images/${item.id}.png`
+
+          : createMediaPath(item)
+
+      }
+
+    });
+
+  }
+
+  function published(options = {}) {
+
+    let item = assigned(options);
+
+    item = transitionMedia(item, "verifying");
+
+    return transitionMedia(item, "published", {
+
+      destination: {
+
+        ...item.destination,
+
+        sha: GIT_SHA,
+
+        verifiedAt: DATE
+
+      }
+
+    });
+
+  }
+
+  /* ==============================================
+     Simulated remote publication
+
+     No GitHub provider methods are invoked.
+     All records and files remain in memory.
+  ============================================== */
+
+  async function createUploadFixture({
+
+    visibility = "public",
+
+    legacyDestination = false,
+
+    preferredStorageId = null
+
+  } = {}) {
+
+    const blob = new Blob(
+
+      [new Uint8Array(4096)],
+
+      { type: "image/png" }
+
+    );
+
+    const hash = await calculateImageHash(blob);
+
+    const sha = await calculateGitBlobSHA(blob);
+
+    const metadata = imageMetadata(
+
+      blob.type,
+
+      blob.size,
+
+      hash
+
+    );
+
+    let item = queued({
+
+      visibility,
+
+      metadata
+
+    });
+
+    if (legacyDestination) {
+
+      item = transitionMedia(item, "uploading", {
+
+        destination: {
+
+          storageId: "media-01",
+
+          path: `images/${item.id}.png`
+
+        }
+
+      });
+
+      item = transitionMedia(item, "failed");
+
+    }
+
+    let mediaRecord = {
+
+      media: item,
+
+      revision: 1
+
+    };
+
+    let jobRecord = {
+
+      job: {
+
+        id: item.id,
+
+        phase: "prepared",
+
+        visibility,
+
+        mode: "smart",
+
+        requireTransparency: true,
+
+        allowOpaque: false,
+
+        preferredStorageId,
+
+        attempts: 0,
+
+        lastError: null
+
+      },
+
+      revision: 1
+
+    };
+
+    const storages = [
+
+      {
+
+        id: "media-01",
+
+        owner: "diagnostic",
+
+        repository: "media-01",
+
+        branch: "main",
+
+        purpose: "media",
+
+        visibility: "public",
+
+        enabled: true,
+
+        writable: true,
+
+        acceptUploads: true,
+
+        priority: 10,
+
+        maxSizeKB: 1000,
+
+        reportedSizeKB: 995,
+
+        estimatedSizeKB: 997
+
+      },
+
+      {
+
+        id: "media-02",
+
+        owner: "diagnostic",
+
+        repository: "media-02",
+
+        branch: "main",
+
+        purpose: "media",
+
+        visibility: "public",
+
+        enabled: true,
+
+        writable: true,
+
+        acceptUploads: true,
+
+        priority: 20,
+
+        maxSizeKB: 1000,
+
+        reportedSizeKB: 100,
+
+        estimatedSizeKB: 100
+
+      },
+
+      {
+
+        id: "private-01",
+
+        owner: "diagnostic",
+
+        repository: "private-01",
+
+        branch: "main",
+
+        purpose: "media",
+
+        visibility: "private",
+
+        enabled: true,
+
+        writable: true,
+
+        acceptUploads: true,
+
+        priority: 5,
+
+        maxSizeKB: 1000,
+
+        reportedSizeKB: 0,
+
+        estimatedSizeKB: 0
+
+      }
+
+    ];
+
+    if (legacyDestination) {
+
+      storages[0].reportedSizeKB = 100;
+
+      storages[0].estimatedSizeKB = 100;
+
+    }
+
+    const remote = new Map();
+
+    const writes = [];
+
+    const writeChecks = [];
+
+    let candidateCalls = 0;
+
+    let publicChecks = 0;
+
+    let inspectCalls = 0;
+
+    let interruptNextWrite = false;
+
+    const media = {
+
+      async getMediaRecord(id) {
+
+        return id === item.id
+
+          ? structuredClone(mediaRecord)
+
+          : null;
+
+      },
+
+      async transitionMediaRecord(id, status, changes) {
+
+        assert(id === item.id);
+
+        assert(
+
+          changes.expectedRevision === mediaRecord.revision,
+
+          "Media revision conflict"
+
+        );
+
+        mediaRecord = {
+
+          media: transitionMedia(
+
+            mediaRecord.media,
+
+            status,
+
+            changes
+
+          ),
+
+          revision: mediaRecord.revision + 1
+
+        };
+
+        return structuredClone(mediaRecord);
+
+      }
+
+    };
+
+    const queue = {
+
+      async getUploadJob(id) {
+
+        return id === item.id
+
+          ? structuredClone(jobRecord)
+
+          : null;
+
+      },
+
+      async updateUploadJob(id, changes, options) {
+
+        assert(id === item.id);
+
+        assert(
+
+          options.expectedRevision === jobRecord.revision,
+
+          "Queue revision conflict"
+
+        );
+
+        jobRecord = {
+
+          job: {
+
+            ...jobRecord.job,
+
+            ...changes
+
+          },
+
+          revision: jobRecord.revision + 1
+
+        };
+
+        return structuredClone(jobRecord);
+
+      }
+
+    };
+
+    const engine = createUploadEngine({
+
+      media,
+
+      queue,
+
+      files: {
+
+        async getLocalMedia(id) {
+
+          return id === item.id
+
+            ? {
+
+                processed: blob,
+
+                originalHash: hash,
+
+                processedHash: hash
+
+              }
+
+            : null;
+
+        }
+
+      },
+
+      lock: operation => operation(),
+
+      permitted: () => true,
+
+      resolveStorage: async id =>
+
+        storages.find(storage => storage.id === id) || null,
+
+      candidates: async options => {
+
+        candidateCalls++;
+
+        return storages.filter(storage =>
+
+          storage.enabled &&
+
+          storage.writable &&
+
+          storage.acceptUploads &&
+
+          storage.purpose === options.purpose &&
+
+          storage.visibility === options.visibility &&
+
+          calculateStorageCapacity({
+
+            reportedSizeKB: storage.reportedSizeKB,
+
+            estimatedSizeKB: storage.estimatedSizeKB,
+
+            maxSizeKB: storage.maxSizeKB,
+
+            incomingBytes: options.estimatedBytes
+
+          }).fits
+
+        ).sort((a, b) => {
+
+          if (a.id === b.id) return 0;
+
+          if (a.id === options.preferredStorageId) return -1;
+
+          if (b.id === options.preferredStorageId) return 1;
+
+          return a.priority - b.priority;
+
+        });
+
+      },
+
+      verifyStorage: async () => ({
+
+        status: "verified"
+
+      }),
+
+      inspect: async (storageId, path) => {
+
+        inspectCalls++;
+
+        return remote.get(
+
+          `${storageId}/${path}`
+
+        ) || null;
+
+      },
+
+      upload: async (storageId, path, file) => {
+
+        assert(file.size === blob.size);
+
+        const key = `${storageId}/${path}`;
+
+        assert(
+
+          !remote.has(key),
+
+          "Unexpected remote overwrite"
+
+        );
+
+        const value = {
+
+          sha,
+
+          size: file.size
+
+        };
+
+        remote.set(key, value);
+
+        writes.push({
+
+          storageId,
+
+          path,
+
+          size: file.size
+
+        });
+
+        if (interruptNextWrite) {
+
+          interruptNextWrite = false;
+
+          const error = new Error("Simulated interrupted write");
+
+          error.code = "WRITE_RESULT_UNCERTAIN";
+
+          throw error;
+
+        }
+
+        return value;
+
+      },
+
+      verifyPublic: async (storageId, path) => {
+
+        publicChecks++;
+
+        return {
+
+          ...(remote.get(`${storageId}/${path}`) || {}),
+
+          verified: remote.has(`${storageId}/${path}`)
+
+        };
+
+      },
+
+      recordWriteCheck: (storageId, confirmed, bytes) => {
+
+        writeChecks.push({
+
+          storageId,
+
+          confirmed,
+
+          bytes
+
+        });
+
+      }
+
+    });
+
+    return {
+
+      id: item.id,
+
+      blob,
+
+      engine,
+
+      storages,
+
+      writes,
+
+      writeChecks,
+
+      remote,
+
+      media,
+
+      queue,
+
+      candidateCalls: () => candidateCalls,
+
+      publicChecks: () => publicChecks,
+
+      inspectCalls: () => inspectCalls,
+
+      interruptWrite() {
+
+        interruptNextWrite = true;
+
+      }
+
+    };
+
+  }
+
+  /* ==============================================
+     Remote performance diagnostics
+  ============================================== */
+
+  async function runTests() {
+
+    const started = performance.now();
+
+    results = [];
+
+    metrics = {};
+
+    /* 01 */
+
+    await test("Versions / All updated engines loaded", () => {
+
+      assert(MEDIA_MODEL_VERSION === "1.1.0");
+
+      assert(STORAGE_REGISTRY_VERSION === "1.3.0");
+
+      assert(UPLOAD_ENGINE_VERSION === "1.1.0");
+
+      assert(MEDIA_SCHEMA_VERSION === 1);
+
+    });
+
+    /* 02 */
+
+    await test("Paths / New image receives deterministic shard", () => {
+
+      assert(
+
+        createMediaPath(queued()) ===
+
+        `images/ab/${FIXED_ID}.png`
+
+      );
+
+    });
+
+    /* 03 */
+
+    await test("Paths / Stable across repeated calls", () => {
+
+      const item = queued();
+
+      const first = createMediaPath(item);
+
+      for (let i = 0; i < 100; i++) {
+
+        assert(createMediaPath(item) === first);
+
+      }
+
+    });
+
+    /* 04 */
+
+    await test("Paths / All supported extensions", () => {
+
+      for (const [mimeType, extension] of
+
+        Object.entries(MEDIA_FORMATS)
+
+      ) {
+
+        assert(
+
+          createMediaPath(queued({ mimeType })) ===
+
+          `images/ab/${FIXED_ID}.${extension}`
+
+        );
+
+      }
+
+    });
+
+    /* 05 */
+
+    await test("Paths / Custom identifiers remain supported", () => {
+
+      const item = queued({
+
+        id: "legacy-custom-image"
+
+      });
+
+      const path = createMediaPath(item);
+
+      assert(
+
+        /^images\/[a-f0-9]{2}\/legacy-custom-image\.png$/
+
+          .test(path)
+
+      );
+
+      assert(createMediaPath(item) === path);
+
+    });
+
+    /* 06 */
+
+    await test("Paths / Legacy publication remains unchanged", () => {
+
+      const item = published({
+
+        legacy: true
+
+      });
+
+      const restored = normalizeMedia(
+
+        structuredClone(item)
+
+      );
+
+      assert(
+
+        restored.destination.path ===
+
+        `images/${FIXED_ID}.png`
+
+      );
+
+      assert(
+
+        createMediaPath(restored) === item.destination.path
+
+      );
+
+    });
+
+    /* 07 */
+
+    await test("Paths / Sharded publication remains unchanged", () => {
+
+      const item = published();
+
+      assert(
+
+        normalizeMedia(item).destination.path ===
+
+        `images/ab/${FIXED_ID}.png`
+
+      );
+
+    });
+
+    /* 08 */
+
+    await test("Paths / Rename does not modify destination", () => {
+
+      const item = published({
+
+        legacy: true
+
+      });
+
+      const renamed = renameMedia(
+
+        item,
+
+        "Renamed image"
+
+      );
+
+      assert(renamed.id === item.id);
+
+      assert(
+
+        renamed.destination.path === item.destination.path
+
+      );
+
+    });
+
+    /* 09 */
+
+    await test("Paths / Invalid shard rejected", async () => {
+
+      const item = assigned();
+
+      await rejects(
+
+        () => normalizeMedia({
+
+          ...item,
+
+          destination: {
+
+            ...item.destination,
+
+            path: `images/ff/${FIXED_ID}.png`
+
+          }
+
+        }),
+
+        "INVALID_MEDIA_PATH"
+
+      );
+
+    });
+
+    /* 10 */
+
+    await test("Paths / Path traversal rejected", async () => {
+
+      const item = assigned();
+
+      await rejects(
+
+        () => normalizeMedia({
+
+          ...item,
+
+          destination: {
+
+            ...item.destination,
+
+            path: `images/../${FIXED_ID}.png`
+
+          }
+
+        }),
+
+        "INVALID_MEDIA_PATH"
+
+      );
+
+    });
+
+    /* 11 */
+
+    await test("Paths / Assigned repository cannot change", async () => {
+
+      const item = assigned();
+
+      await rejects(
+
+        () => transitionMedia(item, "verifying", {
+
+          destination: {
+
+            ...item.destination,
+
+            storageId: "media-02"
+
+          }
+
+        }),
+
+        "DESTINATION_LOCKED"
+
+      );
+
+    });
+
+    /* 12 */
+
+    await test("Paths / Assigned legacy path cannot change", async () => {
+
+      const item = assigned({
+
+        legacy: true
+
+      });
+
+      await rejects(
+
+        () => transitionMedia(item, "verifying", {
+
+          destination: {
+
+            ...item.destination,
+
+            path: `images/ab/${FIXED_ID}.png`
+
+          }
+
+        }),
+
+        "DESTINATION_LOCKED"
+
+      );
+
+    });
+
+    /* 13 */
+
+    await test("Scale / 10000 paths distributed across 256 shards", () => {
+
+      const started = performance.now();
+
+      const paths = new Set();
+
+      const folders = new Map();
+
+      for (let i = 0; i < 10000; i++) {
+
+        const item = queued({
+
+          id: `media-${crypto.randomUUID()}`
+
+        });
+
+        const path = createMediaPath(item);
+
+        const folder = path.split("/")[1];
+
+        assert(!paths.has(path));
+
+        paths.add(path);
+
+        folders.set(
+
+          folder,
+
+          (folders.get(folder) || 0) + 1
+
+        );
+
+      }
+
+      const counts = [...folders.values()];
+
+      assert(paths.size === 10000);
+
+      assert(folders.size === 256);
+
+      metrics.pathGenerationMs = Math.round(
+
+        performance.now() - started
+
+      );
+
+      metrics.shardDistribution = {
+
+        images: paths.size,
+
+        folders: folders.size,
+
+        minimum: Math.min(...counts),
+
+        maximum: Math.max(...counts),
+
+        average: paths.size / folders.size
+
+      };
+
+    });
+
+    /* 14 */
+
+    await test("Capacity / Reported repository size", () => {
+
+      const result = calculateStorageCapacity({
+
+        reportedSizeKB: 100,
+
+        maxSizeKB: 1000,
+
+        incomingBytes: 10240
+
+      });
+
+      assert(result.sizeKB === 100);
+
+      assert(result.remainingKB === 900);
+
+      assert(result.projectedSizeKB === 110);
+
+      assert(result.fits);
+
+    });
+
+    /* 15 */
+
+    await test("Capacity / Session estimate prevents stale undercount", () => {
+
+      const result = calculateStorageCapacity({
+
+        reportedSizeKB: 100,
+
+        estimatedSizeKB: 150,
+
+        maxSizeKB: 1000
+
+      });
+
+      assert(result.sizeKB === 150);
+
+      assert(result.remainingKB === 850);
+
+    });
+
+    /* 16 */
+
+    await test("Capacity / Larger remote size takes precedence", () => {
+
+      const result = calculateStorageCapacity({
+
+        reportedSizeKB: 200,
+
+        estimatedSizeKB: 150,
+
+        maxSizeKB: 1000
+
+      });
+
+      assert(result.sizeKB === 200);
+
+    });
+
+    /* 17 */
+
+    await test("Capacity / Incoming bytes rounded conservatively", () => {
+
+      const result = calculateStorageCapacity({
+
+        reportedSizeKB: 100,
+
+        maxSizeKB: 1000,
+
+        incomingBytes: 1025
+
+      });
+
+      assert(result.incomingKB === 2);
+
+      assert(result.projectedSizeKB === 102);
+
+    });
+
+    /* 18 */
+
+    await test("Capacity / Full repository rejected", () => {
+
+      const result = calculateStorageCapacity({
+
+        reportedSizeKB: 1000,
+
+        maxSizeKB: 1000,
+
+        incomingBytes: 1
+
+      });
+
+      assert(result.capacityReached);
+
+      assert(!result.fits);
+
+      assert(result.remainingKB === 0);
+
+    });
+
+    /* 19 */
+
+    await test("Capacity / Incoming file exceeds remaining space", () => {
+
+      const result = calculateStorageCapacity({
+
+        reportedSizeKB: 998,
+
+        maxSizeKB: 1000,
+
+        incomingBytes: 4096
+
+      });
+
+      assert(!result.capacityReached);
+
+      assert(!result.fits);
+
+    });
+
+    /* 20 */
+
+    await test("Capacity / Unknown size and invalid inputs handled", async () => {
+
+      const limited = calculateStorageCapacity({
+
+        maxSizeKB: 1000
+
+      });
+
+      assert(!limited.fits);
+
+      const unlimited = calculateStorageCapacity({
+
+        maxSizeKB: null
+
+      });
+
+      assert(unlimited.fits);
+
+      await rejects(
+
+        () => calculateStorageCapacity({
+
+          incomingBytes: -1
+
+        })
+
+      );
+
+      await rejects(
+
+        () => calculateStorageCapacity({
+
+          maxSizeKB: 0
+
+        })
+
+      );
+
+    });
+
+    /* 21 */
+
+    await test("Routing / Full preferred storage bypassed", async () => {
+
+      const fixture = await createUploadFixture({
+
+        preferredStorageId: "media-01"
+
+      });
+
+      const result = await fixture.engine.publishImage(
+
+        fixture.id,
+
+        { confirmed: true }
+
+      );
+
+      assert(
+
+        result.published,
+
+        JSON.stringify(result)
+
+      );
+
+      assert(result.storageId === "media-02");
+
+      assert(fixture.writes.length === 1);
+
+      assert(
+
+        result.path ===
+
+        `images/ab/${FIXED_ID}.png`
+
+      );
+
+      assert(fixture.writeChecks.length === 1);
+
+      assert(
+
+        fixture.writeChecks[0].bytes ===
+
+        fixture.blob.size
+
+      );
+
+    });
+
+    /* 22 */
+
+    await test("Routing / Private image stays in private storage", async () => {
+
+      const fixture = await createUploadFixture({
+
+        visibility: "private",
+
+        preferredStorageId: "media-02"
+
+      });
+
+      const result = await fixture.engine.publishImage(
+
+        fixture.id,
+
+        { confirmed: true }
+
+      );
+
+      assert(
+
+        result.published,
+
+        JSON.stringify(result)
+
+      );
+
+      assert(result.storageId === "private-01");
+
+      assert(result.url === null);
+
+      assert(fixture.publicChecks() === 0);
+
+    });
+
+    /* 23 */
+
+    await test("Routing / No available capacity prevents writes", async () => {
+
+      const fixture = await createUploadFixture();
+
+      fixture.storages[1].estimatedSizeKB = 1000;
+
+      const result = await fixture.engine.publishImage(
+
+        fixture.id,
+
+        { confirmed: true }
+
+      );
+
+      assert(!result.published);
+
+      assert(result.code === "NO_UPLOAD_STORAGE");
+
+      assert(fixture.writes.length === 0);
+
+    });
+
+    /* 24 */
+
+    await test("Recovery / Legacy destination reused after explicit retry", async () => {
+
+      const fixture = await createUploadFixture({
+
+        legacyDestination: true,
+
+        preferredStorageId: "media-02"
+
+      });
+
+      const result = await fixture.engine.publishImage(
+
+        fixture.id,
+
+        {
+
+          confirmed: true,
+
+          retryFailed: true
+
+        }
+
+      );
+
+      assert(
+
+        result.published,
+
+        JSON.stringify(result)
+
+      );
+
+      assert(result.storageId === "media-01");
+
+      assert(result.path === `images/${FIXED_ID}.png`);
+
+      assert(fixture.writes.length === 1);
+
+    });
+
+    /* 25 */
+
+    await test("Recovery / Interrupted sharded write is not repeated", async () => {
+
+      const fixture = await createUploadFixture();
+
+      fixture.interruptWrite();
+
+      const first = await fixture.engine.publishImage(
+
+        fixture.id,
+
+        { confirmed: true }
+
+      );
+
+      assert(!first.published);
+
+      assert(first.code === "WRITE_RESULT_UNCERTAIN");
+
+      const second = await fixture.engine.publishImage(
+
+        fixture.id,
+
+        { confirmed: true }
+
+      );
+
+      assert(
+
+        second.published,
+
+        JSON.stringify(second)
+
+      );
+
+      assert(second.storageId === "media-02");
+
+      assert(
+
+        second.path === `images/ab/${FIXED_ID}.png`
+
+      );
+
+      assert(fixture.writes.length === 1);
+
+      const calls = fixture.candidateCalls();
+
+      const repeated = await fixture.engine.publishImage(
+
+        fixture.id,
+
+        { confirmed: true }
+
+      );
+
+      assert(repeated.published);
+
+      assert(repeated.url === second.url);
+
+      assert(fixture.writes.length === 1);
+
+      assert(fixture.candidateCalls() === calls);
+
+      metrics.recovery = {
+
+        remoteWrites: fixture.writes.length,
+
+        candidateCalls: fixture.candidateCalls(),
+
+        inspections: fixture.inspectCalls(),
+
+        publicChecks: fixture.publicChecks()
+
+      };
+
+    });
+
+    /* 26 */
+
+    await test("Production / Capacity status contract available", async () => {
+
+      const storages = await getStorageStatuses();
+
+      assert(Array.isArray(storages));
+
+      assert(storages.length > 0);
+
+      for (const storage of storages) {
+
+        assert(
+
+          Object.hasOwn(storage, "reportedSizeKB")
+
+        );
+
+        assert(
+
+          Object.hasOwn(storage, "estimatedSizeKB")
+
+        );
+
+        assert(
+
+          Object.hasOwn(storage, "remainingKB")
+
+        );
+
+        assert(storage.capacityApproximate === true);
+
+        assert(
+
+          typeof storage.eligibleForUpload === "boolean"
+
+        );
+
+      }
+
+      metrics.configuredStorages = storages.length;
+
+    });
+
+    durationMs = Math.round(
+
+      performance.now() - started
+
+    );
+
+    render();
+
+  }
+
+  /* ==============================================
+     Diagnostics interface
+  ============================================== */
+
+  function render() {
+
+    const passed = results.filter(
+
+      item => item.status === "PASS"
+
+    ).length;
+
+    const failed = results.filter(
+
+      item => item.status === "FAIL"
+
+    ).length;
+
+    $("passed").textContent = passed;
+
+    $("failed").textContent = failed;
+
+    $("results").replaceChildren();
+
+    for (const item of results) {
+
+      const row = document.createElement("div");
+
+      row.className = `result is-${
+
+        item.status === "PASS" ? "passed" : "failed"
+
+      }`;
+
+      const status = document.createElement("span");
+
+      status.className = "result-status";
+
+      status.textContent = item.status;
+
+      const content = document.createElement("div");
+
+      content.textContent = item.name +
+
+        (item.error ? ` · ${item.error}` : "");
+
+      const duration = document.createElement("span");
+
+      duration.className = "result-duration";
+
+      duration.textContent = `${item.durationMs} ms`;
+
+      row.append(status, content, duration);
+
+      $("results").append(row);
+
+    }
+
+    $("report").value = JSON.stringify({
+
+      suite: "hosting-remote-performance",
+
+      version: VERSION,
+
+      mediaModelVersion: MEDIA_MODEL_VERSION,
+
+      storageRegistryVersion: STORAGE_REGISTRY_VERSION,
+
+      uploadEngineVersion: UPLOAD_ENGINE_VERSION,
+
+      mediaSchemaVersion: MEDIA_SCHEMA_VERSION,
+
+      browser: navigator.userAgent,
+
+      total: results.length,
+
+      expectedTests: EXPECTED,
+
+      passed,
+
+      failed,
+
+      complete:
+
+        results.length === EXPECTED &&
+
+        failed === 0,
+
+      durationMs,
+
+      metrics,
+
+      coverage: {
+
+        deterministicSharding: true,
+
+        legacyPathCompatibility: true,
+
+        stableDestination: true,
+
+        pathValidation: true,
+
+        pathGeneration10000: true,
+
+        capacityCalculation: true,
+
+        simulatedStorageSelection: true,
+
+        visibilityProtection: true,
+
+        confirmedWriteByteAccounting: true,
+
+        uncertainWriteRecovery: true,
+
+        productionStatusRead: true,
+
+        actualRemoteCacheMeasurement: false,
+
+        realGitHubWrites: false
+
+      },
+
+      results
+
+    }, null, 2);
+
+    $("run").disabled = busy;
+
+    $("copy").disabled = busy || !results.length;
+
+  }
+
+  $("run").onclick = async () => {
+
+    if (busy) return;
+
+    busy = true;
+
+    render();
+
+    $("message").textContent =
+
+      "Выполняется диагностика…";
+
+    try {
+
+      await navigator.locks.request(
+
+        "dual:diagnostics:remote-performance",
+
+        { mode: "exclusive" },
+
+        runTests
+
+      );
+
+      $("message").textContent =
+
+        "Диагностика завершена.";
+
+    } catch (error) {
+
+      $("message").textContent = error.message;
+
+    } finally {
+
+      busy = false;
+
+      render();
+
+    }
+
+  };
+
+  $("copy").onclick = async () => {
+
+    try {
+
+      await navigator.clipboard.writeText(
+
+        $("report").value
+
+      );
+
+      $("message").textContent = "Отчёт скопирован.";
+
+    } catch {
+
+      $("report").focus();
+
+      $("report").select();
+
+    }
+
+  };
+
+  render();
+
+</script>
+
+</body>
+</html>
