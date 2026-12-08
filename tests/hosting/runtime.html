@@ -171,7 +171,7 @@
 
     <span>DUAL. / Hosting / Runtime Diagnostics</span>
 
-    <span>Version 1.0.0</span>
+    <span>Version 1.1.0</span>
 
   </footer>
 
@@ -961,6 +961,160 @@
 
     });
 
+    await test("Retry / Public verification is deferred", async () => {
+
+      const f = fixture();
+
+      await f.authorize();
+
+      f.item.status = "uncertain";
+
+      f.setFailure("PUBLIC_VERIFICATION_FAILED");
+
+      await f.runtime.runOnce();
+
+      const intent = await f.intent();
+
+      assert(intent.status === "active");
+
+      assert(intent.errorHistory.length === 1);
+
+      assert(intent.errorHistory[0].code ===
+        "PUBLIC_VERIFICATION_FAILED");
+
+      assert(intent.errorHistory[0].action === "deferred");
+
+      f.setFailure(null);
+
+      f.advance(15001);
+
+      await f.runtime.runOnce();
+
+      assert((await f.intent()).status === "completed");
+
+    });
+
+    await test("History / Error survives successful publication", async () => {
+
+      const f = fixture();
+
+      await f.authorize();
+
+      f.setFailure("NETWORK_ERROR");
+
+      await f.runtime.runOnce();
+
+      f.setFailure(null);
+
+      f.advance(15001);
+
+      await f.runtime.runOnce();
+
+      const intent = await f.intent();
+
+      assert(intent.status === "completed");
+
+      assert(intent.lastError === null);
+
+      assert(intent.errorHistory.length === 1);
+
+      assert(intent.errorHistory[0].code === "NETWORK_ERROR");
+
+    });
+
+    await test("History / Block survives renewed authorization", async () => {
+
+      const f = fixture();
+
+      await f.authorize();
+
+      f.setFailure("REMOTE_CONTENT_MISMATCH");
+
+      await f.runtime.runOnce();
+
+      assert((await f.intent()).status === "blocked");
+
+      const history = (await f.intent()).errorHistory;
+
+      assert(history.length === 1);
+
+      assert(history[0].action === "blocked");
+
+      await f.authorize();
+
+      const renewed = await f.intent();
+
+      assert(renewed.status === "active");
+
+      assert(renewed.lastError === null);
+
+      assert(renewed.errorHistory.length === 1);
+
+      assert(renewed.errorHistory[0].code ===
+        "REMOTE_CONTENT_MISMATCH");
+
+    });
+
+    await test("History / Older records remain compatible", async () => {
+
+      const f = fixture();
+
+      await f.authorize();
+
+      const record = await f.store.get(f.id);
+
+      const legacy = { ...record.intent };
+
+      delete legacy.errorHistory;
+
+      await f.store.save(legacy, record.revision);
+
+      const restored = await f.intent();
+
+      assert(restored.status === "active");
+
+      assert(Array.isArray(restored.errorHistory));
+
+      assert(restored.errorHistory.length === 0);
+
+    });
+
+    await test("History / Bounded safe error history", async () => {
+
+      const f = fixture();
+
+      await f.authorize();
+
+      f.setFailure("NETWORK_ERROR");
+
+      for (let i = 0; i < 25; i++) {
+
+        await f.runtime.runOnce();
+
+        f.advance(300001);
+
+      }
+
+      const intent = await f.intent();
+
+      assert(intent.failures === 25);
+
+      assert(intent.errorHistory.length === 20);
+
+      for (const entry of intent.errorHistory) {
+
+        assert(entry.code === "NETWORK_ERROR");
+
+        assert(entry.action === "deferred");
+
+        assert(Number.isFinite(Date.parse(entry.timestamp)));
+
+        assert(Object.keys(entry).length === 3);
+
+      }
+
+    });
+
     await test("Lifecycle / Start runs recovery and authorized queue", async () => {
 
       const f = fixture();
@@ -1292,7 +1446,7 @@
 
       suite: "hosting-upload-runtime",
 
-      version: "1.0.0",
+      version: "1.1.0",
 
       browser: navigator.userAgent,
 
