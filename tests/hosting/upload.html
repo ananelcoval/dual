@@ -1,0 +1,644 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  >
+
+  <meta name="robots" content="noindex, nofollow">
+
+  <title>DUAL. — Upload Diagnostics</title>
+
+  <link rel="stylesheet" href="../diagnostics.css">
+
+  <style>
+
+    .upload-suite {
+      margin: 24px 0;
+    }
+
+    .upload-suite-title {
+      font-size: 16px;
+      margin: 20px 0 12px;
+    }
+
+    .upload-report {
+      width: 100%;
+      min-height: 260px;
+      box-sizing: border-box;
+    }
+
+    .upload-note {
+      font-size: 12px;
+      line-height: 1.7;
+      opacity: .8;
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+  <main class="diagnostics-shell">
+
+    <header class="diagnostics-header">
+
+      <div>
+
+        <div class="brand">DUAL.</div>
+
+        <div class="eyebrow">
+          Hosting / Upload Engine
+        </div>
+
+        <h1 class="diagnostics-title">
+          Диагностика загрузки
+        </h1>
+
+        <p class="diagnostics-subtitle">
+          Очередь, импорт, публикация,
+          целостность и восстановление.
+        </p>
+
+      </div>
+
+      <a class="button secondary" href="../index.html">
+        Центр диагностики
+      </a>
+
+    </header>
+
+    <section class="summary">
+
+      <div class="metric">
+
+        <div class="metric-label">Всего</div>
+
+        <div class="metric-value" id="total">—</div>
+
+      </div>
+
+      <div class="metric is-passed">
+
+        <div class="metric-label">Пройдено</div>
+
+        <div class="metric-value" id="passed">—</div>
+
+      </div>
+
+      <div class="metric is-failed">
+
+        <div class="metric-label">Ошибок</div>
+
+        <div class="metric-value" id="failed">—</div>
+
+      </div>
+
+      <div class="metric">
+
+        <div class="metric-label">Время</div>
+
+        <div class="metric-value" id="duration">—</div>
+
+      </div>
+
+    </section>
+
+    <section class="control-panel">
+
+      <div class="actions">
+
+        <button class="button" id="run" disabled>
+          Запустить все тесты
+        </button>
+
+        <button class="button secondary" id="copy" disabled>
+          Скопировать отчёт
+        </button>
+
+      </div>
+
+      <p class="upload-note">
+
+        Используются изолированные данные и
+        временная база IndexedDB.
+
+        Реальные запросы на публикацию
+        в GitHub не выполняются.
+
+      </p>
+
+    </section>
+
+    <div class="message" id="message" role="status">
+
+      Загрузка диагностических модулей…
+
+    </div>
+
+    <section id="results"></section>
+
+    <section class="section">
+
+      <h2 class="section-title">
+        Диагностический отчёт
+      </h2>
+
+      <textarea
+
+        class="report-output upload-report"
+
+        id="report"
+
+        aria-label="Диагностический отчёт"
+
+        readonly
+
+      ></textarea>
+
+    </section>
+
+    <footer class="diagnostics-footer">
+
+      <span>DUAL. / Hosting / Upload Diagnostics</span>
+
+      <span>Version 1.0.0</span>
+
+    </footer>
+
+  </main>
+
+  <script type="module">
+
+    const $ = id => document.getElementById(id);
+
+    let busy = false;
+
+    let suites = [];
+
+    let reports = [];
+
+    let started = null;
+
+    let finished = null;
+
+    /* ==============================================
+       Interface
+    ============================================== */
+
+    function element(tag, text = "", className = "") {
+
+      const node = document.createElement(tag);
+
+      node.textContent = text;
+
+      if (className) node.className = className;
+
+      return node;
+
+    }
+
+    function message(text, status = "") {
+
+      $("message").textContent = text;
+
+      $("message").className = status
+
+        ? `message is-${status}`
+
+        : "message";
+
+    }
+
+    /* ==============================================
+       Reporting
+    ============================================== */
+
+    function summarize() {
+
+      return {
+
+        suite: "hosting-upload-diagnostics",
+
+        version: "1.0.0",
+
+        browser: navigator.userAgent,
+
+        total: reports.reduce(
+
+          (sum, item) => sum + item.total,
+
+          0
+
+        ),
+
+        passed: reports.reduce(
+
+          (sum, item) => sum + item.passed,
+
+          0
+
+        ),
+
+        failed: reports.reduce(
+
+          (sum, item) => sum + item.failed,
+
+          0
+
+        ),
+
+        skipped: reports.reduce(
+
+          (sum, item) => sum + item.skipped,
+
+          0
+
+        ),
+
+        completedSuites: reports.length,
+
+        expectedSuites: 2,
+
+        complete: finished !== null && reports.length === 2,
+
+        durationMs:
+
+          started === null
+
+            ? 0
+
+            : Math.round(
+
+                (finished ?? performance.now()) - started
+
+              ),
+
+        reports
+
+      };
+
+    }
+
+    function render() {
+
+      const report = summarize();
+
+      $("total").textContent = report.total;
+
+      $("passed").textContent = report.passed;
+
+      $("failed").textContent = report.failed;
+
+      $("duration").textContent =
+
+        `${(report.durationMs / 1000).toFixed(2)} с`;
+
+      $("results").replaceChildren();
+
+      for (const suite of reports) {
+
+        const section = element(
+
+          "section", "", "upload-suite"
+
+        );
+
+        section.append(
+
+          element(
+
+            "h2",
+
+            `${suite.name} · ${suite.passed}/${suite.total}`,
+
+            "upload-suite-title"
+
+          )
+
+        );
+
+        for (const [index, item] of suite.results.entries()) {
+
+          const row = element(
+
+            "div", "",
+
+            `result is-${
+
+              item.status === "PASS"
+
+                ? "passed"
+
+                : item.status === "SKIP"
+
+                  ? "skipped"
+
+                  : "failed"
+
+            }`
+
+          );
+
+          const content = element("div");
+
+          content.append(
+
+            element(
+
+              "div",
+
+              `${String(index + 1).padStart(3, "0")}. ${item.name}`,
+
+              "result-name"
+
+            )
+
+          );
+
+          if (item.error) {
+
+            content.append(
+
+              element(
+
+                "div",
+
+                item.error,
+
+                "result-error"
+
+              )
+
+            );
+
+          }
+
+          row.append(
+
+            element(
+
+              "span",
+
+              item.status,
+
+              "result-status"
+
+            ),
+
+            content,
+
+            element(
+
+              "span",
+
+              `${Math.round(item.duration || 0)} ms`,
+
+              "result-duration"
+
+            )
+
+          );
+
+          section.append(row);
+
+        }
+
+        $("results").append(section);
+
+      }
+
+      $("report").value = JSON.stringify(
+
+        report,
+
+        null,
+
+        2
+
+      );
+
+    }
+
+    /* ==============================================
+       Execute tests
+    ============================================== */
+
+    async function run() {
+
+      if (busy || suites.length !== 2) return;
+
+      busy = true;
+
+      $("run").disabled = true;
+
+      $("copy").disabled = true;
+
+      reports = [];
+
+      started = performance.now();
+
+      finished = null;
+
+      render();
+
+      try {
+
+        for (const suite of suites) {
+
+          message(
+
+            `Выполняется: ${suite.name}`,
+
+            "running"
+
+          );
+
+          try {
+
+            reports.push(
+
+              await suite.run()
+
+            );
+
+          } catch (error) {
+
+            reports.push({
+
+              suite: suite.id,
+
+              name: suite.name,
+
+              valid: false,
+
+              total: 1,
+
+              passed: 0,
+
+              failed: 1,
+
+              skipped: 0,
+
+              results: [
+
+                {
+
+                  name: "Suite execution",
+
+                  status: "FAIL",
+
+                  error: error.message,
+
+                  duration: 0
+
+                }
+
+              ]
+
+            });
+
+          }
+
+          render();
+
+        }
+
+        finished = performance.now();
+
+        const report = summarize();
+
+        message(
+
+          `${report.passed} PASS · ` +
+
+          `${report.failed} FAIL · ` +
+
+          `${report.skipped} SKIP`,
+
+          report.failed ? "failed" : "passed"
+
+        );
+
+      } finally {
+
+        finished = performance.now();
+
+        busy = false;
+
+        $("run").disabled = false;
+
+        $("copy").disabled = false;
+
+        render();
+
+      }
+
+    }
+
+    /* ==============================================
+       Module loading
+    ============================================== */
+
+    async function initialize() {
+
+      try {
+
+        const publication = await import(
+
+          "./upload-engine.test.js"
+
+        );
+
+        const integration = await import(
+
+          "./upload-integration.test.js"
+
+        );
+
+        suites = [
+
+          {
+
+            id: "hosting-upload-engine",
+
+            name: "Publication Engine",
+
+            run: publication.runUploadEngineTests
+
+          },
+
+          {
+
+            id: "hosting-upload-integration",
+
+            name: "Upload Integration",
+
+            run: integration.runUploadIntegrationTests
+
+          }
+
+        ];
+
+        if (suites.some(item => typeof item.run !== "function")) {
+
+          throw new Error("Diagnostic function missing");
+
+        }
+
+        $("run").disabled = false;
+
+        message("Диагностика готова к запуску.");
+
+      } catch (error) {
+
+        message(
+
+          `Ошибка загрузки модулей: ${error.message}`,
+
+          "failed"
+
+        );
+
+      }
+
+    }
+
+    $("run").addEventListener("click", run);
+
+    $("copy").addEventListener("click", async () => {
+
+      try {
+
+        await navigator.clipboard.writeText(
+
+          $("report").value
+
+        );
+
+        message("Отчёт скопирован.", "passed");
+
+      } catch {
+
+        $("report").focus();
+
+        $("report").select();
+
+      }
+
+    });
+
+    void initialize();
+
+  </script>
+
+</body>
+
+</html>
