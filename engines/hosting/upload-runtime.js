@@ -2,7 +2,7 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Upload Runtime & Recovery
-   Version 1.1.0
+   Version 1.2.0
 ================================================== */
 
 import {
@@ -30,7 +30,15 @@ import {
   recoverImports
 } from "./import-engine.js";
 
-export const UPLOAD_RUNTIME_VERSION = "1.1.0";
+import {
+  HOSTING_METADATA_PROVIDER
+} from "./metadata-storage.js";
+
+import {
+  registerMetadataGateway
+} from "./metadata-migration.js";
+
+export const UPLOAD_RUNTIME_VERSION = "1.2.0";
 
 const PREFIX = "hosting/publication-intents";
 
@@ -253,7 +261,9 @@ function key(id) {
 
 export function createPublicationStore({
 
-  provider = "local"
+  provider = "local",
+
+  index = null
 
 } = {}) {
 
@@ -378,13 +388,81 @@ export function createPublicationStore({
 
   }
 
+  async function active() {
+
+    if (!index?.query) {
+
+      return (await all()).filter(
+
+        record => record.intent.status === "active"
+
+      );
+
+    }
+
+    const records = [];
+
+    let offset = 0;
+
+    while (true) {
+
+      const page = await index.query({
+
+        kind: "intent",
+
+        status: "active",
+
+        offset,
+
+        limit: 500
+
+      });
+
+      for (const record of page.items) {
+
+        const intent = normalizeIntent(record.data);
+
+        if (intent.status === "active") {
+
+          records.push({
+
+            intent,
+
+            revision: record.revision
+
+          });
+
+        }
+
+      }
+
+      if (!page.hasMore || !page.items.length) break;
+
+      offset += page.items.length;
+
+    }
+
+    return records.sort((a, b) =>
+
+      a.intent.confirmedAt.localeCompare(
+
+        b.intent.confirmedAt
+
+      )
+
+    );
+
+  }
+
   return Object.freeze({
 
     get,
 
     save,
 
-    all
+    all,
+
+    active
 
   });
 
@@ -739,7 +817,7 @@ export function createUploadRuntime({
 
     return lock(async () => {
 
-      const records = await store.all();
+      const records = await store.active();
 
       let paused = 0;
 
@@ -952,7 +1030,7 @@ export function createUploadRuntime({
 
     }
 
-    const records = await store.all();
+    const records = await store.active();
 
     for (const entry of records) {
 
@@ -1189,7 +1267,17 @@ export function createUploadRuntime({
 
 }
 
-export const uploadRuntime = createUploadRuntime();
+export const uploadRuntime = createUploadRuntime({
+
+  store: createPublicationStore({
+
+    provider: HOSTING_METADATA_PROVIDER,
+
+    index: registerMetadataGateway()
+
+  })
+
+});
 
 export const {
 
