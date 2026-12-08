@@ -175,10 +175,10 @@
       <label for="mode">Режим</label>
 
       <select id="mode">
-        <option value="smart">Smart</option>
-        <option value="detail">Detail</option>
-        <option value="compact">Compact</option>
-        <option value="original">Original</option>
+        <option value="smart">Smart · 1400 px</option>
+        <option value="detail">Detail · 1600 px</option>
+        <option value="compact">Compact · 1200 px</option>
+        <option value="original">Original · Без обработки</option>
       </select>
 
       <label>
@@ -272,7 +272,7 @@
 
     <footer class="diagnostics-footer">
       <span>DUAL. / Hosting / Processing</span>
-      <span>Version 1.0.0</span>
+      <span>Version 1.1.0</span>
     </footer>
 
   </main>
@@ -336,7 +336,22 @@
         "Использован PNG для сохранения прозрачности",
 
       DETAIL_QUALITY_PROTECTED:
-        "Обработка не прошла проверку качества"
+        "Обработка не прошла проверку качества",
+
+      PNG_NATIVE_OPTIMIZED:
+        "Использован оптимизатор PNG от DUAL",
+
+      PNG_OPTIMIZER_REJECTED:
+        "Дополнительное сжатие не прошло проверку",
+
+      PNG_OPTIMIZER_FAILED:
+        "Дополнительное сжатие недоступно",
+
+      PNG_OPTIMIZER_UNAVAILABLE:
+        "Браузер не поддерживает CompressionStream",
+
+      JPEG_FALLBACK:
+        "Использован JPEG для непрозрачного изображения"
 
     };
 
@@ -632,7 +647,7 @@
 
         suite: "hosting-processing-visual",
 
-        version: "1.0.0",
+        version: "1.1.0",
 
         browser: navigator.userAgent,
 
@@ -641,6 +656,24 @@
         passed: successful.length,
 
         failed: records.length - successful.length,
+
+        optimized: successful.filter(
+
+          item => item.optimized
+
+        ).length,
+
+        originalPreserved: successful.filter(
+
+          item => !item.optimized
+
+        ).length,
+
+        uploadable: successful.filter(
+
+          item => item.uploadable
+
+        ).length,
 
         originalBytes: before,
 
