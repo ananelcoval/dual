@@ -2,10 +2,14 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Image Processing
-   Version 1.2.0
+   Version 1.3.0
 ================================================== */
+import {
+  optimizePNG,
+  isPNGOptimizerAvailable
+} from "./png-optimizer.js";
 
-export const PROCESSING_VERSION = "1.2.0";
+export const PROCESSING_VERSION = "1.3.0";
 
 export const PROCESSING_MODES = Object.freeze({
 
@@ -25,7 +29,7 @@ export const PROCESSING_POLICIES = Object.freeze({
 
     quality: 0.92,
 
-    maxSide: 1800,
+    maxSide: 1400,
 
     minSaving: 0.10
 
@@ -35,7 +39,7 @@ export const PROCESSING_POLICIES = Object.freeze({
 
     quality: 0.96,
 
-    maxSide: 2048,
+    maxSide: 1600,
 
     minSaving: 0.10
 
@@ -45,7 +49,7 @@ export const PROCESSING_POLICIES = Object.freeze({
 
     quality: 0.88,
 
-    maxSide: 1600,
+    maxSide: 1200,
 
     minSaving: 0.10
 
@@ -1067,109 +1071,10 @@ export async function processImage(
 
     }
 
-
-    let output = await encodeCanvas(
-
-      reference,
-
-      "image/webp",
-
-      policy.quality
-
-    );
-
-    checkAbort(signal);
-
-    const actualType = await detectImageFormat(output);
-
-    if (actualType !== "image/webp") {
-
-      warnings.push("WEBP_ENCODER_UNAVAILABLE");
-
-      // Preserve the resized PNG returned by Safari
-      // and continue with integrity verification.
-
-      if (actualType !== "image/png") {
-
-        output = await encodeCanvas(
-
-          reference,
-
-          "image/png"
-
-        );
-
-      }
-
-      checkAbort(signal);
-
-    }
-
-    let decoded = await decodeImage(output, signal);
-
-    candidate = createCanvas(
-
-      decoded,
-
-      decoded.naturalWidth,
-
-      decoded.naturalHeight
-
-    );
-
-    let comparison = compareSurfaces(
-
-      reference,
-
-      candidate,
-
-      signal
-
-    );
-
-    // Use lossless PNG if the encoder modifies alpha.
-
-    if (!comparison.alphaPreserved) {
-
-      releaseCanvas(candidate);
-
-      candidate = null;
-
-      output = await encodeCanvas(
-
-        reference,
-
-        "image/png"
-
-      );
-
-      decoded = await decodeImage(output, signal);
-
-      candidate = createCanvas(
-
-        decoded,
-
-        decoded.naturalWidth,
-
-        decoded.naturalHeight
-
-      );
-
-      comparison = compareSurfaces(
-
-        reference,
-
-        candidate,
-
-        signal
-
-      );
-
-      warnings.push("PNG_ALPHA_FALLBACK");
-
-    }
-
-    if (!comparison.alphaPreserved) {
+    if (
+      originalAlpha.transparent > 0 &&
+      referenceAlpha.transparent === 0
+    ) {
 
       warnings.push("TRANSPARENCY_PROTECTED");
 
@@ -1187,11 +1092,357 @@ export async function processImage(
 
     }[mode];
 
-    if (comparison.meanColorError > maxColorError) {
+    let output = null;
+
+    let decoded = null;
+
+    let comparison = null;
+
+    let selectedMethod = null;
+
+    let nativePNG = null;
+
+    /* ==========================================
+       Candidate validation
+    ========================================== */
+
+    async function consider(
+      blob,
+      method,
+      exact = false
+    ) {
+
+      if (!blob) return false;
+
+      checkAbort(signal);
+
+      let surface = null;
+
+      try {
+
+        const candidateImage = await decodeImage(
+          blob,
+          signal
+        );
+
+        surface = createCanvas(
+
+          candidateImage,
+
+          candidateImage.naturalWidth,
+
+          candidateImage.naturalHeight
+
+        );
+
+        const verification = compareSurfaces(
+
+          reference,
+
+          surface,
+
+          signal
+
+        );
+
+        if (!verification.alphaPreserved) {
+
+          return false;
+
+        }
+
+        const colorLimit = exact
+
+          ? 0
+
+          : method === "native-jpeg"
+
+            ? Math.min(maxColorError, 2.5)
+
+            : maxColorError;
+
+        if (
+          verification.meanColorError > colorLimit
+        ) {
+
+          return false;
+
+        }
+
+        if (!output || blob.size < output.size) {
+
+          if (candidate) releaseCanvas(candidate);
+
+          candidate = surface;
+
+          surface = null;
+
+          output = blob;
+
+          decoded = candidateImage;
+
+          comparison = verification;
+
+          selectedMethod = method;
+
+        }
+
+        return true;
+
+      } catch (error) {
+
+        checkAbort(signal);
+
+        return false;
+
+      } finally {
+
+        releaseCanvas(surface);
+
+      }
+
+    }
+
+    /* ==========================================
+       Native WebP
+    ========================================== */
+
+    try {
+
+      const webp = await encodeCanvas(
+
+        reference,
+
+        "image/webp",
+
+        policy.quality
+
+      );
+
+      checkAbort(signal);
+
+      const actualType = await detectImageFormat(
+        webp
+      );
+
+      if (actualType === "image/webp") {
+
+        const accepted = await consider(
+
+          webp,
+
+          "native-webp"
+
+        );
+
+        if (!accepted) {
+
+          warnings.push("PNG_ALPHA_FALLBACK");
+
+        }
+
+      } else {
+
+        warnings.push("WEBP_ENCODER_UNAVAILABLE");
+
+        if (actualType === "image/png") {
+
+          nativePNG = webp;
+
+        }
+
+      }
+
+    } catch (error) {
+
+      checkAbort(signal);
+
+      warnings.push("WEBP_ENCODER_UNAVAILABLE");
+
+    }
+
+    /* ==========================================
+       Native fallback
+    ========================================== */
+
+    const webpAccepted =
+
+      selectedMethod === "native-webp" &&
+
+      output.size <=
+        originalBlob.size * (1 - policy.minSaving);
+
+    if (!webpAccepted) {
+
+      // JPEG is allowed only when the original
+      // and reference are fully opaque.
+
+      if (
+        !originalAlpha.hasAlpha &&
+        !referenceAlpha.hasAlpha
+      ) {
+
+        try {
+
+          const jpeg = await encodeCanvas(
+
+            reference,
+
+            "image/jpeg",
+
+            policy.quality
+
+          );
+
+          checkAbort(signal);
+
+          if (
+            await detectImageFormat(jpeg) ===
+            "image/jpeg"
+          ) {
+
+            await consider(
+
+              jpeg,
+
+              "native-jpeg"
+
+            );
+
+          }
+
+        } catch (error) {
+
+          checkAbort(signal);
+
+        }
+
+      }
+
+      /* ========================================
+         Native PNG
+      ======================================== */
+
+      try {
+
+        if (!nativePNG) {
+
+          nativePNG = await encodeCanvas(
+
+            reference,
+
+            "image/png"
+
+          );
+
+        }
+
+        checkAbort(signal);
+
+        if (
+          await detectImageFormat(nativePNG) ===
+          "image/png"
+        ) {
+
+          await consider(
+
+            nativePNG,
+
+            "native-png",
+
+            true
+
+          );
+
+        }
+
+      } catch (error) {
+
+        checkAbort(signal);
+
+      }
+
+      /* ========================================
+         DUAL lossless PNG optimizer
+      ======================================== */
+
+      if (isPNGOptimizerAvailable()) {
+
+        try {
+
+          const optimizedPNG = await optimizePNG(
+
+            reference,
+
+            { signal }
+
+          );
+
+          checkAbort(signal);
+
+          if (optimizedPNG) {
+
+            const accepted = await consider(
+
+              optimizedPNG,
+
+              "optimized-png",
+
+              true
+
+            );
+
+            if (!accepted) {
+
+              warnings.push(
+                "PNG_OPTIMIZER_REJECTED"
+              );
+
+            }
+
+          }
+
+        } catch (error) {
+
+          checkAbort(signal);
+
+          warnings.push("PNG_OPTIMIZER_FAILED");
+
+        }
+
+      } else {
+
+        warnings.push(
+          "PNG_OPTIMIZER_UNAVAILABLE"
+        );
+
+      }
+
+    }
+
+    /* ==========================================
+       Final selection
+    ========================================== */
+
+    checkAbort(signal);
+
+    if (!output || !candidate || !comparison) {
 
       warnings.push("DETAIL_QUALITY_PROTECTED");
 
       return keepOriginal("QUALITY_PROTECTED");
+
+    }
+
+    if (selectedMethod === "optimized-png") {
+
+      warnings.push("PNG_NATIVE_OPTIMIZED");
+
+    }
+
+    if (selectedMethod === "native-jpeg") {
+
+      warnings.push("JPEG_FALLBACK");
 
     }
 
