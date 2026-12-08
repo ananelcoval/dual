@@ -2,7 +2,7 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Import Engine
-   Version 1.1.0
+   Version 1.2.0
 ================================================== */
 
 import {
@@ -33,7 +33,11 @@ import uploadQueue, {
 
 } from "./upload-queue.js";
 
-export const IMPORT_ENGINE_VERSION = "1.1.0";
+import {
+  createDuplicateDetector
+} from "./duplicates.js";
+
+export const IMPORT_ENGINE_VERSION = "1.2.0";
 
 function fail(message, code) {
 
@@ -85,7 +89,11 @@ export function createImportEngine({
 
   process = processImage,
 
-  lock = withUploadLock
+  lock = withUploadLock,
+
+  detector = createDuplicateDetector({ media, queue }),
+
+  defaultDuplicatePolicy = "allow"
 
 } = {}) {
 
@@ -564,6 +572,8 @@ export function createImportEngine({
 
       signal,
 
+      duplicatePolicy = defaultDuplicatePolicy,
+
       onProgress = () => {}
 
     } = {}
@@ -588,35 +598,147 @@ export function createImportEngine({
 
         try {
 
-          const record = await stageFile(
+          if (duplicatePolicy === "report") {
 
-            items[index],
+            const inspection = await detector.inspectFile(
 
-            {
+              items[index],
 
-              visibility,
+              {
 
-              mode,
+                visibility,
 
-              requireTransparency,
+                mode,
 
-              allowOpaque,
+                requireTransparency,
 
-              preferredStorageId,
+                signal
 
-              signal
+              }
+
+            );
+
+            const existing = inspection.recommended;
+
+            const earlier = seen.get(inspection.hash);
+
+            if (existing || earlier) {
+
+              results.push({
+
+                index,
+
+                id: existing?.id || earlier.id,
+
+                ready: false,
+
+                duplicate: true,
+
+                duplicateSource: existing
+                  ? "registry"
+                  : "collection",
+
+                existingStatus: existing?.status || null,
+
+                hash: inspection.hash,
+
+                code: "DUPLICATE_DETECTED"
+
+              });
+
+              onProgress({
+
+                phase: "staging",
+
+                total: items.length,
+
+                completed: index + 1,
+
+                failed,
+
+                duplicates: results.filter(
+                  item => item.duplicate === true
+                ).length
+
+              });
+
+              continue;
 
             }
 
-          );
+            const record = await stageFile(
 
-          staged.push({
+              items[index],
 
-            index,
+              {
 
-            id: record.job.id
+                visibility,
 
-          });
+                mode,
+
+                requireTransparency,
+
+                allowOpaque,
+
+                preferredStorageId,
+
+                signal
+
+              }
+
+            );
+
+            staged.push({
+
+              index,
+
+              id: record.job.id
+
+            });
+
+            if (record.job.phase === UPLOAD_PHASE.STAGED) {
+
+              seen.set(inspection.hash, {
+
+                id: record.job.id
+
+              });
+
+            }
+
+          } else {
+
+            const record = await stageFile(
+
+              items[index],
+
+              {
+
+                visibility,
+
+                mode,
+
+                requireTransparency,
+
+                allowOpaque,
+
+                preferredStorageId,
+
+                signal
+
+              }
+
+            );
+
+            staged.push({
+
+              index,
+
+              id: record.job.id
+
+            });
+
+          }
 
         } catch (error) {
 
@@ -708,7 +830,10 @@ export function createImportEngine({
 
           remaining:
 
-            items.length - completed - failed
+            items.length - completed - failed -
+              results.filter(
+                item => item.duplicate === true
+              ).length
 
         });
 
@@ -723,6 +848,10 @@ export function createImportEngine({
         completed,
 
         failed,
+
+        duplicates: results.filter(
+          item => item.duplicate === true
+        ).length,
 
         results: results.sort(
 
@@ -844,7 +973,11 @@ export function createImportEngine({
 
 }
 
-export const importEngine = createImportEngine();
+export const importEngine = createImportEngine({
+
+  defaultDuplicatePolicy: "report"
+
+});
 
 export const {
 
