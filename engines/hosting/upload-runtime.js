@@ -783,6 +783,20 @@ export function createUploadRuntime({
 
     }
 
+
+    // Consume retry permission before execution.
+    // A browser restart must not grant another retry.
+
+    if (intent.retryFailed) {
+
+      record = await update(record, {
+
+        retryFailed: false
+
+      });
+
+    }
+
     let result;
 
     try {
