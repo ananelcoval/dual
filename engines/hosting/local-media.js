@@ -2,7 +2,7 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Local Media Storage
-   Version 1.1.1
+   Version 1.2.0
 ================================================== */
 
 import {
@@ -12,6 +12,7 @@ import {
   PROCESSING_LIMITS
 
 } from "./processing.js";
+import hostingEvents from "./events.js";
 
 const DATABASE_NAME = "dual.hosting.media";
 
@@ -101,14 +102,66 @@ function validateRevision(revision) {
 
 export function createLocalMediaStore({
 
-  databaseName = DATABASE_NAME
+  databaseName = DATABASE_NAME,
+
+  onChange = null
 
 } = {}) {
 
   let database = null;
 
   let opening = null;
+  /* ==============================================
+     Confirmed binary change notification
+  ============================================== */
 
+  function notifyCommittedChange(detail) {
+
+    if (typeof onChange !== "function") return;
+
+    try {
+
+      const result = onChange(
+
+        Object.freeze({ ...detail })
+
+      );
+
+      if (
+
+        result &&
+
+        typeof result.then === "function"
+
+      ) {
+
+        Promise.resolve(result).catch(() => {
+
+          console.warn(
+
+            "[DUAL Hosting] Binary change notification failed."
+
+          );
+
+        });
+
+      }
+
+    } catch {
+
+      // A notification failure must never
+
+      // invalidate a committed transaction.
+
+      console.warn(
+
+        "[DUAL Hosting] Binary change notification failed."
+
+      );
+
+    }
+
+  }
   /* ==============================================
      Database initialization
   ============================================== */
@@ -261,9 +314,13 @@ export function createLocalMediaStore({
 
       let failure = null;
 
-      function setResult(value) {
+      let committedChange = null;
+
+      function setResult(value, change = null) {
 
         result = value;
+
+        committedChange = change;
 
       }
 
@@ -283,7 +340,23 @@ export function createLocalMediaStore({
 
       }
 
-      tx.oncomplete = () => resolve(result);
+      tx.oncomplete = () => {
+
+        resolve(result);
+
+        if (
+
+          mode === "readwrite" &&
+
+          committedChange
+
+        ) {
+
+          notifyCommittedChange(committedChange);
+
+        }
+
+      };
 
       tx.onabort = () => reject(
 
@@ -392,6 +465,18 @@ export function createLocalMediaStore({
             revision: 1,
 
             originalHash: hash
+
+          }, {
+
+            mediaId: id,
+
+            operation: "original-saved",
+
+            revision: 1,
+
+            originalAvailable: true,
+
+            processedAvailable: false
 
           });
 
@@ -573,6 +658,20 @@ export function createLocalMediaStore({
 
             processedHash: hash
 
+          }, {
+
+            mediaId: id,
+
+            operation: "processed-saved",
+
+            revision: updated.revision,
+
+            originalAvailable:
+
+              updated.original instanceof Blob,
+
+            processedAvailable: true
+
           });
 
         };
@@ -687,7 +786,19 @@ export function createLocalMediaStore({
 
           store.delete(id);
 
-          setResult(true);
+          setResult(true, {
+
+            mediaId: id,
+
+            operation: "removed",
+
+            revision: null,
+
+            originalAvailable: false,
+
+            processedAvailable: false
+
+          });
 
         };
 
@@ -981,6 +1092,18 @@ export function createLocalMediaStore({
 
             releasedBytes
 
+          }, {
+
+            mediaId: id,
+
+            operation: "processed-removed",
+
+            revision: updated.revision,
+
+            originalAvailable: true,
+
+            processedAvailable: false
+
           });
 
         };
@@ -1039,6 +1162,12 @@ export function createLocalMediaStore({
 
 }
 
-export const localMedia = createLocalMediaStore();
+export const localMedia = createLocalMediaStore({
+
+  onChange: detail =>
+
+    hostingEvents.notifyBinaryChanged(detail)
+
+});
 
 export default localMedia;
