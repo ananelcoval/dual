@@ -2,7 +2,7 @@
 // ==================================================
 // DUAL. — Appearance Media Integration
 // Foundation 01.8
-// Version: 1.0.0
+// Version: 1.1.0
 // ==================================================
 
 import media from "./media.js";
@@ -19,7 +19,7 @@ import {
 // Configuration
 // ==================================================
 
-export const APPEARANCE_MEDIA_VERSION = "1.0.0";
+export const APPEARANCE_MEDIA_VERSION = "1.1.0";
 
 const PROVIDER_ID = "calendar-appearance";
 
@@ -273,22 +273,6 @@ async function performResolution(
       return null;
     }
 
-    // The existing widget does not yet acknowledge
-    // display of resolver-owned temporary URLs.
-    // Until the private media display contract is
-    // connected, accept repository assets only.
-
-    if (result.ownedObjectURL) {
-      illustrationResolver.releaseScope(profileId);
-
-      statistics.fallbacks++;
-
-      return null;
-    }
-
-    // A repository asset requires no temporary
-    // URL ownership transfer to the existing widget.
-
     statistics.resolved++;
 
     return {
@@ -299,7 +283,14 @@ async function performResolution(
         result.appearanceId ||
         result.url,
 
-      url: result.url
+      url: result.url,
+
+      displayScope: result.scope,
+
+      displayRequestId: result.requestId,
+
+      ownedObjectURL:
+        result.ownedObjectURL === true
     };
 
   } catch (error) {
