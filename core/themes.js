@@ -10,6 +10,8 @@ import {
   isValidProfile
 } from "./profiles.js";
 
+import { CONFIG } from "./config.js";
+
 import { storage } from "./storage.js";
 
 import { EVENTS, emit, on } from "./events.js";
@@ -1300,13 +1302,17 @@ export function buildThemeVariables(theme) {
 // Application-specific colors
 // --------------------------------------------------
 
-export function buildApplicationVariables(
+export function resolveApplicationPalette(
+
+  appId,
 
   color,
 
   profileId = getActiveProfileId()
 
 ) {
+
+  validateProfile(profileId);
 
   const theme =
 
@@ -1322,13 +1328,71 @@ export function buildApplicationVariables(
   const semanticColors = {
 
     primary: c.primary,
+
     accent: c.accent,
+
     secondary: c.secondary,
+
     tertiary: c.tertiary
 
   };
 
-  const background = normalizeHex(
+  const configuration =
+    CONFIG.applicationAppearance;
+
+  const enabled = Boolean(
+
+    CONFIG.features?.applicationAppearance &&
+
+    configuration?.enabled
+
+  );
+
+  const applications =
+    configuration?.applications ?? {};
+
+  const application =
+
+    enabled &&
+
+    typeof appId === "string" &&
+
+    Object.hasOwn(applications, appId)
+
+      ? applications[appId]
+
+      : null;
+
+  const mode =
+
+    application?.mode ||
+
+    configuration?.defaultMode ||
+
+    "inherit";
+
+  const independent = Boolean(
+
+    application &&
+
+    (mode === "profile" || mode === "brand")
+
+  );
+
+  const palettes =
+    application?.palettes ?? {};
+
+  const palette =
+
+    independent &&
+
+    Object.hasOwn(palettes, profileId)
+
+      ? palettes[profileId]
+
+      : {};
+
+  const inheritedAccent = normalizeHex(
 
     color == null
 
@@ -1342,24 +1406,208 @@ export function buildApplicationVariables(
 
   );
 
-  const foreground =
-    getReadableTextColor(background);
+  const accent = normalizeHex(
 
-  const hover = darken(background, 5);
+    palette.accent ?? inheritedAccent
 
-  const soft = mixColors(
-    c.surface,
-    background,
+  );
+
+  const background = normalizeHex(
+
+    palette.background ?? c.background
+
+  );
+
+  const surface = normalizeHex(
+
+    palette.surface ??
+
+    (
+
+      palette.background
+
+        ? mixColors(
+            background,
+            "#FFFFFF",
+            55
+          )
+
+        : c.surface
+
+    )
+
+  );
+
+  const softAccent = mixColors(
+
+    surface,
+
+    accent,
+
     10
+
+  );
+
+  const border = mixColors(
+
+    surface,
+
+    accent,
+
+    18
+
+  );
+
+  const borderStrong = mixColors(
+
+    surface,
+
+    accent,
+
+    32
+
+  );
+
+  const text = readableAcross(
+
+    [background, surface],
+
+    palette.text ?? c.text
+
+  );
+
+  const heading = readableAcross(
+
+    [background, surface],
+
+    accent
+
+  );
+
+  const mutedText = readableAcross(
+
+    [background, surface],
+
+    mixColors(text, surface, 25)
+
+  );
+
+  const onAccent = readableForeground(
+
+    accent,
+
+    "#FFFFFF"
+
   );
 
   return {
 
+    appId: appId ?? null,
+
+    profileId,
+
+    mode: independent
+      ? mode
+      : "inherit",
+
+    independent,
+
+    customBackground: Boolean(
+      palette.background
+    ),
+
+    accent,
+
+    background,
+
+    surface,
+
+    softAccent,
+
+    border,
+
+    borderStrong,
+
+    text,
+
+    heading,
+
+    mutedText,
+
+    onAccent,
+
+    hover: darken(accent, 5),
+
+    active: darken(accent, 10)
+
+  };
+
+}
+
+
+export function buildApplicationVariables(
+
+  color,
+
+  profileId = getActiveProfileId(),
+
+  appId = null,
+
+  {
+
+    windowScope = false
+
+  } = {}
+
+) {
+
+  const palette = resolveApplicationPalette(
+
+    appId,
+
+    color,
+
+    profileId
+
+  );
+
+  const {
+
+    accent,
+
+    background,
+
+    surface,
+
+    softAccent,
+
+    border,
+
+    borderStrong,
+
+    text,
+
+    heading,
+
+    mutedText,
+
+    onAccent,
+
+    hover,
+
+    active
+
+  } = palette;
+
+  const variables = {
+
+    // Existing application contract
+
     "--app-color":
-      background,
+      accent,
 
     "--app-color-text":
-      foreground,
+      onAccent,
 
     "--app-color-hover":
       hover,
@@ -1368,36 +1616,207 @@ export function buildApplicationVariables(
       getReadableTextColor(hover),
 
     "--app-color-soft":
-      soft,
+      softAccent,
 
     "--app-color-soft-text":
       readableForeground(
-        soft,
-        background
+        softAccent,
+        accent
       ),
 
     "--app-icon-background":
-      background,
+      accent,
 
     "--app-icon-text":
-      foreground,
+      onAccent,
 
     "--window-header-background":
-      background,
+      accent,
 
     "--window-header-text":
-      foreground,
+      onAccent,
 
     "--app-navigation-active-background":
-      soft,
+      softAccent,
 
     "--app-navigation-active-text":
       readableForeground(
-        soft,
-        background
-      )
+        softAccent,
+        accent
+      ),
+
+    // Independent application palette
+
+    "--app-background":
+      background,
+
+    "--app-surface":
+      surface,
+
+    "--app-border":
+      border,
+
+    "--app-border-strong":
+      borderStrong,
+
+    "--app-text":
+      text,
+
+    "--app-heading":
+      heading,
+
+    "--app-text-muted":
+      mutedText,
+
+    "--app-accent":
+      accent,
+
+    "--app-on-accent":
+      onAccent,
+
+    "--app-accent-soft":
+      softAccent
 
   };
+
+  // Keep existing desktop and icon consumers
+  // independent from application window overrides.
+
+  const scoped =
+
+    windowScope &&
+
+    palette.independent;
+
+  Object.assign(variables, {
+
+    "--color-primary":
+      scoped ? accent : null,
+
+    "--color-primary-hover":
+      scoped ? hover : null,
+
+    "--color-primary-active":
+      scoped ? active : null,
+
+    "--color-on-primary":
+      scoped ? onAccent : null,
+
+    "--color-accent":
+      scoped ? accent : null,
+
+    "--color-accent-hover":
+      scoped ? hover : null,
+
+    "--color-on-accent":
+      scoped ? onAccent : null,
+
+    "--color-background":
+      scoped && palette.customBackground
+        ? background
+        : null,
+
+    "--color-surface":
+      scoped && palette.customBackground
+        ? surface
+        : null,
+
+    "--color-surface-raised":
+      scoped && palette.customBackground
+        ? surface
+        : null,
+
+    "--color-surface-muted":
+
+      scoped && palette.customBackground
+
+        ? mixColors(
+            background,
+            text,
+            5
+          )
+
+        : null,
+
+    "--color-surface-hover":
+
+      scoped
+
+        ? mixColors(
+            surface,
+            accent,
+            4
+          )
+
+        : null,
+
+    "--color-surface-selected":
+      scoped ? softAccent : null,
+
+    "--color-text":
+      scoped ? text : null,
+
+    "--color-text-secondary":
+      scoped ? mutedText : null,
+
+    "--color-text-muted":
+      scoped ? mutedText : null,
+
+    "--color-heading":
+      scoped ? heading : null,
+
+    "--color-link":
+
+      scoped
+
+        ? readableForeground(
+            surface,
+            accent
+          )
+
+        : null,
+
+    "--color-border":
+      scoped ? border : null,
+
+    "--color-border-strong":
+      scoped ? borderStrong : null,
+
+    "--color-focus":
+
+      scoped
+
+        ? getContrastRatio(
+            accent,
+            surface
+          ) >= 3
+
+          ? accent
+
+          : getReadableTextColor(surface)
+
+        : null,
+
+    "--window-background":
+
+      scoped && palette.customBackground
+
+        ? background
+
+        : null,
+
+    "--window-border":
+      scoped ? border : null,
+
+    "--window-active-border":
+      scoped ? accent : null,
+
+    "--window-close":
+      scoped ? accent : null
+
+  });
+
+  return variables;
 
 }
 
@@ -2344,6 +2763,8 @@ export const themeManager = Object.freeze({
   validateColors: validateThemeColors,
 
   buildVariables: buildThemeVariables,
+
+  resolveApplicationPalette,
 
   buildApplicationVariables,
 
