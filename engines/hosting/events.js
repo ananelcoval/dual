@@ -37,9 +37,7 @@ const RECORD_PATTERN =
 
 const MEDIA_STATUSES = new Set([
 
-  "draft",
-
-  "processing",
+  "local",
 
   "queued",
 
