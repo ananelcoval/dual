@@ -5,10 +5,7 @@
 <head>
 
   <meta charset="UTF-8">
-
-  <meta name="viewport"
-        content="width=device-width, initial-scale=1">
-
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
 
   <title>DUAL. — Hosting System Events</title>
@@ -102,35 +99,23 @@
   <section class="summary">
 
     <div class="metric is-passed">
-
       <div class="metric-label">PASS</div>
-
       <div class="metric-value" id="passed">0</div>
-
     </div>
 
     <div class="metric is-failed">
-
       <div class="metric-label">FAIL</div>
-
       <div class="metric-value" id="failed">0</div>
-
     </div>
 
     <div class="metric">
-
       <div class="metric-label">События</div>
-
       <div class="metric-value" id="eventCount">0</div>
-
     </div>
 
     <div class="metric">
-
       <div class="metric-label">Время</div>
-
       <div class="metric-value" id="duration">—</div>
-
     </div>
 
   </section>
@@ -138,14 +123,12 @@
   <section class="control-panel">
 
     <p>
-
       Проверяются реальные системные события,
       подтверждённые записи Storage Gateway,
       транзакции IndexedDB и отменённые операции.
 
       Рабочие репозитории, фотографии и настройки
       не изменяются.
-
     </p>
 
     <div class="event-actions">
@@ -163,16 +146,12 @@
   </section>
 
   <div class="message" id="message" role="status">
-
     Диагностика готова.
-
   </div>
 
   <section class="section">
 
-    <h2 class="section-title">
-      Результаты
-    </h2>
+    <h2 class="section-title">Результаты</h2>
 
     <div id="results"></div>
 
@@ -180,9 +159,7 @@
 
   <section class="section">
 
-    <h2 class="section-title">
-      Журнал событий
-    </h2>
+    <h2 class="section-title">Журнал событий</h2>
 
     <pre class="event-log" id="eventLog"></pre>
 
@@ -195,23 +172,16 @@
     </h2>
 
     <textarea
-
       id="report"
-
       class="report-output"
-
       readonly
-
     ></textarea>
 
   </section>
 
   <footer class="diagnostics-footer">
-
     <span>DUAL. / Hosting / System Events</span>
-
-    <span>Version 1.0.0</span>
-
+    <span>Version 1.0.1</span>
   </footer>
 
 </main>
@@ -219,111 +189,78 @@
 <script type="module">
 
   import {
-
     EVENTS,
-
     emit,
-
     on,
-
     getEventNames,
-
     isRegisteredEvent
-
   } from "../../core/events.js";
 
   import {
-
     registerAdapter,
-
     write,
-
     readRecord,
-
     remove
-
   } from "../../core/storage.js";
 
   import {
-
     createHostingEventBridge,
-
     HOSTING_EVENTS_VERSION
-
   } from "../../engines/hosting/events.js";
 
   import {
+    MEDIA_STATUS
+  } from "../../engines/hosting/media-model.js";
 
+  import {
     createLocalMediaStore
-
   } from "../../engines/hosting/local-media.js";
 
   import {
-
     createMediaRegistry
-
   } from "../../engines/hosting/media-registry.js";
 
   import {
-
     createUploadQueue
-
   } from "../../engines/hosting/upload-queue.js";
 
   import {
-
     createImportEngine
-
   } from "../../engines/hosting/import-engine.js";
 
   import {
-
     createHostingMetadataAdapter
-
   } from "../../engines/hosting/metadata-storage.js";
 
   import {
-
     calculateImageHash
-
   } from "../../engines/hosting/processing.js";
 
   /* ==============================================
      Configuration
   ============================================== */
 
-  const VERSION = "1.0.0";
+  const VERSION = "1.0.1";
+
+  const EXPECTED_TESTS = 100;
 
   const $ = id => document.getElementById(id);
 
   const EVENT_NAMES = [
-
     EVENTS.MEDIA_CHANGED,
-
     EVENTS.MEDIA_OPTIMIZED,
-
     EVENTS.MEDIA_UPLOAD_STARTED,
-
     EVENTS.MEDIA_UPLOAD_COMPLETED,
-
     EVENTS.MEDIA_UPLOAD_FAILED,
-
     EVENTS.HOSTING_CHANGED,
-
     EVENTS.UPLOAD_QUEUE_CHANGED,
-
     EVENTS.PUBLIC_URL_CHANGED,
-
     EVENTS.HOSTING_BINARY_CHANGED,
-
     EVENTS.HOSTING_PUBLICATION_CHANGED
-
   ];
 
   const SHA = "a".repeat(64);
-
   const NEXT_SHA = "b".repeat(64);
-
   const REMOTE_SHA = "c".repeat(40);
 
   const SECRET = "DIAGNOSTIC_SECRET_MUST_NOT_LEAK";
@@ -331,27 +268,17 @@
   const PRIVATE_FILENAME = "private-diagnostic-name.png";
 
   const PRIVATE_URL =
-
     "https://example.invalid/private-diagnostic.png";
 
   let busy = false;
-
   let results = [];
-
   let events = [];
-
   let metrics = {};
-
   let durationMs = null;
-
   let startedAt = null;
-
   let finishedAt = null;
-
   let cleanupComplete = false;
-
   let storageIntegrity = false;
-
   let fixture = null;
 
   /* ==============================================
@@ -361,10 +288,18 @@
   function assert(condition, message = "Assertion failed") {
 
     if (!condition) {
-
       throw new Error(message);
-
     }
+
+  }
+
+  function equal(actual, expected, message = "") {
+
+    assert(
+      Object.is(actual, expected),
+      message ||
+      `Expected ${String(expected)}, received ${String(actual)}`
+    );
 
   }
 
@@ -373,13 +308,9 @@
     let error = null;
 
     try {
-
       await operation();
-
     } catch (value) {
-
       error = value;
-
     }
 
     assert(error, "Ожидалось отклонение операции.");
@@ -387,13 +318,8 @@
     if (code) {
 
       assert(
-
-        error.code === code ||
-
-        error.name === code,
-
+        error.code === code || error.name === code,
         `Ожидалось ${code}, получено ${error.code || error.name}`
-
       );
 
     }
@@ -411,21 +337,11 @@
       const detail = await operation();
 
       results.push({
-
         id: results.length + 1,
-
         name,
-
         status: "PASS",
-
-        durationMs: Math.round(
-
-          performance.now() - started
-
-        ),
-
+        durationMs: Math.round(performance.now() - started),
         detail: detail ?? null
-
       });
 
       render();
@@ -435,23 +351,12 @@
     } catch (error) {
 
       results.push({
-
         id: results.length + 1,
-
         name,
-
         status: "FAIL",
-
-        durationMs: Math.round(
-
-          performance.now() - started
-
-        ),
-
+        durationMs: Math.round(performance.now() - started),
         code: error?.code || error?.name || "TEST_FAILED",
-
         message: String(error?.message || error)
-
       });
 
       render();
@@ -465,9 +370,7 @@
   function countEvents(name) {
 
     return events.filter(
-
       event => event.name === name
-
     ).length;
 
   }
@@ -475,33 +378,27 @@
   function lastEvent(name) {
 
     return events
-
       .filter(event => event.name === name)
-
       .at(-1)?.detail || null;
 
   }
 
   function assertEventCount(name, before, delta = 1) {
 
-    assert(
-
-      countEvents(name) === before + delta,
-
+    equal(
+      countEvents(name),
+      before + delta,
       `Неожиданное количество событий ${name}`
-
     );
 
   }
 
   function assertNoEvents(before) {
 
-    assert(
-
-      events.length === before,
-
+    equal(
+      events.length,
+      before,
       "Операция не должна была создавать событие."
-
     );
 
   }
@@ -519,15 +416,7 @@
       const key = localStorage.key(index);
 
       if (key !== null) {
-
-        snapshot.set(
-
-          key,
-
-          localStorage.getItem(key)
-
-        );
-
+        snapshot.set(key, localStorage.getItem(key));
       }
 
     }
@@ -539,43 +428,27 @@
   function compareStorage(before, after) {
 
     const added = [...after.keys()].filter(
-
       key => !before.has(key)
-
     );
 
     const removed = [...before.keys()].filter(
-
       key => !after.has(key)
-
     );
 
     const changed = [...before.keys()].filter(
-
       key =>
-
         after.has(key) &&
-
         before.get(key) !== after.get(key)
-
     );
 
     return {
-
       added,
-
       removed,
-
       changed,
-
       unchanged:
-
         added.length === 0 &&
-
         removed.length === 0 &&
-
         changed.length === 0
-
     };
 
   }
@@ -583,11 +456,8 @@
   function deleteDatabase(name) {
 
     assert(
-
       name.startsWith("dual.diagnostics.events."),
-
       "Удаление недиагностической базы запрещено."
-
     );
 
     return new Promise((resolve, reject) => {
@@ -599,9 +469,7 @@
       request.onerror = () => reject(request.error);
 
       request.onblocked = () => reject(
-
         new Error("Диагностическая база заблокирована.")
-
       );
 
     });
@@ -609,7 +477,7 @@
   }
 
   /* ==============================================
-     Synthetic image
+     Synthetic images
   ============================================== */
 
   async function createImage(color = "#547565") {
@@ -617,7 +485,6 @@
     const canvas = document.createElement("canvas");
 
     canvas.width = 160;
-
     canvas.height = 160;
 
     try {
@@ -627,9 +494,7 @@
       assert(context);
 
       context.clearRect(0, 0, 160, 160);
-
       context.fillStyle = color;
-
       context.fillRect(20, 20, 120, 120);
 
       const blob = await new Promise((resolve, reject) => {
@@ -637,7 +502,6 @@
         canvas.toBlob(value => {
 
           if (value) resolve(value);
-
           else reject(new Error("PNG encoding failed"));
 
         }, "image/png");
@@ -645,19 +509,14 @@
       });
 
       return new File(
-
         [blob],
-
         PRIVATE_FILENAME,
-
         { type: "image/png" }
-
       );
 
     } finally {
 
       canvas.width = 0;
-
       canvas.height = 0;
 
     }
@@ -669,7 +528,6 @@
     const blob = await createImage("#78434B");
 
     const originalHash = await calculateImageHash(original);
-
     const processedHash = await calculateImageHash(blob);
 
     return {
@@ -677,35 +535,21 @@
       blob,
 
       original: {
-
         size: original.size,
-
         mimeType: original.type,
-
         sha256: originalHash,
-
         width: 160,
-
         height: 160,
-
         hasAlpha: true
-
       },
 
       processed: {
-
         size: blob.size,
-
         mimeType: blob.type,
-
         sha256: processedHash,
-
         width: 160,
-
         height: 160,
-
         hasAlpha: true
-
       }
 
     };
@@ -727,9 +571,7 @@
       async read(key) {
 
         return structuredClone(
-
           records.get(key) || null
-
         );
 
       },
@@ -744,13 +586,7 @@
 
         }
 
-        records.set(
-
-          key,
-
-          structuredClone(record)
-
-        );
+        records.set(key, structuredClone(record));
 
         return structuredClone(record);
 
@@ -764,9 +600,9 @@
 
       async list(prefix = "") {
 
-        return [...records.keys()]
-
-          .filter(key => key.startsWith(prefix));
+        return [...records.keys()].filter(
+          key => key.startsWith(prefix)
+        );
 
       },
 
@@ -800,98 +636,61 @@
 
     const uuid = crypto.randomUUID();
 
-    const provider =
+    const provider = `diagnostic-events-${uuid}`;
 
-      `diagnostic-events-${uuid}`;
+    const otherProvider = `diagnostic-events-other-${uuid}`;
 
-    const otherProvider =
-
-      `diagnostic-events-other-${uuid}`;
-
-    const importProvider =
-
-      `diagnostic-events-import-${uuid}`;
+    const importProvider = `diagnostic-events-import-${uuid}`;
 
     const binaryName =
-
       `dual.diagnostics.events.binary.${uuid}`;
 
     const silentName =
-
       `dual.diagnostics.events.silent.${uuid}`;
 
     const listenerFailureName =
-
       `dual.diagnostics.events.listener-failure.${uuid}`;
 
     const metadataName =
-
       `dual.diagnostics.events.metadata.${uuid}`;
 
     const adapter = createMemoryAdapter();
-
     const otherAdapter = createMemoryAdapter();
 
     registerAdapter(
-
       provider,
-
       adapter,
-
       { visibility: "private", writable: true }
-
     );
 
     registerAdapter(
-
       otherProvider,
-
       otherAdapter,
-
       { visibility: "private", writable: true }
-
     );
 
     const metadata = createHostingMetadataAdapter({
-
       databaseName: metadataName
+    });
+
+    registerAdapter(importProvider, metadata, {
+
+      visibility: "private",
+      writable: true,
+      type: "indexeddb",
+
+      capabilities: {
+        atomicRevisionCheck: true
+      }
 
     });
 
-    registerAdapter(
-
-      importProvider,
-
-      metadata,
-
-      {
-
-        visibility: "private",
-
-        writable: true,
-
-        type: "indexeddb",
-
-        capabilities: {
-
-          atomicRevisionCheck: true
-
-        }
-
-      }
-
-    );
-
     const bridge = createHostingEventBridge({
-
       provider
-
     });
 
     const importBridge = createHostingEventBridge({
-
       provider: importProvider
-
     });
 
     let activeBridge = bridge;
@@ -904,11 +703,7 @@
 
       onChange(detail) {
 
-        binaryChanges.push(
-
-          structuredClone(detail)
-
-        );
+        binaryChanges.push(structuredClone(detail));
 
         activeBridge.notifyBinaryChanged(detail);
 
@@ -917,9 +712,7 @@
     });
 
     const silentFiles = createLocalMediaStore({
-
       databaseName: silentName
-
     });
 
     const listenerFailureFiles = createLocalMediaStore({
@@ -927,41 +720,27 @@
       databaseName: listenerFailureName,
 
       onChange() {
-
         throw new Error("Intentional listener failure");
-
       }
 
     });
 
     const registry = createMediaRegistry({
-
       provider: importProvider,
-
       index: metadata
-
     });
 
     const queue = createUploadQueue({
-
       provider: importProvider,
-
       index: metadata
-
     });
 
     const importer = createImportEngine({
-
       media: registry,
-
       queue,
-
       files,
-
       defaultDuplicatePolicy: "report",
-
       lock: operation => operation()
-
     });
 
     const subscriptions = [];
@@ -975,11 +754,8 @@
           on(name, detail => {
 
             events.push({
-
               name,
-
               detail: structuredClone(detail)
-
             });
 
           })
@@ -999,65 +775,43 @@
     async function close() {
 
       bridge.destroy();
-
       importBridge.destroy();
 
       while (subscriptions.length) {
-
         subscriptions.pop()();
-
       }
 
       const errors = [];
 
       for (const item of [
-
         files,
-
         silentFiles,
-
         listenerFailureFiles,
-
         metadata
-
       ]) {
 
         try {
-
           await item.close();
-
         } catch (error) {
-
           errors.push(error.message);
-
         }
 
       }
 
       adapter.clear();
-
       otherAdapter.clear();
 
       for (const name of [
-
         binaryName,
-
         silentName,
-
         listenerFailureName,
-
         metadataName
-
       ]) {
 
         try {
-
           await deleteDatabase(name);
-
         } catch (error) {
-
           errors.push(error.message);
-
         }
 
       }
@@ -1067,43 +821,24 @@
     }
 
     return {
-
       provider,
-
       otherProvider,
-
       importProvider,
-
       adapter,
-
       otherAdapter,
-
       metadata,
-
       bridge,
-
       importBridge,
-
       files,
-
       silentFiles,
-
       listenerFailureFiles,
-
       registry,
-
       queue,
-
       importer,
-
       binaryChanges,
-
       captureEvents,
-
       useBridge,
-
       close
-
     };
 
   }
@@ -1121,71 +856,37 @@
   function createMediaData(id, overrides = {}) {
 
     return {
-
       id,
-
       name: PRIVATE_FILENAME,
-
       originalName: PRIVATE_FILENAME,
-
       visibility: "private",
-
-      status: "draft",
-
+      ownerScope: "shared",
+      status: MEDIA_STATUS.LOCAL,
       original: null,
-
       processed: null,
-
       destination: null,
-
       diagnosticToken: SECRET,
-
       diagnosticURL: PRIVATE_URL,
-
       ...overrides
-
     };
 
   }
 
-  async function saveRecord(
+  async function saveRecord(kind, id, value, options = {}) {
 
-    kind,
-
-    id,
-
-    value,
-
-    options = {}
-
-  ) {
-
-    const provider =
-
-      options.provider || fixture.provider;
+    const provider = options.provider || fixture.provider;
 
     return write(
-
       recordKey(kind, id),
-
       value,
-
       {
-
         provider,
-
         scope: "system",
-
         visibility: "private",
-
         schemaVersion: 1,
-
         source: "hosting",
-
         ...options
-
       }
-
     );
 
   }
@@ -1193,17 +894,11 @@
   async function loadRecord(kind, id) {
 
     return readRecord(
-
       recordKey(kind, id),
-
       {
-
         provider: fixture.provider,
-
         scope: "system"
-
       }
-
     );
 
   }
@@ -1215,25 +910,15 @@
     assert(previous);
 
     return saveRecord(
-
       "media",
-
       id,
-
       {
-
         ...previous.data,
-
         ...patch
-
       },
-
       {
-
         expectedRevision: previous.revision
-
       }
-
     );
 
   }
@@ -1243,23 +928,14 @@
     const previous = await loadRecord(kind, id);
 
     return remove(
-
       recordKey(kind, id),
-
       {
-
         provider: fixture.provider,
-
         scope: "system",
-
         confirmed: true,
-
         expectedRevision: previous?.revision ?? 0,
-
         source: "hosting"
-
       }
-
     );
 
   }
@@ -1277,19 +953,17 @@
     $("run").disabled = true;
 
     results = [];
-
     events = [];
-
     metrics = {};
 
-    cleanupComplete = false;
+    fixture = null;
 
+    cleanupComplete = false;
     storageIntegrity = false;
 
     durationMs = null;
 
     startedAt = new Date().toISOString();
-
     finishedAt = null;
 
     const started = performance.now();
@@ -1297,23 +971,16 @@
     const storageBefore = snapshotStorage();
 
     const privateId = `media-${crypto.randomUUID()}`;
-
     const publicId = `media-${crypto.randomUUID()}`;
-
     const binaryId = `media-${crypto.randomUUID()}`;
-
     const ignoredId = `media-${crypto.randomUUID()}`;
 
     let original = null;
-
     let processedResult = null;
-
     let initialBridgeMetrics = null;
-
     let importEventStart = null;
 
     $("message").textContent =
-
       "Выполняется диагностика…";
 
     try {
@@ -1321,17 +988,11 @@
       fixture = createFixture();
 
       const {
-
         bridge,
-
         importBridge,
-
         files,
-
         silentFiles,
-
         listenerFailureFiles
-
       } = fixture;
 
       fixture.captureEvents();
@@ -1342,41 +1003,35 @@
 
       await test("Registry / Hosting events version", () => {
 
-        assert(HOSTING_EVENTS_VERSION === "1.0.0");
+        equal(HOSTING_EVENTS_VERSION, "1.0.0");
+
+        equal(MEDIA_STATUS.LOCAL, "local");
 
       });
 
       await test("Registry / All ten events registered", () => {
 
-        assert(EVENT_NAMES.length === 10);
+        equal(EVENT_NAMES.length, 10);
 
         assert(
-
           EVENT_NAMES.every(name =>
-
             typeof name === "string" &&
-
             isRegisteredEvent(name)
-
           )
-
         );
 
       });
 
       await test("Registry / No duplicate hosting event names", () => {
 
-        assert(
-
-          new Set(EVENT_NAMES).size ===
-
+        equal(
+          new Set(EVENT_NAMES).size,
           EVENT_NAMES.length
-
         );
 
         const names = getEventNames();
 
-        assert(new Set(names).size === names.length);
+        equal(new Set(names).size, names.length);
 
       });
 
@@ -1385,25 +1040,17 @@
         let called = false;
 
         const dispose = on(
-
           "dual:diagnostic-hosting-contract",
-
           detail => {
-
             called = detail.value === 1;
-
           }
-
         );
 
         try {
 
           emit(
-
             "dual:diagnostic-hosting-contract",
-
             { value: 1 }
-
           );
 
           assert(called);
@@ -1424,9 +1071,8 @@
 
         const state = bridge.getDiagnostics();
 
-        assert(state.initialized === false);
-
-        assert(state.subscriptionCount === 0);
+        equal(state.initialized, false);
+        equal(state.subscriptionCount, 0);
 
       });
 
@@ -1434,11 +1080,9 @@
 
         const state = bridge.initialize();
 
-        assert(state.initialized === true);
-
-        assert(state.subscriptionCount === 7);
-
-        assert(state.provider === fixture.provider);
+        equal(state.initialized, true);
+        equal(state.subscriptionCount, 7);
+        equal(state.provider, fixture.provider);
 
       });
 
@@ -1450,9 +1094,8 @@
 
         const after = bridge.getDiagnostics();
 
-        assert(after.subscriptionCount === 7);
-
-        assert(after.generation === before.generation);
+        equal(after.subscriptionCount, 7);
+        equal(after.generation, before.generation);
 
       });
 
@@ -1465,42 +1108,27 @@
         const before = countEvents(EVENTS.MEDIA_CHANGED);
 
         const saved = await saveRecord(
-
           "media",
-
           privateId,
-
           createMediaData(privateId),
-
           { expectedRevision: 0 }
-
         );
 
         assertEventCount(EVENTS.MEDIA_CHANGED, before);
 
         const event = lastEvent(EVENTS.MEDIA_CHANGED);
 
-        assert(event.mediaId === privateId);
+        equal(event.mediaId, privateId);
+        equal(event.operation, "create");
+        equal(event.revision, saved.revision);
+        equal(event.previousRevision, null);
+        equal(event.status, MEDIA_STATUS.LOCAL);
+        equal(event.visibility, "private");
 
-        assert(event.operation === "create");
+        const persisted = await loadRecord("media", privateId);
 
-        assert(event.revision === saved.revision);
-
-        assert(event.previousRevision === null);
-
-        assert(event.status === "draft");
-
-        assert(event.visibility === "private");
-
-        const persisted = await loadRecord(
-
-          "media",
-
-          privateId
-
-        );
-
-        assert(persisted.revision === event.revision);
+        equal(persisted.revision, event.revision);
+        equal(persisted.data.ownerScope, "shared");
 
       });
 
@@ -1509,22 +1137,19 @@
         const before = countEvents(EVENTS.MEDIA_CHANGED);
 
         const result = await changeMedia(privateId, {
-
           name: "Renamed diagnostic image"
-
         });
 
         assertEventCount(EVENTS.MEDIA_CHANGED, before);
 
         const event = lastEvent(EVENTS.MEDIA_CHANGED);
 
-        assert(event.operation === "update");
-
-        assert(event.revision === result.revision);
-
-        assert(event.previousRevision === result.revision - 1);
-
-        assert(event.reference === `media:${privateId}`);
+        equal(event.operation, "update");
+        equal(event.revision, result.revision);
+        equal(event.previousRevision, result.revision - 1);
+        equal(event.reference, `media:${privateId}`);
+        equal(event.status, MEDIA_STATUS.LOCAL);
+        equal(event.previousStatus, MEDIA_STATUS.LOCAL);
 
       });
 
@@ -1543,21 +1168,13 @@
         const before = events.length;
 
         await rejects(
-
           () => saveRecord(
-
             "media",
-
             privateId,
-
             createMediaData(privateId),
-
             { expectedRevision: 0 }
-
           ),
-
           "REVISION_CONFLICT"
-
         );
 
         assertNoEvents(before);
@@ -1573,22 +1190,17 @@
         fixture.adapter.failNext();
 
         await rejects(
-
           () => changeMedia(privateId, {
-
             name: "Must not be persisted"
-
           })
-
         );
 
         assertNoEvents(before);
 
         const after = await loadRecord("media", privateId);
 
-        assert(after.revision === saved.revision);
-
-        assert(after.data.name === saved.data.name);
+        equal(after.revision, saved.revision);
+        equal(after.data.name, saved.data.name);
 
       });
 
@@ -1602,16 +1214,12 @@
 
         await changeMedia(privateId, {
 
-          status: "queued",
+          status: MEDIA_STATUS.QUEUED,
 
           processed: {
-
             sha256: SHA,
-
             size: 500,
-
             mimeType: "image/png"
-
           }
 
         });
@@ -1620,9 +1228,9 @@
 
         const event = lastEvent(EVENTS.MEDIA_OPTIMIZED);
 
-        assert(event.mediaId === privateId);
-
-        assert(event.status === "queued");
+        equal(event.mediaId, privateId);
+        equal(event.status, MEDIA_STATUS.QUEUED);
+        equal(event.previousStatus, MEDIA_STATUS.LOCAL);
 
       });
 
@@ -1631,9 +1239,7 @@
         const before = countEvents(EVENTS.MEDIA_OPTIMIZED);
 
         await changeMedia(privateId, {
-
           name: "Another diagnostic name"
-
         });
 
         assertEventCount(EVENTS.MEDIA_OPTIMIZED, before, 0);
@@ -1647,13 +1253,9 @@
         await changeMedia(privateId, {
 
           processed: {
-
             sha256: NEXT_SHA,
-
             size: 400,
-
             mimeType: "image/png"
-
           }
 
         });
@@ -1664,39 +1266,29 @@
 
       /* ==========================================
          05. Publication events
+
+         Synthetic metadata transitions.
+         No remote publication is performed.
       ========================================== */
 
       await test("Publication / Public record creation", async () => {
 
         await saveRecord(
-
           "media",
-
           publicId,
-
           createMediaData(publicId, {
-
             visibility: "public",
-
-            status: "queued",
-
-            processed: {
-
-              sha256: SHA
-
-            }
-
+            ownerScope: "ananel",
+            status: MEDIA_STATUS.QUEUED,
+            processed: { sha256: SHA }
           }),
-
           { expectedRevision: 0 }
-
         );
 
         const event = lastEvent(EVENTS.MEDIA_CHANGED);
 
-        assert(event.visibility === "public");
-
-        assert(event.mediaId === publicId);
+        equal(event.visibility, "public");
+        equal(event.mediaId, publicId);
 
       });
 
@@ -1705,18 +1297,15 @@
         const before = countEvents(EVENTS.MEDIA_UPLOAD_STARTED);
 
         await changeMedia(publicId, {
-
-          status: "uploading"
-
+          status: MEDIA_STATUS.UPLOADING
         });
 
         assertEventCount(EVENTS.MEDIA_UPLOAD_STARTED, before);
 
         const event = lastEvent(EVENTS.MEDIA_UPLOAD_STARTED);
 
-        assert(event.previousStatus === "queued");
-
-        assert(event.status === "uploading");
+        equal(event.previousStatus, MEDIA_STATUS.QUEUED);
+        equal(event.status, MEDIA_STATUS.UPLOADING);
 
       });
 
@@ -1725,9 +1314,7 @@
         const before = countEvents(EVENTS.MEDIA_UPLOAD_STARTED);
 
         await changeMedia(publicId, {
-
           name: "Uploading diagnostic record"
-
         });
 
         assertEventCount(EVENTS.MEDIA_UPLOAD_STARTED, before, 0);
@@ -1739,9 +1326,7 @@
         const before = countEvents(EVENTS.MEDIA_UPLOAD_COMPLETED);
 
         await changeMedia(publicId, {
-
-          status: "verifying"
-
+          status: MEDIA_STATUS.VERIFYING
         });
 
         assertEventCount(EVENTS.MEDIA_UPLOAD_COMPLETED, before, 0);
@@ -1754,18 +1339,13 @@
 
         await changeMedia(publicId, {
 
-          status: "published",
+          status: MEDIA_STATUS.PUBLISHED,
 
           destination: {
-
             storageId: "media-01",
-
             path: "images/diagnostic.png",
-
             sha: REMOTE_SHA,
-
             verifiedAt: new Date().toISOString()
-
           }
 
         });
@@ -1774,11 +1354,9 @@
 
         const event = lastEvent(EVENTS.MEDIA_UPLOAD_COMPLETED);
 
-        assert(event.mediaId === publicId);
-
-        assert(event.status === "published");
-
-        assert(event.storageId === "media-01");
+        equal(event.mediaId, publicId);
+        equal(event.status, MEDIA_STATUS.PUBLISHED);
+        equal(event.storageId, "media-01");
 
       });
 
@@ -1786,9 +1364,8 @@
 
         const event = lastEvent(EVENTS.PUBLIC_URL_CHANGED);
 
-        assert(event.mediaId === publicId);
-
-        assert(event.available === true);
+        equal(event.mediaId, publicId);
+        equal(event.available, true);
 
         assert(!Object.hasOwn(event, "url"));
 
@@ -1799,9 +1376,7 @@
         const before = countEvents(EVENTS.PUBLIC_URL_CHANGED);
 
         await changeMedia(publicId, {
-
           name: "Public record renamed"
-
         });
 
         assertEventCount(EVENTS.PUBLIC_URL_CHANGED, before, 0);
@@ -1817,18 +1392,18 @@
         await changeMedia(publicId, {
 
           destination: {
-
             ...record.data.destination,
-
             path: "images/diagnostic-replacement.png"
-
           }
 
         });
 
         assertEventCount(EVENTS.PUBLIC_URL_CHANGED, before);
 
-        assert(lastEvent(EVENTS.PUBLIC_URL_CHANGED).available);
+        equal(
+          lastEvent(EVENTS.PUBLIC_URL_CHANGED).available,
+          true
+        );
 
       });
 
@@ -1837,17 +1412,14 @@
         const before = countEvents(EVENTS.MEDIA_UPLOAD_FAILED);
 
         await changeMedia(privateId, {
-
-          status: "failed"
-
+          status: MEDIA_STATUS.FAILED
         });
 
         assertEventCount(EVENTS.MEDIA_UPLOAD_FAILED, before);
 
-        assert(
-
-          lastEvent(EVENTS.MEDIA_UPLOAD_FAILED).status === "failed"
-
+        equal(
+          lastEvent(EVENTS.MEDIA_UPLOAD_FAILED).status,
+          MEDIA_STATUS.FAILED
         );
 
       });
@@ -1857,9 +1429,7 @@
         const before = countEvents(EVENTS.MEDIA_UPLOAD_FAILED);
 
         await changeMedia(privateId, {
-
           name: "Failed diagnostic record"
-
         });
 
         assertEventCount(EVENTS.MEDIA_UPLOAD_FAILED, before, 0);
@@ -1872,18 +1442,13 @@
 
         await changeMedia(privateId, {
 
-          status: "published",
+          status: MEDIA_STATUS.PUBLISHED,
 
           destination: {
-
             storageId: "data-01",
-
             path: "private/diagnostic.png",
-
             sha: REMOTE_SHA,
-
             verifiedAt: new Date().toISOString()
-
           }
 
         });
@@ -1901,34 +1466,24 @@
         const before = countEvents(EVENTS.UPLOAD_QUEUE_CHANGED);
 
         await saveRecord(
-
           "upload-queue",
-
           privateId,
-
           {
-
             id: privateId,
-
             phase: "awaiting-file",
-
-            visibility: "private"
-
+            visibility: "private",
+            ownerScope: "shared"
           },
-
           { expectedRevision: 0 }
-
         );
 
         assertEventCount(EVENTS.UPLOAD_QUEUE_CHANGED, before);
 
         const event = lastEvent(EVENTS.UPLOAD_QUEUE_CHANGED);
 
-        assert(event.operation === "create");
-
-        assert(event.phase === "awaiting-file");
-
-        assert(event.previousPhase === null);
+        equal(event.operation, "create");
+        equal(event.phase, "awaiting-file");
+        equal(event.previousPhase, null);
 
       });
 
@@ -1937,32 +1492,23 @@
         const before = countEvents(EVENTS.UPLOAD_QUEUE_CHANGED);
 
         await saveRecord(
-
           "upload-queue",
-
           privateId,
-
           {
-
             id: privateId,
-
             phase: "staged",
-
-            visibility: "private"
-
+            visibility: "private",
+            ownerScope: "shared"
           },
-
           { expectedRevision: 1 }
-
         );
 
         assertEventCount(EVENTS.UPLOAD_QUEUE_CHANGED, before);
 
         const event = lastEvent(EVENTS.UPLOAD_QUEUE_CHANGED);
 
-        assert(event.previousPhase === "awaiting-file");
-
-        assert(event.phase === "staged");
+        equal(event.previousPhase, "awaiting-file");
+        equal(event.phase, "staged");
 
       });
 
@@ -1971,32 +1517,23 @@
         const before = countEvents(EVENTS.UPLOAD_QUEUE_CHANGED);
 
         await saveRecord(
-
           "upload-queue",
-
           privateId,
-
           {
-
             id: privateId,
-
             phase: "prepared",
-
-            visibility: "private"
-
+            visibility: "private",
+            ownerScope: "shared"
           },
-
           { expectedRevision: 2 }
-
         );
 
         assertEventCount(EVENTS.UPLOAD_QUEUE_CHANGED, before);
 
         const event = lastEvent(EVENTS.UPLOAD_QUEUE_CHANGED);
 
-        assert(event.phase === "prepared");
-
-        assert(event.revision === 3);
+        equal(event.phase, "prepared");
+        equal(event.revision, 3);
 
       });
 
@@ -2010,13 +1547,10 @@
 
         const event = lastEvent(EVENTS.UPLOAD_QUEUE_CHANGED);
 
-        assert(event.operation === "remove");
-
-        assert(event.previousPhase === "prepared");
-
-        assert(event.phase === null);
-
-        assert(event.revision === null);
+        equal(event.operation, "remove");
+        equal(event.previousPhase, "prepared");
+        equal(event.phase, null);
+        equal(event.revision, null);
 
       });
 
@@ -2037,163 +1571,104 @@
       await test("Permissions / Authorization created", async () => {
 
         const before = countEvents(
-
           EVENTS.HOSTING_PUBLICATION_CHANGED
-
         );
 
         await saveRecord(
-
           "publication-intents",
-
           publicId,
-
           {
-
             id: publicId,
-
             status: "active",
-
             visibility: "public",
-
             sha256: SHA
-
           },
-
           { expectedRevision: 0 }
-
         );
 
         assertEventCount(
-
           EVENTS.HOSTING_PUBLICATION_CHANGED,
-
           before
-
         );
 
         const event = lastEvent(
-
           EVENTS.HOSTING_PUBLICATION_CHANGED
-
         );
 
-        assert(event.status === "active");
-
-        assert(event.operation === "create");
+        equal(event.status, "active");
+        equal(event.operation, "create");
 
       });
 
       await test("Permissions / Authorization paused", async () => {
 
         const before = countEvents(
-
           EVENTS.HOSTING_PUBLICATION_CHANGED
-
         );
 
         await saveRecord(
-
           "publication-intents",
-
           publicId,
-
           {
-
             id: publicId,
-
             status: "paused",
-
             visibility: "public"
-
           },
-
           { expectedRevision: 1 }
-
         );
 
         assertEventCount(
-
           EVENTS.HOSTING_PUBLICATION_CHANGED,
-
           before
-
         );
 
         const event = lastEvent(
-
           EVENTS.HOSTING_PUBLICATION_CHANGED
-
         );
 
-        assert(event.previousStatus === "active");
-
-        assert(event.status === "paused");
+        equal(event.previousStatus, "active");
+        equal(event.status, "paused");
 
       });
 
       await test("Permissions / Authorization completed", async () => {
 
         await saveRecord(
-
           "publication-intents",
-
           publicId,
-
           {
-
             id: publicId,
-
             status: "completed",
-
             visibility: "public"
-
           },
-
           { expectedRevision: 2 }
-
         );
 
         const event = lastEvent(
-
           EVENTS.HOSTING_PUBLICATION_CHANGED
-
         );
 
-        assert(event.previousStatus === "paused");
-
-        assert(event.status === "completed");
+        equal(event.previousStatus, "paused");
+        equal(event.status, "completed");
 
       });
 
       await test("Permissions / Authorization blocked", async () => {
 
         await saveRecord(
-
           "publication-intents",
-
           publicId,
-
           {
-
             id: publicId,
-
             status: "blocked",
-
             visibility: "public"
-
           },
-
           { expectedRevision: 3 }
-
         );
 
-        assert(
-
-          lastEvent(EVENTS.HOSTING_PUBLICATION_CHANGED)
-
-            .status === "blocked"
-
+        equal(
+          lastEvent(EVENTS.HOSTING_PUBLICATION_CHANGED).status,
+          "blocked"
         );
 
       });
@@ -2201,27 +1676,19 @@
       await test("Permissions / Authorization removal", async () => {
 
         const before = countEvents(
-
           EVENTS.HOSTING_PUBLICATION_CHANGED
-
         );
 
         await deleteRecord("publication-intents", publicId);
 
         assertEventCount(
-
           EVENTS.HOSTING_PUBLICATION_CHANGED,
-
           before
-
         );
 
-        assert(
-
-          lastEvent(EVENTS.HOSTING_PUBLICATION_CHANGED)
-
-            .operation === "remove"
-
+        equal(
+          lastEvent(EVENTS.HOSTING_PUBLICATION_CHANGED).operation,
+          "remove"
         );
 
       });
@@ -2235,21 +1702,13 @@
         const before = events.length;
 
         await saveRecord(
-
           "media",
-
           ignoredId,
-
           createMediaData(ignoredId),
-
           {
-
             provider: fixture.otherProvider,
-
             expectedRevision: 0
-
           }
-
         );
 
         assertNoEvents(before);
@@ -2261,25 +1720,15 @@
         const before = events.length;
 
         await write(
-
           "diagnostic-settings",
-
           { enabled: true },
-
           {
-
             provider: fixture.provider,
-
             scope: "system",
-
             visibility: "private",
-
             schemaVersion: 1,
-
             expectedRevision: 0
-
           }
-
         );
 
         assertNoEvents(before);
@@ -2291,25 +1740,15 @@
         const before = events.length;
 
         await write(
-
           "hosting/_metadata/migration-v1",
-
           { complete: true },
-
           {
-
             provider: fixture.provider,
-
             scope: "system",
-
             visibility: "private",
-
             schemaVersion: 1,
-
             expectedRevision: 0
-
           }
-
         );
 
         assertNoEvents(before);
@@ -2321,15 +1760,10 @@
         const before = events.length;
 
         await saveRecord(
-
           "media",
-
           "invalid-media-id",
-
           { id: "invalid-media-id" },
-
           { expectedRevision: 0 }
-
         );
 
         assertNoEvents(before);
@@ -2341,21 +1775,13 @@
         const before = events.length;
 
         await saveRecord(
-
           "media",
-
           ignoredId,
-
           createMediaData(ignoredId),
-
           {
-
             scope: "milena",
-
             expectedRevision: 0
-
           }
-
         );
 
         assertNoEvents(before);
@@ -2373,7 +1799,6 @@
         processedResult = await createProcessedResult(original);
 
         assert(original.size > 0);
-
         assert(processedResult.blob.size > 0);
 
       });
@@ -2383,11 +1808,8 @@
         const before = countEvents(EVENTS.HOSTING_BINARY_CHANGED);
 
         const result = await files.stageOriginal(
-
           binaryId,
-
           original
-
         );
 
         assertEventCount(EVENTS.HOSTING_BINARY_CHANGED, before);
@@ -2396,15 +1818,11 @@
 
         const persisted = await files.getLocalMedia(binaryId);
 
-        assert(event.operation === "original-saved");
-
-        assert(event.revision === result.revision);
-
-        assert(event.revision === persisted.revision);
-
-        assert(event.originalAvailable === true);
-
-        assert(event.processedAvailable === false);
+        equal(event.operation, "original-saved");
+        equal(event.revision, result.revision);
+        equal(event.revision, persisted.revision);
+        equal(event.originalAvailable, true);
+        equal(event.processedAvailable, false);
 
         assert(persisted.original instanceof Blob);
 
@@ -2415,11 +1833,8 @@
         const before = events.length;
 
         await rejects(
-
           () => files.stageOriginal(binaryId, original),
-
           "LOCAL_MEDIA_EXISTS"
-
         );
 
         assertNoEvents(before);
@@ -2431,7 +1846,6 @@
         const before = events.length;
 
         await files.getLocalMedia(binaryId);
-
         await files.listLocalMediaIds();
 
         assertNoEvents(before);
@@ -2443,13 +1857,9 @@
         const before = countEvents(EVENTS.HOSTING_BINARY_CHANGED);
 
         const result = await files.saveProcessed(
-
           binaryId,
-
           processedResult,
-
           { expectedRevision: 1 }
-
         );
 
         assertEventCount(EVENTS.HOSTING_BINARY_CHANGED, before);
@@ -2458,15 +1868,11 @@
 
         const persisted = await files.getLocalMedia(binaryId);
 
-        assert(event.operation === "processed-saved");
-
-        assert(event.revision === result.revision);
-
-        assert(event.revision === persisted.revision);
-
-        assert(event.originalAvailable === true);
-
-        assert(event.processedAvailable === true);
+        equal(event.operation, "processed-saved");
+        equal(event.revision, result.revision);
+        equal(event.revision, persisted.revision);
+        equal(event.originalAvailable, true);
+        equal(event.processedAvailable, true);
 
         assert(persisted.processed instanceof Blob);
 
@@ -2477,19 +1883,12 @@
         const before = events.length;
 
         await rejects(
-
           () => files.saveProcessed(
-
             binaryId,
-
             processedResult,
-
             { expectedRevision: 1 }
-
           ),
-
           "LOCAL_REVISION_CONFLICT"
-
         );
 
         assertNoEvents(before);
@@ -2501,31 +1900,18 @@
         const before = events.length;
 
         await rejects(
-
           () => files.saveProcessed(
-
             binaryId,
-
             {
-
               ...processedResult,
-
               processed: {
-
                 ...processedResult.processed,
-
                 sha256: "0".repeat(64)
-
               }
-
             },
-
             { expectedRevision: 2 }
-
           ),
-
           "PROCESSED_HASH_MISMATCH"
-
         );
 
         assertNoEvents(before);
@@ -2537,17 +1923,11 @@
         const before = events.length;
 
         await rejects(
-
           () => files.removeProcessed(
-
             binaryId,
-
             { expectedRevision: 2 }
-
           ),
-
           "CONFIRMATION_REQUIRED"
-
         );
 
         assertNoEvents(before);
@@ -2559,43 +1939,31 @@
         const before = countEvents(EVENTS.HOSTING_BINARY_CHANGED);
 
         const result = await files.removeProcessed(
-
           binaryId,
-
           {
-
             expectedRevision: 2,
-
             confirmed: true
-
           }
-
         );
 
-        assert(result.removed === true);
+        equal(result.removed, true);
 
         assertEventCount(EVENTS.HOSTING_BINARY_CHANGED, before);
 
         const event = lastEvent(EVENTS.HOSTING_BINARY_CHANGED);
 
-        assert(event.operation === "processed-removed");
-
-        assert(event.revision === 3);
-
-        assert(event.originalAvailable === true);
-
-        assert(event.processedAvailable === false);
+        equal(event.operation, "processed-removed");
+        equal(event.revision, 3);
+        equal(event.originalAvailable, true);
+        equal(event.processedAvailable, false);
 
         const persisted = await files.getLocalMedia(binaryId);
 
-        assert(persisted.processed === null);
+        equal(persisted.processed, null);
 
-        assert(
-
-          await calculateImageHash(persisted.original) ===
-
+        equal(
+          await calculateImageHash(persisted.original),
           await calculateImageHash(original)
-
         );
 
       });
@@ -2605,20 +1973,14 @@
         const before = events.length;
 
         const result = await files.removeProcessed(
-
           binaryId,
-
           {
-
             expectedRevision: 3,
-
             confirmed: true
-
           }
-
         );
 
-        assert(result.alreadyAbsent === true);
+        equal(result.alreadyAbsent, true);
 
         assertNoEvents(before);
 
@@ -2629,32 +1991,25 @@
         const before = countEvents(EVENTS.HOSTING_BINARY_CHANGED);
 
         const result = await files.removeLocalMedia(
-
           binaryId,
-
           {
-
             expectedRevision: 3,
-
             confirmed: true
-
           }
-
         );
 
-        assert(result === true);
+        equal(result, true);
 
         assertEventCount(EVENTS.HOSTING_BINARY_CHANGED, before);
 
         const event = lastEvent(EVENTS.HOSTING_BINARY_CHANGED);
 
-        assert(event.operation === "removed");
+        equal(event.operation, "removed");
+        equal(event.originalAvailable, false);
+        equal(event.processedAvailable, false);
+        equal(event.revision, null);
 
-        assert(event.originalAvailable === false);
-
-        assert(event.processedAvailable === false);
-
-        assert(await files.getLocalMedia(binaryId) === null);
+        equal(await files.getLocalMedia(binaryId), null);
 
       });
 
@@ -2663,20 +2018,14 @@
         const before = events.length;
 
         const result = await files.removeLocalMedia(
-
           binaryId,
-
           {
-
             expectedRevision: 3,
-
             confirmed: true
-
           }
-
         );
 
-        assert(result === false);
+        equal(result, false);
 
         assertNoEvents(before);
 
@@ -2703,18 +2052,15 @@
         const id = `media-${crypto.randomUUID()}`;
 
         const result = await listenerFailureFiles.stageOriginal(
-
           id,
-
           original
-
         );
 
-        assert(result.revision === 1);
+        equal(result.revision, 1);
 
         const persisted = await listenerFailureFiles.getLocalMedia(id);
 
-        assert(persisted.revision === 1);
+        equal(persisted.revision, 1);
 
         assert(persisted.original instanceof Blob);
 
@@ -2724,28 +2070,20 @@
 
       await test("Binary / Exactly four committed change callbacks", () => {
 
-        assert(fixture.binaryChanges.length === 4);
+        equal(fixture.binaryChanges.length, 4);
 
         const operations = fixture.binaryChanges.map(
-
           item => item.operation
-
         );
 
-        assert(
-
-          JSON.stringify(operations) === JSON.stringify([
-
+        equal(
+          JSON.stringify(operations),
+          JSON.stringify([
             "original-saved",
-
             "processed-saved",
-
             "processed-removed",
-
             "removed"
-
           ])
-
         );
 
       });
@@ -2759,36 +2097,24 @@
         const before = countEvents(EVENTS.HOSTING_CHANGED);
 
         bridge.notifyStateChanged(
-
           "initialized",
-
           {
-
             initialized: true,
-
             suspended: false,
-
             remoteOperationsPermitted: false,
-
             authorization: { authorized: false },
-
             runtime: { started: true }
-
           }
-
         );
 
         assertEventCount(EVENTS.HOSTING_CHANGED, before);
 
         const event = lastEvent(EVENTS.HOSTING_CHANGED);
 
-        assert(event.reason === "initialized");
-
-        assert(event.initialized === true);
-
-        assert(event.runtimeStarted === true);
-
-        assert(event.remoteOperationsPermitted === false);
+        equal(event.reason, "initialized");
+        equal(event.initialized, true);
+        equal(event.runtimeStarted, true);
+        equal(event.remoteOperationsPermitted, false);
 
       });
 
@@ -2797,82 +2123,59 @@
         const before = countEvents(EVENTS.HOSTING_CHANGED);
 
         bridge.notifyStateChanged(
-
           "connections-restored",
-
           {
-
             initialized: true,
-
             remoteOperationsPermitted: true,
-
             authorization: { authorized: true },
-
             runtime: { started: true }
-
           }
-
         );
 
         assertEventCount(EVENTS.HOSTING_CHANGED, before);
 
-        assert(lastEvent(EVENTS.HOSTING_CHANGED).authorized);
+        equal(
+          lastEvent(EVENTS.HOSTING_CHANGED).authorized,
+          true
+        );
 
       });
 
       await test("System / Suspend notification", () => {
 
         bridge.notifyStateChanged(
-
           "suspended",
-
           {
-
             initialized: true,
-
             suspended: true,
-
             runtime: { started: false }
-
           }
-
         );
 
         const event = lastEvent(EVENTS.HOSTING_CHANGED);
 
-        assert(event.reason === "suspended");
-
-        assert(event.suspended === true);
-
-        assert(event.runtimeStarted === false);
+        equal(event.reason, "suspended");
+        equal(event.suspended, true);
+        equal(event.runtimeStarted, false);
 
       });
 
       await test("System / Resume notification", () => {
 
         bridge.notifyStateChanged(
-
           "resumed",
-
           {
-
             initialized: true,
-
             suspended: false,
-
             runtime: { started: true }
-
           }
-
         );
 
         const event = lastEvent(EVENTS.HOSTING_CHANGED);
 
-        assert(event.reason === "resumed");
-
-        assert(event.suspended === false);
-
-        assert(event.runtimeStarted === true);
+        equal(event.reason, "resumed");
+        equal(event.suspended, false);
+        equal(event.runtimeStarted, true);
 
       });
 
@@ -2881,19 +2184,14 @@
         const before = countEvents(EVENTS.HOSTING_CHANGED);
 
         emit(EVENTS.CONNECTION_MODE_CHANGED, {
-
           mode: "offline"
-
         });
 
         assertEventCount(EVENTS.HOSTING_CHANGED, before);
 
-        assert(
-
-          lastEvent(EVENTS.HOSTING_CHANGED).reason ===
-
+        equal(
+          lastEvent(EVENTS.HOSTING_CHANGED).reason,
           "network-changed"
-
         );
 
       });
@@ -2903,9 +2201,7 @@
         const before = countEvents(EVENTS.HOSTING_CHANGED);
 
         emit(EVENTS.NETWORK_AVAILABILITY_CHANGED, {
-
           availability: "online"
-
         });
 
         assertEventCount(EVENTS.HOSTING_CHANGED, before);
@@ -2917,18 +2213,15 @@
         const before = countEvents(EVENTS.HOSTING_CHANGED);
 
         emit(EVENTS.AUTH_CHANGED, {
-
           authorized: true,
-
           token: SECRET
-
         });
 
         assertEventCount(EVENTS.HOSTING_CHANGED, before);
 
         const event = lastEvent(EVENTS.HOSTING_CHANGED);
 
-        assert(event.reason === "authorization-changed");
+        equal(event.reason, "authorization-changed");
 
         assert(!JSON.stringify(event).includes(SECRET));
 
@@ -2939,19 +2232,14 @@
         const before = countEvents(EVENTS.HOSTING_CHANGED);
 
         emit(EVENTS.STORAGE_REGISTRY_CHANGED, {
-
           storageId: "media-01"
-
         });
 
         assertEventCount(EVENTS.HOSTING_CHANGED, before);
 
-        assert(
-
-          lastEvent(EVENTS.HOSTING_CHANGED).reason ===
-
+        equal(
+          lastEvent(EVENTS.HOSTING_CHANGED).reason,
           "storage-changed"
-
         );
 
       });
@@ -2961,9 +2249,7 @@
         const before = countEvents(EVENTS.HOSTING_CHANGED);
 
         emit(EVENTS.STORAGE_STATUS_CHANGED, {
-
           storageId: "media-01"
-
         });
 
         assertEventCount(EVENTS.HOSTING_CHANGED, before);
@@ -2975,9 +2261,7 @@
         const before = countEvents(EVENTS.HOSTING_CHANGED);
 
         emit(EVENTS.STORAGE_CAPACITY_CHANGED, {
-
           storageId: "media-01"
-
         });
 
         assertEventCount(EVENTS.HOSTING_CHANGED, before);
@@ -2988,10 +2272,9 @@
 
         const before = events.length;
 
-        assert(
-
-          bridge.notifyStateChanged("unknown-state") === false
-
+        equal(
+          bridge.notifyStateChanged("unknown-state"),
+          false
         );
 
         assertNoEvents(before);
@@ -3006,16 +2289,12 @@
 
         const before = events.length;
 
-        assert(
-
+        equal(
           bridge.notifyBinaryChanged({
-
             mediaId: privateId,
-
             operation: "unknown-operation"
-
-          }) === false
-
+          }),
+          false
         );
 
         assertNoEvents(before);
@@ -3026,16 +2305,12 @@
 
         const before = events.length;
 
-        assert(
-
+        equal(
           bridge.notifyBinaryChanged({
-
             mediaId: "../private",
-
             operation: "original-saved"
-
-          }) === false
-
+          }),
+          false
         );
 
         assertNoEvents(before);
@@ -3047,12 +2322,10 @@
         const serialized = JSON.stringify(events);
 
         assert(!serialized.includes(SECRET));
-
         assert(!serialized.includes(PRIVATE_FILENAME));
-
         assert(!serialized.includes(PRIVATE_URL));
-
         assert(!serialized.includes("images/diagnostic.png"));
+        assert(!serialized.includes("images/diagnostic-replacement.png"));
 
       });
 
@@ -3063,37 +2336,22 @@
           const detail = item.detail;
 
           for (const forbidden of [
-
             "blob",
-
             "original",
-
             "processed",
-
             "token",
-
             "credentials",
-
             "record",
-
             "previous",
-
             "url",
-
             "path",
-
             "destination",
-
             "sha256"
-
           ]) {
 
             assert(
-
               !Object.hasOwn(detail, forbidden),
-
               `Недопустимое поле: ${forbidden}`
-
             );
 
           }
@@ -3108,13 +2366,14 @@
 
         for (const item of events) {
 
-          assert(item.detail.source === "hosting");
-
-          assert(item.detail.schemaVersion === 1);
+          equal(item.detail.source, "hosting");
+          equal(item.detail.schemaVersion, 1);
 
           assert(Number.isSafeInteger(item.detail.sequence));
 
-          assert(Number.isFinite(Date.parse(item.detail.timestamp)));
+          assert(
+            Number.isFinite(Date.parse(item.detail.timestamp))
+          );
 
         }
 
@@ -3125,15 +2384,10 @@
         let frozen = false;
 
         const dispose = on(
-
           EVENTS.HOSTING_CHANGED,
-
           detail => {
-
             frozen = Object.isFrozen(detail);
-
           }
-
         );
 
         try {
@@ -3153,13 +2407,10 @@
       await test("Safety / Failing event listener does not block other listeners", () => {
 
         let delivered = false;
-
         let reported = false;
 
         const disposeError = on(
-
           EVENTS.EVENT_HANDLER_ERROR,
-
           detail => {
 
             if (detail.eventName === EVENTS.HOSTING_CHANGED) {
@@ -3169,31 +2420,20 @@
             }
 
           }
-
         );
 
         const disposeFailure = on(
-
           EVENTS.HOSTING_CHANGED,
-
           () => {
-
             throw new Error(SECRET);
-
           }
-
         );
 
         const disposeSuccess = on(
-
           EVENTS.HOSTING_CHANGED,
-
           () => {
-
             delivered = true;
-
           }
-
         );
 
         try {
@@ -3201,15 +2441,12 @@
           bridge.notifyStateChanged("initialized");
 
           assert(delivered);
-
           assert(reported);
 
         } finally {
 
           disposeFailure();
-
           disposeSuccess();
-
           disposeError();
 
         }
@@ -3221,13 +2458,10 @@
         const isolated = createHostingEventBridge({
 
           subscribe: () => () => {},
-
           listen: () => () => {},
 
           publish() {
-
             throw new Error(SECRET);
-
           }
 
         });
@@ -3237,23 +2471,21 @@
         try {
 
           const result = isolated.notifyStateChanged(
-
             "initialized"
-
           );
 
-          assert(result === false);
+          equal(result, false);
 
           const diagnostics = isolated.getDiagnostics();
 
-          assert(diagnostics.statistics.deliveryFailures === 1);
+          equal(
+            diagnostics.statistics.deliveryFailures,
+            1
+          );
 
-          assert(
-
-            diagnostics.lastError.code ===
-
+          equal(
+            diagnostics.lastError.code,
             "HOSTING_EVENT_DELIVERY_FAILED"
-
           );
 
           assert(!JSON.stringify(diagnostics).includes(SECRET));
@@ -3280,11 +2512,9 @@
 
         const event = lastEvent(EVENTS.PUBLIC_URL_CHANGED);
 
-        assert(event.operation === "remove");
-
-        assert(event.available === false);
-
-        assert(event.mediaId === publicId);
+        equal(event.operation, "remove");
+        equal(event.available, false);
+        equal(event.mediaId, publicId);
 
       });
 
@@ -3298,13 +2528,12 @@
 
         const event = lastEvent(EVENTS.MEDIA_CHANGED);
 
-        assert(event.operation === "remove");
-
-        assert(event.status === null);
+        equal(event.operation, "remove");
+        equal(event.status, null);
 
         assert(event.previousRevision > 0);
 
-        assert(await loadRecord("media", privateId) === null);
+        equal(await loadRecord("media", privateId), null);
 
       });
 
@@ -3316,12 +2545,9 @@
 
         for (let index = 1; index < events.length; index++) {
 
-          assert(
-
-            events[index].detail.sequence ===
-
+          equal(
+            events[index].detail.sequence,
             events[index - 1].detail.sequence + 1
-
           );
 
         }
@@ -3338,18 +2564,16 @@
 
           const previous = events[index - 1];
 
-          assert(previous.name === EVENTS.MEDIA_CHANGED);
+          equal(previous.name, EVENTS.MEDIA_CHANGED);
 
-          assert(
-
-            previous.detail.mediaId === item.detail.mediaId
-
+          equal(
+            previous.detail.mediaId,
+            item.detail.mediaId
           );
 
-          assert(
-
-            previous.detail.revision === item.detail.revision
-
+          equal(
+            previous.detail.revision,
+            item.detail.revision
           );
 
         }
@@ -3362,18 +2586,13 @@
 
         const stats = state.statistics;
 
-        assert(
-
-          stats.receivedStorageChanges ===
-
+        equal(
+          stats.receivedStorageChanges,
           stats.acceptedStorageChanges +
-
           stats.ignoredStorageChanges
-
         );
 
         assert(stats.acceptedStorageChanges > 0);
-
         assert(stats.ignoredStorageChanges >= 5);
 
       });
@@ -3382,17 +2601,10 @@
 
         const state = bridge.getDiagnostics();
 
-        assert(
-
-          state.statistics.emittedEvents === events.length
-
-        );
-
-        assert(state.statistics.deliveryFailures === 0);
-
-        assert(state.lastError === null);
-
-        assert(state.statistics.binaryChanges === 4);
+        equal(state.statistics.emittedEvents, events.length);
+        equal(state.statistics.deliveryFailures, 0);
+        equal(state.lastError, null);
+        equal(state.statistics.binaryChanges, 4);
 
         initialBridgeMetrics = state;
 
@@ -3408,9 +2620,8 @@
 
         const state = bridge.getDiagnostics();
 
-        assert(state.initialized === false);
-
-        assert(state.subscriptionCount === 0);
+        equal(state.initialized, false);
+        equal(state.subscriptionCount, 0);
 
       });
 
@@ -3419,15 +2630,10 @@
         const before = events.length;
 
         await saveRecord(
-
           "media",
-
           privateId,
-
           createMediaData(privateId),
-
           { expectedRevision: 0 }
-
         );
 
         assertNoEvents(before);
@@ -3439,15 +2645,11 @@
         const before = events.length;
 
         emit(EVENTS.AUTH_CHANGED, {
-
           authorized: false
-
         });
 
         emit(EVENTS.NETWORK_AVAILABILITY_CHANGED, {
-
           availability: "offline"
-
         });
 
         assertNoEvents(before);
@@ -3458,22 +2660,17 @@
 
         const before = events.length;
 
-        assert(
-
-          bridge.notifyStateChanged("destroyed") === false
-
+        equal(
+          bridge.notifyStateChanged("destroyed"),
+          false
         );
 
-        assert(
-
+        equal(
           bridge.notifyBinaryChanged({
-
             mediaId: privateId,
-
             operation: "removed"
-
-          }) === false
-
+          }),
+          false
         );
 
         assertNoEvents(before);
@@ -3484,10 +2681,9 @@
 
         bridge.destroy();
 
-        assert(
-
-          bridge.getDiagnostics().subscriptionCount === 0
-
+        equal(
+          bridge.getDiagnostics().subscriptionCount,
+          0
         );
 
       });
@@ -3495,17 +2691,17 @@
       await test("Lifecycle / Reinitialize without duplicate subscriptions", async () => {
 
         bridge.initialize();
-
         bridge.initialize();
 
-        assert(bridge.getDiagnostics().subscriptionCount === 7);
+        equal(
+          bridge.getDiagnostics().subscriptionCount,
+          7
+        );
 
         const before = countEvents(EVENTS.MEDIA_CHANGED);
 
         await changeMedia(privateId, {
-
           name: "After reinitialization"
-
         });
 
         assertEventCount(EVENTS.MEDIA_CHANGED, before);
@@ -3515,15 +2711,12 @@
       await test("Lifecycle / Partial initialization cleanup", async () => {
 
         let disposed = 0;
-
         let subscriptions = 0;
 
         const isolated = createHostingEventBridge({
 
           subscribe: () => () => {
-
             disposed++;
-
           },
 
           listen: () => {
@@ -3532,33 +2725,27 @@
 
             if (subscriptions === 2) {
 
-              throw new Error("Diagnostic subscription failure");
+              throw new Error(
+                "Diagnostic subscription failure"
+              );
 
             }
 
             return () => {
-
               disposed++;
-
             };
 
           }
 
         });
 
-        await rejects(
-
-          () => isolated.initialize()
-
-        );
+        await rejects(() => isolated.initialize());
 
         const state = isolated.getDiagnostics();
 
-        assert(state.initialized === false);
-
-        assert(state.subscriptionCount === 0);
-
-        assert(disposed === 2);
+        equal(state.initialized, false);
+        equal(state.subscriptionCount, 0);
+        equal(disposed, 2);
 
       });
 
@@ -3569,6 +2756,8 @@
 
          Real importer, real metadata IndexedDB,
          real binary transactions and real Event Bus.
+
+         Ownership-aware import.
       ========================================== */
 
       await test("Import / Initialize isolated production engines", () => {
@@ -3579,10 +2768,9 @@
 
         importEventStart = events.length;
 
-        assert(
-
-          importBridge.getDiagnostics().subscriptionCount === 7
-
+        equal(
+          importBridge.getDiagnostics().subscriptionCount,
+          7
         );
 
       });
@@ -3594,57 +2782,49 @@
         const image = await createImage("#596C91");
 
         const result = await fixture.importer.importImages(
-
           [image],
-
           {
-
             visibility: "private",
-
+            ownerScope: "milena",
             mode: "smart",
-
             requireTransparency: true,
-
             duplicatePolicy: "report"
-
           }
-
         );
 
-        assert(result.completed === 1);
-
-        assert(result.failed === 0);
+        equal(result.completed, 1);
+        equal(result.failed, 0);
 
         importedId = result.results[0].id;
 
         assert(importedId);
 
         const record = await fixture.registry.getMediaRecord(
-
           importedId
-
         );
 
-        assert(record.media.status === "queued");
+        equal(record.media.status, MEDIA_STATUS.QUEUED);
+        equal(record.media.ownerScope, "milena");
+        equal(record.media.visibility, "private");
 
-        const job = await fixture.queue.getUploadJob(importedId);
+        const job = await fixture.queue.getUploadJob(
+          importedId
+        );
 
-        assert(job.job.phase === "prepared");
+        equal(job.job.phase, "prepared");
+        equal(job.job.ownerScope, "milena");
 
         const local = await files.getLocalMedia(importedId);
 
         assert(local.original instanceof Blob);
-
         assert(local.processed instanceof Blob);
 
         return {
-
           id: importedId,
-
+          ownerScope: record.media.ownerScope,
+          jobOwnerScope: job.job.ownerScope,
           revision: record.revision,
-
           binaryRevision: local.revision
-
         };
 
       });
@@ -3656,94 +2836,112 @@
         const importedEvents = events.slice(importEventStart);
 
         const mediaEvents = importedEvents.filter(
-
           item =>
-
             item.name === EVENTS.MEDIA_CHANGED &&
-
             item.detail.mediaId === importedId
-
         );
 
         assert(mediaEvents.length > 0);
 
-        assert(mediaEvents[0].detail.operation === "create");
+        equal(mediaEvents[0].detail.operation, "create");
 
-        assert(mediaEvents.at(-1).detail.status === "queued");
+        equal(
+          mediaEvents[0].detail.status,
+          MEDIA_STATUS.LOCAL
+        );
+
+        equal(
+          mediaEvents[0].detail.previousStatus,
+          null
+        );
+
+        equal(
+          mediaEvents.at(-1).detail.status,
+          MEDIA_STATUS.QUEUED
+        );
+
+        equal(
+          mediaEvents.at(-1).detail.previousStatus,
+          MEDIA_STATUS.LOCAL
+        );
+
+        assert(
+          mediaEvents.every(item =>
+            Object.values(MEDIA_STATUS).includes(
+              item.detail.status
+            )
+          ),
+          "Actual import emitted an unknown media status."
+        );
 
         return {
-
-          mediaEvents: mediaEvents.length
-
+          mediaEvents: mediaEvents.length,
+          initialStatus: mediaEvents[0].detail.status,
+          finalStatus: mediaEvents.at(-1).detail.status
         };
 
       });
 
       await test("Import / Actual queue events received", () => {
 
-        const queueEvents = events.slice(importEventStart)
-
+        const queueEvents = events
+          .slice(importEventStart)
           .filter(item =>
-
             item.name === EVENTS.UPLOAD_QUEUE_CHANGED &&
-
             item.detail.mediaId === importedId
-
           );
 
         assert(queueEvents.length > 0);
 
-        assert(queueEvents.at(-1).detail.phase === "prepared");
+        equal(
+          queueEvents.at(-1).detail.phase,
+          "prepared"
+        );
 
         return {
-
           queueEvents: queueEvents.length
-
         };
 
       });
 
       await test("Import / Actual binary event order", () => {
 
-        const binaryEvents = events.slice(importEventStart)
-
+        const binaryEvents = events
+          .slice(importEventStart)
           .filter(item =>
-
             item.name === EVENTS.HOSTING_BINARY_CHANGED &&
-
             item.detail.mediaId === importedId
-
           );
 
-        assert(binaryEvents.length === 2);
+        equal(binaryEvents.length, 2);
 
-        assert(
-
-          binaryEvents[0].detail.operation === "original-saved"
-
+        equal(
+          binaryEvents[0].detail.operation,
+          "original-saved"
         );
 
-        assert(
-
-          binaryEvents[1].detail.operation === "processed-saved"
-
+        equal(
+          binaryEvents[1].detail.operation,
+          "processed-saved"
         );
 
       });
 
       await test("Import / Actual optimization notification", () => {
 
-        const optimized = events.slice(importEventStart)
-
+        const optimized = events
+          .slice(importEventStart)
           .filter(item =>
-
             item.name === EVENTS.MEDIA_OPTIMIZED &&
-
             item.detail.mediaId === importedId
-
           );
 
-        assert(optimized.length === 1);
+        equal(optimized.length, 1);
+
+        equal(
+          optimized[0].detail.status,
+          MEDIA_STATUS.QUEUED
+        );
 
       });
 
@@ -3752,19 +2950,12 @@
         const importedEvents = events.slice(importEventStart);
 
         assert(
-
           !importedEvents.some(item => [
-
             EVENTS.MEDIA_UPLOAD_STARTED,
-
             EVENTS.MEDIA_UPLOAD_COMPLETED,
-
             EVENTS.PUBLIC_URL_CHANGED,
-
             EVENTS.HOSTING_PUBLICATION_CHANGED
-
           ].includes(item.name))
-
         );
 
       });
@@ -3774,14 +2965,11 @@
         const state = importBridge.getDiagnostics();
 
         assert(state.statistics.mediaChanges > 0);
-
         assert(state.statistics.queueChanges > 0);
 
-        assert(state.statistics.binaryChanges === 2);
-
-        assert(state.statistics.deliveryFailures === 0);
-
-        assert(state.lastError === null);
+        equal(state.statistics.binaryChanges, 2);
+        equal(state.statistics.deliveryFailures, 0);
+        equal(state.lastError, null);
 
         metrics.importBridge = state;
 
@@ -3793,10 +2981,9 @@
 
         for (let index = 0; index < importedEvents.length; index++) {
 
-          assert(
-
-            importedEvents[index].detail.sequence === index + 1
-
+          equal(
+            importedEvents[index].detail.sequence,
+            index + 1
           );
 
         }
@@ -3812,10 +2999,35 @@
         const serialized = JSON.stringify(events);
 
         assert(!serialized.includes(SECRET));
-
         assert(!serialized.includes(PRIVATE_FILENAME));
-
         assert(!serialized.includes(PRIVATE_URL));
+
+        const importedEvents = events.slice(importEventStart);
+
+        for (const item of importedEvents) {
+
+          for (const forbidden of [
+            "blob",
+            "original",
+            "processed",
+            "token",
+            "credentials",
+            "record",
+            "previous",
+            "url",
+            "path",
+            "destination",
+            "sha256"
+          ]) {
+
+            assert(
+              !Object.hasOwn(item.detail, forbidden),
+              `Недопустимое поле: ${forbidden}`
+            );
+
+          }
+
+        }
 
       });
 
@@ -3824,15 +3036,10 @@
       metrics.bridgeBeforeCleanup = bridge.getDiagnostics();
 
       metrics.eventTypes = Object.fromEntries(
-
         EVENT_NAMES.map(name => [
-
           name,
-
           countEvents(name)
-
         ])
-
       );
 
       metrics.binaryCallbacks = fixture.binaryChanges.length;
@@ -3841,12 +3048,11 @@
 
         importedId,
 
+        ownerScope: "milena",
+
         events:
-
           importEventStart === null
-
             ? 0
-
             : events.length - importEventStart
 
       };
@@ -3854,17 +3060,11 @@
     } catch (error) {
 
       results.push({
-
         id: results.length + 1,
-
         name: "Diagnostic execution",
-
         status: "FAIL",
-
         code: error?.code || "DIAGNOSTIC_FAILED",
-
         message: String(error?.message || error)
-
       });
 
     } finally {
@@ -3875,19 +3075,17 @@
 
         await fixture.close();
 
+        equal(
+          fixture.bridge.getDiagnostics().subscriptionCount,
+          0
+        );
+
+        equal(
+          fixture.importBridge.getDiagnostics().subscriptionCount,
+          0
+        );
+
         cleanupComplete = true;
-
-        assert(
-
-          fixture.bridge.getDiagnostics().subscriptionCount === 0
-
-        );
-
-        assert(
-
-          fixture.importBridge.getDiagnostics().subscriptionCount === 0
-
-        );
 
       });
 
@@ -3896,21 +3094,15 @@
         const storageAfter = snapshotStorage();
 
         metrics.storageChanges = compareStorage(
-
           storageBefore,
-
           storageAfter
-
         );
 
         storageIntegrity = metrics.storageChanges.unchanged;
 
         assert(
-
           storageIntegrity,
-
           JSON.stringify(metrics.storageChanges)
-
         );
 
         return metrics.storageChanges;
@@ -3918,9 +3110,7 @@
       });
 
       durationMs = Math.round(
-
         performance.now() - started
-
       );
 
       finishedAt = new Date().toISOString();
@@ -3931,23 +3121,15 @@
 
       render();
 
-      const failed = results.filter(
+      const report = createReport();
 
-        item => item.status === "FAIL"
+      $("message").textContent = report.valid
+        ? "Все проверки пройдены."
+        : "Диагностика завершена с ошибками или неполным покрытием.";
 
-      ).length;
-
-      $("message").textContent = failed
-
-        ? "Диагностика завершена с ошибками."
-
-        : "Все проверки пройдены.";
-
-      $("message").className = failed
-
-        ? "message is-error"
-
-        : "message is-success";
+      $("message").className = report.valid
+        ? "message is-success"
+        : "message is-error";
 
     }
 
@@ -3960,16 +3142,16 @@
   function createReport() {
 
     const passed = results.filter(
-
       item => item.status === "PASS"
-
     ).length;
 
     const failed = results.filter(
-
       item => item.status === "FAIL"
-
     ).length;
+
+    const complete =
+      finishedAt !== null &&
+      results.length === EXPECTED_TESTS;
 
     return {
 
@@ -3984,17 +3166,15 @@
       timestamp: new Date().toISOString(),
 
       startedAt,
-
       finishedAt,
 
       browser: navigator.userAgent,
 
+      expectedTests: EXPECTED_TESTS,
+
       total: results.length,
-
       passed,
-
       failed,
-
       skipped: 0,
 
       durationMs,
@@ -4002,70 +3182,59 @@
       eventCount: events.length,
 
       cleanupComplete,
-
       storageIntegrity,
-
-      complete: finishedAt !== null,
+      complete,
 
       valid:
-
-        finishedAt !== null &&
-
+        complete &&
+        passed === EXPECTED_TESTS &&
         failed === 0 &&
-
         cleanupComplete &&
-
         storageIntegrity,
 
       coverage: {
 
         actualSystemEventBus: true,
-
         actualStorageGateway: true,
-
         actualEventBridge: true,
 
         actualIndexedDBTransactions: true,
-
         actualImportEngine: true,
-
         actualMetadataIndexedDB: true,
 
         committedBinaryNotifications: true,
-
         abortedOperationSilence: true,
-
         metadataRevisionControl: true,
 
-        publicationTransitionSimulation: true,
+        actualInitialMediaStatus: true,
+        ownedMediaImport: true,
+        persistedImportOwnership: true,
 
+        publicationTransitionSimulation: true,
         systemStateSimulation: true,
 
         eventPayloadFiltering: true,
-
         listenerErrorIsolation: true,
-
         subscriptionCleanup: true,
 
         crossTabDelivery: false,
-
         persistentEventHistory: false,
-
         actualRemotePublication: false,
-
         productionRuntimeLifecycle: false
 
       },
 
       metrics,
-
       results,
-
       events
 
     };
 
   }
+
+  /* ==============================================
+     Interface rendering
+  ============================================== */
 
   function render() {
 
@@ -4078,11 +3247,8 @@
     $("eventCount").textContent = report.eventCount;
 
     $("duration").textContent =
-
       durationMs === null
-
         ? "—"
-
         : `${durationMs} ms`;
 
     $("results").replaceChildren();
@@ -4092,17 +3258,11 @@
       const row = document.createElement("div");
 
       row.className =
-
         "event-result " +
-
         (
-
           item.status === "PASS"
-
             ? "is-passed"
-
             : "is-failed"
-
         );
 
       const id = document.createElement("span");
@@ -4140,29 +3300,19 @@
       const detail = item.detail;
 
       return [
-
         String(detail.sequence).padStart(3, "0"),
-
         item.name,
-
         detail.operation || detail.reason || "",
-
         detail.status || detail.phase || "",
-
         detail.mediaId || ""
-
       ].filter(Boolean).join(" · ");
 
     }).join("\n");
 
     $("report").value = JSON.stringify(
-
       report,
-
       null,
-
       2
-
     );
 
   }
@@ -4182,13 +3332,10 @@
     try {
 
       await navigator.clipboard.writeText(
-
         $("report").value
-
       );
 
       $("message").textContent =
-
         "Отчёт скопирован.";
 
     } catch {
@@ -4198,7 +3345,6 @@
       $("report").select();
 
       $("message").textContent =
-
         "Скопируйте выделенный отчёт вручную.";
 
     }
