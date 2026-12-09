@@ -30,123 +30,75 @@
   <style>
 
     .rendering-actions {
-
       display: flex;
-
       flex-wrap: wrap;
-
       gap: 10px;
-
       margin: 16px 0;
-
     }
 
     .rendering-preview {
-
       min-height: 220px;
-
       display: flex;
-
       flex-wrap: wrap;
-
       align-items: flex-start;
-
       gap: 24px;
-
       padding: 20px 0;
-
     }
 
     .rendering-preview img {
-
       width: 180px;
-
       height: 180px;
-
       object-fit: contain;
-
       background: rgba(128,128,128,.08);
-
       border-radius: 8px;
-
     }
 
     .rendering-preview figure {
-
       margin: 0;
-
     }
 
     .rendering-preview figcaption {
-
       margin-top: 8px;
-
       font-size: 13px;
-
     }
 
     .rendering-preview button {
-
       background: none;
-
       border: 0;
-
       padding: 0;
-
     }
 
     .rendering-preview svg {
-
       width: 18px;
-
       height: 18px;
-
     }
 
     .rendering-result {
-
       display: grid;
-
       grid-template-columns: 42px 1fr auto;
-
       gap: 12px;
-
       padding: 12px 0;
-
       border-bottom: 1px solid rgba(128,128,128,.18);
-
     }
 
     .rendering-result.is-passed {
-
       color: #428467;
-
     }
 
     .rendering-result.is-failed {
-
       color: #B64B4B;
-
     }
 
     .rendering-detail {
-
       grid-column: 2 / -1;
-
       font-size: 12px;
-
       overflow-wrap: anywhere;
-
     }
 
     #report {
-
       width: 100%;
-
       min-height: 360px;
-
       box-sizing: border-box;
-
     }
 
   </style>
@@ -172,18 +124,15 @@
       </h1>
 
       <p class="diagnostics-subtitle">
-
         Приватные изображения, реальные полароиды,
+        принадлежность пространствам,
         конкурентные запросы и временные ресурсы.
-
       </p>
 
     </div>
 
     <a class="button secondary" href="./index.html">
-
       Hosting Diagnostics
-
     </a>
 
   </header>
@@ -191,27 +140,23 @@
   <section class="summary">
 
     <div class="metric is-passed">
-
       <div class="metric-label">PASS</div>
-
       <div class="metric-value" id="passed">0</div>
-
     </div>
 
     <div class="metric is-failed">
-
       <div class="metric-label">FAIL</div>
-
       <div class="metric-value" id="failed">0</div>
-
     </div>
 
     <div class="metric">
+      <div class="metric-label">Проверки</div>
+      <div class="metric-value" id="total">0</div>
+    </div>
 
+    <div class="metric">
       <div class="metric-label">Время</div>
-
       <div class="metric-value" id="duration">—</div>
-
     </div>
 
   </section>
@@ -219,28 +164,22 @@
   <section class="control-panel">
 
     <p>
-
       Используются реальные модули отображения DUAL,
       временная конфигурация хранения и синтетические
-      изображения.
+      изображения с различной принадлежностью.
 
       Рабочие настройки, фотографии и GitHub
       не должны изменяться.
-
     </p>
 
     <div class="rendering-actions">
 
       <button class="button" id="run">
-
         Запустить тесты
-
       </button>
 
       <button class="button secondary" id="copy">
-
         Скопировать отчёт
-
       </button>
 
     </div>
@@ -248,17 +187,13 @@
   </section>
 
   <div class="message" id="message" role="status">
-
     Диагностика готова.
-
   </div>
 
   <section class="section">
 
     <h2 class="section-title">
-
       Браузерное отображение
-
     </h2>
 
     <div class="rendering-preview" id="preview"></div>
@@ -276,29 +211,20 @@
   <section class="section">
 
     <h2 class="section-title">
-
       Диагностический отчёт
-
     </h2>
 
     <textarea
-
       class="report-output"
-
       id="report"
-
       readonly
-
     ></textarea>
 
   </section>
 
   <footer class="diagnostics-footer">
-
     <span>DUAL. / Hosting / Live Rendering</span>
-
-    <span>Version 1.0.2</span>
-
+    <span>Version 1.0.3</span>
   </footer>
 
 </main>
@@ -308,25 +234,17 @@
   import CONFIG from "../../core/config.js";
 
   import {
-
     DIAGNOSTIC_NAMESPACE
-
   } from "./fixtures/rendering-config.js";
 
   import {
-
     setDiagnosticAppearance,
-
     resetDiagnosticAppearance
-
   } from "./fixtures/rendering-appearance.js";
 
   import {
-
     EVENTS,
-
     emit
-
   } from "../../core/events.js";
 
   import profiles
@@ -342,65 +260,48 @@
     from "../../core/illustration-resolver.js";
 
   import {
-
     createPolaroidWidget
-
   } from "../../ui/widgets/polaroid.js";
 
   import {
-
     createMediaService,
-
-    createMediaReference
-
+    createMediaReference,
+    MEDIA_SERVICE_VERSION
   } from "../../engines/hosting/service.js";
 
   import {
-
-    createHostingMediaProvider
-
+    createHostingMediaProvider,
+    HOSTING_MEDIA_PROVIDER_VERSION
   } from "../../engines/hosting/media-provider.js";
 
   import {
-
     calculateImageHash
-
   } from "../../engines/hosting/processing.js";
 
   /* ==============================================
      Configuration
   ============================================== */
 
-  const VERSION = "1.0.2";
+  const VERSION = "1.0.3";
+
+  const EXPECTED_TESTS = 37;
 
   const $ = id => document.getElementById(id);
 
   const SCOPES = ["system", "ananel", "milena"];
 
   let busy = false;
-
   let results = [];
-
   let metrics = {};
-
   let durationMs = null;
-
   let startedAt = null;
-
   let finishedAt = null;
-
   let cleanupComplete = false;
-
   let storageIntegrity = false;
-
   let fixture = null;
-
   let provider = null;
-
   let widget = null;
-
   let widgetErrors = [];
-
   let testDatabaseOpened = false;
 
   const previewURLs = new Set();
@@ -412,10 +313,18 @@
   function assert(condition, message = "Assertion failed") {
 
     if (!condition) {
-
       throw new Error(message);
-
     }
+
+  }
+
+  function equal(actual, expected, message = "") {
+
+    assert(
+      Object.is(actual, expected),
+      message ||
+      `Expected ${String(expected)}, received ${String(actual)}`
+    );
 
   }
 
@@ -438,13 +347,9 @@
     if (code) {
 
       assert(
-
         error.code === code ||
-
         error.name === code,
-
         `Ожидалось ${code}, получено ${error.code || error.name}`
-
       );
 
     }
@@ -462,21 +367,11 @@
       const detail = await operation();
 
       results.push({
-
         id: results.length + 1,
-
         name,
-
         status: "PASS",
-
-        durationMs: Math.round(
-
-          performance.now() - started
-
-        ),
-
+        durationMs: Math.round(performance.now() - started),
         detail: detail ?? null
-
       });
 
       render();
@@ -486,23 +381,12 @@
     } catch (error) {
 
       results.push({
-
         id: results.length + 1,
-
         name,
-
         status: "FAIL",
-
-        durationMs: Math.round(
-
-          performance.now() - started
-
-        ),
-
+        durationMs: Math.round(performance.now() - started),
         code: error?.code || error?.name || "TEST_FAILED",
-
         message: String(error?.message || error)
-
       });
 
       render();
@@ -516,21 +400,15 @@
   function nextFrame() {
 
     return new Promise(resolve => {
-
       requestAnimationFrame(() => resolve());
-
     });
 
   }
 
   async function waitFor(
-
     predicate,
-
     message,
-
     timeoutMs = 5000
-
   ) {
 
     const deadline = performance.now() + timeoutMs;
@@ -540,9 +418,7 @@
       if (await predicate()) return true;
 
       await new Promise(resolve => {
-
         setTimeout(resolve, 20);
-
       });
 
     }
@@ -642,7 +518,6 @@
     const canvas = document.createElement("canvas");
 
     canvas.width = 160;
-
     canvas.height = 160;
 
     try {
@@ -662,7 +537,6 @@
         canvas.toBlob(blob => {
 
           if (blob) resolve(blob);
-
           else reject(new Error("PNG encoding failed"));
 
         }, "image/png");
@@ -672,7 +546,6 @@
     } finally {
 
       canvas.width = 0;
-
       canvas.height = 0;
 
     }
@@ -688,15 +561,11 @@
     await image.decode();
 
     assert(image.naturalWidth > 0);
-
     assert(image.naturalHeight > 0);
 
     return {
-
       width: image.naturalWidth,
-
       height: image.naturalHeight
-
     };
 
   }
@@ -708,25 +577,23 @@
     const canvas = document.createElement("canvas");
 
     canvas.width = 1;
-
     canvas.height = 1;
 
     try {
 
       const context = canvas.getContext("2d");
 
+      assert(context);
+
       context.drawImage(image, 0, 0, 1, 1);
 
       return Array.from(
-
         context.getImageData(0, 0, 1, 1).data
-
       );
 
     } finally {
 
       canvas.width = 0;
-
       canvas.height = 0;
 
     }
@@ -735,9 +602,13 @@
 
   function samePixel(first, second) {
 
-    return first.every(
+    return (
 
-      (value, index) => value === second[index]
+      first.length === second.length &&
+
+      first.every(
+        (value, index) => value === second[index]
+      )
 
     );
 
@@ -763,28 +634,44 @@
 
     previewURLs.add(url);
 
-    const figure = document.createElement("figure");
+    try {
 
-    const image = document.createElement("img");
+      const figure = document.createElement("figure");
 
-    const caption = document.createElement("figcaption");
+      const image = document.createElement("img");
 
-    image.src = url;
+      const caption = document.createElement("figcaption");
 
-    image.alt = title;
+      image.src = url;
+      image.alt = title;
 
-    await image.decode();
+      await image.decode();
 
-    caption.textContent = title;
+      caption.textContent = title;
 
-    figure.append(image, caption);
+      figure.append(image, caption);
 
-    $("preview").append(figure);
+      $("preview").append(figure);
+
+    } catch (error) {
+
+      previewURLs.delete(url);
+
+      URL.revokeObjectURL(url);
+
+      throw error;
+
+    }
 
   }
 
   /* ==============================================
      Isolated media service dependencies
+
+     Shared fixtures preserve previous tests.
+
+     Explicitly owned fixtures verify isolation
+     through the actual service and resolver.
   ============================================== */
 
   async function createFixture() {
@@ -794,6 +681,8 @@
     const binaries = new Map();
 
     const blocked = new Set();
+
+    const binaryReads = new Map();
 
     let pendingGate = null;
 
@@ -805,7 +694,13 @@
 
       third: "#596C91",
 
-      public: "#B9A471"
+      public: "#B9A471",
+
+      milenaOwned: "#92667C",
+
+      ananelOwned: "#467C74",
+
+      systemOwned: "#846A43"
 
     };
 
@@ -817,7 +712,31 @@
 
       third: [89, 108, 145, 255],
 
-      public: [185, 164, 113, 255]
+      public: [185, 164, 113, 255],
+
+      milenaOwned: [146, 102, 124, 255],
+
+      ananelOwned: [70, 124, 116, 255],
+
+      systemOwned: [132, 106, 67, 255]
+
+    };
+
+    const owners = {
+
+      first: "shared",
+
+      second: "shared",
+
+      third: "shared",
+
+      public: "shared",
+
+      milenaOwned: "milena",
+
+      ananelOwned: "ananel",
+
+      systemOwned: "system"
 
     };
 
@@ -867,6 +786,8 @@
 
               : "private",
 
+          ownerScope: owners[name],
+
           status: "queued",
 
           original: { ...metadata },
@@ -896,9 +817,7 @@
       async getMediaRecord(id) {
 
         return structuredClone(
-
           records.get(id) || null
-
         );
 
       }
@@ -908,6 +827,14 @@
     const files = {
 
       async getLocalMedia(id) {
+
+        binaryReads.set(
+
+          id,
+
+          (binaryReads.get(id) || 0) + 1
+
+        );
 
         if (blocked.has(id)) return null;
 
@@ -983,11 +910,19 @@
 
       pixels,
 
+      owners,
+
       service,
 
       getBlob(id) {
 
         return binaries.get(id)?.processed || null;
+
+      },
+
+      getBinaryReadCount(id) {
+
+        return binaryReads.get(id) || 0;
 
       },
 
@@ -1079,17 +1014,38 @@
 
   function checkResolved(result, id) {
 
-    assert(result.visible === true);
+    equal(result.visible, true);
 
-    assert(result.loaded === true);
+    equal(result.loaded, true);
 
-    assert(result.verified === true);
+    equal(result.verified, true);
 
-    assert(result.ownedObjectURL === true);
+    equal(result.ownedObjectURL, true);
 
-    assert(result.reference === createMediaReference(id));
+    equal(
+      result.reference,
+      createMediaReference(id)
+    );
 
     assert(result.url.startsWith("blob:"));
+
+  }
+
+  function checkDenied(result) {
+
+    equal(result.loaded, false);
+
+    equal(result.ownedObjectURL, false);
+
+    assert(
+
+      !result.url ||
+
+      !result.url.startsWith("blob:"),
+
+      "Недоступное изображение получило Blob URL."
+
+    );
 
   }
 
@@ -1098,9 +1054,7 @@
     assert(widget, "Виджет не создан.");
 
     const image = widget.element.querySelector(
-
       ".polaroid-image"
-
     );
 
     assert(image, "Изображение виджета отсутствует.");
@@ -1132,11 +1086,8 @@
       try {
 
         return samePixel(
-
           await readPixel(image),
-
           pixel
-
         );
 
       } catch {
@@ -1148,6 +1099,26 @@
     }, `Полароид ${profileId} не отобразил ожидаемый файл.`);
 
     return getWidgetImage();
+
+  }
+
+  async function waitWidgetEmpty(profileId) {
+
+    await waitFor(() => {
+
+      if (!widget) return false;
+
+      return (
+
+        widget.element.dataset.profileId === profileId &&
+
+        widget.isVisible() === false &&
+
+        !getWidgetImage().getAttribute("src")
+
+      );
+
+    }, `Полароид ${profileId} не скрыл недоступное изображение.`);
 
   }
 
@@ -1166,17 +1137,19 @@
     clearPreviews();
 
     results = [];
-
     metrics = {};
-
     widgetErrors = [];
 
-    cleanupComplete = false;
+    fixture = null;
+    provider = null;
+    widget = null;
 
+    testDatabaseOpened = false;
+
+    cleanupComplete = false;
     storageIntegrity = false;
 
     startedAt = new Date().toISOString();
-
     finishedAt = null;
 
     durationMs = null;
@@ -1184,17 +1157,12 @@
     const started = performance.now();
 
     let storageBefore = null;
-
     let isolated = false;
-
     let image = null;
-
     let firstResult = null;
-
     let secondResult = null;
 
     $("message").textContent =
-
       "Выполняется диагностика…";
 
     try {
@@ -1209,9 +1177,9 @@
 
         () => {
 
-          assert(
+          equal(
 
-            CONFIG.storage.local.namespace ===
+            CONFIG.storage.local.namespace,
 
             DIAGNOSTIC_NAMESPACE
 
@@ -1220,9 +1188,7 @@
           assert(
 
             DIAGNOSTIC_NAMESPACE.startsWith(
-
               "dual.diagnostics.rendering."
-
             )
 
           );
@@ -1232,9 +1198,7 @@
           storageBefore = snapshotStorage();
 
           return {
-
             isolatedNamespace: true
-
           };
 
         }
@@ -1255,29 +1219,56 @@
 
         fixture = await createFixture();
 
+        equal(MEDIA_SERVICE_VERSION, "1.1.0");
+
+        equal(HOSTING_MEDIA_PROVIDER_VERSION, "1.1.0");
+
         assert(fixture.ids.first !== fixture.ids.second);
 
         assert(
 
           await calculateImageHash(
-
             fixture.getBlob(fixture.ids.first)
-
           ) !==
 
           await calculateImageHash(
-
             fixture.getBlob(fixture.ids.second)
-
           )
 
         );
+
+        equal(
+          fixture.owners.milenaOwned,
+          "milena"
+        );
+
+        equal(
+          fixture.owners.ananelOwned,
+          "ananel"
+        );
+
+        equal(
+          fixture.owners.systemOwned,
+          "system"
+        );
+
+        return {
+
+          fixtureCount: Object.keys(fixture.ids).length,
+
+          owners: { ...fixture.owners }
+
+        };
 
       });
 
       assert(fixture, "Fixture creation failed.");
 
-      const { ids, pixels, service } = fixture;
+      const {
+        ids,
+        pixels,
+        service
+      } = fixture;
 
       /* ==========================================
          02. Actual resolver initialization
@@ -1289,7 +1280,7 @@
 
         const result = illustrationResolver.initialize();
 
-        assert(result.initialized === true);
+        equal(result.initialized, true);
 
       });
 
@@ -1305,13 +1296,23 @@
 
         const state = provider.initialize();
 
-        assert(state.registered === true);
+        equal(state.registered, true);
 
-        assert(
+        equal(
+
+          state.capabilities.profileOwnershipEnforced,
+
+          true
+
+        );
+
+        equal(
 
           illustrationResolver.getState()
 
-            .privateMediaProviderRegistered === true
+            .privateMediaProviderRegistered,
+
+          true
 
         );
 
@@ -1329,15 +1330,17 @@
 
         checkResolved(firstResult, ids.first);
 
-        assert(firstResult.width === 160);
+        equal(firstResult.width, 160);
 
-        assert(firstResult.height === 160);
+        equal(firstResult.height, 160);
 
-        assert(
+        equal(
 
           illustrationResolver.getState()
 
-            .ownedObjectURLs === 1
+            .ownedObjectURLs,
+
+          1
 
         );
 
@@ -1359,15 +1362,18 @@
 
           );
 
-        assert(applied.applied === true);
+        equal(applied.applied, true);
 
-        assert(applied.visible === true);
+        equal(applied.visible, true);
 
-        assert(image.src === firstResult.url);
+        equal(image.src, firstResult.url);
 
         assert(
 
-          samePixel(await readPixel(image), pixels.first)
+          samePixel(
+            await readPixel(image),
+            pixels.first
+          )
 
         );
 
@@ -1385,11 +1391,13 @@
 
         assert(secondResult.url !== firstResult.url);
 
-        assert(
+        equal(
 
           illustrationResolver.getState()
 
-            .retiredObjectURLs === 1
+            .retiredObjectURLs,
+
+          1
 
         );
 
@@ -1409,9 +1417,9 @@
 
           );
 
-        assert(result.acknowledged === false);
+        equal(result.acknowledged, false);
 
-        assert(result.released === 0);
+        equal(result.released, 0);
 
       });
 
@@ -1427,33 +1435,38 @@
 
           );
 
-        assert(applied.applied === true);
+        equal(applied.applied, true);
 
         assert(
 
-          samePixel(await readPixel(image), pixels.second)
+          samePixel(
+            await readPixel(image),
+            pixels.second
+          )
 
         );
 
         await rejects(
-
           () => decodeURL(firstResult.url)
-
         );
 
-        assert(
+        equal(
 
           illustrationResolver.getState()
 
-            .retiredObjectURLs === 0
+            .retiredObjectURLs,
+
+          0
 
         );
 
-        assert(
+        equal(
 
           illustrationResolver.getState()
 
-            .ownedObjectURLs === 1
+            .ownedObjectURLs,
+
+          1
 
         );
 
@@ -1471,9 +1484,9 @@
 
           );
 
-        assert(result.acknowledged === true);
+        equal(result.acknowledged, true);
 
-        assert(result.released === 0);
+        equal(result.released, 0);
 
       });
 
@@ -1487,17 +1500,21 @@
 
         assert(result.url !== secondResult.url);
 
-        assert(
+        equal(
 
           illustrationResolver.getState()
 
-            .ownedObjectURLs === 2
+            .ownedObjectURLs,
+
+          2
 
         );
 
         illustrationResolver.releaseScope("ananel");
 
-        await rejects(() => decodeURL(result.url));
+        await rejects(
+          () => decodeURL(result.url)
+        );
 
         await decodeURL(secondResult.url);
 
@@ -1545,13 +1562,15 @@
 
           await rejection;
 
-          assert(
+          equal(
 
             illustrationResolver
 
               .getCurrentIllustration("milena")
 
-              .requestId === latest.requestId
+              .requestId,
+
+            latest.requestId
 
           );
 
@@ -1565,7 +1584,10 @@
 
           assert(
 
-            samePixel(await readPixel(image), pixels.third)
+            samePixel(
+              await readPixel(image),
+              pixels.third
+            )
 
           );
 
@@ -1665,11 +1687,13 @@
 
           await rejection;
 
-          assert(
+          equal(
 
             illustrationResolver
 
-              .getCurrentIllustration("ananel") === null
+              .getCurrentIllustration("ananel"),
+
+            null
 
           );
 
@@ -1693,9 +1717,9 @@
 
         const result = await resolveProfile("ananel");
 
-        assert(result.loaded === false);
+        equal(result.loaded, false);
 
-        assert(result.ownedObjectURL === false);
+        equal(result.ownedObjectURL, false);
 
       });
 
@@ -1717,13 +1741,21 @@
 
           });
 
-          assert(result.preserveExistingDisplay === true);
+          equal(
+            result.preserveExistingDisplay,
+            true
+          );
 
-          assert(result.personalPhotographExists === true);
+          equal(
+            result.personalPhotographExists,
+            true
+          );
 
-          assert(
+          equal(
 
-            result.reason === "personal-photograph-unavailable"
+            result.reason,
+
+            "personal-photograph-unavailable"
 
           );
 
@@ -1731,13 +1763,16 @@
 
             .applyIllustrationToImage(image, result);
 
-          assert(applied.applied === false);
+          equal(applied.applied, false);
 
-          assert(applied.preserved === true);
+          equal(applied.preserved, true);
 
           assert(
 
-            samePixel(await readPixel(image), pixels.third)
+            samePixel(
+              await readPixel(image),
+              pixels.third
+            )
 
           );
 
@@ -1765,7 +1800,7 @@
 
         checkResolved(result, ids.first);
 
-        assert(result.source === "user-photograph");
+        equal(result.source, "user-photograph");
 
         illustrationResolver.applyIllustrationToImage(
 
@@ -1777,7 +1812,10 @@
 
         assert(
 
-          samePixel(await readPixel(image), pixels.first)
+          samePixel(
+            await readPixel(image),
+            pixels.first
+          )
 
         );
 
@@ -1799,13 +1837,13 @@
 
           });
 
-        assert(result.visible === false);
+        equal(result.visible, false);
 
-        assert(result.loaded === false);
+        equal(result.loaded, false);
 
-        assert(
+        equal(
 
-          provider.getDiagnostics().statistics.requests ===
+          provider.getDiagnostics().statistics.requests,
 
           before
 
@@ -1827,11 +1865,228 @@
 
         const state = illustrationResolver.getState();
 
-        assert(state.ownedObjectURLs === 0);
+        equal(state.ownedObjectURLs, 0);
 
-        assert(state.retiredObjectURLs === 0);
+        equal(state.retiredObjectURLs, 0);
 
-        assert(state.pendingRequests === 0);
+        equal(state.pendingRequests, 0);
+
+      });
+
+      /* ==========================================
+         05.1. Actual ownership resolution
+
+         New test.
+         Explicit foreign references must not
+         materialize private binary resources.
+      ========================================== */
+
+      await test("Resolver / Actual ownership isolation", async () => {
+
+        const ownershipResults = [];
+
+        const cases = [
+
+          {
+            name: "milenaOwned",
+            owner: "milena"
+          },
+
+          {
+            name: "ananelOwned",
+            owner: "ananel"
+          },
+
+          {
+            name: "systemOwned",
+            owner: "system"
+          }
+
+        ];
+
+        try {
+
+          for (const item of cases) {
+
+            const id = ids[item.name];
+
+            for (const scope of SCOPES) {
+
+              illustrationResolver.releaseScope(scope);
+
+              setPicture(scope, id);
+
+              const beforeReads =
+
+                fixture.getBinaryReadCount(id);
+
+              const expected =
+
+                item.owner === scope;
+
+              const result = scope === "system"
+
+                ? await illustrationResolver
+
+                    .resolveSystemIllustration({
+
+                      mobile: false
+
+                    })
+
+                : await resolveProfile(scope);
+
+              if (expected) {
+
+                checkResolved(result, id);
+
+                const display = new Image();
+
+                display.src = result.url;
+
+                assert(
+
+                  samePixel(
+
+                    await readPixel(display),
+
+                    pixels[item.name]
+
+                  )
+
+                );
+
+                assert(
+
+                  fixture.getBinaryReadCount(id) >
+
+                  beforeReads
+
+                );
+
+              } else {
+
+                checkDenied(result);
+
+                equal(
+
+                  fixture.getBinaryReadCount(id),
+
+                  beforeReads,
+
+                  "Чужое изображение прочитано из бинарного хранилища."
+
+                );
+
+              }
+
+              ownershipResults.push({
+
+                ownerScope: item.owner,
+
+                requestScope: scope,
+
+                expected,
+
+                loaded: result.loaded === true,
+
+                binaryReads:
+
+                  fixture.getBinaryReadCount(id) -
+
+                  beforeReads,
+
+                ownedObjectURL:
+
+                  result.ownedObjectURL === true
+
+              });
+
+              illustrationResolver.releaseScope(scope);
+
+            }
+
+          }
+
+          for (const scope of SCOPES) {
+
+            setPicture(scope, ids.first);
+
+            const result = scope === "system"
+
+              ? await illustrationResolver
+
+                  .resolveSystemIllustration({
+
+                    mobile: false
+
+                  })
+
+              : await resolveProfile(scope);
+
+            checkResolved(result, ids.first);
+
+            ownershipResults.push({
+
+              ownerScope: "shared",
+
+              requestScope: scope,
+
+              expected: true,
+
+              loaded: result.loaded === true,
+
+              ownedObjectURL:
+
+                result.ownedObjectURL === true
+
+            });
+
+            illustrationResolver.releaseScope(scope);
+
+          }
+
+          equal(ownershipResults.length, 12);
+
+          const state = illustrationResolver.getState();
+
+          equal(state.ownedObjectURLs, 0);
+
+          equal(state.retiredObjectURLs, 0);
+
+          equal(state.pendingRequests, 0);
+
+          metrics.resolverOwnership = {
+
+            cases: ownershipResults,
+
+            allowed: ownershipResults.filter(
+
+              item => item.expected
+
+            ).length,
+
+            denied: ownershipResults.filter(
+
+              item => !item.expected
+
+            ).length,
+
+            unauthorizedBinaryReads: 0
+
+          };
+
+          return metrics.resolverOwnership;
+
+        } finally {
+
+          for (const scope of SCOPES) {
+
+            illustrationResolver.releaseScope(scope);
+
+          }
+
+        }
 
       });
 
@@ -1851,13 +2106,13 @@
 
           await media.initialize();
 
-          assert(await media.get("milena") === null);
+          equal(await media.get("milena"), null);
 
-          assert(await media.get("ananel") === null);
+          equal(await media.get("ananel"), null);
 
           await profiles.setActive("milena");
 
-          assert(profiles.getActiveId() === "milena");
+          equal(profiles.getActiveId(), "milena");
 
         }
 
@@ -1877,7 +2132,7 @@
 
         const state = appearanceMedia.initialize();
 
-        assert(state.initialized === true);
+        equal(state.initialized, true);
 
         assert(state.profiles.milena.registered);
 
@@ -1895,13 +2150,13 @@
 
         );
 
-        assert(result.hasImage === true);
+        equal(result.hasImage, true);
 
-        assert(result.source === "appearance");
+        equal(result.source, "appearance");
 
-        assert(result.ownedObjectURL === true);
+        equal(result.ownedObjectURL, true);
 
-        assert(result.displayScope === "milena");
+        equal(result.displayScope, "milena");
 
         assert(result.displayRequestId);
 
@@ -1969,7 +2224,13 @@
 
         await widget.render();
 
-        await waitWidgetPicture("milena", pixels.second);
+        await waitWidgetPicture(
+
+          "milena",
+
+          pixels.second
+
+        );
 
         assert(getWidgetImage().src !== previousURL);
 
@@ -1979,11 +2240,13 @@
 
         );
 
-        assert(
+        equal(
 
           illustrationResolver.getState()
 
-            .retiredObjectURLs === 0
+            .retiredObjectURLs,
+
+          0
 
         );
 
@@ -1999,11 +2262,17 @@
 
         await widget.refreshCaption();
 
-        assert(getWidgetImage().src === previousURL);
+        equal(
 
-        assert(
+          getWidgetImage().src,
 
-          provider.getDiagnostics().statistics.requests ===
+          previousURL
+
+        );
+
+        equal(
+
+          provider.getDiagnostics().statistics.requests,
 
           before
 
@@ -2017,7 +2286,13 @@
 
         await profiles.setActive("ananel");
 
-        await waitWidgetPicture("ananel", pixels.third);
+        await waitWidgetPicture(
+
+          "ananel",
+
+          pixels.third
+
+        );
 
         await rejects(
 
@@ -2027,7 +2302,13 @@
 
         await profiles.setActive("milena");
 
-        await waitWidgetPicture("milena", pixels.second);
+        await waitWidgetPicture(
+
+          "milena",
+
+          pixels.second
+
+        );
 
       });
 
@@ -2053,15 +2334,23 @@
 
           await profiles.setActive("ananel");
 
-          await waitWidgetPicture("ananel", pixels.third);
+          await waitWidgetPicture(
+
+            "ananel",
+
+            pixels.third
+
+          );
 
           gate.release();
 
           await stale;
 
-          assert(
+          equal(
 
-            widget.element.dataset.profileId === "ananel"
+            widget.element.dataset.profileId,
+
+            "ananel"
 
           );
 
@@ -2077,11 +2366,13 @@
 
           );
 
-          assert(
+          equal(
 
             illustrationResolver
 
-              .getCurrentIllustration("milena") === null
+              .getCurrentIllustration("milena"),
+
+            null
 
           );
 
@@ -2127,11 +2418,11 @@
 
         const state = illustrationResolver.getState();
 
-        assert(state.ownedObjectURLs === 1);
+        equal(state.ownedObjectURLs, 1);
 
-        assert(state.retiredObjectURLs === 0);
+        equal(state.retiredObjectURLs, 0);
 
-        assert(state.pendingRequests === 0);
+        equal(state.pendingRequests, 0);
 
         return {
 
@@ -2140,6 +2431,375 @@
           retiredObjectURLs: state.retiredObjectURLs
 
         };
+
+      });
+
+      /* ==========================================
+         06.1. Actual widget ownership isolation
+
+         New test.
+
+         Profile switching must never display
+         the previous workspace's private photo.
+      ========================================== */
+
+      await test("Polaroid / Actual profile switching enforces ownership", async () => {
+
+        const steps = [];
+
+        try {
+
+          /* --------------------------------------
+             01. Milena owns the current image.
+          -------------------------------------- */
+
+          setPicture(
+
+            "milena",
+
+            ids.milenaOwned
+
+          );
+
+          setPicture(
+
+            "ananel",
+
+            ids.milenaOwned
+
+          );
+
+          await profiles.setActive("milena");
+
+          await widget.render();
+
+          await waitWidgetPicture(
+
+            "milena",
+
+            pixels.milenaOwned
+
+          );
+
+          const milenaURL = getWidgetImage().src;
+
+          assert(milenaURL.startsWith("blob:"));
+
+          steps.push({
+
+            profile: "milena",
+
+            owner: "milena",
+
+            visible: true
+
+          });
+
+          /* --------------------------------------
+             02. Ananel requests Milena's image.
+
+             The widget must become empty.
+             The previous Blob URL must be revoked.
+          -------------------------------------- */
+
+          const beforeForeignReads =
+
+            fixture.getBinaryReadCount(
+
+              ids.milenaOwned
+
+            );
+
+          await profiles.setActive("ananel");
+
+          await waitWidgetEmpty("ananel");
+
+          await widget.render();
+
+          await waitWidgetEmpty("ananel");
+
+          equal(
+
+            fixture.getBinaryReadCount(
+
+              ids.milenaOwned
+
+            ),
+
+            beforeForeignReads
+
+          );
+
+          await rejects(
+
+            () => decodeURL(milenaURL)
+
+          );
+
+          equal(
+
+            illustrationResolver.getState()
+
+              .ownedObjectURLs,
+
+            0
+
+          );
+
+          steps.push({
+
+            profile: "ananel",
+
+            owner: "milena",
+
+            visible: false,
+
+            previousURLRevoked: true,
+
+            unauthorizedBinaryReads: 0
+
+          });
+
+          /* --------------------------------------
+             03. Ananel displays her own image.
+          -------------------------------------- */
+
+          setPicture(
+
+            "ananel",
+
+            ids.ananelOwned
+
+          );
+
+          await widget.render();
+
+          await waitWidgetPicture(
+
+            "ananel",
+
+            pixels.ananelOwned
+
+          );
+
+          const ananelURL = getWidgetImage().src;
+
+          assert(ananelURL.startsWith("blob:"));
+
+          steps.push({
+
+            profile: "ananel",
+
+            owner: "ananel",
+
+            visible: true
+
+          });
+
+          /* --------------------------------------
+             04. Milena requests Ananel's image.
+          -------------------------------------- */
+
+          setPicture(
+
+            "milena",
+
+            ids.ananelOwned
+
+          );
+
+          const beforeAnanelReads =
+
+            fixture.getBinaryReadCount(
+
+              ids.ananelOwned
+
+            );
+
+          await profiles.setActive("milena");
+
+          await waitWidgetEmpty("milena");
+
+          await widget.render();
+
+          await waitWidgetEmpty("milena");
+
+          equal(
+
+            fixture.getBinaryReadCount(
+
+              ids.ananelOwned
+
+            ),
+
+            beforeAnanelReads
+
+          );
+
+          await rejects(
+
+            () => decodeURL(ananelURL)
+
+          );
+
+          equal(
+
+            illustrationResolver.getState()
+
+              .ownedObjectURLs,
+
+            0
+
+          );
+
+          steps.push({
+
+            profile: "milena",
+
+            owner: "ananel",
+
+            visible: false,
+
+            previousURLRevoked: true,
+
+            unauthorizedBinaryReads: 0
+
+          });
+
+          /* --------------------------------------
+             05. Shared images remain available.
+          -------------------------------------- */
+
+          setPicture(
+
+            "milena",
+
+            ids.first
+
+          );
+
+          setPicture(
+
+            "ananel",
+
+            ids.first
+
+          );
+
+          await widget.render();
+
+          await waitWidgetPicture(
+
+            "milena",
+
+            pixels.first
+
+          );
+
+          steps.push({
+
+            profile: "milena",
+
+            owner: "shared",
+
+            visible: true
+
+          });
+
+          const sharedURL = getWidgetImage().src;
+
+          await profiles.setActive("ananel");
+
+          await waitWidgetPicture(
+
+            "ananel",
+
+            pixels.first
+
+          );
+
+          await rejects(
+
+            () => decodeURL(sharedURL)
+
+          );
+
+          steps.push({
+
+            profile: "ananel",
+
+            owner: "shared",
+
+            visible: true,
+
+            previousURLRevoked: true
+
+          });
+
+          const state = illustrationResolver.getState();
+
+          equal(state.ownedObjectURLs, 1);
+
+          equal(state.retiredObjectURLs, 0);
+
+          equal(state.pendingRequests, 0);
+
+          metrics.widgetOwnership = {
+
+            steps,
+
+            profileSwitchingVerified: true,
+
+            foreignImagesDenied: 2,
+
+            unauthorizedBinaryReads: 0,
+
+            previousResourcesReleased: true,
+
+            sharedAccessVerified: true,
+
+            ownedObjectURLs: state.ownedObjectURLs,
+
+            retiredObjectURLs: state.retiredObjectURLs
+
+          };
+
+          return metrics.widgetOwnership;
+
+        } finally {
+
+          /* Restore fixtures required by the
+             remaining pre-existing tests. */
+
+          setPicture(
+
+            "milena",
+
+            ids.second
+
+          );
+
+          setPicture(
+
+            "ananel",
+
+            ids.third
+
+          );
+
+          await profiles.setActive("ananel");
+
+          await widget.render();
+
+          await waitWidgetPicture(
+
+            "ananel",
+
+            pixels.third
+
+          );
+
+        }
 
       });
 
@@ -2171,31 +2831,43 @@
 
         const metadata = await media.getMetadata("ananel");
 
-        assert(metadata.caption === "Diagnostic caption");
+        equal(
 
-        assert(
+          metadata.caption,
+
+          "Diagnostic caption"
+
+        );
+
+        equal(
 
           widget.element.querySelector(".polaroid-caption")
 
-            .textContent === "Diagnostic caption"
+            .textContent,
+
+          "Diagnostic caption"
 
         );
 
         await widget.refreshCaption();
 
-        assert(
+        equal(
 
           widget.element.querySelector(".polaroid-caption")
 
-            .textContent === "Diagnostic caption"
+            .textContent,
+
+          "Diagnostic caption"
 
         );
 
-        assert(
+        equal(
 
           illustrationResolver.getState()
 
-            .ownedObjectURLs === 0
+            .ownedObjectURLs,
+
+          0
 
         );
 
@@ -2211,9 +2883,21 @@
 
         });
 
-        await waitWidgetPicture("ananel", pixels.third);
+        await waitWidgetPicture(
 
-        assert(await media.get("ananel") === null);
+          "ananel",
+
+          pixels.third
+
+        );
+
+        equal(
+
+          await media.get("ananel"),
+
+          null
+
+        );
 
       });
 
@@ -2227,21 +2911,27 @@
 
         widget = null;
 
-        await rejects(() => decodeURL(url));
+        await rejects(
+
+          () => decodeURL(url)
+
+        );
 
         const state = illustrationResolver.getState();
 
-        assert(state.ownedObjectURLs === 0);
+        equal(state.ownedObjectURLs, 0);
 
-        assert(state.retiredObjectURLs === 0);
+        equal(state.retiredObjectURLs, 0);
 
       });
 
       await test("Polaroid / No runtime errors", () => {
 
-        assert(
+        equal(
 
-          widgetErrors.length === 0,
+          widgetErrors.length,
+
+          0,
 
           JSON.stringify(widgetErrors)
 
@@ -2259,7 +2949,7 @@
 
           fixture.getBlob(ids.first),
 
-          "Локальный источник · 01"
+          "Общий источник · 01"
 
         );
 
@@ -2267,7 +2957,7 @@
 
           fixture.getBlob(ids.second),
 
-          "Локальный источник · 02"
+          "Общий источник · 02"
 
         );
 
@@ -2275,13 +2965,39 @@
 
           fixture.getBlob(ids.third),
 
-          "Локальный источник · 03"
+          "Общий источник · 03"
+
+        );
+
+        await showPreview(
+
+          fixture.getBlob(ids.milenaOwned),
+
+          "Приватный источник · Milena"
+
+        );
+
+        await showPreview(
+
+          fixture.getBlob(ids.ananelOwned),
+
+          "Приватный источник · Ananel"
+
+        );
+
+        await showPreview(
+
+          fixture.getBlob(ids.systemOwned),
+
+          "Приватный источник · System"
 
         );
 
       });
 
       metrics = {
+
+        ...metrics,
 
         provider: provider.getDiagnostics(),
 
@@ -2343,15 +3059,47 @@
 
         const state = illustrationResolver.getState();
 
-        assert(state.ownedObjectURLs === 0);
+        equal(state.ownedObjectURLs, 0);
 
-        assert(state.retiredObjectURLs === 0);
+        equal(state.retiredObjectURLs, 0);
 
-        assert(state.pendingRequests === 0);
+        equal(state.pendingRequests, 0);
 
-        assert(!state.privateMediaProviderRegistered);
+        equal(
+
+          state.privateMediaProviderRegistered,
+
+          false
+
+        );
+
+        if (provider) {
+
+          equal(
+
+            provider.getDiagnostics().pendingRequests,
+
+            0
+
+          );
+
+        }
 
         cleanupComplete = true;
+
+        metrics.cleanup = {
+
+          ownedObjectURLs: state.ownedObjectURLs,
+
+          retiredObjectURLs: state.retiredObjectURLs,
+
+          pendingRequests: state.pendingRequests,
+
+          providerRegistered:
+
+            state.privateMediaProviderRegistered
+
+        };
 
       });
 
@@ -2368,22 +3116,33 @@
         const afterKeys = Object.keys(storageAfter);
 
         const added = afterKeys.filter(
+
           key => !Object.hasOwn(storageBefore, key)
+
         );
 
         const removed = beforeKeys.filter(
+
           key => !Object.hasOwn(storageAfter, key)
+
         );
 
         const changed = beforeKeys.filter(
+
           key =>
+
             Object.hasOwn(storageAfter, key) &&
+
             storageBefore[key] !== storageAfter[key]
+
         );
 
         storageIntegrity = sameSnapshot(
+
           storageBefore,
+
           storageAfter
+
         );
 
         metrics.storageChanges = {
@@ -2431,23 +3190,19 @@
 
       render();
 
-      const failed = results.filter(
+      const report = createReport();
 
-        item => item.status === "FAIL"
+      $("message").textContent = report.valid
 
-      ).length;
+        ? "Все проверки пройдены."
 
-      $("message").textContent = failed
+        : "Диагностика завершена с ошибками или неполным покрытием.";
 
-        ? "Диагностика завершена с ошибками."
+      $("message").className = report.valid
 
-        : "Все выполненные проверки пройдены.";
+        ? "message is-success"
 
-      $("message").className = failed
-
-        ? "message is-error"
-
-        : "message is-success";
+        : "message is-error";
 
     }
 
@@ -2471,6 +3226,36 @@
 
     ).length;
 
+    const complete =
+
+      finishedAt !== null &&
+
+      results.length === EXPECTED_TESTS;
+
+    const resolverOwnershipVerified = results.some(
+
+      item =>
+
+        item.name ===
+
+          "Resolver / Actual ownership isolation" &&
+
+        item.status === "PASS"
+
+    );
+
+    const widgetOwnershipVerified = results.some(
+
+      item =>
+
+        item.name ===
+
+          "Polaroid / Actual profile switching enforces ownership" &&
+
+        item.status === "PASS"
+
+    );
+
     return {
 
       application: "DUAL.",
@@ -2487,6 +3272,18 @@
 
       browser: navigator.userAgent,
 
+      versions: {
+
+        mediaService: MEDIA_SERVICE_VERSION,
+
+        mediaProvider: HOSTING_MEDIA_PROVIDER_VERSION,
+
+        illustrationResolver: illustrationResolver.version
+
+      },
+
+      expectedTests: EXPECTED_TESTS,
+
       total: results.length,
 
       passed,
@@ -2501,17 +3298,23 @@
 
       storageIntegrity,
 
-      complete: finishedAt !== null,
+      complete,
 
       valid:
 
-        finishedAt !== null &&
+        complete &&
+
+        passed === EXPECTED_TESTS &&
 
         failed === 0 &&
 
         cleanupComplete &&
 
-        storageIntegrity,
+        storageIntegrity &&
+
+        resolverOwnershipVerified &&
+
+        widgetOwnershipVerified,
 
       isolation: {
 
@@ -2555,11 +3358,41 @@
 
         controlledDelayedReads: true,
 
+        profileOwnershipEnforcement:
+
+          resolverOwnershipVerified &&
+
+          widgetOwnershipVerified,
+
+        actualResolverOwnership:
+
+          resolverOwnershipVerified,
+
+        actualWidgetOwnership:
+
+          widgetOwnershipVerified,
+
+        crossProfileBinaryReadPrevention:
+
+          resolverOwnershipVerified &&
+
+          widgetOwnershipVerified,
+
+        sharedMediaRendering:
+
+          resolverOwnershipVerified &&
+
+          widgetOwnershipVerified,
+
+        ownedMediaResourceCleanup:
+
+          widgetOwnershipVerified,
+
         productionAppearanceSettings: false,
 
-        profileOwnershipEnforcement: false,
+        fullWorkspaceIntegration: false,
 
-        fullWorkspaceIntegration: false
+        multiUserAuthorization: false
 
       },
 
@@ -2571,6 +3404,10 @@
 
   }
 
+  /* ==============================================
+     Interface rendering
+  ============================================== */
+
   function render() {
 
     const report = createReport();
@@ -2578,6 +3415,8 @@
     $("passed").textContent = report.passed;
 
     $("failed").textContent = report.failed;
+
+    $("total").textContent = report.total;
 
     $("duration").textContent =
 
