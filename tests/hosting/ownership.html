@@ -1,0 +1,4299 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+
+  <meta name="robots" content="noindex, nofollow">
+
+  <title>DUAL. — Hosting Ownership Diagnostics</title>
+
+  <link rel="stylesheet" href="../diagnostics.css">
+
+  <style>
+
+    .ownership-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 16px 0;
+    }
+
+    .ownership-result {
+      display: grid;
+      grid-template-columns: 42px 1fr auto;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid rgba(128,128,128,.18);
+    }
+
+    .ownership-result.is-passed {
+      color: #428467;
+    }
+
+    .ownership-result.is-failed {
+      color: #B64B4B;
+    }
+
+    .ownership-detail {
+      grid-column: 2 / -1;
+      font-size: 12px;
+      overflow-wrap: anywhere;
+    }
+
+    .ownership-matrix {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 16px 0;
+    }
+
+    .ownership-matrix th,
+    .ownership-matrix td {
+      padding: 12px 8px;
+      text-align: center;
+      border-bottom: 1px solid rgba(128,128,128,.18);
+    }
+
+    .ownership-matrix th:first-child,
+    .ownership-matrix td:first-child {
+      text-align: left;
+    }
+
+    .access-allowed {
+      color: #428467;
+    }
+
+    .access-denied {
+      color: #B64B4B;
+    }
+
+    #report {
+      width: 100%;
+      min-height: 380px;
+      box-sizing: border-box;
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+<main class="diagnostics-shell">
+
+  <header class="diagnostics-header">
+
+    <div>
+
+      <div class="brand">DUAL.</div>
+
+      <div class="eyebrow">
+        Hosting / Lifecycle & Safety
+      </div>
+
+      <h1 class="diagnostics-title">
+        Media Ownership
+      </h1>
+
+      <p class="diagnostics-subtitle">
+        Принадлежность изображений,
+        изоляция пространств и обратная совместимость.
+      </p>
+
+    </div>
+
+    <a class="button secondary" href="./index.html">
+      Hosting Diagnostics
+    </a>
+
+  </header>
+
+  <section class="summary">
+
+    <div class="metric is-passed">
+
+      <div class="metric-label">PASS</div>
+
+      <div class="metric-value" id="passed">0</div>
+
+    </div>
+
+    <div class="metric is-failed">
+
+      <div class="metric-label">FAIL</div>
+
+      <div class="metric-value" id="failed">0</div>
+
+    </div>
+
+    <div class="metric">
+
+      <div class="metric-label">Проверки</div>
+
+      <div class="metric-value" id="total">0</div>
+
+    </div>
+
+    <div class="metric">
+
+      <div class="metric-label">Время</div>
+
+      <div class="metric-value" id="duration">—</div>
+
+    </div>
+
+  </section>
+
+  <section class="control-panel">
+
+    <p>
+
+      Проверяются реальные локальные операции
+      с изображениями и принадлежность данных
+      рабочим пространствам.
+
+      Все диагностические записи создаются
+      в изолированных хранилищах.
+
+    </p>
+
+    <div class="ownership-actions">
+
+      <button class="button" id="run">
+
+        Запустить тесты
+
+      </button>
+
+      <button class="button secondary" id="copy">
+
+        Скопировать отчёт
+
+      </button>
+
+    </div>
+
+  </section>
+
+  <div class="message" id="message" role="status">
+
+    Диагностика готова.
+
+  </div>
+
+  <section class="section">
+
+    <h2 class="section-title">
+      Матрица доступности
+    </h2>
+
+    <table class="ownership-matrix">
+
+      <thead>
+
+        <tr>
+
+          <th>Владелец</th>
+
+          <th>System</th>
+
+          <th>Ananel</th>
+
+          <th>Milena</th>
+
+          <th>Shared</th>
+
+        </tr>
+
+      </thead>
+
+      <tbody id="matrix"></tbody>
+
+    </table>
+
+  </section>
+
+  <section class="section">
+
+    <h2 class="section-title">
+      Результаты
+    </h2>
+
+    <div id="results"></div>
+
+  </section>
+
+  <section class="section">
+
+    <h2 class="section-title">
+      Диагностический отчёт
+    </h2>
+
+    <textarea
+
+      id="report"
+
+      class="report-output"
+
+      readonly
+
+    ></textarea>
+
+  </section>
+
+  <footer class="diagnostics-footer">
+
+    <span>DUAL. / Hosting / Ownership</span>
+
+    <span>Version 1.0.0</span>
+
+  </footer>
+
+</main>
+
+<script type="module">
+
+  import {
+
+    registerAdapter,
+
+    readRecord,
+
+    write
+
+  } from "../../core/storage.js";
+
+  import {
+
+    MEDIA_MODEL_VERSION,
+
+    MEDIA_SCHEMA_VERSION,
+
+    MEDIA_STATUS,
+
+    MEDIA_OWNER_SCOPE,
+
+    createMedia,
+
+    normalizeMedia,
+
+    normalizeMediaOwnerScope,
+
+    canAccessMediaFromScope,
+
+    renameMedia,
+
+    transitionMedia,
+
+    createMediaPath
+
+  } from "../../engines/hosting/media-model.js";
+
+  import {
+
+    MEDIA_REGISTRY_VERSION,
+
+    createMediaRegistry
+
+  } from "../../engines/hosting/media-registry.js";
+
+  import {
+
+    UPLOAD_QUEUE_VERSION,
+
+    createUploadQueue
+
+  } from "../../engines/hosting/upload-queue.js";
+
+  import {
+
+    IMPORT_ENGINE_VERSION,
+
+    createImportEngine
+
+  } from "../../engines/hosting/import-engine.js";
+
+  import {
+
+    DUPLICATE_DETECTION_VERSION,
+
+    createDuplicateDetector
+
+  } from "../../engines/hosting/duplicates.js";
+
+  import {
+
+    MEDIA_SERVICE_VERSION,
+
+    createMediaService,
+
+    createMediaReference
+
+  } from "../../engines/hosting/service.js";
+
+  import {
+
+    HOSTING_MEDIA_PROVIDER_VERSION,
+
+    createHostingMediaProvider
+
+  } from "../../engines/hosting/media-provider.js";
+
+  import {
+
+    createLocalMediaStore
+
+  } from "../../engines/hosting/local-media.js";
+
+  import {
+
+    createHostingMetadataAdapter
+
+  } from "../../engines/hosting/metadata-storage.js";
+
+  import {
+
+    calculateImageHash
+
+  } from "../../engines/hosting/processing.js";
+
+  /* ==============================================
+     Configuration
+  ============================================== */
+
+  const VERSION = "1.0.0";
+
+  const $ = id => document.getElementById(id);
+
+  const OWNERS = [
+
+    "system",
+
+    "ananel",
+
+    "milena",
+
+    "shared"
+
+  ];
+
+  const PROFILE_SCOPES = [
+
+    "system",
+
+    "ananel",
+
+    "milena"
+
+  ];
+
+  const SHA = "a".repeat(64);
+
+  const NEXT_SHA = "b".repeat(64);
+
+  const REMOTE_SHA = "c".repeat(40);
+
+  const MATRIX = Object.freeze({
+
+    system: {
+
+      system: true,
+
+      ananel: false,
+
+      milena: false,
+
+      shared: false
+
+    },
+
+    ananel: {
+
+      system: false,
+
+      ananel: true,
+
+      milena: false,
+
+      shared: false
+
+    },
+
+    milena: {
+
+      system: false,
+
+      ananel: false,
+
+      milena: true,
+
+      shared: false
+
+    },
+
+    shared: {
+
+      system: true,
+
+      ananel: true,
+
+      milena: true,
+
+      shared: true
+
+    }
+
+  });
+
+  let busy = false;
+
+  let results = [];
+
+  let metrics = {};
+
+  let matrixResults = {};
+
+  let startedAt = null;
+
+  let finishedAt = null;
+
+  let durationMs = null;
+
+  let cleanupComplete = false;
+
+  let storageIntegrity = false;
+
+  let fixture = null;
+
+  /* ==============================================
+     Assertions
+  ============================================== */
+
+  function assert(condition, message = "Assertion failed") {
+
+    if (!condition) {
+
+      throw new Error(message);
+
+    }
+
+  }
+
+  function equal(actual, expected, message = "") {
+
+    assert(
+
+      Object.is(actual, expected),
+
+      message ||
+
+      `Expected ${String(expected)}, received ${String(actual)}`
+
+    );
+
+  }
+
+  async function rejects(operation, code = null) {
+
+    let error = null;
+
+    try {
+
+      await operation();
+
+    } catch (value) {
+
+      error = value;
+
+    }
+
+    assert(error, "Expected rejected operation");
+
+    if (code !== null) {
+
+      assert(
+
+        error.code === code ||
+
+        error.name === code,
+
+        `Expected ${code}, received ${error.code || error.name}`
+
+      );
+
+    }
+
+    return error;
+
+  }
+
+  async function test(name, operation) {
+
+    const start = performance.now();
+
+    try {
+
+      const detail = await operation();
+
+      results.push({
+
+        id: results.length + 1,
+
+        name,
+
+        status: "PASS",
+
+        durationMs: Math.round(
+
+          performance.now() - start
+
+        ),
+
+        detail: detail ?? null
+
+      });
+
+      render();
+
+      return true;
+
+    } catch (error) {
+
+      results.push({
+
+        id: results.length + 1,
+
+        name,
+
+        status: "FAIL",
+
+        durationMs: Math.round(
+
+          performance.now() - start
+
+        ),
+
+        code: error?.code || error?.name || "TEST_FAILED",
+
+        message: String(error?.message || error)
+
+      });
+
+      render();
+
+      return false;
+
+    }
+
+  }
+
+  /* ==============================================
+     Storage isolation
+  ============================================== */
+
+  function snapshotStorage() {
+
+    const snapshot = new Map();
+
+    for (let index = 0; index < localStorage.length; index++) {
+
+      const key = localStorage.key(index);
+
+      if (key !== null) {
+
+        snapshot.set(
+
+          key,
+
+          localStorage.getItem(key)
+
+        );
+
+      }
+
+    }
+
+    return snapshot;
+
+  }
+
+  function compareStorage(before, after) {
+
+    const added = [...after.keys()].filter(
+
+      key => !before.has(key)
+
+    );
+
+    const removed = [...before.keys()].filter(
+
+      key => !after.has(key)
+
+    );
+
+    const changed = [...before.keys()].filter(
+
+      key =>
+
+        after.has(key) &&
+
+        before.get(key) !== after.get(key)
+
+    );
+
+    return {
+
+      added,
+
+      removed,
+
+      changed,
+
+      unchanged:
+
+        added.length === 0 &&
+
+        removed.length === 0 &&
+
+        changed.length === 0
+
+    };
+
+  }
+
+  function deleteDatabase(name) {
+
+    assert(
+
+      name.startsWith("dual.diagnostics.ownership."),
+
+      "Production database deletion prohibited"
+
+    );
+
+    return new Promise((resolve, reject) => {
+
+      const request = indexedDB.deleteDatabase(name);
+
+      request.onsuccess = () => resolve();
+
+      request.onerror = () => reject(request.error);
+
+      request.onblocked = () => reject(
+
+        new Error("Diagnostic database is blocked")
+
+      );
+
+    });
+
+  }
+
+  /* ==============================================
+     Diagnostic images
+  ============================================== */
+
+  function createImageMetadata(hash = SHA) {
+
+    return {
+
+      mimeType: "image/png",
+
+      width: 160,
+
+      height: 160,
+
+      size: 1200,
+
+      hasAlpha: true,
+
+      sha256: hash
+
+    };
+
+  }
+
+  function createModelInput(ownerScope = "shared") {
+
+    return {
+
+      name: "Diagnostic image",
+
+      originalName: "diagnostic.png",
+
+      visibility: "private",
+
+      ownerScope,
+
+      original: createImageMetadata()
+
+    };
+
+  }
+
+  async function createImage(color = "#526E63") {
+
+    const canvas = document.createElement("canvas");
+
+    canvas.width = 160;
+
+    canvas.height = 160;
+
+    try {
+
+      const context = canvas.getContext("2d");
+
+      assert(context);
+
+      context.clearRect(0, 0, 160, 160);
+
+      context.fillStyle = color;
+
+      context.fillRect(20, 20, 120, 120);
+
+      const blob = await new Promise((resolve, reject) => {
+
+        canvas.toBlob(value => {
+
+          if (value) resolve(value);
+
+          else reject(new Error("PNG encoding failed"));
+
+        }, "image/png");
+
+      });
+
+      return new File(
+
+        [blob],
+
+        "ownership-diagnostic.png",
+
+        { type: "image/png" }
+
+      );
+
+    } finally {
+
+      canvas.width = 0;
+
+      canvas.height = 0;
+
+    }
+
+  }
+
+  /* ==============================================
+     Controlled resolver harness
+  ============================================== */
+
+  function createResolverHarness() {
+
+    let provider = null;
+
+    let invalidations = 0;
+
+    return {
+
+      getState() {
+
+        return { initialized: true };
+
+      },
+
+      hasMediaProvider() {
+
+        return provider !== null;
+
+      },
+
+      registerMediaProvider(value) {
+
+        assert(!provider);
+
+        provider = value;
+
+        return () => {
+
+          if (provider === value) {
+
+            provider = null;
+
+          }
+
+        };
+
+      },
+
+      invalidateAll() {
+
+        invalidations++;
+
+      },
+
+      async resolve(mediaId, scope, signal) {
+
+        assert(provider);
+
+        return provider.resolveBlob({
+
+          mediaId,
+
+          scope,
+
+          signal
+
+        });
+
+      },
+
+      getDiagnostics() {
+
+        return {
+
+          registered: provider !== null,
+
+          invalidations
+
+        };
+
+      }
+
+    };
+
+  }
+
+  /* ==============================================
+     Isolated production engines
+  ============================================== */
+
+  function createFixture() {
+
+    const uuid = crypto.randomUUID();
+
+    const providerName = `diagnostic-ownership-${uuid}`;
+
+    const metadataName =
+
+      `dual.diagnostics.ownership.metadata.${uuid}`;
+
+    const binaryName =
+
+      `dual.diagnostics.ownership.binary.${uuid}`;
+
+    const metadata = createHostingMetadataAdapter({
+
+      databaseName: metadataName
+
+    });
+
+    registerAdapter(
+
+      providerName,
+
+      metadata,
+
+      {
+
+        type: "indexeddb",
+
+        visibility: "private",
+
+        writable: true,
+
+        capabilities: {
+
+          atomicRevisionCheck: true
+
+        }
+
+      }
+
+    );
+
+    const files = createLocalMediaStore({
+
+      databaseName: binaryName
+
+    });
+
+    const registryOptions = {
+
+      provider: providerName,
+
+      index: metadata,
+
+      resolveStorage: async id => {
+
+        if (id === "diagnostic-public") {
+
+          return {
+
+            id,
+
+            purpose: "media",
+
+            visibility: "public"
+
+          };
+
+        }
+
+        if (id === "diagnostic-private") {
+
+          return {
+
+            id,
+
+            purpose: "media",
+
+            visibility: "private"
+
+          };
+
+        }
+
+        return null;
+
+      }
+
+    };
+
+    const registry = createMediaRegistry(registryOptions);
+
+    const queueOptions = {
+
+      provider: providerName,
+
+      index: metadata
+
+    };
+
+    const queue = createUploadQueue(queueOptions);
+
+    const detector = createDuplicateDetector({
+
+      media: registry,
+
+      queue
+
+    });
+
+    const importer = createImportEngine({
+
+      media: registry,
+
+      queue,
+
+      files,
+
+      detector,
+
+      lock: operation => operation(),
+
+      defaultDuplicatePolicy: "report"
+
+    });
+
+    const counters = {
+
+      publicationLookups: 0,
+
+      publicationRequests: 0,
+
+      unexpectedRemoteWrites: 0,
+
+      binaryReads: 0
+
+    };
+
+    const countedFiles = {
+
+      async getLocalMedia(id) {
+
+        counters.binaryReads++;
+
+        return files.getLocalMedia(id);
+
+      }
+
+    };
+
+    let remoteAllowed = true;
+
+    const uploader = {
+
+      async getPublishedImage(id) {
+
+        counters.publicationLookups++;
+
+        const record = await registry.getMediaRecord(id);
+
+        if (!record) return null;
+
+        const item = record.media;
+
+        if (
+
+          item.status !== MEDIA_STATUS.PUBLISHED ||
+
+          !item.destination
+
+        ) return null;
+
+        return {
+
+          id,
+
+          visibility: item.visibility,
+
+          sha: item.destination.sha,
+
+          verifiedAt: item.destination.verifiedAt,
+
+          url: item.visibility === "public"
+
+            ? `https://example.invalid/${item.destination.path}`
+
+            : null
+
+        };
+
+      },
+
+      async approveOpaque() {
+
+        counters.unexpectedRemoteWrites++;
+
+        throw new Error("Remote operation prohibited");
+
+      }
+
+    };
+
+    const runtime = {
+
+      async requestPublication() {
+
+        counters.publicationRequests++;
+
+        throw new Error("Publication prohibited in diagnostics");
+
+      },
+
+      async pausePublications() {
+
+        counters.unexpectedRemoteWrites++;
+
+        throw new Error("Remote operation prohibited");
+
+      },
+
+      async listPublicationIntents() {
+
+        return [];
+
+      },
+
+      getRuntimeState() {
+
+        return { started: false };
+
+      }
+
+    };
+
+    const serviceOptions = {
+
+      registry,
+
+      files: countedFiles,
+
+      queue,
+
+      importer,
+
+      uploader,
+
+      runtime,
+
+      remotePermitted: () => remoteAllowed
+
+    };
+
+    const service = createMediaService(serviceOptions);
+
+    const resolver = createResolverHarness();
+
+    const mediaProvider = createHostingMediaProvider({
+
+      resolver,
+
+      service
+
+    });
+
+    async function close() {
+
+      const errors = [];
+
+      try {
+
+        mediaProvider.destroy();
+
+      } catch (error) {
+
+        errors.push(error.message);
+
+      }
+
+      for (const item of [files, metadata]) {
+
+        try {
+
+          await item.close();
+
+        } catch (error) {
+
+          errors.push(error.message);
+
+        }
+
+      }
+
+      for (const name of [binaryName, metadataName]) {
+
+        try {
+
+          await deleteDatabase(name);
+
+        } catch (error) {
+
+          errors.push(error.message);
+
+        }
+
+      }
+
+      assert(errors.length === 0, errors.join("; "));
+
+    }
+
+    return {
+
+      providerName,
+
+      metadataName,
+
+      binaryName,
+
+      metadata,
+
+      files,
+
+      countedFiles,
+
+      registry,
+
+      registryOptions,
+
+      queue,
+
+      queueOptions,
+
+      detector,
+
+      importer,
+
+      service,
+
+      serviceOptions,
+
+      resolver,
+
+      mediaProvider,
+
+      counters,
+
+      setRemoteAllowed(value) {
+
+        remoteAllowed = value === true;
+
+      },
+
+      close
+
+    };
+
+  }
+
+  /* ==============================================
+     Import helpers
+  ============================================== */
+
+  async function importOne(file, options = {}) {
+
+    const result = await fixture.service.importImages(
+
+      [file],
+
+      {
+
+        visibility: "private",
+
+        mode: "smart",
+
+        requireTransparency: true,
+
+        ...options
+
+      }
+
+    );
+
+    equal(result.completed, 1);
+
+    equal(result.failed, 0);
+
+    equal(result.results.length, 1);
+
+    const item = result.results[0];
+
+    assert(item.id);
+
+    equal(
+
+      item.reference,
+
+      createMediaReference(item.id)
+
+    );
+
+    return item.id;
+
+  }
+
+  async function publishSyntheticRecord(id, storageId) {
+
+    let record = await fixture.registry.getMediaRecord(id);
+
+    assert(record);
+
+    const path = createMediaPath(record.media);
+
+    record = await fixture.registry.transitionMediaRecord(
+
+      id,
+
+      MEDIA_STATUS.UPLOADING,
+
+      {
+
+        expectedRevision: record.revision,
+
+        destination: {
+
+          storageId,
+
+          path,
+
+          sha: null,
+
+          verifiedAt: null
+
+        }
+
+      }
+
+    );
+
+    record = await fixture.registry.transitionMediaRecord(
+
+      id,
+
+      MEDIA_STATUS.VERIFYING,
+
+      {
+
+        expectedRevision: record.revision
+
+      }
+
+    );
+
+    record = await fixture.registry.transitionMediaRecord(
+
+      id,
+
+      MEDIA_STATUS.PUBLISHED,
+
+      {
+
+        expectedRevision: record.revision,
+
+        destination: {
+
+          storageId,
+
+          path,
+
+          sha: REMOTE_SHA,
+
+          verifiedAt: new Date().toISOString()
+
+        }
+
+      }
+
+    );
+
+    return record;
+
+  }
+
+  /* ==============================================
+     Main diagnostics
+  ============================================== */
+
+  async function runTests() {
+
+    if (busy) return;
+
+    busy = true;
+
+    $("run").disabled = true;
+
+    results = [];
+
+    metrics = {};
+
+    matrixResults = {};
+
+    cleanupComplete = false;
+
+    storageIntegrity = false;
+
+    fixture = null;
+
+    startedAt = new Date().toISOString();
+
+    finishedAt = null;
+
+    durationMs = null;
+
+    const start = performance.now();
+
+    const storageBefore = snapshotStorage();
+
+    const mediaIds = {};
+
+    let original = null;
+
+    let originalHash = null;
+
+    let publicId = null;
+
+    let legacyId = null;
+
+    let recoveryId = null;
+
+    $("message").textContent =
+
+      "Выполняется диагностика…";
+
+    try {
+
+      /* ==========================================
+         01. Versions
+      ========================================== */
+
+      await test("Versions / Media Model", () => {
+
+        equal(MEDIA_MODEL_VERSION, "1.2.0");
+
+        equal(MEDIA_SCHEMA_VERSION, 1);
+
+      });
+
+      await test("Versions / Media Registry", () => {
+
+        equal(MEDIA_REGISTRY_VERSION, "1.3.0");
+
+      });
+
+      await test("Versions / Upload Queue", () => {
+
+        equal(UPLOAD_QUEUE_VERSION, "1.2.0");
+
+      });
+
+      await test("Versions / Import Engine", () => {
+
+        equal(IMPORT_ENGINE_VERSION, "1.3.0");
+
+      });
+
+      await test("Versions / Duplicate Detection", () => {
+
+        equal(DUPLICATE_DETECTION_VERSION, "1.1.1");
+
+      });
+
+      await test("Versions / Media Service", () => {
+
+        equal(MEDIA_SERVICE_VERSION, "1.1.0");
+
+      });
+
+      await test("Versions / Media Provider", () => {
+
+        equal(HOSTING_MEDIA_PROVIDER_VERSION, "1.1.0");
+
+      });
+
+      /* ==========================================
+         02. Ownership model
+      ========================================== */
+
+      await test("Model / Four ownership values", () => {
+
+        const values = Object.values(MEDIA_OWNER_SCOPE);
+
+        equal(values.length, 4);
+
+        assert(
+
+          OWNERS.every(owner => values.includes(owner))
+
+        );
+
+      });
+
+      for (const owner of OWNERS) {
+
+        await test(`Model / Normalize ${owner}`, () => {
+
+          equal(
+
+            normalizeMediaOwnerScope(owner),
+
+            owner
+
+          );
+
+          const media = createMedia(createModelInput(owner));
+
+          equal(media.ownerScope, owner);
+
+          equal(media.visibility, "private");
+
+          equal(media.status, MEDIA_STATUS.LOCAL);
+
+        });
+
+      }
+
+      await test("Model / Missing ownership defaults to shared", () => {
+
+        equal(
+
+          normalizeMediaOwnerScope(undefined),
+
+          "shared"
+
+        );
+
+        const input = createModelInput();
+
+        delete input.ownerScope;
+
+        equal(createMedia(input).ownerScope, "shared");
+
+      });
+
+      for (const invalid of [
+
+        null,
+
+        "",
+
+        "unknown",
+
+        "MILENA",
+
+        123,
+
+        {},
+
+        []
+
+      ]) {
+
+        await test(
+
+          `Model / Invalid owner rejected: ${JSON.stringify(invalid)}`,
+
+          async () => {
+
+            await rejects(
+
+              () => normalizeMediaOwnerScope(invalid),
+
+              "INVALID_MEDIA_OWNER_SCOPE"
+
+            );
+
+          }
+
+        );
+
+      }
+
+      await test("Model / Legacy record normalized without mutation", () => {
+
+        const legacy = createMedia(createModelInput());
+
+        delete legacy.ownerScope;
+
+        const normalized = normalizeMedia(legacy);
+
+        equal(normalized.ownerScope, "shared");
+
+        assert(!Object.hasOwn(legacy, "ownerScope"));
+
+        equal(normalized.id, legacy.id);
+
+      });
+
+      await test("Model / Rename preserves ownership", () => {
+
+        const media = createMedia(createModelInput("ananel"));
+
+        const renamed = renameMedia(media, "Renamed");
+
+        equal(renamed.ownerScope, "ananel");
+
+        equal(renamed.id, media.id);
+
+        equal(renamed.name, "Renamed");
+
+      });
+
+      await test("Model / Transition preserves ownership", () => {
+
+        const media = createMedia(createModelInput("milena"));
+
+        const queued = transitionMedia(
+
+          media,
+
+          MEDIA_STATUS.QUEUED,
+
+          {
+
+            processed: createImageMetadata(NEXT_SHA)
+
+          }
+
+        );
+
+        equal(queued.ownerScope, "milena");
+
+        equal(queued.id, media.id);
+
+        equal(queued.status, MEDIA_STATUS.QUEUED);
+
+      });
+
+      await test("Model / Ownership independent of visibility", () => {
+
+        const input = {
+
+          ...createModelInput("ananel"),
+
+          visibility: "public"
+
+        };
+
+        const media = createMedia(input);
+
+        equal(media.ownerScope, "ananel");
+
+        equal(media.visibility, "public");
+
+        equal(
+
+          canAccessMediaFromScope(media, "milena"),
+
+          false
+
+        );
+
+      });
+
+      await test("Model / Missing record never grants access", () => {
+
+        equal(
+
+          canAccessMediaFromScope(null, "milena"),
+
+          false
+
+        );
+
+      });
+
+      await test("Model / Unknown access scope rejected", () => {
+
+        const media = createMedia(createModelInput());
+
+        equal(
+
+          canAccessMediaFromScope(media, "unknown"),
+
+          false
+
+        );
+
+      });
+
+      /* ==========================================
+         03. Complete ownership matrix
+      ========================================== */
+
+      for (const owner of OWNERS) {
+
+        matrixResults[owner] = {};
+
+        for (const scope of OWNERS) {
+
+          await test(
+
+            `Matrix / ${owner} → ${scope}`,
+
+            () => {
+
+              const media = createMedia(createModelInput(owner));
+
+              const actual = canAccessMediaFromScope(
+
+                media,
+
+                scope
+
+              );
+
+              const expected = MATRIX[owner][scope];
+
+              matrixResults[owner][scope] = {
+
+                actual,
+
+                expected,
+
+                passed: actual === expected
+
+              };
+
+              equal(actual, expected);
+
+            }
+
+          );
+
+        }
+
+      }
+
+      /* ==========================================
+         04. Isolated engines
+      ========================================== */
+
+      fixture = createFixture();
+
+      await test("Fixture / Media Provider initialized", () => {
+
+        const state = fixture.mediaProvider.initialize();
+
+        equal(state.initialized, true);
+
+        equal(state.registered, true);
+
+        equal(
+
+          state.capabilities.profileOwnershipEnforced,
+
+          true
+
+        );
+
+      });
+
+      await test("Fixture / Synthetic PNG prepared", async () => {
+
+        original = await createImage();
+
+        originalHash = await calculateImageHash(original);
+
+        assert(original.size > 0);
+
+        equal(original.type, "image/png");
+
+        assert(/^[a-f0-9]{64}$/.test(originalHash));
+
+        return {
+
+          size: original.size,
+
+          sha256: originalHash
+
+        };
+
+      });
+
+      /* ==========================================
+         05. Actual import
+      ========================================== */
+
+      for (const owner of OWNERS) {
+
+        await test(
+
+          `Import / Actual private image: ${owner}`,
+
+          async () => {
+
+            const id = await importOne(original, {
+
+              ownerScope: owner
+
+            });
+
+            mediaIds[owner] = id;
+
+            const record = await fixture.registry.getMediaRecord(id);
+
+            const job = await fixture.queue.getUploadJob(id);
+
+            const local = await fixture.files.getLocalMedia(id);
+
+            equal(record.media.ownerScope, owner);
+
+            equal(job.job.ownerScope, owner);
+
+            equal(record.media.status, MEDIA_STATUS.QUEUED);
+
+            equal(job.job.phase, "prepared");
+
+            equal(record.media.original.sha256, originalHash);
+
+            assert(local.original instanceof Blob);
+
+            assert(local.processed instanceof Blob);
+
+            return {
+
+              mediaId: id,
+
+              ownerScope: owner,
+
+              mediaRevision: record.revision,
+
+              jobRevision: job.revision,
+
+              binaryRevision: local.revision
+
+            };
+
+          }
+
+        );
+
+      }
+
+      await test("Import / Identical bytes produce four distinct owners", () => {
+
+        equal(Object.keys(mediaIds).length, 4);
+
+        equal(new Set(Object.values(mediaIds)).size, 4);
+
+      });
+
+      await test("Import / Invalid ownership rejected before staging", async () => {
+
+        const before = await fixture.queue.listUploadJobIds();
+
+        await rejects(
+
+          () => fixture.service.importImages(
+
+            [original],
+
+            {
+
+              ownerScope: "unknown"
+
+            }
+
+          ),
+
+          "INVALID_MEDIA_OWNER_SCOPE"
+
+        );
+
+        const after = await fixture.queue.listUploadJobIds();
+
+        equal(after.length, before.length);
+
+      });
+
+      /* ==========================================
+         06. Persistent ownership
+      ========================================== */
+
+      for (const owner of OWNERS) {
+
+        await test(
+
+          `Persistence / Stored ownership: ${owner}`,
+
+          async () => {
+
+            const id = mediaIds[owner];
+
+            assert(id);
+
+            const mediaRecord = await readRecord(
+
+              `hosting/media/${id}`,
+
+              {
+
+                provider: fixture.providerName,
+
+                scope: "system"
+
+              }
+
+            );
+
+            const jobRecord = await readRecord(
+
+              `hosting/upload-queue/${id}`,
+
+              {
+
+                provider: fixture.providerName,
+
+                scope: "system"
+
+              }
+
+            );
+
+            equal(mediaRecord.data.ownerScope, owner);
+
+            equal(jobRecord.data.ownerScope, owner);
+
+          }
+
+        );
+
+      }
+
+      await test("Persistence / Reopen metadata database", async () => {
+
+        await fixture.metadata.close();
+
+        const registry = createMediaRegistry(
+
+          fixture.registryOptions
+
+        );
+
+        const queue = createUploadQueue(
+
+          fixture.queueOptions
+
+        );
+
+        for (const owner of OWNERS) {
+
+          const id = mediaIds[owner];
+
+          const record = await registry.getMediaRecord(id);
+
+          const job = await queue.getUploadJob(id);
+
+          equal(record.media.ownerScope, owner);
+
+          equal(job.job.ownerScope, owner);
+
+        }
+
+      });
+
+      await test("Persistence / Queue updates cannot silently change ownership", async () => {
+
+        const id = mediaIds.ananel;
+
+        const before = await fixture.queue.getUploadJob(id);
+
+        const updated = await fixture.queue.updateUploadJob(
+
+          id,
+
+          {
+
+            ownerScope: "milena",
+
+            warnings: ["DIAGNOSTIC_WARNING"]
+
+          },
+
+          {
+
+            expectedRevision: before.revision
+
+          }
+
+        );
+
+        equal(updated.job.ownerScope, "ananel");
+
+        equal(updated.revision, before.revision + 1);
+
+      });
+
+      await test("Persistence / Registry rename keeps owner and ID", async () => {
+
+        const id = mediaIds.milena;
+
+        const before = await fixture.registry.getMediaRecord(id);
+
+        const updated = await fixture.registry.renameMediaRecord(
+
+          id,
+
+          "Renamed personal image",
+
+          {
+
+            expectedRevision: before.revision
+
+          }
+
+        );
+
+        equal(updated.media.ownerScope, "milena");
+
+        equal(updated.media.id, id);
+
+        equal(updated.revision, before.revision + 1);
+
+      });
+
+      /* ==========================================
+         07. Registry filtering and pagination
+      ========================================== */
+
+      await test("Registry / Global listing includes all four owners", async () => {
+
+        const result = await fixture.registry.listMediaRecords();
+
+        equal(result.total, 4);
+
+        equal(result.items.length, 4);
+
+      });
+
+      for (const owner of OWNERS) {
+
+        await test(
+
+          `Registry / Exact owner filter: ${owner}`,
+
+          async () => {
+
+            const result = await fixture.registry.listMediaRecords({
+
+              ownerScope: owner
+
+            });
+
+            equal(result.total, 1);
+
+            equal(result.items.length, 1);
+
+            equal(result.items[0].media.id, mediaIds[owner]);
+
+          }
+
+        );
+
+      }
+
+      for (const scope of OWNERS) {
+
+        await test(
+
+          `Registry / Accessible listing: ${scope}`,
+
+          async () => {
+
+            const result = await fixture.registry.listMediaRecords({
+
+              scope
+
+            });
+
+            const expectedOwners = OWNERS.filter(
+
+              owner => MATRIX[owner][scope]
+
+            );
+
+            equal(result.total, expectedOwners.length);
+
+            const actualOwners = result.items
+
+              .map(item => item.media.ownerScope)
+
+              .sort();
+
+            equal(
+
+              JSON.stringify(actualOwners),
+
+              JSON.stringify(expectedOwners.sort())
+
+            );
+
+          }
+
+        );
+
+      }
+
+      await test("Registry / Combined owner and scope filters", async () => {
+
+        const allowed = await fixture.registry.listMediaRecords({
+
+          ownerScope: "shared",
+
+          scope: "milena"
+
+        });
+
+        equal(allowed.total, 1);
+
+        const denied = await fixture.registry.listMediaRecords({
+
+          ownerScope: "ananel",
+
+          scope: "milena"
+
+        });
+
+        equal(denied.total, 0);
+
+        equal(denied.items.length, 0);
+
+      });
+
+      await test("Registry / Filtered pagination first page", async () => {
+
+        const page = await fixture.registry.listMediaRecords({
+
+          scope: "ananel",
+
+          limit: 1,
+
+          offset: 0
+
+        });
+
+        equal(page.total, 2);
+
+        equal(page.items.length, 1);
+
+        equal(page.hasMore, true);
+
+      });
+
+      await test("Registry / Filtered pagination second page", async () => {
+
+        const first = await fixture.registry.listMediaRecords({
+
+          scope: "ananel",
+
+          limit: 1,
+
+          offset: 0
+
+        });
+
+        const second = await fixture.registry.listMediaRecords({
+
+          scope: "ananel",
+
+          limit: 1,
+
+          offset: 1
+
+        });
+
+        equal(second.total, 2);
+
+        equal(second.items.length, 1);
+
+        equal(second.hasMore, false);
+
+        assert(
+
+          first.items[0].media.id !==
+
+          second.items[0].media.id
+
+        );
+
+      });
+
+      await test("Registry / Offset beyond filtered total", async () => {
+
+        const result = await fixture.registry.listMediaRecords({
+
+          scope: "milena",
+
+          offset: 100,
+
+          limit: 10
+
+        });
+
+        equal(result.total, 2);
+
+        equal(result.items.length, 0);
+
+        equal(result.hasMore, false);
+
+      });
+
+      await test("Registry / Invalid ownership filter rejected", async () => {
+
+        await rejects(
+
+          () => fixture.registry.listMediaRecords({
+
+            ownerScope: "unknown"
+
+          }),
+
+          "INVALID_MEDIA_OWNER_SCOPE"
+
+        );
+
+      });
+
+      await test("Registry / Invalid access scope rejected", async () => {
+
+        await rejects(
+
+          () => fixture.registry.listMediaRecords({
+
+            scope: "unknown"
+
+          }),
+
+          "INVALID_MEDIA_OWNER_SCOPE"
+
+        );
+
+      });
+
+      await test("Registry / Non-indexed compatibility path", async () => {
+
+        const registry = createMediaRegistry({
+
+          ...fixture.registryOptions,
+
+          index: null
+
+        });
+
+        const result = await registry.listMediaRecords({
+
+          scope: "milena"
+
+        });
+
+        equal(result.total, 2);
+
+        assert(
+
+          result.items.every(record =>
+
+            ["shared", "milena"].includes(
+
+              record.media.ownerScope
+
+            )
+
+          )
+
+        );
+
+      });
+
+      /* ==========================================
+         08. Ownership-aware duplicate detection
+      ========================================== */
+
+      await test("Duplicates / Global hash lookup finds identical content", async () => {
+
+        const records = await fixture.registry.findMediaByHash(
+
+          originalHash,
+
+          {
+
+            visibility: "private"
+
+          }
+
+        );
+
+        equal(records.length, 4);
+
+      });
+
+      for (const owner of OWNERS) {
+
+        await test(
+
+          `Duplicates / Exact ownership lookup: ${owner}`,
+
+          async () => {
+
+            const records = await fixture.registry.findMediaByHash(
+
+              originalHash,
+
+              {
+
+                visibility: "private",
+
+                ownerScope: owner
+
+              }
+
+            );
+
+            equal(records.length, 1);
+
+            equal(records[0].media.id, mediaIds[owner]);
+
+          }
+
+        );
+
+        await test(
+
+          `Duplicates / Detector isolates ${owner}`,
+
+          async () => {
+
+            const result = await fixture.detector.inspectFile(
+
+              original,
+
+              {
+
+                visibility: "private",
+
+                ownerScope: owner,
+
+                mode: "smart",
+
+                requireTransparency: true
+
+              }
+
+            );
+
+            equal(result.duplicate, true);
+
+            equal(result.reusable, true);
+
+            equal(result.ownerScope, owner);
+
+            equal(result.matches.length, 1);
+
+            equal(result.recommended.id, mediaIds[owner]);
+
+            equal(result.recommended.sameOwner, true);
+
+          }
+
+        );
+
+      }
+
+      await test("Duplicates / Reimport reports same-owner duplicate", async () => {
+
+        const before = await fixture.queue.listUploadJobIds();
+
+        const result = await fixture.service.importImages(
+
+          [original],
+
+          {
+
+            visibility: "private",
+
+            ownerScope: "ananel",
+
+            duplicatePolicy: "report"
+
+          }
+
+        );
+
+        equal(result.completed, 0);
+
+        equal(result.failed, 0);
+
+        equal(result.duplicates, 1);
+
+        equal(result.results[0].id, mediaIds.ananel);
+
+        equal(result.results[0].duplicateSource, "registry");
+
+        const after = await fixture.queue.listUploadJobIds();
+
+        equal(after.length, before.length);
+
+      });
+
+      await test("Duplicates / Public and private content remain separate", async () => {
+
+        const result = await fixture.detector.inspectFile(
+
+          original,
+
+          {
+
+            visibility: "public",
+
+            ownerScope: "ananel"
+
+          }
+
+        );
+
+        equal(result.duplicate, false);
+
+        equal(result.matches.length, 0);
+
+      });
+
+      await test("Duplicates / Mismatched queue owner prevents reuse", async () => {
+
+        const detector = createDuplicateDetector({
+
+          media: fixture.registry,
+
+          queue: {
+
+            async getUploadJob(id) {
+
+              const record = await fixture.queue.getUploadJob(id);
+
+              return {
+
+                ...record,
+
+                job: {
+
+                  ...record.job,
+
+                  ownerScope: "milena"
+
+                }
+
+              };
+
+            }
+
+          }
+
+        });
+
+        const result = await detector.inspectHash(
+
+          originalHash,
+
+          {
+
+            visibility: "private",
+
+            ownerScope: "ananel"
+
+          }
+
+        );
+
+        equal(result.duplicate, true);
+
+        equal(result.reusable, false);
+
+        equal(result.recommended, null);
+
+        equal(result.matches[0].sameOwner, false);
+
+      });
+
+      await test("Duplicates / Confirmed copy preserves selected ownership", async () => {
+
+        const result = await fixture.service.importImages(
+
+          [original],
+
+          {
+
+            visibility: "private",
+
+            ownerScope: "milena",
+
+            duplicatePolicy: "allow",
+
+            confirmedDuplicate: true
+
+          }
+
+        );
+
+        equal(result.completed, 1);
+
+        equal(result.duplicates, 0);
+
+        const id = result.results[0].id;
+
+        assert(id !== mediaIds.milena);
+
+        const record = await fixture.registry.getMediaRecord(id);
+
+        equal(record.media.ownerScope, "milena");
+
+      });
+
+      /* ==========================================
+         09. Scoped Media Service
+      ========================================== */
+
+      for (const owner of OWNERS) {
+
+        for (const scope of PROFILE_SCOPES) {
+
+          const expected = MATRIX[owner][scope];
+
+          await test(
+
+            `Service / Metadata ${owner} → ${scope}`,
+
+            async () => {
+
+              const result = await fixture.service.getMedia(
+
+                mediaIds[owner],
+
+                { scope }
+
+              );
+
+              equal(Boolean(result), expected);
+
+              if (result) {
+
+                equal(result.media.ownerScope, owner);
+
+              }
+
+            }
+
+          );
+
+          await test(
+
+            `Service / Local bytes ${owner} → ${scope}`,
+
+            async () => {
+
+              const before = fixture.counters.binaryReads;
+
+              const result = await fixture.service.getLocalImage(
+
+                mediaIds[owner],
+
+                {
+
+                  scope,
+
+                  variant: "preview",
+
+                  verifyIntegrity: true
+
+                }
+
+              );
+
+              equal(Boolean(result), expected);
+
+              if (expected) {
+
+                assert(result.blob instanceof Blob);
+
+                equal(result.ownerScope, owner);
+
+                equal(result.source, "local");
+
+                equal(result.visibility, "private");
+
+                equal(
+
+                  await calculateImageHash(result.blob),
+
+                  result.metadata.sha256
+
+                );
+
+              } else {
+
+                equal(
+
+                  fixture.counters.binaryReads,
+
+                  before,
+
+                  "Denied scope must not read binary storage"
+
+                );
+
+              }
+
+            }
+
+          );
+
+        }
+
+      }
+
+      await test("Service / Denied workspace cannot inspect media state", async () => {
+
+        const state = await fixture.service.getMediaState(
+
+          mediaIds.ananel,
+
+          { scope: "milena" }
+
+        );
+
+        equal(state, null);
+
+      });
+
+      await test("Service / Owner receives media state", async () => {
+
+        const state = await fixture.service.getMediaState(
+
+          mediaIds.ananel,
+
+          { scope: "ananel" }
+
+        );
+
+        assert(state);
+
+        equal(state.media.ownerScope, "ananel");
+
+        equal(state.job.ownerScope, "ananel");
+
+      });
+
+      await test("Service / Internal global access remains compatible", async () => {
+
+        for (const owner of OWNERS) {
+
+          const record = await fixture.service.getMedia(
+
+            mediaIds[owner]
+
+          );
+
+          assert(record);
+
+          equal(record.media.ownerScope, owner);
+
+        }
+
+      });
+
+      await test("Service / Scoped reference resolution", async () => {
+
+        const reference = createMediaReference(mediaIds.milena);
+
+        const allowed = await fixture.service.resolveReference(
+
+          reference,
+
+          { scope: "milena" }
+
+        );
+
+        assert(allowed);
+
+        equal(allowed.ownerScope, "milena");
+
+        const denied = await fixture.service.resolveReference(
+
+          reference,
+
+          { scope: "ananel" }
+
+        );
+
+        equal(denied, null);
+
+      });
+
+      await test("Service / Remote-first cannot bypass ownership", async () => {
+
+        const result = await fixture.service.resolveImage(
+
+          mediaIds.ananel,
+
+          {
+
+            scope: "milena",
+
+            preferLocal: false
+
+          }
+
+        );
+
+        equal(result, null);
+
+      });
+
+      await test("Service / Scoped temporary image resource", async () => {
+
+        const lease = await fixture.service.acquireImage(
+
+          mediaIds.shared,
+
+          { scope: "milena" }
+
+        );
+
+        assert(lease);
+
+        try {
+
+          assert(lease.url.startsWith("blob:"));
+
+          equal(lease.ownerScope, "shared");
+
+        } finally {
+
+          lease.release();
+
+          lease.release();
+
+        }
+
+      });
+
+      await test("Service / Denied resource creates no lease", async () => {
+
+        const lease = await fixture.service.acquireImage(
+
+          mediaIds.milena,
+
+          { scope: "ananel" }
+
+        );
+
+        equal(lease, null);
+
+      });
+
+      /* ==========================================
+         10. Illustration Provider
+      ========================================== */
+
+      for (const owner of OWNERS) {
+
+        for (const scope of PROFILE_SCOPES) {
+
+          await test(
+
+            `Provider / ${owner} → ${scope}`,
+
+            async () => {
+
+              const blob = await fixture.resolver.resolve(
+
+                mediaIds[owner],
+
+                scope
+
+              );
+
+              equal(
+
+                blob instanceof Blob,
+
+                MATRIX[owner][scope]
+
+              );
+
+            }
+
+          );
+
+        }
+
+      }
+
+      await test("Provider / Invalid workspace rejected", async () => {
+
+        const blob = await fixture.resolver.resolve(
+
+          mediaIds.shared,
+
+          "unknown"
+
+        );
+
+        equal(blob, null);
+
+      });
+
+      await test("Provider / Shared is not an illustration request scope", async () => {
+
+        const blob = await fixture.resolver.resolve(
+
+          mediaIds.shared,
+
+          "shared"
+
+        );
+
+        equal(blob, null);
+
+      });
+
+      await test("Provider / Independent ownership check", async () => {
+
+        const resolver = createResolverHarness();
+
+        const provider = createHostingMediaProvider({
+
+          resolver,
+
+          service: {
+
+            async getLocalImage(id) {
+
+              // Intentionally ignore requested scope.
+              // Provider must enforce it independently.
+
+              return fixture.service.getLocalImage(id);
+
+            }
+
+          }
+
+        });
+
+        provider.initialize();
+
+        try {
+
+          const denied = await resolver.resolve(
+
+            mediaIds.ananel,
+
+            "milena"
+
+          );
+
+          equal(denied, null);
+
+          const allowed = await resolver.resolve(
+
+            mediaIds.ananel,
+
+            "ananel"
+
+          );
+
+          assert(allowed instanceof Blob);
+
+          equal(
+
+            provider.getDiagnostics().statistics.rejected,
+
+            1
+
+          );
+
+        } finally {
+
+          provider.destroy();
+
+        }
+
+      });
+
+      await test("Provider / Already aborted request rejected", async () => {
+
+        const controller = new AbortController();
+
+        controller.abort();
+
+        await rejects(
+
+          () => fixture.resolver.resolve(
+
+            mediaIds.shared,
+
+            "milena",
+
+            controller.signal
+
+          ),
+
+          "AbortError"
+
+        );
+
+      });
+
+      /* ==========================================
+         11. Publication visibility and links
+
+         Remote metadata is simulated.
+         No actual GitHub requests are made.
+      ========================================== */
+
+      await test("Publication / Public image with explicit owner", async () => {
+
+        publicId = await importOne(original, {
+
+          visibility: "public",
+
+          ownerScope: "ananel"
+
+        });
+
+        const record = await fixture.registry.getMediaRecord(publicId);
+
+        equal(record.media.ownerScope, "ananel");
+
+        equal(record.media.visibility, "public");
+
+        assert(publicId !== mediaIds.ananel);
+
+      });
+
+      await test("Publication / Unpublished image has no public link", async () => {
+
+        const result = await fixture.service.getPublicLink(
+
+          publicId,
+
+          { scope: "ananel" }
+
+        );
+
+        equal(result, null);
+
+      });
+
+      await test("Publication / Ownership survives publication transitions", async () => {
+
+        const record = await publishSyntheticRecord(
+
+          publicId,
+
+          "diagnostic-public"
+
+        );
+
+        equal(record.media.ownerScope, "ananel");
+
+        equal(record.media.visibility, "public");
+
+        equal(record.media.status, MEDIA_STATUS.PUBLISHED);
+
+      });
+
+      await test("Publication / Owner receives verified public link", async () => {
+
+        const link = await fixture.service.getPublicLink(
+
+          publicId,
+
+          { scope: "ananel" }
+
+        );
+
+        assert(link);
+
+        equal(link.ownerScope, "ananel");
+
+        equal(link.visibility, "public");
+
+        equal(link.verifiedAtPublication, true);
+
+        equal(link.liveVerified, false);
+
+        assert(link.url.startsWith("https://example.invalid/"));
+
+      });
+
+      await test("Publication / Foreign workspace receives no public link", async () => {
+
+        const before = fixture.counters.publicationLookups;
+
+        const link = await fixture.service.getPublicLink(
+
+          publicId,
+
+          { scope: "milena" }
+
+        );
+
+        equal(link, null);
+
+        equal(fixture.counters.publicationLookups, before);
+
+      });
+
+      await test("Publication / Rename preserves permanent URL", async () => {
+
+        const before = await fixture.service.getPublicLink(
+
+          publicId,
+
+          { scope: "ananel" }
+
+        );
+
+        const record = await fixture.registry.getMediaRecord(publicId);
+
+        const renamed = await fixture.registry.renameMediaRecord(
+
+          publicId,
+
+          "Renamed public image",
+
+          {
+
+            expectedRevision: record.revision
+
+          }
+
+        );
+
+        const after = await fixture.service.getPublicLink(
+
+          publicId,
+
+          { scope: "ananel" }
+
+        );
+
+        equal(after.url, before.url);
+
+        equal(after.sha, before.sha);
+
+        equal(renamed.media.ownerScope, "ananel");
+
+      });
+
+      await test("Publication / Public image denied by illustration provider", async () => {
+
+        const blob = await fixture.resolver.resolve(
+
+          publicId,
+
+          "ananel"
+
+        );
+
+        equal(blob, null);
+
+      });
+
+      await test("Publication / Remote-first resolution respects owner", async () => {
+
+        const result = await fixture.service.resolveImage(
+
+          publicId,
+
+          {
+
+            scope: "ananel",
+
+            preferLocal: false
+
+          }
+
+        );
+
+        assert(result);
+
+        equal(result.source, "remote");
+
+        equal(result.ownerScope, "ananel");
+
+        const denied = await fixture.service.resolveImage(
+
+          publicId,
+
+          {
+
+            scope: "milena",
+
+            preferLocal: false
+
+          }
+
+        );
+
+        equal(denied, null);
+
+      });
+
+      await test("Publication / Offline mode keeps authorized local access", async () => {
+
+        fixture.setRemoteAllowed(false);
+
+        try {
+
+          const before = fixture.counters.publicationLookups;
+
+          const result = await fixture.service.resolveImage(
+
+            publicId,
+
+            {
+
+              scope: "ananel",
+
+              preferLocal: false
+
+            }
+
+          );
+
+          assert(result);
+
+          equal(result.source, "local");
+
+          equal(fixture.counters.publicationLookups, before);
+
+        } finally {
+
+          fixture.setRemoteAllowed(true);
+
+        }
+
+      });
+
+      await test("Publication / Private published image never exposes public URL", async () => {
+
+        await publishSyntheticRecord(
+
+          mediaIds.system,
+
+          "diagnostic-private"
+
+        );
+
+        const before = fixture.counters.publicationLookups;
+
+        const result = await fixture.service.getPublicLink(
+
+          mediaIds.system,
+
+          { scope: "system" }
+
+        );
+
+        equal(result, null);
+
+        equal(fixture.counters.publicationLookups, before);
+
+      });
+
+      /* ==========================================
+         12. Legacy records
+      ========================================== */
+
+      await test("Legacy / Existing record without ownerScope", async () => {
+
+        const legacy = createMedia(createModelInput());
+
+        legacyId = legacy.id;
+
+        delete legacy.ownerScope;
+
+        await write(
+
+          `hosting/media/${legacyId}`,
+
+          legacy,
+
+          {
+
+            provider: fixture.providerName,
+
+            scope: "system",
+
+            visibility: "private",
+
+            schemaVersion: MEDIA_SCHEMA_VERSION,
+
+            expectedRevision: 0,
+
+            source: "hosting"
+
+          }
+
+        );
+
+        const record = await fixture.registry.getMediaRecord(legacyId);
+
+        equal(record.media.ownerScope, "shared");
+
+        equal(record.media.id, legacyId);
+
+      });
+
+      await test("Legacy / Read does not rewrite stored record", async () => {
+
+        const raw = await readRecord(
+
+          `hosting/media/${legacyId}`,
+
+          {
+
+            provider: fixture.providerName,
+
+            scope: "system"
+
+          }
+
+        );
+
+        assert(!Object.hasOwn(raw.data, "ownerScope"));
+
+        equal(raw.revision, 1);
+
+      });
+
+      await test("Legacy / Shared metadata accessible across spaces", async () => {
+
+        for (const scope of PROFILE_SCOPES) {
+
+          const record = await fixture.service.getMedia(
+
+            legacyId,
+
+            { scope }
+
+          );
+
+          assert(record);
+
+          equal(record.media.ownerScope, "shared");
+
+        }
+
+      });
+
+      await test("Legacy / Shared listing includes legacy records", async () => {
+
+        const result = await fixture.registry.listMediaRecords({
+
+          ownerScope: "shared"
+
+        });
+
+        assert(
+
+          result.items.some(record =>
+
+            record.media.id === legacyId
+
+          )
+
+        );
+
+      });
+
+      await test("Legacy / Normal mutation persists explicit shared ownership", async () => {
+
+        const before = await fixture.registry.getMediaRecord(legacyId);
+
+        await fixture.registry.renameMediaRecord(
+
+          legacyId,
+
+          "Renamed legacy record",
+
+          {
+
+            expectedRevision: before.revision
+
+          }
+
+        );
+
+        const raw = await readRecord(
+
+          `hosting/media/${legacyId}`,
+
+          {
+
+            provider: fixture.providerName,
+
+            scope: "system"
+
+          }
+
+        );
+
+        equal(raw.data.ownerScope, "shared");
+
+        equal(raw.revision, 2);
+
+      });
+
+      await test("Legacy / Upload queue without ownerScope remains compatible", async () => {
+
+        const id = `media-${crypto.randomUUID()}`;
+
+        await write(
+
+          `hosting/upload-queue/${id}`,
+
+          {
+
+            schemaVersion: 1,
+
+            id,
+
+            name: "Legacy queue record",
+
+            originalName: "legacy.png",
+
+            visibility: "private",
+
+            mode: "smart",
+
+            requireTransparency: true,
+
+            allowOpaque: false,
+
+            preferredStorageId: null,
+
+            phase: "awaiting-file",
+
+            attempts: 0,
+
+            lastError: null,
+
+            warnings: [],
+
+            createdAt: new Date().toISOString(),
+
+            updatedAt: new Date().toISOString()
+
+          },
+
+          {
+
+            provider: fixture.providerName,
+
+            scope: "system",
+
+            visibility: "private",
+
+            schemaVersion: 1,
+
+            expectedRevision: 0,
+
+            source: "hosting"
+
+          }
+
+        );
+
+        const record = await fixture.queue.getUploadJob(id);
+
+        equal(record.job.ownerScope, "shared");
+
+      });
+
+      /* ==========================================
+         13. Recovery of interrupted imports
+      ========================================== */
+
+      await test("Recovery / Stage owned original before preparation", async () => {
+
+        const file = await createImage("#806C91");
+
+        const job = await fixture.queue.createUploadJob({
+
+          name: "Interrupted personal image",
+
+          originalName: "interrupted.png",
+
+          visibility: "private",
+
+          ownerScope: "milena"
+
+        });
+
+        recoveryId = job.job.id;
+
+        await fixture.files.stageOriginal(recoveryId, file);
+
+        const saved = await fixture.queue.updateUploadJob(
+
+          recoveryId,
+
+          { phase: "staged" },
+
+          { expectedRevision: job.revision }
+
+        );
+
+        equal(saved.job.ownerScope, "milena");
+
+        equal(saved.job.phase, "staged");
+
+        equal(
+
+          await fixture.registry.getMediaRecord(recoveryId),
+
+          null
+
+        );
+
+      });
+
+      await test("Recovery / Reopen binary and metadata stores", async () => {
+
+        await fixture.files.close();
+
+        await fixture.metadata.close();
+
+        const job = await fixture.queue.getUploadJob(recoveryId);
+
+        const local = await fixture.files.getLocalMedia(recoveryId);
+
+        equal(job.job.ownerScope, "milena");
+
+        assert(local.original instanceof Blob);
+
+      });
+
+      await test("Recovery / New importer instance restores original owner", async () => {
+
+        const importer = createImportEngine({
+
+          queue: createUploadQueue(fixture.queueOptions),
+
+          media: createMediaRegistry(fixture.registryOptions),
+
+          files: fixture.files,
+
+          lock: operation => operation()
+
+        });
+
+        const result = await importer.prepareUpload(recoveryId);
+
+        equal(result.ready, true);
+
+        const record = await fixture.registry.getMediaRecord(recoveryId);
+
+        const job = await fixture.queue.getUploadJob(recoveryId);
+
+        equal(record.media.ownerScope, "milena");
+
+        equal(job.job.ownerScope, "milena");
+
+        equal(job.job.phase, "prepared");
+
+        equal(record.media.status, MEDIA_STATUS.QUEUED);
+
+      });
+
+      await test("Recovery / Recovered image inaccessible from other workspace", async () => {
+
+        const denied = await fixture.service.getLocalImage(
+
+          recoveryId,
+
+          { scope: "ananel" }
+
+        );
+
+        equal(denied, null);
+
+        const allowed = await fixture.service.getLocalImage(
+
+          recoveryId,
+
+          { scope: "milena" }
+
+        );
+
+        assert(allowed?.blob instanceof Blob);
+
+      });
+
+      await test("Recovery / Conflicting ownership fails without rewriting media", async () => {
+
+        const file = await createImage("#895C65");
+
+        const job = await fixture.queue.createUploadJob({
+
+          name: "Conflicting ownership",
+
+          originalName: "conflict.png",
+
+          visibility: "private",
+
+          ownerScope: "ananel"
+
+        });
+
+        const id = job.job.id;
+
+        const local = await fixture.files.stageOriginal(id, file);
+
+        await fixture.queue.updateUploadJob(
+
+          id,
+
+          { phase: "staged" },
+
+          { expectedRevision: job.revision }
+
+        );
+
+        const created = await fixture.registry.registerMedia({
+
+          id,
+
+          name: "Conflicting media",
+
+          originalName: "conflict.png",
+
+          visibility: "private",
+
+          ownerScope: "milena",
+
+          original: {
+
+            mimeType: file.type,
+
+            width: 160,
+
+            height: 160,
+
+            size: file.size,
+
+            hasAlpha: true,
+
+            sha256: local.originalHash
+
+          }
+
+        });
+
+        const result = await fixture.importer.prepareUpload(id);
+
+        equal(result.ready, false);
+
+        equal(result.code, "MEDIA_OWNER_SCOPE_MISMATCH");
+
+        const after = await fixture.registry.getMediaRecord(id);
+
+        const afterJob = await fixture.queue.getUploadJob(id);
+
+        equal(after.media.ownerScope, "milena");
+
+        equal(after.revision, created.revision);
+
+        equal(afterJob.job.ownerScope, "ananel");
+
+        equal(afterJob.job.lastError, "MEDIA_OWNER_SCOPE_MISMATCH");
+
+        const persisted = await fixture.files.getLocalMedia(id);
+
+        equal(persisted.processed, null);
+
+      });
+
+      /* ==========================================
+         14. Indexed filtering beyond one page
+      ========================================== */
+
+      await test("Pagination / Create isolated large metadata fixture", async () => {
+
+        const uuid = crypto.randomUUID();
+
+        const providerName =
+
+          `diagnostic-ownership-pagination-${uuid}`;
+
+        const databaseName =
+
+          `dual.diagnostics.ownership.pagination.${uuid}`;
+
+        const metadata = createHostingMetadataAdapter({
+
+          databaseName
+
+        });
+
+        try {
+
+          registerAdapter(
+
+            providerName,
+
+            metadata,
+
+            {
+
+              type: "indexeddb",
+
+              visibility: "private",
+
+              writable: true,
+
+              capabilities: {
+
+                atomicRevisionCheck: true
+
+              }
+
+            }
+
+          );
+
+          const registry = createMediaRegistry({
+
+            provider: providerName,
+
+            index: metadata
+
+          });
+
+          const started = performance.now();
+
+          for (let index = 0; index < 520; index++) {
+
+            await registry.registerMedia({
+
+              id: `ownership-pagination-${String(index).padStart(4, "0")}`,
+
+              name: `Image ${index}`,
+
+              originalName: `image-${index}.png`,
+
+              visibility: "private",
+
+              ownerScope: index < 510
+
+                ? "ananel"
+
+                : "milena",
+
+              original: createImageMetadata()
+
+            });
+
+          }
+
+          const seededMs = Math.round(
+
+            performance.now() - started
+
+          );
+
+          const queryStarted = performance.now();
+
+          const page = await registry.listMediaRecords({
+
+            scope: "milena",
+
+            offset: 0,
+
+            limit: 4
+
+          });
+
+          equal(page.total, 10);
+
+          equal(page.items.length, 4);
+
+          equal(page.hasMore, true);
+
+          assert(
+
+            page.items.every(record =>
+
+              record.media.ownerScope === "milena"
+
+            )
+
+          );
+
+          const nextPage = await registry.listMediaRecords({
+
+            scope: "milena",
+
+            offset: 4,
+
+            limit: 4
+
+          });
+
+          equal(nextPage.total, 10);
+
+          equal(nextPage.items.length, 4);
+
+          const firstIds = new Set(
+
+            page.items.map(record => record.media.id)
+
+          );
+
+          assert(
+
+            nextPage.items.every(record =>
+
+              !firstIds.has(record.media.id)
+
+            )
+
+          );
+
+          const lastPage = await registry.listMediaRecords({
+
+            scope: "milena",
+
+            offset: 8,
+
+            limit: 4
+
+          });
+
+          equal(lastPage.total, 10);
+
+          equal(lastPage.items.length, 2);
+
+          equal(lastPage.hasMore, false);
+
+          metrics.largePagination = {
+
+            records: 520,
+
+            matchingRecords: 10,
+
+            seededMs,
+
+            threeQueriesMs: Math.round(
+
+              performance.now() - queryStarted
+
+            )
+
+          };
+
+          return metrics.largePagination;
+
+        } finally {
+
+          try {
+
+            await metadata.close();
+
+          } finally {
+
+            await deleteDatabase(databaseName);
+
+          }
+
+        }
+
+      });
+
+      /* ==========================================
+         15. Lifecycle and cleanup
+      ========================================== */
+
+      await test("Lifecycle / Provider has no pending requests", () => {
+
+        const diagnostics = fixture.mediaProvider.getDiagnostics();
+
+        equal(diagnostics.pendingRequests, 0);
+
+        equal(diagnostics.statistics.failures, 0);
+
+        metrics.provider = diagnostics;
+
+      });
+
+      await test("Lifecycle / Provider destruction unregisters resolver", () => {
+
+        fixture.mediaProvider.destroy();
+
+        const state = fixture.mediaProvider.getDiagnostics();
+
+        equal(state.initialized, false);
+
+        equal(state.registered, false);
+
+        equal(state.pendingRequests, 0);
+
+        equal(fixture.resolver.hasMediaProvider(), false);
+
+      });
+
+      await test("Lifecycle / Destroyed provider rejects requests", async () => {
+
+        await rejects(
+
+          () => fixture.mediaProvider.resolveBlob({
+
+            mediaId: mediaIds.shared,
+
+            scope: "milena"
+
+          }),
+
+          "AbortError"
+
+        );
+
+      });
+
+      await test("Lifecycle / Reinitialize retains ownership enforcement", async () => {
+
+        fixture.mediaProvider.initialize();
+
+        const allowed = await fixture.resolver.resolve(
+
+          mediaIds.shared,
+
+          "milena"
+
+        );
+
+        assert(allowed instanceof Blob);
+
+        const denied = await fixture.resolver.resolve(
+
+          mediaIds.ananel,
+
+          "milena"
+
+        );
+
+        equal(denied, null);
+
+      });
+
+      await test("Safety / No real publication or remote writes", () => {
+
+        equal(fixture.counters.publicationRequests, 0);
+
+        equal(fixture.counters.unexpectedRemoteWrites, 0);
+
+      });
+
+      metrics.counters = {
+
+        ...fixture.counters
+
+      };
+
+      metrics.importedOwners = {
+
+        ...mediaIds
+
+      };
+
+      metrics.recovery = {
+
+        mediaId: recoveryId
+
+      };
+
+      metrics.modelMatrix = matrixResults;
+
+      metrics.providerFinal =
+
+        fixture.mediaProvider.getDiagnostics();
+
+    } catch (error) {
+
+      results.push({
+
+        id: results.length + 1,
+
+        name: "Diagnostic execution",
+
+        status: "FAIL",
+
+        code: error?.code || "DIAGNOSTIC_FAILED",
+
+        message: String(error?.message || error)
+
+      });
+
+    } finally {
+
+      await test("Cleanup / Diagnostic databases removed", async () => {
+
+        assert(fixture, "Fixture was not initialized");
+
+        await fixture.close();
+
+        cleanupComplete = true;
+
+        equal(
+
+          fixture.mediaProvider.getDiagnostics().pendingRequests,
+
+          0
+
+        );
+
+        equal(
+
+          fixture.resolver.hasMediaProvider(),
+
+          false
+
+        );
+
+      });
+
+      await test("Cleanup / Production localStorage unchanged", () => {
+
+        const storageAfter = snapshotStorage();
+
+        metrics.storageChanges = compareStorage(
+
+          storageBefore,
+
+          storageAfter
+
+        );
+
+        storageIntegrity = metrics.storageChanges.unchanged;
+
+        assert(
+
+          storageIntegrity,
+
+          JSON.stringify(metrics.storageChanges)
+
+        );
+
+        return metrics.storageChanges;
+
+      });
+
+      durationMs = Math.round(
+
+        performance.now() - start
+
+      );
+
+      finishedAt = new Date().toISOString();
+
+      busy = false;
+
+      $("run").disabled = false;
+
+      render();
+
+      const failed = results.filter(
+
+        item => item.status === "FAIL"
+
+      ).length;
+
+      $("message").textContent = failed
+
+        ? "Диагностика завершена с ошибками."
+
+        : "Все проверки пройдены.";
+
+      $("message").className = failed
+
+        ? "message is-error"
+
+        : "message is-success";
+
+    }
+
+  }
+
+  /* ==============================================
+     Report
+  ============================================== */
+
+  function createReport() {
+
+    const passed = results.filter(
+
+      item => item.status === "PASS"
+
+    ).length;
+
+    const failed = results.filter(
+
+      item => item.status === "FAIL"
+
+    ).length;
+
+    return {
+
+      application: "DUAL.",
+
+      suite: "hosting-media-ownership",
+
+      version: VERSION,
+
+      timestamp: new Date().toISOString(),
+
+      startedAt,
+
+      finishedAt,
+
+      browser: navigator.userAgent,
+
+      total: results.length,
+
+      passed,
+
+      failed,
+
+      skipped: 0,
+
+      durationMs,
+
+      cleanupComplete,
+
+      storageIntegrity,
+
+      complete: finishedAt !== null,
+
+      valid:
+
+        finishedAt !== null &&
+
+        failed === 0 &&
+
+        cleanupComplete &&
+
+        storageIntegrity,
+
+      versions: {
+
+        mediaModel: MEDIA_MODEL_VERSION,
+
+        mediaSchema: MEDIA_SCHEMA_VERSION,
+
+        registry: MEDIA_REGISTRY_VERSION,
+
+        queue: UPLOAD_QUEUE_VERSION,
+
+        importer: IMPORT_ENGINE_VERSION,
+
+        duplicates: DUPLICATE_DETECTION_VERSION,
+
+        service: MEDIA_SERVICE_VERSION,
+
+        provider: HOSTING_MEDIA_PROVIDER_VERSION
+
+      },
+
+      coverage: {
+
+        actualMediaModel: true,
+
+        actualMetadataIndexedDB: true,
+
+        actualBinaryIndexedDB: true,
+
+        actualMediaRegistry: true,
+
+        actualUploadQueue: true,
+
+        actualImportEngine: true,
+
+        actualDuplicateDetector: true,
+
+        actualMediaService: true,
+
+        actualMediaProvider: true,
+
+        completeOwnershipMatrix: true,
+
+        persistedOwnership: true,
+
+        scopedMetadataAccess: true,
+
+        scopedBinaryAccess: true,
+
+        scopedPublicLinkAccess: true,
+
+        ownershipAwareDuplicates: true,
+
+        legacyCompatibility: true,
+
+        interruptedImportRecovery: true,
+
+        conflictingOwnershipDetection: true,
+
+        multiPageOwnershipFiltering: true,
+
+        providerLifecycle: true,
+
+        remotePublicationSimulation: true,
+
+        resolverHarness: true,
+
+        actualRemotePublication: false,
+
+        productionProfileSwitching: false,
+
+        multiUserAuthorization: false,
+
+        scopedPublicationMutations: false
+
+      },
+
+      metrics,
+
+      results
+
+    };
+
+  }
+
+  /* ==============================================
+     Interface rendering
+  ============================================== */
+
+  function renderMatrix() {
+
+    $("matrix").replaceChildren();
+
+    for (const owner of OWNERS) {
+
+      const row = document.createElement("tr");
+
+      const name = document.createElement("td");
+
+      name.textContent = owner;
+
+      row.append(name);
+
+      for (const scope of OWNERS) {
+
+        const cell = document.createElement("td");
+
+        const result = matrixResults[owner]?.[scope];
+
+        if (!result) {
+
+          cell.textContent = "—";
+
+        } else if (!result.passed) {
+
+          cell.textContent = "FAIL";
+
+          cell.className = "access-denied";
+
+        } else {
+
+          cell.textContent = result.actual
+
+            ? "Доступ"
+
+            : "Нет";
+
+          cell.className = result.actual
+
+            ? "access-allowed"
+
+            : "access-denied";
+
+        }
+
+        row.append(cell);
+
+      }
+
+      $("matrix").append(row);
+
+    }
+
+  }
+
+  function render() {
+
+    const report = createReport();
+
+    $("passed").textContent = report.passed;
+
+    $("failed").textContent = report.failed;
+
+    $("total").textContent = report.total;
+
+    $("duration").textContent =
+
+      durationMs === null
+
+        ? "—"
+
+        : `${durationMs} ms`;
+
+    renderMatrix();
+
+    $("results").replaceChildren();
+
+    for (const item of results) {
+
+      const row = document.createElement("div");
+
+      row.className =
+
+        "ownership-result " +
+
+        (
+
+          item.status === "PASS"
+
+            ? "is-passed"
+
+            : "is-failed"
+
+        );
+
+      const id = document.createElement("span");
+
+      id.textContent = String(item.id).padStart(3, "0");
+
+      const name = document.createElement("span");
+
+      name.textContent = item.name;
+
+      const status = document.createElement("strong");
+
+      status.textContent = item.status;
+
+      row.append(id, name, status);
+
+      if (item.message) {
+
+        const detail = document.createElement("div");
+
+        detail.className = "ownership-detail";
+
+        detail.textContent = item.message;
+
+        row.append(detail);
+
+      }
+
+      $("results").append(row);
+
+    }
+
+    $("report").value = JSON.stringify(
+
+      report,
+
+      null,
+
+      2
+
+    );
+
+  }
+
+  $("run").addEventListener("click", () => {
+
+    void runTests();
+
+  });
+
+  $("copy").addEventListener("click", async () => {
+
+    try {
+
+      await navigator.clipboard.writeText(
+
+        $("report").value
+
+      );
+
+      $("message").textContent =
+
+        "Отчёт скопирован.";
+
+    } catch {
+
+      $("report").focus();
+
+      $("report").select();
+
+      $("message").textContent =
+
+        "Скопируйте выделенный отчёт вручную.";
+
+    }
+
+  });
+
+  render();
+
+</script>
+
+</body>
+
+</html>
