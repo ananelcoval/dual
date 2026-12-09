@@ -2,7 +2,7 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Media Service
-   Version 1.0.0
+   Version 1.1.0
 ================================================== */
 
 import {
@@ -28,10 +28,18 @@ import uploadRuntime
   from "./upload-runtime.js";
 
 import {
+
+  normalizeMediaOwnerScope,
+
+  canAccessMediaFromScope
+
+} from "./media-model.js";
+
+import {
   calculateImageHash
 } from "./processing.js";
 
-export const MEDIA_SERVICE_VERSION = "1.0.0";
+export const MEDIA_SERVICE_VERSION = "1.1.0";
 
 /* ==================================================
    Validation
@@ -178,11 +186,47 @@ export function createMediaService({
      Metadata
   ============================================== */
 
-  async function getMedia(id) {
+  async function getMedia(id, {
+
+    scope = null
+
+  } = {}) {
 
     validateId(id);
 
-    return registry.getMediaRecord(id);
+    const accessScope = scope === null
+
+      ? null
+
+      : normalizeMediaOwnerScope(scope);
+
+    const record = await registry.getMediaRecord(id);
+
+    if (
+
+      !record ||
+
+      (
+
+        accessScope !== null &&
+
+        !canAccessMediaFromScope(
+
+          record.media,
+
+          accessScope
+
+        )
+
+      )
+
+    ) {
+
+      return null;
+
+    }
+
+    return record;
 
   }
 
@@ -192,11 +236,13 @@ export function createMediaService({
 
   }
 
-  async function getMediaState(id) {
+  async function getMediaState(id, {
 
-    validateId(id);
+    scope = null
 
-    const record = await registry.getMediaRecord(id);
+  } = {}) {
+
+    const record = await getMedia(id, { scope });
 
     if (!record) return null;
 
@@ -241,7 +287,9 @@ export function createMediaService({
   async function importImages(input, {
 
     visibility = "private",
-
+     
+    ownerScope = "shared",
+     
     mode = "smart",
 
     requireTransparency = true,
@@ -325,7 +373,9 @@ export function createMediaService({
       {
 
         visibility,
-
+         
+        ownerScope: normalizeMediaOwnerScope(ownerScope),
+         
         mode,
 
         requireTransparency,
@@ -387,7 +437,9 @@ export function createMediaService({
     variant = "preview",
 
     verifyIntegrity = true,
-
+     
+    scope = null,
+     
     signal
 
   } = {}) {
@@ -414,7 +466,7 @@ export function createMediaService({
 
     }
 
-    const record = await registry.getMediaRecord(id);
+    const record = await getMedia(id, { scope });
 
     if (!record) return null;
 
@@ -506,6 +558,10 @@ export function createMediaService({
 
       visibility: item.visibility,
 
+      ownerScope: normalizeMediaOwnerScope(
+        item.ownerScope
+      ),
+       
       blob,
 
       metadata: { ...metadata },
@@ -520,11 +576,13 @@ export function createMediaService({
      Previously verified public links
   ============================================== */
 
-  async function getPublicLink(id) {
+  async function getPublicLink(id, {
 
-    validateId(id);
+    scope = null
 
-    const record = await registry.getMediaRecord(id);
+  } = {}) {
+
+    const record = await getMedia(id, { scope });
 
     if (
 
@@ -574,6 +632,10 @@ export function createMediaService({
 
       visibility: "public",
 
+      ownerScope: normalizeMediaOwnerScope(
+        record.media.ownerScope
+      ),
+       
       verifiedAtPublication: true,
 
       liveVerified: false
@@ -594,6 +656,8 @@ export function createMediaService({
 
     allowRemote = true,
 
+    scope = null,
+     
     signal
 
   } = {}) {
@@ -635,7 +699,7 @@ export function createMediaService({
 
       ) return null;
 
-      const publication = await getPublicLink(id);
+      const publication = await getPublicLink(id, { scope });
 
       checkAbort(signal);
 
@@ -662,7 +726,9 @@ export function createMediaService({
       const local = await getLocalImage(id, {
 
         variant,
-
+         
+        scope,
+         
         signal
 
       });
@@ -680,7 +746,9 @@ export function createMediaService({
     return getLocalImage(id, {
 
       variant,
-
+       
+      scope,
+       
       signal
 
     });
