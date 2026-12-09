@@ -2,7 +2,7 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Media Registry
-   Version 1.2.0
+   Version 1.3.0
 ================================================== */
 
 import {
@@ -16,6 +16,8 @@ import {
   normalizeMedia,
   renameMedia,
   transitionMedia,
+  normalizeMediaOwnerScope,
+  canAccessMediaFromScope,
   MEDIA_SCHEMA_VERSION
 } from "./media-model.js";
 
@@ -31,7 +33,7 @@ import {
   registerMetadataGateway
 } from "./metadata-migration.js";
 
-export const MEDIA_REGISTRY_VERSION = "1.2.0";
+export const MEDIA_REGISTRY_VERSION = "1.3.0";
 
 const PREFIX = "hosting/media";
 
@@ -395,6 +397,10 @@ export function createMediaRegistry({
 
     status = null,
 
+    ownerScope = null,
+
+    scope = null,
+
     offset = 0,
 
     limit = 100
@@ -403,7 +409,79 @@ export function createMediaRegistry({
 
     validatePagination(offset, limit);
 
-    if (index?.query) {
+    const owner = ownerScope === null
+
+      ? null
+
+      : normalizeMediaOwnerScope(ownerScope);
+
+    const accessScope = scope === null
+
+      ? null
+
+      : normalizeMediaOwnerScope(scope);
+
+    function matches(record) {
+
+      if (!record) return false;
+
+      const media = record.media;
+
+      return (
+
+        (
+
+          visibility === null ||
+
+          media.visibility === visibility
+
+        ) &&
+
+        (
+
+          status === null ||
+
+          media.status === status
+
+        ) &&
+
+        (
+
+          owner === null ||
+
+          media.ownerScope === owner
+
+        ) &&
+
+        (
+
+          accessScope === null ||
+
+          canAccessMediaFromScope(
+
+            media,
+
+            accessScope
+
+          )
+
+        )
+
+      );
+
+    }
+
+    // Keep the indexed fast path for unscoped queries.
+
+    if (
+
+      index?.query &&
+
+      owner === null &&
+
+      accessScope === null
+
+    ) {
 
       const result = await index.query({
 
@@ -429,63 +507,13 @@ export function createMediaRegistry({
 
     }
 
-    // Compatibility with legacy and test providers.
-
-    const ids = await listMediaIds();
-
     const items = [];
 
     let matched = 0;
 
-    if (visibility === null && status === null) {
+    function collect(record) {
 
-      for (const id of ids.slice(offset, offset + limit)) {
-
-        const record = await getMediaRecord(id);
-
-        if (record) items.push(record);
-
-      }
-
-      return {
-
-        items,
-
-        total: ids.length,
-
-        offset,
-
-        limit,
-
-        hasMore: offset + limit < ids.length
-
-      };
-
-    }
-
-    for (const id of ids) {
-
-      const record = await getMediaRecord(id);
-
-      if (!record) continue;
-
-      const media = record.media;
-
-      if (
-
-        visibility !== null &&
-
-        media.visibility !== visibility
-
-      ) continue;
-
-      if (
-
-        status !== null &&
-
-        media.status !== status
-
-      ) continue;
+      if (!matches(record)) return;
 
       if (
 
@@ -500,6 +528,54 @@ export function createMediaRegistry({
       }
 
       matched++;
+
+    }
+
+    if (index?.query) {
+
+      let cursor = 0;
+
+      while (true) {
+
+        const page = await index.query({
+
+          kind: "media",
+
+          visibility,
+
+          status,
+
+          offset: cursor,
+
+          limit: 500
+
+        });
+
+        for (const record of page.items) {
+
+          collect(descriptor(record));
+
+        }
+
+        if (!page.hasMore || !page.items.length) {
+
+          break;
+
+        }
+
+        cursor += page.items.length;
+
+      }
+
+    } else {
+
+      const ids = await listMediaIds();
+
+      for (const id of ids) {
+
+        collect(await getMediaRecord(id));
+
+      }
 
     }
 
@@ -518,7 +594,7 @@ export function createMediaRegistry({
     };
 
   }
-
+   
   /* ==============================================
      Exact content lookup
   ============================================== */
@@ -531,7 +607,9 @@ export function createMediaRegistry({
 
       visibility = "private",
 
-      type = "original"
+      type = "original",
+
+      ownerScope = null
 
     } = {}
 
@@ -559,7 +637,35 @@ export function createMediaRegistry({
 
     }
 
+    const owner = ownerScope === null
+
+      ? null
+
+      : normalizeMediaOwnerScope(ownerScope);
+
     const normalized = hash.toLowerCase();
+
+    function matches(record) {
+
+      return Boolean(
+
+        record &&
+
+        record.media.visibility === visibility &&
+
+        record.media[type]?.sha256 === normalized &&
+
+        (
+
+          owner === null ||
+
+          record.media.ownerScope === owner
+
+        )
+
+      );
+
+    }
 
     if (index?.findByHash) {
 
@@ -571,13 +677,11 @@ export function createMediaRegistry({
 
       );
 
-      return records.map(descriptor).filter(record =>
+      return records
 
-        record.media.visibility === visibility &&
+        .map(descriptor)
 
-        record.media[type]?.sha256 === normalized
-
-      );
+        .filter(matches);
 
     }
 
@@ -589,13 +693,7 @@ export function createMediaRegistry({
 
       const record = await getMediaRecord(id);
 
-      if (
-
-        record?.media.visibility === visibility &&
-
-        record.media[type]?.sha256 === normalized
-
-      ) {
+      if (matches(record)) {
 
         items.push(record);
 
