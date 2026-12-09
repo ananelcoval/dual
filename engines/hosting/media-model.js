@@ -2,10 +2,10 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Media Data Model
-   Version 1.1.0
+   Version 1.2.0
 ================================================== */
 
-export const MEDIA_MODEL_VERSION = "1.1.0";
+export const MEDIA_MODEL_VERSION = "1.2.0";
 
 export const MEDIA_SCHEMA_VERSION = 1;
 
@@ -35,6 +35,74 @@ export const MEDIA_VISIBILITY = Object.freeze({
 
 });
 
+export const MEDIA_OWNER_SCOPE = Object.freeze({
+
+  SYSTEM: "system",
+
+  ANANEL: "ananel",
+
+  MILENA: "milena",
+
+  SHARED: "shared"
+
+});
+
+export function normalizeMediaOwnerScope(value) {
+
+  // Existing records have no ownership field.
+  // Preserve compatibility without rewriting them.
+
+  const scope = value === undefined
+
+    ? MEDIA_OWNER_SCOPE.SHARED
+
+    : value;
+
+  if (!Object.values(MEDIA_OWNER_SCOPE).includes(scope)) {
+
+    fail(
+
+      "Некорректная принадлежность изображения.",
+
+      "INVALID_MEDIA_OWNER_SCOPE"
+
+    );
+
+  }
+
+  return scope;
+
+}
+
+export function canAccessMediaFromScope(media, scope) {
+
+  if (!Object.values(MEDIA_OWNER_SCOPE).includes(scope)) {
+
+    return false;
+
+  }
+
+  const ownerScope = normalizeMediaOwnerScope(
+
+    media?.ownerScope
+
+  );
+
+  return (
+
+    Boolean(media) &&
+
+    (
+
+      ownerScope === MEDIA_OWNER_SCOPE.SHARED ||
+
+      ownerScope === scope
+
+    )
+
+  );
+
+}
 export const MEDIA_FORMATS = Object.freeze({
 
   "image/png": "png",
@@ -529,7 +597,11 @@ export function normalizeMedia(value) {
     name: text(value.name, 255, true),
 
     visibility: value.visibility,
-
+     
+    ownerScope: normalizeMediaOwnerScope(
+      value.ownerScope
+    ),
+     
     status: value.status,
 
     original,
@@ -560,6 +632,8 @@ export function createMedia({
 
   visibility = MEDIA_VISIBILITY.PRIVATE,
 
+  ownerScope = MEDIA_OWNER_SCOPE.SHARED,
+
   original
 
 } = {}) {
@@ -575,7 +649,9 @@ export function createMedia({
     name,
 
     originalName,
-
+     
+    ownerScope,
+     
     visibility,
 
     status: MEDIA_STATUS.LOCAL,
