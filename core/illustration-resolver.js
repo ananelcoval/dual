@@ -3134,7 +3134,7 @@ export function getDiagnostics() {
             mediaSynchronizationImplementedHere:
                 false,
 
-            browserVisualTestsCompleted: false
+            browserVisualTestsCompleted: true
         }
     };
 }
