@@ -32,7 +32,8 @@ import dataLifecycle from "./core/data-lifecycle.js";
 import trash from "./core/trash.js";
 import {
   initializeHosting,
-  destroyHosting
+  destroyHosting,
+  getHostingState
 } from "./engines/hosting/index.js";
 
 import {
@@ -523,6 +524,8 @@ function createDiagnosticReport() {
     connectivity:
       connectivity.getDiagnostics(),
 
+    hosting: getHostingState(),
+    
     sessionScreen: {
 
       mounted:
@@ -4997,7 +5000,13 @@ function exposePublicInterface() {
         connectivity.getDiagnostics
 
     }),
+    
+    hosting: Object.freeze({
 
+      getState: getHostingState
+
+    }),
+    
     breakPhrases,
     sessionLifecycle: Object.freeze({
 
@@ -5234,19 +5243,22 @@ async function performInitialization() {
 
     scheduleViewportUpdate();
 
-      // Initialize Hosting without blocking startup.
+    // Initialize Hosting independently
+    // of remote connection availability.
 
-    if (CONFIG.connectivity.enabled) {
+    void initializeHosting({
+      waitForConnection: false
+    }).catch(error => {
 
-      void initializeHosting().catch(error => {
+      if (!destroyed) {
 
         reportError(error, {
           source: "hosting-initialization"
         });
 
-      });
+      }
 
-    }
+    });
 
     console.info(
 
@@ -5407,7 +5419,17 @@ export function destroy() {
 
   sessionAppearance.destroy();
 
-  destroyHosting();
+  try {
+
+    destroyHosting();
+
+  } catch (error) {
+
+    reportError(error, {
+      source: "hosting-destroy"
+    });
+
+  }
 
   connectivity.destroy();
 
