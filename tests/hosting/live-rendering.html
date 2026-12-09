@@ -297,7 +297,7 @@
 
     <span>DUAL. / Hosting / Live Rendering</span>
 
-    <span>Version 1.0.0</span>
+    <span>Version 1.0.1</span>
 
   </footer>
 
@@ -371,7 +371,7 @@
      Configuration
   ============================================== */
 
-  const VERSION = "1.0.0";
+  const VERSION = "1.0.1";
 
   const $ = id => document.getElementById(id);
 
@@ -2357,29 +2357,56 @@
 
         const removedKeys = clearDiagnosticStorage();
 
+        const storageAfter = snapshotStorage();
+
+        const beforeKeys = Object.keys(storageBefore);
+
+        const afterKeys = Object.keys(storageAfter);
+
+        const added = afterKeys.filter(
+          key => !Object.hasOwn(storageBefore, key)
+        );
+
+        const removed = beforeKeys.filter(
+          key => !Object.hasOwn(storageAfter, key)
+        );
+
+        const changed = beforeKeys.filter(
+          key =>
+            Object.hasOwn(storageAfter, key) &&
+            storageBefore[key] !== storageAfter[key]
+        );
+
         storageIntegrity = sameSnapshot(
-
           storageBefore,
-
-          snapshotStorage()
-
+          storageAfter
         );
 
-        assert(
+        metrics.storageChanges = {
 
-          storageIntegrity,
+          added,
 
-          "Обнаружены изменения вне диагностической области."
+          removed,
 
-        );
-
-        return {
+          changed,
 
           removedDiagnosticKeys: removedKeys,
 
           productionStorageUnchanged: storageIntegrity
 
         };
+
+        assert(
+
+          storageIntegrity,
+
+          "Изменения localStorage: " +
+
+          JSON.stringify(metrics.storageChanges)
+
+        );
+
+        return metrics.storageChanges;
 
       });
 
