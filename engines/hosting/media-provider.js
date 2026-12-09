@@ -2,7 +2,7 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Illustration Media Provider
-   Version 1.0.0
+   Version 1.1.0
 ================================================== */
 
 import illustrationResolver
@@ -11,7 +11,11 @@ import illustrationResolver
 import mediaService
   from "./service.js";
 
-export const HOSTING_MEDIA_PROVIDER_VERSION = "1.0.0";
+import {
+  canAccessMediaFromScope
+} from "./media-model.js";
+
+export const HOSTING_MEDIA_PROVIDER_VERSION = "1.1.0";
 
 const PROVIDER_ID = "hosting-local-media";
 
@@ -229,6 +233,8 @@ export function createHostingMediaProvider({
 
           verifyIntegrity: true,
 
+          scope,
+
           signal: controller.signal
 
         }
@@ -251,13 +257,25 @@ export function createHostingMediaProvider({
 
       }
 
-      // Appearance media must remain private.
+      /* ==========================================
+         Appearance media must remain private,
+         local and accessible from the requesting
+         workspace.
+      ========================================== */
 
       if (
 
         result.visibility !== "private" ||
 
-        result.source !== "local"
+        result.source !== "local" ||
+
+        !canAccessMediaFromScope(
+
+          result,
+
+          scope
+
+        )
 
       ) {
 
@@ -500,7 +518,7 @@ export function createHostingMediaProvider({
 
         requestCancellation: true,
 
-        profileOwnershipEnforced: false,
+        profileOwnershipEnforced: true,
 
         modifiesStoredPhotographs: false
 
