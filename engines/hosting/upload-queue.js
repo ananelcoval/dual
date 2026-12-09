@@ -2,7 +2,7 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Persistent Upload Queue
-   Version 1.1.0
+   Version 1.2.0
 ================================================== */
 
 import {
@@ -16,6 +16,10 @@ import {
 } from "./processing.js";
 
 import {
+  normalizeMediaOwnerScope
+} from "./media-model.js";
+
+import {
   HOSTING_METADATA_PROVIDER
 } from "./metadata-storage.js";
 
@@ -23,7 +27,7 @@ import {
   registerMetadataGateway
 } from "./metadata-migration.js";
 
-export const UPLOAD_QUEUE_VERSION = "1.1.0";
+export const UPLOAD_QUEUE_VERSION = "1.2.0";
 
 export const UPLOAD_QUEUE_SCHEMA = 1;
 
@@ -275,7 +279,11 @@ function normalizeJob(value) {
     originalName: normalizeText(value.originalName),
 
     visibility: value.visibility,
-
+     
+    ownerScope: normalizeMediaOwnerScope(
+      value.ownerScope
+    ),
+     
     mode: value.mode,
 
     requireTransparency: value.requireTransparency,
@@ -444,6 +452,8 @@ export function createUploadQueue({
 
     visibility = "private",
 
+    ownerScope = "shared",
+
     mode = "smart",
 
     requireTransparency = true,
@@ -467,7 +477,9 @@ export function createUploadQueue({
       originalName,
 
       visibility,
-
+       
+      ownerScope,
+       
       mode,
 
       requireTransparency,
