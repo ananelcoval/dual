@@ -2,7 +2,7 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Credentials Controller
-   Version 1.0.0
+   Version 1.0.1
 ================================================== */
 
 import {
@@ -304,7 +304,7 @@ export function restoreHostingConnections({
 
   }
 
-  if (restoreTask && !force) {
+  if (restoreTask) {
 
     return restoreTask;
 
