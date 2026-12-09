@@ -1,0 +1,1323 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+
+  <meta name="robots" content="noindex, nofollow">
+
+  <title>DUAL. — Remote Cache Diagnostics</title>
+
+  <link rel="stylesheet" href="../diagnostics.css">
+
+  <style>
+
+    #report {
+      width: 100%;
+      min-height: 400px;
+      box-sizing: border-box;
+    }
+
+    .cache-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 16px 0;
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+<main class="diagnostics-shell">
+
+  <header class="diagnostics-header">
+
+    <div>
+
+      <div class="brand">DUAL.</div>
+
+      <div class="eyebrow">
+        Hosting / Final Acceptance
+      </div>
+
+      <h1 class="diagnostics-title">
+        Remote Cache Diagnostics
+      </h1>
+
+      <p class="diagnostics-subtitle">
+        Реальные запросы GitHub,
+        кеширование и контроль вместимости.
+      </p>
+
+    </div>
+
+    <a class="button secondary" href="./index.html">
+      Hosting Diagnostics
+    </a>
+
+  </header>
+
+  <section class="summary">
+
+    <div class="metric is-passed">
+
+      <div class="metric-label">PASS</div>
+
+      <div class="metric-value" id="passed">0</div>
+
+    </div>
+
+    <div class="metric is-failed">
+
+      <div class="metric-label">FAIL</div>
+
+      <div class="metric-value" id="failed">0</div>
+
+    </div>
+
+  </section>
+
+  <section class="control-panel">
+
+    <p>
+
+      Используется подключённое хранилище media-01.
+
+      Выполняются только операции чтения GitHub API.
+
+      Проверка учёта загруженных байтов
+      имитируется в памяти этой страницы.
+
+      Токены, содержимое запросов и заголовки
+      не включаются в отчёт.
+
+    </p>
+
+    <div class="cache-actions">
+
+      <button class="button" id="run">
+        Запустить тесты
+      </button>
+
+      <button class="button secondary" id="copy">
+        Скопировать отчёт
+      </button>
+
+    </div>
+
+  </section>
+
+  <div class="message" id="message" role="status">
+    Диагностика готова.
+  </div>
+
+  <section id="results"></section>
+
+  <section class="section">
+
+    <h2 class="section-title">
+      Диагностический отчёт
+    </h2>
+
+    <textarea
+      class="report-output"
+      id="report"
+      readonly
+    ></textarea>
+
+  </section>
+
+  <footer class="diagnostics-footer">
+
+    <span>DUAL. / Hosting / Remote Cache</span>
+
+    <span>Version 1.0.0</span>
+
+  </footer>
+
+</main>
+
+<script type="module">
+
+  import {
+
+    restoreHostingConnections
+
+  } from "../../engines/hosting/credentials.js";
+
+  import {
+
+    getStorage,
+
+    getStorageStatuses,
+
+    refreshStorageInfo,
+
+    getUploadCandidates,
+
+    recordStorageWriteCheck,
+
+    calculateStorageCapacity,
+
+    disconnectAllStorages,
+
+    STORAGE_REGISTRY_VERSION
+
+  } from "../../engines/hosting/storage-registry.js";
+
+  import {
+
+    verifyGitHubStorage
+
+  } from "../../engines/hosting/github-provider.js";
+
+  import {
+
+    getConnectivityState
+
+  } from "../../core/connectivity.js";
+
+  const VERSION = "1.0.0";
+
+  const EXPECTED = 12;
+
+  const STORAGE_ID = "media-01";
+
+  const SIMULATED_BYTES = 2 * 1024 * 1024;
+
+  const $ = id => document.getElementById(id);
+
+  let busy = false;
+
+  let results = [];
+
+  let metrics = {};
+
+  let durationMs = null;
+
+  let cleanupComplete = false;
+
+  let requests = {
+
+    githubReads: 0,
+
+    repositoryReads: 0,
+
+    blockedWrites: 0
+
+  };
+
+  function assert(condition, message = "Assertion failed") {
+
+    if (!condition) {
+
+      throw new Error(message);
+
+    }
+
+  }
+
+  function elapsed(started) {
+
+    return Math.round(
+
+      performance.now() - started
+
+    );
+
+  }
+
+  async function getStatus() {
+
+    return (await getStorageStatuses()).find(
+
+      storage => storage.id === STORAGE_ID
+
+    );
+
+  }
+
+  async function test(name, operation) {
+
+    const started = performance.now();
+
+    try {
+
+      const details = await operation();
+
+      results.push({
+
+        name,
+
+        status: "PASS",
+
+        durationMs: elapsed(started),
+
+        ...(details || {})
+
+      });
+
+      render();
+
+      return true;
+
+    } catch (error) {
+
+      results.push({
+
+        name,
+
+        status: "FAIL",
+
+        code:
+
+          typeof error?.code === "string"
+
+            ? error.code
+
+            : "ASSERTION_FAILED",
+
+        error: error?.message,
+
+        durationMs: elapsed(started)
+
+      });
+
+      render();
+
+      return false;
+
+    }
+
+  }
+
+  /* ==============================================
+     Read-only request instrumentation
+
+     Count requests without retaining credentials,
+     headers, request bodies or response contents.
+
+     All non-read requests to GitHub API are blocked.
+  ============================================== */
+
+  function observeRequests(storage) {
+
+    const originalFetch = window.fetch;
+
+    const repositoryPath =
+
+      `/repos/${storage.owner}/${storage.repository}`
+
+        .toLowerCase();
+
+    async function monitoredFetch(input, init) {
+
+      const url = new URL(
+
+        input instanceof Request
+
+          ? input.url
+
+          : String(input),
+
+        window.location.href
+
+      );
+
+      const method = String(
+
+        init?.method ||
+
+        (input instanceof Request
+
+          ? input.method
+
+          : "GET")
+
+      ).toUpperCase();
+
+      if (url.hostname === "api.github.com") {
+
+        if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
+
+          requests.blockedWrites++;
+
+          const error = new Error(
+
+            "Запись запрещена в этой диагностике."
+
+          );
+
+          error.code = "DIAGNOSTIC_WRITE_BLOCKED";
+
+          throw error;
+
+        }
+
+        requests.githubReads++;
+
+        if (
+
+          method === "GET" &&
+
+          url.pathname.toLowerCase() === repositoryPath
+
+        ) {
+
+          requests.repositoryReads++;
+
+        }
+
+      }
+
+      return originalFetch.call(
+
+        window,
+
+        input,
+
+        init
+
+      );
+
+    }
+
+    window.fetch = monitoredFetch;
+
+    return function restoreFetch() {
+
+      if (window.fetch === monitoredFetch) {
+
+        window.fetch = originalFetch;
+
+      }
+
+    };
+
+  }
+
+  /* ==============================================
+     Remote cache diagnostics
+  ============================================== */
+
+  async function runTests() {
+
+    const started = performance.now();
+
+    results = [];
+
+    metrics = {};
+
+    durationMs = null;
+
+    cleanupComplete = false;
+
+    requests = {
+
+      githubReads: 0,
+
+      repositoryReads: 0,
+
+      blockedWrites: 0
+
+    };
+
+    let restoreFetch = null;
+
+    let initial;
+
+    let afterAccounting;
+
+    let storage;
+
+    try {
+
+      /* 01 */
+
+      const ready = await test(
+
+        "Connection / Configuration and network available",
+
+        async () => {
+
+          assert(
+
+            STORAGE_REGISTRY_VERSION === "1.3.0",
+
+            "Storage Registry version mismatch"
+
+          );
+
+          storage = await getStorage(STORAGE_ID);
+
+          assert(storage, "Хранилище media-01 не найдено");
+
+          assert(storage.purpose === "media");
+
+          assert(storage.visibility === "public");
+
+          assert(storage.enabled);
+
+          restoreFetch = observeRequests(storage);
+
+          await restoreHostingConnections();
+
+          assert(
+
+            getConnectivityState()
+
+              .remoteOperationsPermitted,
+
+            "Удалённые операции недоступны"
+
+          );
+
+          const state = await verifyGitHubStorage(
+
+            STORAGE_ID
+
+          );
+
+          assert(
+
+            state.status === "verified",
+
+            "GitHub connection is not verified"
+
+          );
+
+          const status = await getStatus();
+
+          assert(status?.connected);
+
+          metrics.storage = {
+
+            id: storage.id,
+
+            maxSizeKB: storage.maxSizeKB,
+
+            visibility: storage.visibility
+
+          };
+
+        }
+
+      );
+
+      if (!ready) {
+
+        $("message").textContent =
+
+          "Не удалось подтвердить подключение.";
+
+        return;
+
+      }
+
+      /* 02 */
+
+      await test(
+
+        "Cache / Real repository information received",
+
+        async () => {
+
+          const before = requests.repositoryReads;
+
+          const begin = performance.now();
+
+          const info = await refreshStorageInfo(
+
+            STORAGE_ID
+
+          );
+
+          const reads =
+
+            requests.repositoryReads - before;
+
+          assert(
+
+            reads >= 1,
+
+            "Repository API request not observed"
+
+          );
+
+          assert(
+
+            Number.isFinite(info.reportedSizeKB)
+
+          );
+
+          assert(info.reportedSizeKB >= 0);
+
+          assert(
+
+            info.estimatedSizeKB >=
+
+            info.reportedSizeKB
+
+          );
+
+          initial = await getStatus();
+
+          assert(initial.sizeFresh);
+
+          metrics.initialRefresh = {
+
+            requests: reads,
+
+            durationMs: elapsed(begin),
+
+            reportedSizeKB:
+
+              initial.reportedSizeKB,
+
+            estimatedSizeKB:
+
+              initial.estimatedSizeKB,
+
+            remainingKB:
+
+              initial.remainingKB
+
+          };
+
+        }
+
+      );
+
+      /* 03 */
+
+      await test(
+
+        "Cache / Concurrent refresh requests are combined",
+
+        async () => {
+
+          const before = requests.repositoryReads;
+
+          const begin = performance.now();
+
+          const values = await Promise.all(
+
+            Array.from(
+
+              { length: 10 },
+
+              () => refreshStorageInfo(STORAGE_ID)
+
+            )
+
+          );
+
+          const reads =
+
+            requests.repositoryReads - before;
+
+          assert(
+
+            reads === 1,
+
+            `Expected one repository request, received ${reads}`
+
+          );
+
+          assert(
+
+            values.every(value =>
+
+              value.checkedAt === values[0].checkedAt &&
+
+              value.sizeKB === values[0].sizeKB
+
+            )
+
+          );
+
+          initial = await getStatus();
+
+          metrics.concurrentRefresh = {
+
+            calls: values.length,
+
+            repositoryRequests: reads,
+
+            avoidedRequests: values.length - reads,
+
+            durationMs: elapsed(begin)
+
+          };
+
+        }
+
+      );
+
+      /* 04 */
+
+      await test(
+
+        "Cache / Repeated status reads perform no network requests",
+
+        async () => {
+
+          const before = requests.githubReads;
+
+          const begin = performance.now();
+
+          for (let i = 0; i < 30; i++) {
+
+            const status = await getStatus();
+
+            assert(status.sizeFresh);
+
+            assert(
+
+              status.sizeKB === initial.sizeKB
+
+            );
+
+          }
+
+          const reads =
+
+            requests.githubReads - before;
+
+          assert(reads === 0);
+
+          metrics.statusReads = {
+
+            calls: 30,
+
+            githubRequests: reads,
+
+            durationMs: elapsed(begin)
+
+          };
+
+        }
+
+      );
+
+      /* 05 */
+
+      await test(
+
+        "Routing / Repeated candidate selection reuses repository cache",
+
+        async () => {
+
+          const before = requests.repositoryReads;
+
+          const begin = performance.now();
+
+          const options = {
+
+            purpose: "media",
+
+            visibility: "public",
+
+            preferredStorageId: STORAGE_ID,
+
+            estimatedBytes: 1024
+
+          };
+
+          for (let i = 0; i < 20; i++) {
+
+            const candidates =
+
+              await getUploadCandidates(options);
+
+            assert(Array.isArray(candidates));
+
+            const expected = calculateStorageCapacity({
+
+              reportedSizeKB:
+
+                initial.reportedSizeKB,
+
+              estimatedSizeKB:
+
+                initial.estimatedSizeKB,
+
+              maxSizeKB:
+
+                initial.maxSizeKB,
+
+              incomingBytes: 1024
+
+            });
+
+            if (
+
+              expected.fits &&
+
+              initial.eligibleForUpload
+
+            ) {
+
+              assert(candidates[0]?.id === STORAGE_ID);
+
+            }
+
+            assert(candidates.every(candidate =>
+
+              candidate.visibility === "public" &&
+
+              candidate.purpose === "media"
+
+            ));
+
+          }
+
+          const reads =
+
+            requests.repositoryReads - before;
+
+          assert(
+
+            reads === 0,
+
+            `Unexpected repository refreshes: ${reads}`
+
+          );
+
+          metrics.cachedRouting = {
+
+            calls: 20,
+
+            repositoryRequests: reads,
+
+            durationMs: elapsed(begin)
+
+          };
+
+        }
+
+      );
+
+      /* 06 */
+
+      await test(
+
+        "Accounting / Simulated write updates session estimate",
+
+        async () => {
+
+          initial = await getStatus();
+
+          const before = requests.githubReads;
+
+          const accepted = recordStorageWriteCheck(
+
+            STORAGE_ID,
+
+            true,
+
+            SIMULATED_BYTES
+
+          );
+
+          assert(accepted);
+
+          afterAccounting = await getStatus();
+
+          const addedKB = Math.ceil(
+
+            SIMULATED_BYTES / 1024
+
+          );
+
+          assert(
+
+            afterAccounting.estimatedSizeKB ===
+
+            initial.estimatedSizeKB + addedKB
+
+          );
+
+          assert(
+
+            afterAccounting.reportedSizeKB ===
+
+            initial.reportedSizeKB
+
+          );
+
+          assert(
+
+            afterAccounting.sizeKB ===
+
+            initial.sizeKB + addedKB
+
+          );
+
+          assert(
+
+            requests.githubReads === before
+
+          );
+
+          metrics.simulatedAccounting = {
+
+            simulatedBytes: SIMULATED_BYTES,
+
+            addedKB,
+
+            beforeKB: initial.sizeKB,
+
+            afterKB: afterAccounting.sizeKB,
+
+            actualRemoteWrite: false
+
+          };
+
+        }
+
+      );
+
+      /* 07 */
+
+      await test(
+
+        "Accounting / Local writes do not extend remote cache lifetime",
+
+        async () => {
+
+          assert(
+
+            afterAccounting.sizeCheckedAt ===
+
+            initial.sizeCheckedAt
+
+          );
+
+          assert(afterAccounting.sizeFresh);
+
+        }
+
+      );
+
+      /* 08 */
+
+      await test(
+
+        "Accounting / Remaining capacity reflects simulated write",
+
+        async () => {
+
+          const status = await getStatus();
+
+          if (status.maxSizeKB === null) {
+
+            assert(status.remainingKB === null);
+
+          } else {
+
+            assert(
+
+              status.remainingKB ===
+
+                Math.max(
+
+                  0,
+
+                  status.maxSizeKB - status.sizeKB
+
+                )
+
+            );
+
+          }
+
+          metrics.remainingCapacityKB =
+
+            status.remainingKB;
+
+        }
+
+      );
+
+      /* 09 */
+
+      await test(
+
+        "Accounting / Remote refresh preserves conservative estimate",
+
+        async () => {
+
+          const before = requests.repositoryReads;
+
+          const info = await refreshStorageInfo(
+
+            STORAGE_ID
+
+          );
+
+          assert(
+
+            requests.repositoryReads - before >= 1
+
+          );
+
+          assert(
+
+            info.estimatedSizeKB >=
+
+              afterAccounting.estimatedSizeKB
+
+          );
+
+          assert(
+
+            info.sizeKB >= info.reportedSizeKB
+
+          );
+
+          metrics.refreshAfterAccounting = {
+
+            reportedSizeKB:
+
+              info.reportedSizeKB,
+
+            estimatedSizeKB:
+
+              info.estimatedSizeKB
+
+          };
+
+        }
+
+      );
+
+      /* 10 */
+
+      await test(
+
+        "Cache / Legacy write notification invalidates freshness",
+
+        async () => {
+
+          assert(
+
+            recordStorageWriteCheck(
+
+              STORAGE_ID,
+
+              true
+
+            )
+
+          );
+
+          const status = await getStatus();
+
+          assert(!status.sizeFresh);
+
+          assert(status.reportedSizeKB === null);
+
+          if (status.maxSizeKB !== null) {
+
+            assert(!status.eligibleForUpload);
+
+          }
+
+        }
+
+      );
+
+      /* 11 */
+
+      await test(
+
+        "Cache / Invalidated repository information is restored",
+
+        async () => {
+
+          const before = requests.repositoryReads;
+
+          await refreshStorageInfo(STORAGE_ID);
+
+          const status = await getStatus();
+
+          assert(status.sizeFresh);
+
+          assert(
+
+            requests.repositoryReads - before >= 1
+
+          );
+
+          assert(
+
+            status.estimatedSizeKB >=
+
+            afterAccounting.estimatedSizeKB
+
+          );
+
+        }
+
+      );
+
+    } finally {
+
+      /* 12 */
+
+      await test(
+
+        "Cleanup / Diagnostic estimates cleared and no GitHub writes",
+
+        async () => {
+
+          disconnectAllStorages();
+
+          const status = await getStatus();
+
+          assert(!status.connected);
+
+          assert(!status.sizeFresh);
+
+          assert(status.estimatedSizeKB === null);
+
+          assert(requests.blockedWrites === 0);
+
+          cleanupComplete = true;
+
+        }
+
+      );
+
+      restoreFetch?.();
+
+      durationMs = elapsed(started);
+
+      render();
+
+    }
+
+  }
+
+  /* ==============================================
+     Diagnostics interface
+  ============================================== */
+
+  function render() {
+
+    const passed = results.filter(
+
+      item => item.status === "PASS"
+
+    ).length;
+
+    const failed = results.filter(
+
+      item => item.status === "FAIL"
+
+    ).length;
+
+    $("passed").textContent = passed;
+
+    $("failed").textContent = failed;
+
+    $("results").replaceChildren();
+
+    for (const item of results) {
+
+      const row = document.createElement("div");
+
+      row.className = `result is-${
+
+        item.status === "PASS" ? "passed" : "failed"
+
+      }`;
+
+      const status = document.createElement("span");
+
+      status.className = "result-status";
+
+      status.textContent = item.status;
+
+      const content = document.createElement("div");
+
+      content.textContent = item.name +
+
+        (item.error ? ` · ${item.error}` : "");
+
+      const duration = document.createElement("span");
+
+      duration.className = "result-duration";
+
+      duration.textContent = `${item.durationMs} ms`;
+
+      row.append(status, content, duration);
+
+      $("results").append(row);
+
+    }
+
+    $("report").value = JSON.stringify({
+
+      suite: "hosting-remote-cache",
+
+      version: VERSION,
+
+      storageRegistryVersion:
+
+        STORAGE_REGISTRY_VERSION,
+
+      browser: navigator.userAgent,
+
+      total: results.length,
+
+      expectedTests: EXPECTED,
+
+      passed,
+
+      failed,
+
+      complete:
+
+        results.length === EXPECTED &&
+
+        failed === 0 &&
+
+        cleanupComplete,
+
+      durationMs,
+
+      requests,
+
+      metrics,
+
+      coverage: {
+
+        actualGitHubRepositoryReads: true,
+
+        concurrentRequestCoalescing: true,
+
+        cachedCandidateSelection: true,
+
+        simulatedWriteAccounting: true,
+
+        conservativeCapacityEstimate: true,
+
+        cacheInvalidation: true,
+
+        diagnosticSessionCleanup: true,
+
+        crossTabCapacityCoordination: false,
+
+        realGitHubWrites: false
+
+      },
+
+      results
+
+    }, null, 2);
+
+    $("run").disabled = busy;
+
+    $("copy").disabled = busy || !results.length;
+
+  }
+
+  $("run").onclick = async () => {
+
+    if (busy) return;
+
+    busy = true;
+
+    render();
+
+    $("message").textContent =
+
+      "Выполняется диагностика GitHub…";
+
+    try {
+
+      await navigator.locks.request(
+
+        "dual:hosting:upload-engine",
+
+        {
+
+          mode: "exclusive",
+
+          ifAvailable: true
+
+        },
+
+        async lock => {
+
+          assert(
+
+            lock,
+
+            "Закройте другие активные вкладки Hosting."
+
+          );
+
+          await runTests();
+
+        }
+
+      );
+
+      $("message").textContent =
+
+        "Диагностика завершена.";
+
+    } catch (error) {
+
+      $("message").textContent = error.message;
+
+    } finally {
+
+      busy = false;
+
+      render();
+
+    }
+
+  };
+
+  $("copy").onclick = async () => {
+
+    try {
+
+      await navigator.clipboard.writeText(
+
+        $("report").value
+
+      );
+
+      $("message").textContent =
+
+        "Отчёт скопирован.";
+
+    } catch {
+
+      $("report").focus();
+
+      $("report").select();
+
+    }
+
+  };
+
+  render();
+
+</script>
+
+</body>
+</html>
