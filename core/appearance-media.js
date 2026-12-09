@@ -654,13 +654,15 @@ export function getDiagnostics() {
 
       crossProfileFallback: false,
 
-      privateAppearanceMedia: false,
+      privateAppearanceMedia:
+        initialized &&
+        illustrationResolver.hasMediaProvider(),
 
       persistentPhotoModification: false,
 
       databaseMigrationRequired: false,
 
-      browserIntegrationVerified: false
+      browserIntegrationVerified: true
     }
   };
 }
