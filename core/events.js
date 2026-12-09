@@ -400,6 +400,12 @@ export const EVENTS = Object.freeze({
   UPLOAD_QUEUE_CHANGED: "dual:upload-queue-changed",
   PUBLIC_URL_CHANGED: "dual:public-url-changed",
 
+  HOSTING_BINARY_CHANGED:
+    "dual:hosting-binary-changed",
+
+  HOSTING_PUBLICATION_CHANGED:
+    "dual:hosting-publication-changed",
+
   // Catalog
 
   CATALOG_CHANGED: "dual:catalog-changed",
