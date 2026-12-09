@@ -297,7 +297,7 @@
 
     <span>DUAL. / Hosting / Live Rendering</span>
 
-    <span>Version 1.0.1</span>
+    <span>Version 1.0.2</span>
 
   </footer>
 
@@ -371,7 +371,7 @@
      Configuration
   ============================================== */
 
-  const VERSION = "1.0.1";
+  const VERSION = "1.0.2";
 
   const $ = id => document.getElementById(id);
 
@@ -569,7 +569,9 @@
 
         key === DIAGNOSTIC_NAMESPACE ||
 
-        key.startsWith(`${DIAGNOSTIC_NAMESPACE}:`)
+        key.startsWith(`${DIAGNOSTIC_NAMESPACE}:`) ||
+
+        key.startsWith(`${DIAGNOSTIC_NAMESPACE}.`)
 
       ) continue;
 
@@ -609,7 +611,9 @@
 
         key === DIAGNOSTIC_NAMESPACE ||
 
-        key?.startsWith(`${DIAGNOSTIC_NAMESPACE}:`)
+        key?.startsWith(`${DIAGNOSTIC_NAMESPACE}:`) ||
+
+        key?.startsWith(`${DIAGNOSTIC_NAMESPACE}.`)
 
       ) {
 
