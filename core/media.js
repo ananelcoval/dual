@@ -236,10 +236,26 @@ async function resolveExternalPolaroid(
 
     return {
       source: "appearance",
+
       providerId: provider.id,
-      imageId: result.imageId || result.id || url.href,
+
+      imageId:
+        result.imageId ||
+        result.id ||
+        url.href,
+
       url: url.href,
-      hasImage: true
+
+      hasImage: true,
+
+      displayScope:
+        result.displayScope ?? null,
+
+      displayRequestId:
+        result.displayRequestId ?? null,
+
+      ownedObjectURL:
+        result.ownedObjectURL === true
     };
 
   } catch (error) {
