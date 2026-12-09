@@ -2,7 +2,7 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Duplicate Detection
-   Version 1.1.0
+   Version 1.1.1
 ================================================== */
 
 import {
@@ -19,7 +19,7 @@ import mediaRegistry from "./media-registry.js";
 
 import uploadQueue from "./upload-queue.js";
 
-export const DUPLICATE_DETECTION_VERSION = "1.1.0";
+export const DUPLICATE_DETECTION_VERSION = "1.1.1";
 
 export const DUPLICATE_POLICY = Object.freeze({
 
@@ -28,6 +28,10 @@ export const DUPLICATE_POLICY = Object.freeze({
   ALLOW: "allow"
 
 });
+
+/* ==============================================
+   Validation
+============================================== */
 
 function fail(message, code) {
 
@@ -163,6 +167,10 @@ export function createDuplicateDetector({
 
 } = {}) {
 
+  /* ============================================
+     Exact hash inspection
+  ============================================ */
+
   async function inspectHash(
 
     inputHash,
@@ -215,6 +223,8 @@ export function createDuplicateDetector({
 
     );
 
+    checkAbort(signal);
+
     const matches = [];
 
     for (const record of records) {
@@ -222,6 +232,9 @@ export function createDuplicateDetector({
       checkAbort(signal);
 
       const item = record.media;
+
+      // Never match records across visibility
+      // or ownership boundaries.
 
       if (
 
@@ -238,6 +251,8 @@ export function createDuplicateDetector({
       ) continue;
 
       const job = await queue.getUploadJob(item.id);
+
+      checkAbort(signal);
 
       const sameOwner = Boolean(
 
@@ -333,6 +348,8 @@ export function createDuplicateDetector({
 
     }
 
+    checkAbort(signal);
+
     matches.sort((a, b) =>
 
       Number(b.reusable) - Number(a.reusable) ||
@@ -371,41 +388,9 @@ export function createDuplicateDetector({
 
   }
 
-    matches.sort((a, b) =>
-
-      Number(b.reusable) - Number(a.reusable) ||
-
-      priority(a.status) - priority(b.status) ||
-
-      a.id.localeCompare(b.id)
-
-    );
-
-    return {
-
-      version: DUPLICATE_DETECTION_VERSION,
-
-      hash,
-
-      visibility,
-
-      mode,
-
-      duplicate: matches.length > 0,
-
-      reusable: matches.some(item => item.reusable),
-
-      recommended: matches.find(
-
-        item => item.reusable
-
-      ) ?? null,
-
-      matches
-
-    };
-
-  }
+  /* ============================================
+     File inspection
+  ============================================ */
 
   async function inspectFile(file, options = {}) {
 
@@ -439,6 +424,10 @@ export function createDuplicateDetector({
 
   }
 
+  /* ============================================
+     Public interface
+  ============================================ */
+
   return Object.freeze({
 
     inspectHash,
@@ -448,6 +437,10 @@ export function createDuplicateDetector({
   });
 
 }
+
+/* ==============================================
+   Production detector
+============================================== */
 
 export const duplicateDetector =
 
