@@ -1598,12 +1598,16 @@ export const CONFIG = {
 
     integration: {
 
-      // Integration readiness is separate
-      // from available configuration.
+      // Engine capabilities and interface availability
+      // are intentionally tracked separately.
 
-      workspaceOverlayVerified: false,
+      workspaceOverlayVerified: true,
 
-      browserVisualTestsCompleted: false,
+      browserVisualTestsCompleted: true,
+
+      privateMediaResolutionImplemented: true,
+
+      privateMediaOwnershipVerified: true,
 
       privateMediaUploadImplemented: false,
 
@@ -2326,9 +2330,9 @@ export const CONFIG = {
 
     dataMigrations: false,
 
-    storageRegistry: false,
+    storageRegistry: true,
 
-    providerAdapters: false,
+    providerAdapters: true,
 
     durableSyncQueue: false,
 
@@ -2357,7 +2361,7 @@ export const CONFIG = {
 
     // Atelier
 
-    hostingEngine: false,
+    hostingEngine: true,
 
     productCatalog: false,
 
