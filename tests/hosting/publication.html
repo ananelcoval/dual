@@ -452,7 +452,7 @@
 
     <span>DUAL. / Hosting / Real Publication</span>
 
-    <span>Version 1.1.0</span>
+    <span>Version 1.1.1</span>
 
   </footer>
 
@@ -552,7 +552,7 @@
      Diagnostic configuration
   ============================================== */
 
-  const VERSION = "1.1.0";
+  const VERSION = "1.1.1";
 
   const PROVIDER = "diagnostic-real-publication";
 
@@ -1491,7 +1491,39 @@
       processedBytes: after,
 
       savedPercent: saving,
+      currentSessionChecks: {
 
+        total: checks.filter(
+
+          item => item.sessionId === SESSION_ID
+
+        ).length,
+
+        passed: checks.filter(
+
+          item => item.sessionId === SESSION_ID &&
+
+            item.status === "PASS"
+
+        ).length,
+
+        failed: checks.filter(
+
+          item => item.sessionId === SESSION_ID &&
+
+            item.status === "FAIL"
+
+        ).length,
+
+        skipped: checks.filter(
+
+          item => item.sessionId === SESSION_ID &&
+
+            item.status === "SKIP"
+
+        ).length
+
+      },
       diagnosticChecks: {
 
         total: checks.length,
@@ -2602,9 +2634,26 @@
      Reload recovery checkpoint
   ============================================== */
 
+
   async function verifyReload(previousSession) {
 
     if (!previousSession?.files?.length) return;
+
+    // A successfully verified checkpoint must
+    // never be reused for later browser sessions.
+
+    const alreadyVerified = checks.some(item =>
+
+      item.name ===
+        "Reload / Persistent queue and binaries restored" &&
+
+      item.status === "PASS" &&
+
+      item.previousSessionId === previousSession.sessionId
+
+    );
+
+    if (alreadyVerified) return;
 
     await test(
 
@@ -2620,7 +2669,19 @@
 
           assert(job, "UPLOAD_JOB_NOT_FOUND");
 
-          const local = await files.getLocalMedia(expected.id);
+          const mediaRecord = await media.getMediaRecord(
+
+            expected.id
+
+          );
+
+          assert(mediaRecord, "MEDIA_RECORD_NOT_FOUND");
+
+          const local = await files.getLocalMedia(
+
+            expected.id
+
+          );
 
           if (expected.originalHash) {
 
@@ -2666,19 +2727,13 @@
 
           }
 
-          const intent = await permissions.get(expected.id);
+          const record = await permissions.get(
 
-          if (expected.intentStatus === "paused") {
+            expected.id
 
-            assert(
+          );
 
-              intent?.intent.status === "paused",
-
-              "PAUSE_NOT_RESTORED"
-
-            );
-
-          }
+          const intent = record?.intent ?? null;
 
           if (expected.intentStatus === null) {
 
@@ -2690,15 +2745,47 @@
 
             );
 
-          }
-
-          if (expected.intentStatus === "active") {
+          } else {
 
             assert(
 
-              intent?.intent.status === "active",
+              intent !== null,
 
               "PUBLICATION_PERMISSION_NOT_RESTORED"
+
+            );
+
+            assert(
+
+              intent.id === expected.id,
+
+              "PUBLICATION_ID_MISMATCH"
+
+            );
+
+            assert(
+
+              intent.visibility ===
+
+                mediaRecord.media.visibility,
+
+              "PUBLICATION_VISIBILITY_MISMATCH"
+
+            );
+
+            assert(
+
+              intent.sha256 === expected.processedHash,
+
+              "PUBLICATION_HASH_MISMATCH"
+
+            );
+
+            assert(
+
+              intent.status === expected.intentStatus,
+
+              "PUBLICATION_STATUS_NOT_RESTORED"
 
             );
 
@@ -2728,7 +2815,13 @@
 
           previousSessionId: previousSession.sessionId,
 
-          restored
+          checkpointTimestamp: previousSession.timestamp,
+
+          restored,
+
+          restoredCount: restored.length,
+
+          checkpointVerified: true
 
         };
 
