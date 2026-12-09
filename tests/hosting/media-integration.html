@@ -1,0 +1,3031 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+
+  <meta charset="UTF-8">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+
+  <meta name="robots" content="noindex, nofollow">
+
+  <title>DUAL. — Media Integration</title>
+
+  <link rel="stylesheet" href="../diagnostics.css">
+
+  <style>
+
+    .integration-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 16px 0;
+    }
+
+    .integration-result {
+      display: grid;
+      grid-template-columns: 42px 1fr auto;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 0;
+      border-bottom: 1px solid rgba(128,128,128,.18);
+    }
+
+    .integration-result.is-passed {
+      color: #428467;
+    }
+
+    .integration-result.is-failed {
+      color: #B64B4B;
+    }
+
+    .integration-result.is-skipped {
+      opacity: .65;
+    }
+
+    .integration-detail {
+      grid-column: 2 / -1;
+      font-size: 12px;
+      overflow-wrap: anywhere;
+    }
+
+    .integration-preview {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      padding: 20px 0;
+    }
+
+    .integration-preview figure {
+      margin: 0;
+    }
+
+    .integration-preview img {
+      width: 180px;
+      height: 180px;
+      object-fit: contain;
+      border-radius: 8px;
+      background: rgba(128,128,128,.08);
+    }
+
+    .integration-preview figcaption {
+      margin-top: 8px;
+      font-size: 12px;
+    }
+
+    #report {
+      width: 100%;
+      min-height: 360px;
+      box-sizing: border-box;
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+<main class="diagnostics-shell">
+
+  <header class="diagnostics-header">
+
+    <div>
+
+      <div class="brand">DUAL.</div>
+
+      <div class="eyebrow">
+        Hosting / Integration
+      </div>
+
+      <h1 class="diagnostics-title">
+        Media Integration
+      </h1>
+
+      <p class="diagnostics-subtitle">
+        Media Service, приватные изображения,
+        публикации и управление ресурсами.
+      </p>
+
+    </div>
+
+    <a class="button secondary" href="./index.html">
+      Hosting Diagnostics
+    </a>
+
+  </header>
+
+  <section class="summary">
+
+    <div class="metric is-passed">
+
+      <div class="metric-label">PASS</div>
+
+      <div class="metric-value" id="passed">0</div>
+
+    </div>
+
+    <div class="metric is-failed">
+
+      <div class="metric-label">FAIL</div>
+
+      <div class="metric-value" id="failed">0</div>
+
+    </div>
+
+    <div class="metric">
+
+      <div class="metric-label">SKIP</div>
+
+      <div class="metric-value" id="skipped">0</div>
+
+    </div>
+
+    <div class="metric">
+
+      <div class="metric-label">Время</div>
+
+      <div class="metric-value" id="duration">—</div>
+
+    </div>
+
+  </section>
+
+  <section class="control-panel">
+
+    <p>
+
+      Диагностика использует отдельные временные
+      базы IndexedDB и синтетические изображения.
+
+      Рабочие фотографии, настройки оформления,
+      токены и удалённые репозитории не изменяются.
+
+    </p>
+
+    <div class="integration-actions">
+
+      <button class="button" id="run">
+        Запустить тесты
+      </button>
+
+      <button class="button secondary" id="copy">
+        Скопировать отчёт
+      </button>
+
+    </div>
+
+  </section>
+
+  <div class="message" id="message" role="status">
+
+    Диагностика готова.
+
+  </div>
+
+  <section class="section">
+
+    <h2 class="section-title">
+      Проверка изображений
+    </h2>
+
+    <div class="integration-preview" id="preview"></div>
+
+  </section>
+
+  <section class="section">
+
+    <h2 class="section-title">
+      Результаты
+    </h2>
+
+    <div id="results"></div>
+
+  </section>
+
+  <section class="section">
+
+    <h2 class="section-title">
+      Диагностический отчёт
+    </h2>
+
+    <textarea
+      class="report-output"
+      id="report"
+      readonly
+    ></textarea>
+
+  </section>
+
+  <footer class="diagnostics-footer">
+
+    <span>DUAL. / Hosting / Media Integration</span>
+
+    <span>Version 1.0.0</span>
+
+  </footer>
+
+</main>
+
+<script type="module">
+
+  import {
+    registerAdapter
+  } from "../../core/storage.js";
+
+  import {
+    createHostingMetadataAdapter
+  } from "../../engines/hosting/metadata-storage.js";
+
+  import {
+    createMediaRegistry
+  } from "../../engines/hosting/media-registry.js";
+
+  import {
+    createUploadQueue
+  } from "../../engines/hosting/upload-queue.js";
+
+  import {
+    createLocalMediaStore
+  } from "../../engines/hosting/local-media.js";
+
+  import {
+    createImportEngine
+  } from "../../engines/hosting/import-engine.js";
+
+  import {
+    createPublicationStore,
+    createUploadRuntime
+  } from "../../engines/hosting/upload-runtime.js";
+
+  import {
+    calculateImageHash
+  } from "../../engines/hosting/processing.js";
+
+  import {
+    createMediaService,
+    createMediaReference,
+    parseMediaReference,
+    MEDIA_SERVICE_VERSION
+  } from "../../engines/hosting/service.js";
+
+  import {
+    createHostingMediaProvider,
+    HOSTING_MEDIA_PROVIDER_VERSION
+  } from "../../engines/hosting/media-provider.js";
+
+  import illustrationResolver
+    from "../../core/illustration-resolver.js";
+
+  import {
+    APPEARANCE_MEDIA_VERSION
+  } from "../../core/appearance-media.js";
+
+  import {
+    createPolaroidWidget
+  } from "../../ui/widgets/polaroid.js";
+
+  /* ==============================================
+     Configuration
+  ============================================== */
+
+  const VERSION = "1.0.0";
+
+  const $ = id => document.getElementById(id);
+
+  let busy = false;
+
+  let results = [];
+
+  let metrics = {};
+
+  let durationMs = null;
+
+  let cleanupComplete = false;
+
+  let startedAt = null;
+
+  let finishedAt = null;
+
+  const previewURLs = new Set();
+
+  /* ==============================================
+     Assertions
+  ============================================== */
+
+  function assert(condition, message = "Assertion failed") {
+
+    if (!condition) {
+
+      throw new Error(message);
+
+    }
+
+  }
+
+  async function rejects(operation, code = null) {
+
+    let error = null;
+
+    try {
+
+      await operation();
+
+    } catch (value) {
+
+      error = value;
+
+    }
+
+    assert(error, "Ожидалось отклонение операции.");
+
+    if (code) {
+
+      assert(
+
+        error.code === code ||
+
+        error.name === code,
+
+        `Ожидалось ${code}, получено ${error.code || error.name}`
+
+      );
+
+    }
+
+    return error;
+
+  }
+
+  async function test(name, operation) {
+
+    const started = performance.now();
+
+    try {
+
+      const detail = await operation();
+
+      results.push({
+
+        id: results.length + 1,
+
+        name,
+
+        status: "PASS",
+
+        durationMs: Math.round(
+
+          performance.now() - started
+
+        ),
+
+        detail: detail ?? null
+
+      });
+
+      render();
+
+      return true;
+
+    } catch (error) {
+
+      results.push({
+
+        id: results.length + 1,
+
+        name,
+
+        status: "FAIL",
+
+        durationMs: Math.round(
+
+          performance.now() - started
+
+        ),
+
+        code: error?.code || error?.name || "TEST_FAILED",
+
+        message: String(error?.message || error)
+
+      });
+
+      render();
+
+      return false;
+
+    }
+
+  }
+
+  function skip(name, reason) {
+
+    results.push({
+
+      id: results.length + 1,
+
+      name,
+
+      status: "SKIP",
+
+      reason
+
+    });
+
+  }
+
+  /* ==============================================
+     Synthetic images
+  ============================================== */
+
+  async function createImage(
+
+    color,
+
+    name = "integration.png"
+
+  ) {
+
+    const canvas = document.createElement("canvas");
+
+    canvas.width = 160;
+
+    canvas.height = 160;
+
+    try {
+
+      const context = canvas.getContext("2d");
+
+      assert(context, "Canvas недоступен.");
+
+      context.clearRect(0, 0, 160, 160);
+
+      context.fillStyle = color;
+
+      context.fillRect(20, 20, 120, 120);
+
+      const blob = await new Promise((resolve, reject) => {
+
+        canvas.toBlob(value => {
+
+          if (value) resolve(value);
+
+          else reject(new Error("PNG encoding failed"));
+
+        }, "image/png");
+
+      });
+
+      return new File([blob], name, {
+
+        type: "image/png"
+
+      });
+
+    } finally {
+
+      canvas.width = 0;
+
+      canvas.height = 0;
+
+    }
+
+  }
+
+  async function decodeURL(url) {
+
+    const image = new Image();
+
+    image.src = url;
+
+    await image.decode();
+
+    assert(image.naturalWidth > 0);
+
+    assert(image.naturalHeight > 0);
+
+    return {
+
+      width: image.naturalWidth,
+
+      height: image.naturalHeight
+
+    };
+
+  }
+
+  async function decodeBlob(blob) {
+
+    const url = URL.createObjectURL(blob);
+
+    try {
+
+      return await decodeURL(url);
+
+    } finally {
+
+      URL.revokeObjectURL(url);
+
+    }
+
+  }
+
+  function clearPreviews() {
+
+    $("preview").replaceChildren();
+
+    for (const url of previewURLs) {
+
+      URL.revokeObjectURL(url);
+
+    }
+
+    previewURLs.clear();
+
+  }
+
+  async function showPreview(blob, title) {
+
+    const url = URL.createObjectURL(blob);
+
+    previewURLs.add(url);
+
+    try {
+
+      const figure = document.createElement("figure");
+
+      const image = document.createElement("img");
+
+      const caption = document.createElement("figcaption");
+
+      image.src = url;
+
+      image.alt = title;
+
+      await image.decode();
+
+      caption.textContent = title;
+
+      figure.append(image, caption);
+
+      $("preview").append(figure);
+
+    } catch (error) {
+
+      previewURLs.delete(url);
+
+      URL.revokeObjectURL(url);
+
+      throw error;
+
+    }
+
+  }
+
+  /* ==============================================
+     Database cleanup
+  ============================================== */
+
+  function deleteDatabase(name) {
+
+    return new Promise((resolve, reject) => {
+
+      const request = indexedDB.deleteDatabase(name);
+
+      request.onsuccess = () => resolve();
+
+      request.onerror = () => reject(request.error);
+
+      request.onblocked = () => reject(
+
+        new Error("Диагностическая база заблокирована.")
+
+      );
+
+    });
+
+  }
+
+  /* ==============================================
+     Isolated engine instances
+  ============================================== */
+
+  function createFixture() {
+
+    const uuid = crypto.randomUUID();
+
+    const provider =
+
+      `diagnostic-media-integration-${uuid}`;
+
+    const metadataName =
+
+      `dual.diagnostics.integration.metadata.${uuid}`;
+
+    const binaryName =
+
+      `dual.diagnostics.integration.binary.${uuid}`;
+
+    const metadata = createHostingMetadataAdapter({
+
+      databaseName: metadataName
+
+    });
+
+    registerAdapter(provider, metadata, {
+
+      visibility: "private",
+
+      writable: true,
+
+      type: "indexeddb",
+
+      capabilities: {
+
+        atomicRevisionCheck: true
+
+      }
+
+    });
+
+    const registry = createMediaRegistry({
+
+      provider,
+
+      index: metadata
+
+    });
+
+    const queue = createUploadQueue({
+
+      provider,
+
+      index: metadata
+
+    });
+
+    const files = createLocalMediaStore({
+
+      databaseName: binaryName
+
+    });
+
+    const store = createPublicationStore({
+
+      provider,
+
+      index: metadata
+
+    });
+
+    let remoteAllowed = false;
+
+    let publicationCalls = 0;
+
+    const remotePublications = new Map();
+
+    const importer = createImportEngine({
+
+      media: registry,
+
+      queue,
+
+      files,
+
+      defaultDuplicatePolicy: "report",
+
+      lock: operation => operation()
+
+    });
+
+    // Remote publication data is simulated.
+    // No GitHub API calls are made here.
+
+    const uploader = {
+
+      async getPublishedImage(id) {
+
+        return structuredClone(
+
+          remotePublications.get(id) || null
+
+        );
+
+      },
+
+      async approveOpaque(id, options) {
+
+        assert(options.confirmed === true);
+
+        return {
+
+          id,
+
+          approved: true
+
+        };
+
+      },
+
+      async publishImage() {
+
+        publicationCalls++;
+
+        throw new Error(
+
+          "Remote publication is disabled in diagnostics."
+
+        );
+
+      }
+
+    };
+
+    const runtime = createUploadRuntime({
+
+      store,
+
+      queue,
+
+      media: registry,
+
+      engine: uploader,
+
+      recover: importer.recoverImports,
+
+      permitted: () => remoteAllowed,
+
+      lock: operation => operation()
+
+    });
+
+    const service = createMediaService({
+
+      registry,
+
+      files,
+
+      queue,
+
+      importer,
+
+      uploader,
+
+      runtime,
+
+      remotePermitted: () => remoteAllowed
+
+    });
+
+    async function close() {
+
+      runtime.stop();
+
+      const failures = [];
+
+      for (const storage of [files, metadata]) {
+
+        try {
+
+          await storage.close();
+
+        } catch (error) {
+
+          failures.push(error.message);
+
+        }
+
+      }
+
+      for (const name of [binaryName, metadataName]) {
+
+        try {
+
+          await deleteDatabase(name);
+
+        } catch (error) {
+
+          failures.push(error.message);
+
+        }
+
+      }
+
+      assert(
+
+        failures.length === 0,
+
+        failures.join("; ")
+
+      );
+
+    }
+
+    return {
+
+      provider,
+
+      registry,
+
+      queue,
+
+      files,
+
+      store,
+
+      importer,
+
+      uploader,
+
+      runtime,
+
+      service,
+
+      remotePublications,
+
+      setRemoteAllowed(value) {
+
+        remoteAllowed = value === true;
+
+      },
+
+      getPublicationCalls() {
+
+        return publicationCalls;
+
+      },
+
+      close
+
+    };
+
+  }
+
+  /* ==============================================
+     Isolated resolver registration contract
+  ============================================== */
+
+  function createResolverHarness() {
+
+    let provider = null;
+
+    let registrations = 0;
+
+    let invalidations = 0;
+
+    let unregistrations = 0;
+
+    let initialized = true;
+
+    return {
+
+      getState() {
+
+        return { initialized };
+
+      },
+
+      hasMediaProvider() {
+
+        return provider !== null;
+
+      },
+
+      registerMediaProvider(value) {
+
+        assert(!provider);
+
+        provider = value;
+
+        registrations++;
+
+        return () => {
+
+          if (provider !== value) return;
+
+          provider = null;
+
+          unregistrations++;
+
+        };
+
+      },
+
+      invalidateAll() {
+
+        invalidations++;
+
+      },
+
+      async resolveBlob(options) {
+
+        if (!provider) return null;
+
+        return provider.resolveBlob(options);
+
+      },
+
+      setInitialized(value) {
+
+        initialized = value === true;
+
+      },
+
+      getMetrics() {
+
+        return {
+
+          registrations,
+
+          invalidations,
+
+          unregistrations
+
+        };
+
+      }
+
+    };
+
+  }
+
+  /* ==============================================
+     Diagnostics
+  ============================================== */
+
+  async function runTests() {
+
+    if (busy) return;
+
+    busy = true;
+
+    $("run").disabled = true;
+
+    clearPreviews();
+
+    results = [];
+
+    metrics = {};
+
+    cleanupComplete = false;
+
+    durationMs = null;
+
+    startedAt = new Date().toISOString();
+
+    finishedAt = null;
+
+    const started = performance.now();
+
+    let fixture = null;
+
+    let adapter = null;
+
+    let privateId = null;
+
+    let publicId = null;
+
+    let privateFile = null;
+
+    const missingId =
+
+      `media-${crypto.randomUUID()}`;
+
+    const harness = createResolverHarness();
+
+    const leases = new Set();
+
+    $("message").textContent =
+
+      "Выполняется диагностика…";
+
+    try {
+
+      fixture = createFixture();
+
+      const {
+
+        service,
+
+        registry,
+
+        files,
+
+        store,
+
+        runtime
+
+      } = fixture;
+
+      adapter = createHostingMediaProvider({
+
+        resolver: harness,
+
+        service
+
+      });
+
+      /* ==========================================
+         01. Module contracts
+      ========================================== */
+
+      await test("Modules / Media Service", () => {
+
+        assert(MEDIA_SERVICE_VERSION === "1.0.0");
+
+        assert(typeof service.importImages === "function");
+
+        assert(typeof service.resolveImage === "function");
+
+        assert(Object.isFrozen(service));
+
+      });
+
+      await test("Modules / Media Provider", () => {
+
+        assert(HOSTING_MEDIA_PROVIDER_VERSION === "1.0.0");
+
+        assert(typeof adapter.initialize === "function");
+
+        assert(typeof adapter.destroy === "function");
+
+      });
+
+      await test("Modules / Appearance Media", () => {
+
+        assert(APPEARANCE_MEDIA_VERSION === "1.1.0");
+
+        return {
+
+          version: APPEARANCE_MEDIA_VERSION
+
+        };
+
+      });
+
+      await test("Modules / Polaroid Widget import", () => {
+
+        assert(typeof createPolaroidWidget === "function");
+
+      });
+
+      /* ==========================================
+         02. References
+      ========================================== */
+
+      await test("References / Stable reference", () => {
+
+        const reference = createMediaReference(missingId);
+
+        assert(reference === `media:${missingId}`);
+
+        assert(parseMediaReference(reference) === missingId);
+
+      });
+
+      await test("References / Invalid identity", async () => {
+
+        await rejects(
+
+          () => createMediaReference("../private"),
+
+          "INVALID_MEDIA_ID"
+
+        );
+
+      });
+
+      await test("References / External URL rejected", async () => {
+
+        await rejects(
+
+          () => parseMediaReference("https://example.com/a.png"),
+
+          "INVALID_MEDIA_REFERENCE"
+
+        );
+
+      });
+
+      await test("References / Temporary URL rejected", async () => {
+
+        await rejects(
+
+          () => parseMediaReference("blob:temporary"),
+
+          "INVALID_MEDIA_REFERENCE"
+
+        );
+
+      });
+
+      await test("References / Resolver compatibility", () => {
+
+        const reference = createMediaReference(missingId);
+
+        const value = illustrationResolver
+
+          .normalizeIllustrationReference(reference);
+
+        assert(value.mediaId === missingId);
+
+        assert(value.reference === reference);
+
+        assert(value.type === "private-media");
+
+      });
+
+      /* ==========================================
+         03. Real isolated import
+      ========================================== */
+
+      await test("Import / Real private image", async () => {
+
+        privateFile = await createImage(
+
+          "#547565",
+
+          "private.png"
+
+        );
+
+        const result = await service.importImages(
+
+          [privateFile],
+
+          { mode: "smart" }
+
+        );
+
+        assert(result.completed === 1);
+
+        assert(result.failed === 0);
+
+        privateId = result.results[0].id;
+
+        assert(privateId);
+
+        assert(
+
+          result.results[0].reference ===
+
+          `media:${privateId}`
+
+        );
+
+        const record = await service.getMedia(privateId);
+
+        assert(record.media.visibility === "private");
+
+        assert(record.media.status === "queued");
+
+        return {
+
+          id: privateId,
+
+          visibility: record.media.visibility
+
+        };
+
+      });
+
+      await test("Import / No implicit publication", async () => {
+
+        assert(privateId);
+
+        assert(await store.get(privateId) === null);
+
+        assert(fixture.getPublicationCalls() === 0);
+
+      });
+
+      await test("Import / Real public image", async () => {
+
+        const file = await createImage(
+
+          "#78434B",
+
+          "public.png"
+
+        );
+
+        const result = await service.importImages(
+
+          [file],
+
+          {
+
+            visibility: "public",
+
+            mode: "smart"
+
+          }
+
+        );
+
+        assert(result.completed === 1);
+
+        publicId = result.results[0].id;
+
+        const record = await service.getMedia(publicId);
+
+        assert(record.media.visibility === "public");
+
+      });
+
+      await test("Import / Duplicate reported", async () => {
+
+        const result = await service.importImages(
+
+          [privateFile]
+
+        );
+
+        assert(result.duplicates === 1);
+
+        assert(result.results[0].duplicate === true);
+
+        assert(result.results[0].id === privateId);
+
+      });
+
+      await test("Import / Duplicate copy requires confirmation", async () => {
+
+        await rejects(
+
+          () => service.importImages(
+
+            [privateFile],
+
+            { duplicatePolicy: "allow" }
+
+          ),
+
+          "CONFIRMATION_REQUIRED"
+
+        );
+
+      });
+
+      await test("Import / Transparency exception requires approval", async () => {
+
+        await rejects(
+
+          () => service.importImages(
+
+            [privateFile],
+
+            { allowOpaque: true }
+
+          ),
+
+          "TRANSPARENCY_CONFIRMATION_REQUIRED"
+
+        );
+
+      });
+
+      await test("Import / Invalid visibility rejected", async () => {
+
+        await rejects(
+
+          () => service.importImages(
+
+            [privateFile],
+
+            { visibility: "unknown" }
+
+          ),
+
+          "INVALID_VISIBILITY"
+
+        );
+
+      });
+
+      /* ==========================================
+         04. Registry and metadata
+      ========================================== */
+
+      await test("Metadata / Read by stable ID", async () => {
+
+        const record = await service.getMedia(privateId);
+
+        assert(record.media.id === privateId);
+
+        assert(record.revision > 0);
+
+        assert(record.media.original.sha256);
+
+        assert(record.media.processed.sha256);
+
+      });
+
+      await test("Metadata / Missing media", async () => {
+
+        assert(await service.getMedia(missingId) === null);
+
+        assert(await service.getMediaState(missingId) === null);
+
+      });
+
+      await test("Metadata / Pagination", async () => {
+
+        const page = await service.listMedia({
+
+          limit: 1,
+
+          offset: 0
+
+        });
+
+        assert(page.items.length === 1);
+
+        assert(page.hasMore === true);
+
+      });
+
+      await test("Metadata / Visibility filtering", async () => {
+
+        const page = await service.listMedia({
+
+          visibility: "private",
+
+          limit: 100
+
+        });
+
+        assert(page.items.length === 1);
+
+        assert(page.items[0].media.id === privateId);
+
+      });
+
+      await test("Metadata / Independent returned values", async () => {
+
+        const first = await service.getMedia(privateId);
+
+        const previousName = first.media.name;
+
+        first.media.name = "Modified diagnostic copy";
+
+        const second = await service.getMedia(privateId);
+
+        assert(second.media.name === previousName);
+
+      });
+
+      await test("Metadata / Combined media state", async () => {
+
+        const value = await service.getMediaState(privateId);
+
+        assert(value.id === privateId);
+
+        assert(value.job.phase === "prepared");
+
+        assert(value.publication === null);
+
+        assert(value.published === false);
+
+      });
+
+      /* ==========================================
+         05. Binary resolution
+      ========================================== */
+
+      await test("Local / Original bytes", async () => {
+
+        const result = await service.getLocalImage(
+
+          privateId,
+
+          { variant: "original" }
+
+        );
+
+        assert(result.blob instanceof Blob);
+
+        assert(
+
+          await calculateImageHash(result.blob) ===
+
+          await calculateImageHash(privateFile)
+
+        );
+
+      });
+
+      await test("Local / Processed integrity", async () => {
+
+        const result = await service.getLocalImage(
+
+          privateId,
+
+          { variant: "processed" }
+
+        );
+
+        assert(result.blob instanceof Blob);
+
+        assert(
+
+          await calculateImageHash(result.blob) ===
+
+          result.metadata.sha256
+
+        );
+
+        return {
+
+          bytes: result.blob.size,
+
+          type: result.blob.type
+
+        };
+
+      });
+
+      await test("Local / Actual browser decoding", async () => {
+
+        const result = await service.getLocalImage(privateId);
+
+        const dimensions = await decodeBlob(result.blob);
+
+        assert(dimensions.width === 160);
+
+        assert(dimensions.height === 160);
+
+        await showPreview(
+
+          result.blob,
+
+          "Приватное локальное изображение"
+
+        );
+
+        return dimensions;
+
+      });
+
+      await test("Local / Preview prefers processed", async () => {
+
+        const result = await service.getLocalImage(privateId);
+
+        assert(result.variant === "processed");
+
+      });
+
+      await test("Local / Missing image", async () => {
+
+        assert(await service.getLocalImage(missingId) === null);
+
+      });
+
+      await test("Local / Invalid variant rejected", async () => {
+
+        await rejects(
+
+          () => service.getLocalImage(
+
+            privateId,
+
+            { variant: "unknown" }
+
+          ),
+
+          "INVALID_MEDIA_VARIANT"
+
+        );
+
+      });
+
+      await test("Local / Pre-aborted request", async () => {
+
+        const controller = new AbortController();
+
+        controller.abort();
+
+        await rejects(
+
+          () => service.getLocalImage(
+
+            privateId,
+
+            { signal: controller.signal }
+
+          ),
+
+          "AbortError"
+
+        );
+
+      });
+
+      await test("Local / Corrupted metadata rejected", async () => {
+
+        const corruptedService = createMediaService({
+
+          registry,
+
+          files: {
+
+            async getLocalMedia(id) {
+
+              const record = await files.getLocalMedia(id);
+
+              return {
+
+                ...record,
+
+                processedHash: "0".repeat(64)
+
+              };
+
+            }
+
+          }
+
+        });
+
+        await rejects(
+
+          () => corruptedService.getLocalImage(privateId),
+
+          "LOCAL_MEDIA_INTEGRITY_FAILED"
+
+        );
+
+      });
+
+      await test("Local / Corrupted binary hash rejected", async () => {
+
+        const corruptedService = createMediaService({
+
+          registry,
+
+          files,
+
+          hash: async () => "0".repeat(64)
+
+        });
+
+        await rejects(
+
+          () => corruptedService.getLocalImage(privateId),
+
+          "LOCAL_MEDIA_HASH_MISMATCH"
+
+        );
+
+      });
+
+      /* ==========================================
+         06. Offline and privacy
+      ========================================== */
+
+      await test("OFFLINE / Resolve local reference", async () => {
+
+        fixture.setRemoteAllowed(false);
+
+        const value = await service.resolveReference(
+
+          createMediaReference(privateId)
+
+        );
+
+        assert(value.source === "local");
+
+        assert(value.blob instanceof Blob);
+
+      });
+
+      await test("OFFLINE / Remote-first still uses local", async () => {
+
+        const value = await service.resolveImage(
+
+          privateId,
+
+          { preferLocal: false }
+
+        );
+
+        assert(value.source === "local");
+
+      });
+
+      await test("Privacy / Private public link denied", async () => {
+
+        assert(await service.getPublicLink(privateId) === null);
+
+      });
+
+      await test("Privacy / Unpublished public link denied", async () => {
+
+        assert(await service.getPublicLink(publicId) === null);
+
+      });
+
+      await test("Privacy / Private remote fallback denied", async () => {
+
+        fixture.setRemoteAllowed(true);
+
+        const privateRemoteService = createMediaService({
+
+          registry,
+
+          files: {
+
+            getLocalMedia: async () => null
+
+          },
+
+          uploader: fixture.uploader,
+
+          remotePermitted: () => true
+
+        });
+
+        assert(
+
+          await privateRemoteService.resolveImage(privateId) ===
+
+          null
+
+        );
+
+        fixture.setRemoteAllowed(false);
+
+      });
+
+      /* ==========================================
+         07. Public link contract
+         Simulated published metadata only
+      ========================================== */
+
+      const simulatedURL =
+
+        "https://example.invalid/diagnostic/image.png";
+
+      const publishedRecord = await service.getMedia(publicId);
+
+      const simulatedPublication = {
+
+        id: publicId,
+
+        published: true,
+
+        status: "published",
+
+        visibility: "public",
+
+        url: simulatedURL,
+
+        sha: "a".repeat(40),
+
+        verifiedAt: new Date().toISOString()
+
+      };
+
+      const publishedRegistry = {
+
+        async getMediaRecord(id) {
+
+          if (id !== publicId) {
+
+            return registry.getMediaRecord(id);
+
+          }
+
+          return {
+
+            ...publishedRecord,
+
+            media: {
+
+              ...publishedRecord.media,
+
+              status: "published"
+
+            }
+
+          };
+
+        }
+
+      };
+
+      const publishedUploader = {
+
+        async getPublishedImage(id) {
+
+          return id === publicId
+
+            ? { ...simulatedPublication }
+
+            : null;
+
+        }
+
+      };
+
+      let simulatedOnline = true;
+
+      const publishedService = createMediaService({
+
+        registry: publishedRegistry,
+
+        files: {
+
+          getLocalMedia: async () => null
+
+        },
+
+        uploader: publishedUploader,
+
+        remotePermitted: () => simulatedOnline
+
+      });
+
+      await test("Public link / Previously verified URL", async () => {
+
+        const result = await publishedService.getPublicLink(publicId);
+
+        assert(result.url === simulatedURL);
+
+        assert(result.verifiedAtPublication === true);
+
+        assert(result.liveVerified === false);
+
+      });
+
+      await test("Public link / AUTO remote fallback", async () => {
+
+        simulatedOnline = true;
+
+        const result = await publishedService.resolveImage(publicId);
+
+        assert(result.source === "remote");
+
+        assert(result.url === simulatedURL);
+
+        assert(result.variant === "processed");
+
+      });
+
+      await test("Public link / OFFLINE blocks remote source", async () => {
+
+        simulatedOnline = false;
+
+        assert(
+
+          await publishedService.resolveImage(publicId) === null
+
+        );
+
+        const link = await publishedService.getPublicLink(publicId);
+
+        assert(link.url === simulatedURL);
+
+      });
+
+      await test("Public link / Explicit remote prohibition", async () => {
+
+        simulatedOnline = true;
+
+        assert(
+
+          await publishedService.resolveImage(
+
+            publicId,
+
+            { allowRemote: false }
+
+          ) === null
+
+        );
+
+      });
+
+      await test("Public link / Original never replaced by processed URL", async () => {
+
+        assert(
+
+          await publishedService.resolveImage(
+
+            publicId,
+
+            { variant: "original" }
+
+          ) === null
+
+        );
+
+      });
+
+      await test("Public link / Incomplete verification rejected", async () => {
+
+        const incomplete = createMediaService({
+
+          registry: publishedRegistry,
+
+          uploader: {
+
+            getPublishedImage: async () => ({
+
+              ...simulatedPublication,
+
+              verifiedAt: null
+
+            })
+
+          }
+
+        });
+
+        assert(await incomplete.getPublicLink(publicId) === null);
+
+      });
+
+      /* ==========================================
+         08. Publication authorization
+      ========================================== */
+
+      await test("Publication / Explicit confirmation required", async () => {
+
+        await rejects(
+
+          () => service.requestPublication([publicId]),
+
+          "CONFIRMATION_REQUIRED"
+
+        );
+
+        assert(await store.get(publicId) === null);
+
+      });
+
+      await test("Publication / Empty selection rejected", async () => {
+
+        await rejects(
+
+          () => service.requestPublication(
+
+            [],
+
+            { confirmed: true }
+
+          ),
+
+          "INVALID_UPLOAD_LIST"
+
+        );
+
+      });
+
+      await test("Publication / Missing image rejected", async () => {
+
+        await rejects(
+
+          () => service.requestPublication(
+
+            [missingId],
+
+            { confirmed: true }
+
+          ),
+
+          "UPLOAD_NOT_PREPARED"
+
+        );
+
+      });
+
+      await test("Publication / Entire selection validated first", async () => {
+
+        await rejects(
+
+          () => service.requestPublication(
+
+            [publicId, missingId],
+
+            { confirmed: true }
+
+          ),
+
+          "UPLOAD_NOT_PREPARED"
+
+        );
+
+        assert(await store.get(publicId) === null);
+
+      });
+
+      await test("Publication / Persistent authorization", async () => {
+
+        fixture.setRemoteAllowed(false);
+
+        const result = await service.requestPublication(
+
+          [publicId, publicId],
+
+          { confirmed: true }
+
+        );
+
+        assert(result.total === 1);
+
+        const permission = await store.get(publicId);
+
+        const record = await registry.getMediaRecord(publicId);
+
+        assert(permission.intent.status === "active");
+
+        assert(permission.intent.visibility === "public");
+
+        assert(
+
+          permission.intent.sha256 ===
+
+          record.media.processed.sha256
+
+        );
+
+        assert(fixture.getPublicationCalls() === 0);
+
+      });
+
+      await test("Publication / OFFLINE blocks execution", async () => {
+
+        const result = await runtime.runOnce();
+
+        assert(result.offline === true);
+
+        assert(fixture.getPublicationCalls() === 0);
+
+      });
+
+      await test("Publication / Pause permission", async () => {
+
+        const result = await service.pausePublications([publicId]);
+
+        assert(result.paused === 1);
+
+        const permission = await store.get(publicId);
+
+        assert(permission.intent.status === "paused");
+
+      });
+
+      await test("Publication / Unauthorized private image untouched", async () => {
+
+        assert(await store.get(privateId) === null);
+
+        assert(fixture.getPublicationCalls() === 0);
+
+      });
+
+      await test("Publication / Transparency confirmation required", async () => {
+
+        await rejects(
+
+          () => service.approveOpaque(privateId),
+
+          "CONFIRMATION_REQUIRED"
+
+        );
+
+      });
+
+      /* ==========================================
+         09. Illustration Media Provider
+      ========================================== */
+
+      await test("Provider / Resolver must be initialized", async () => {
+
+        harness.setInitialized(false);
+
+        try {
+
+          await rejects(
+
+            () => adapter.initialize(),
+
+            "ILLUSTRATION_RESOLVER_REQUIRED"
+
+          );
+
+        } finally {
+
+          harness.setInitialized(true);
+
+        }
+
+      });
+
+      await test("Provider / Registration", () => {
+
+        const report = adapter.initialize();
+
+        assert(report.initialized === true);
+
+        assert(report.registered === true);
+
+        assert(harness.hasMediaProvider());
+
+      });
+
+      await test("Provider / Duplicate initialization safe", () => {
+
+        adapter.initialize();
+
+        assert(harness.getMetrics().registrations === 1);
+
+      });
+
+      await test("Provider / Duplicate provider rejected", async () => {
+
+        const duplicate = createHostingMediaProvider({
+
+          resolver: harness,
+
+          service
+
+        });
+
+        await rejects(
+
+          () => duplicate.initialize(),
+
+          "MEDIA_PROVIDER_ALREADY_REGISTERED"
+
+        );
+
+      });
+
+      await test("Provider / Real private Blob", async () => {
+
+        const blob = await harness.resolveBlob({
+
+          mediaId: privateId,
+
+          scope: "milena"
+
+        });
+
+        assert(blob instanceof Blob);
+
+        const result = await service.getLocalImage(privateId);
+
+        assert(
+
+          await calculateImageHash(blob) ===
+
+          result.metadata.sha256
+
+        );
+
+        await showPreview(blob, "Media Provider");
+
+      });
+
+      await test("Provider / System scope supported", async () => {
+
+        const blob = await harness.resolveBlob({
+
+          mediaId: privateId,
+
+          scope: "system"
+
+        });
+
+        assert(blob instanceof Blob);
+
+      });
+
+      await test("Provider / Public media rejected", async () => {
+
+        const result = await harness.resolveBlob({
+
+          mediaId: publicId,
+
+          scope: "ananel"
+
+        });
+
+        assert(result === null);
+
+      });
+
+      await test("Provider / Invalid scope rejected", async () => {
+
+        const result = await harness.resolveBlob({
+
+          mediaId: privateId,
+
+          scope: "unknown"
+
+        });
+
+        assert(result === null);
+
+      });
+
+      await test("Provider / Invalid ID rejected", async () => {
+
+        const result = await harness.resolveBlob({
+
+          mediaId: "../private",
+
+          scope: "milena"
+
+        });
+
+        assert(result === null);
+
+      });
+
+      await test("Provider / Missing image fallback", async () => {
+
+        const result = await harness.resolveBlob({
+
+          mediaId: missingId,
+
+          scope: "milena"
+
+        });
+
+        assert(result === null);
+
+      });
+
+      await test("Provider / Pre-aborted request", async () => {
+
+        const controller = new AbortController();
+
+        controller.abort();
+
+        await rejects(
+
+          () => harness.resolveBlob({
+
+            mediaId: privateId,
+
+            scope: "milena",
+
+            signal: controller.signal
+
+          }),
+
+          "AbortError"
+
+        );
+
+      });
+
+      await test("Provider / Pending request cancellation", async () => {
+
+        let finish;
+
+        const localHarness = createResolverHarness();
+
+        const delayed = createHostingMediaProvider({
+
+          resolver: localHarness,
+
+          service: {
+
+            getLocalImage: () => new Promise(resolve => {
+
+              finish = resolve;
+
+            })
+
+          }
+
+        });
+
+        delayed.initialize();
+
+        const controller = new AbortController();
+
+        try {
+
+          const request = delayed.resolveBlob({
+
+            mediaId: privateId,
+
+            scope: "milena",
+
+            signal: controller.signal
+
+          });
+
+          const check = rejects(() => request, "AbortError");
+
+          controller.abort();
+
+          finish(await service.getLocalImage(privateId));
+
+          await check;
+
+          assert(
+
+            delayed.getDiagnostics().pendingRequests === 0
+
+          );
+
+        } finally {
+
+          delayed.destroy();
+
+        }
+
+      });
+
+      await test("Provider / Destroy invalidates pending request", async () => {
+
+        let finish;
+
+        const localHarness = createResolverHarness();
+
+        const delayed = createHostingMediaProvider({
+
+          resolver: localHarness,
+
+          service: {
+
+            getLocalImage: () => new Promise(resolve => {
+
+              finish = resolve;
+
+            })
+
+          }
+
+        });
+
+        delayed.initialize();
+
+        const request = delayed.resolveBlob({
+
+          mediaId: privateId,
+
+          scope: "ananel"
+
+        });
+
+        const check = rejects(() => request, "AbortError");
+
+        delayed.destroy();
+
+        finish(await service.getLocalImage(privateId));
+
+        await check;
+
+        assert(!localHarness.hasMediaProvider());
+
+        assert(delayed.getDiagnostics().pendingRequests === 0);
+
+      });
+
+      await test("Provider / Actual resolver registration contract", () => {
+
+        assert(!illustrationResolver.hasMediaProvider());
+
+        const dispose = illustrationResolver.registerMediaProvider({
+
+          id: "diagnostic-hosting-provider",
+
+          resolveBlob: options => adapter.resolveBlob(options)
+
+        });
+
+        try {
+
+          assert(illustrationResolver.hasMediaProvider());
+
+        } finally {
+
+          dispose();
+
+        }
+
+        assert(!illustrationResolver.hasMediaProvider());
+
+      });
+
+      /* ==========================================
+         10. Temporary display resources
+      ========================================== */
+
+      await test("Resources / Acquire real local URL", async () => {
+
+        const lease = await service.acquireImage(privateId);
+
+        leases.add(lease);
+
+        assert(lease.url.startsWith("blob:"));
+
+        assert(typeof lease.release === "function");
+
+        await decodeURL(lease.url);
+
+      });
+
+      await test("Resources / Independent consumers", async () => {
+
+        const first = await service.acquireImage(privateId);
+
+        const second = await service.acquireImage(privateId);
+
+        leases.add(first);
+
+        leases.add(second);
+
+        assert(first.url !== second.url);
+
+        first.release();
+
+        await decodeURL(second.url);
+
+        second.release();
+
+      });
+
+      await test("Resources / Release is idempotent", async () => {
+
+        const lease = await service.acquireImage(privateId);
+
+        leases.add(lease);
+
+        lease.release();
+
+        lease.release();
+
+        await rejects(
+
+          () => decodeURL(lease.url)
+
+        );
+
+      });
+
+      await test("Resources / Remote lease creates no Blob URL", async () => {
+
+        simulatedOnline = true;
+
+        const lease = await publishedService.acquireImage(publicId);
+
+        assert(lease.source === "remote");
+
+        assert(lease.url === simulatedURL);
+
+        lease.release();
+
+      });
+
+      await test("Resources / Display replacement contract", async () => {
+
+        const first = await service.acquireImage(privateId);
+
+        const next = await service.acquireImage(publicId);
+
+        leases.add(first);
+
+        leases.add(next);
+
+        const image = document.createElement("img");
+
+        try {
+
+          image.src = first.url;
+
+          await image.decode();
+
+          // Decode replacement before releasing previous URL.
+
+          await decodeURL(next.url);
+
+          image.src = next.url;
+
+          await image.decode();
+
+          first.release();
+
+          assert(image.naturalWidth > 0);
+
+          await rejects(() => decodeURL(first.url));
+
+        } finally {
+
+          image.removeAttribute("src");
+
+          first.release();
+
+          next.release();
+
+        }
+
+      });
+
+      /* ==========================================
+         11. Provider cleanup
+      ========================================== */
+
+      await test("Provider / No pending requests", () => {
+
+        const report = adapter.getDiagnostics();
+
+        assert(report.pendingRequests === 0);
+
+        assert(report.statistics.resolved >= 2);
+
+        assert(report.statistics.failures === 0);
+
+        metrics.mediaProvider = report;
+
+      });
+
+      await test("Provider / Unregistration", () => {
+
+        adapter.destroy();
+
+        assert(!harness.hasMediaProvider());
+
+        assert(adapter.getDiagnostics().initialized === false);
+
+      });
+
+      await test("Provider / Repeated destroy safe", () => {
+
+        adapter.destroy();
+
+        assert(harness.getMetrics().unregistrations === 1);
+
+      });
+
+      await test("Provider / Destroyed requests rejected", async () => {
+
+        await rejects(
+
+          () => adapter.resolveBlob({
+
+            mediaId: privateId,
+
+            scope: "milena"
+
+          }),
+
+          "AbortError"
+
+        );
+
+      });
+
+      /* ==========================================
+         12. Existing appearance regression
+         Pure selection contract
+      ========================================== */
+
+      await test("Polaroid / Personal photograph priority", () => {
+
+        const candidates = illustrationResolver
+
+          .buildIllustrationCandidates({
+
+            scope: "milena",
+
+            existingUserPhoto: {
+
+              reference: createMediaReference(privateId)
+
+            },
+
+            appearance: {
+
+              id: "diagnostic-winter",
+
+              collectionId: "seasonal",
+
+              illustrations: {
+
+                milena: {
+
+                  source: "assets/graphics/diagnostic.png"
+
+                }
+
+              }
+
+            }
+
+          });
+
+        assert(candidates[0].personal === true);
+
+        assert(
+
+          candidates[0].reference ===
+
+          createMediaReference(privateId)
+
+        );
+
+      });
+
+      await test("Polaroid / No automatic cross-profile fallback", () => {
+
+        const candidates = illustrationResolver
+
+          .buildIllustrationCandidates({
+
+            scope: "milena",
+
+            appearance: {
+
+              id: "diagnostic",
+
+              collectionId: "custom",
+
+              illustrations: {
+
+                ananel: {
+
+                  source: createMediaReference(privateId)
+
+                }
+
+              }
+
+            }
+
+          });
+
+        assert(candidates.length === 0);
+
+      });
+
+      await test("Polaroid / Existing asset reference preserved", () => {
+
+        const path = "assets/images/polaroids/coffee.png";
+
+        assert(illustrationResolver.isIllustrationReference(path));
+
+        const url = illustrationResolver.resolveAssetURL(path);
+
+        assert(url.endsWith(path));
+
+      });
+
+      skip(
+
+        "Polaroid / Actual widget rendering",
+
+        "Requires isolated widget dependencies or explicit live UI test."
+
+      );
+
+      skip(
+
+        "Polaroid / Profile-switch race during actual widget render",
+
+        "Requires controlled live widget rendering."
+
+      );
+
+      skip(
+
+        "Illustration Resolver / Actual display acknowledgement",
+
+        "Requires initialized isolated appearance controller."
+
+      );
+
+      skip(
+
+        "Privacy / Profile ownership enforcement",
+
+        "Media ownership is not implemented in the current schema."
+
+      );
+
+      /* ==========================================
+         13. Final safety
+      ========================================== */
+
+      await test("Safety / No remote publication performed", () => {
+
+        assert(fixture.getPublicationCalls() === 0);
+
+      });
+
+      await test("Safety / Runtime remains stopped", () => {
+
+        assert(runtime.getRuntimeState().started === false);
+
+      });
+
+      await test("Safety / Original image preserved", async () => {
+
+        const original = await service.getLocalImage(
+
+          privateId,
+
+          { variant: "original" }
+
+        );
+
+        assert(
+
+          await calculateImageHash(original.blob) ===
+
+          await calculateImageHash(privateFile)
+
+        );
+
+      });
+
+      metrics.fixture = {
+
+        privateId,
+
+        publicId,
+
+        remotePublicationCalls:
+
+          fixture.getPublicationCalls(),
+
+        resolverHarness:
+
+          harness.getMetrics(),
+
+        runtime:
+
+          runtime.getRuntimeState()
+
+      };
+
+    } catch (error) {
+
+      results.push({
+
+        id: results.length + 1,
+
+        name: "Diagnostic execution",
+
+        status: "FAIL",
+
+        code: error?.code || "DIAGNOSTIC_FAILED",
+
+        message: String(error?.message || error)
+
+      });
+
+    } finally {
+
+      await test("Cleanup / Isolated resources and databases", async () => {
+
+        const failures = [];
+
+        for (const lease of leases) {
+
+          try {
+
+            lease.release();
+
+          } catch (error) {
+
+            failures.push(error.message);
+
+          }
+
+        }
+
+        leases.clear();
+
+        try {
+
+          adapter?.destroy();
+
+        } catch (error) {
+
+          failures.push(error.message);
+
+        }
+
+        if (fixture) {
+
+          try {
+
+            await fixture.close();
+
+          } catch (error) {
+
+            failures.push(error.message);
+
+          }
+
+        } else {
+
+          failures.push("Fixture was not initialized.");
+
+        }
+
+        assert(failures.length === 0, failures.join("; "));
+
+        cleanupComplete = true;
+
+      });
+
+      durationMs = Math.round(
+
+        performance.now() - started
+
+      );
+
+      finishedAt = new Date().toISOString();
+
+      busy = false;
+
+      $("run").disabled = false;
+
+      render();
+
+      const failed = results.filter(
+
+        item => item.status === "FAIL"
+
+      ).length;
+
+      $("message").textContent = failed
+
+        ? "Диагностика завершена с ошибками."
+
+        : "Все выполненные проверки пройдены.";
+
+      $("message").className = failed
+
+        ? "message is-error"
+
+        : "message is-success";
+
+    }
+
+  }
+
+  /* ==============================================
+     Report
+  ============================================== */
+
+  function createReport() {
+
+    const passed = results.filter(
+
+      item => item.status === "PASS"
+
+    ).length;
+
+    const failed = results.filter(
+
+      item => item.status === "FAIL"
+
+    ).length;
+
+    const skipped = results.filter(
+
+      item => item.status === "SKIP"
+
+    ).length;
+
+    return {
+
+      application: "DUAL.",
+
+      suite: "hosting-media-integration",
+
+      version: VERSION,
+
+      timestamp: new Date().toISOString(),
+
+      startedAt,
+
+      finishedAt,
+
+      browser: navigator.userAgent,
+
+      versions: {
+
+        mediaService: MEDIA_SERVICE_VERSION,
+
+        mediaProvider: HOSTING_MEDIA_PROVIDER_VERSION,
+
+        appearanceMedia: APPEARANCE_MEDIA_VERSION,
+
+        illustrationResolver: illustrationResolver.version
+
+      },
+
+      total: results.length,
+
+      passed,
+
+      failed,
+
+      skipped,
+
+      durationMs,
+
+      cleanupComplete,
+
+      complete: finishedAt !== null,
+
+      valid:
+
+        finishedAt !== null &&
+
+        failed === 0 &&
+
+        cleanupComplete,
+
+      fullCoverage: false,
+
+      coverage: {
+
+        realIndexedDB: true,
+
+        realImageImport: true,
+
+        realBinaryIntegrity: true,
+
+        browserImageDecoding: true,
+
+        publicationPermissionStorage: true,
+
+        publicLinkSimulation: true,
+
+        offlinePolicySimulation: true,
+
+        providerRegistration: true,
+
+        providerCancellation: true,
+
+        serviceObjectURLLifecycle: true,
+
+        actualPolaroidRendering: false,
+
+        actualProfileSwitchRace: false,
+
+        resolverDisplayAcknowledgement: false,
+
+        profileOwnershipEnforcement: false,
+
+        actualRemotePublication: false
+
+      },
+
+      metrics,
+
+      results
+
+    };
+
+  }
+
+  function render() {
+
+    const report = createReport();
+
+    $("passed").textContent = report.passed;
+
+    $("failed").textContent = report.failed;
+
+    $("skipped").textContent = report.skipped;
+
+    $("duration").textContent =
+
+      durationMs === null
+
+        ? "—"
+
+        : `${durationMs} ms`;
+
+    $("results").replaceChildren();
+
+    for (const item of results) {
+
+      const row = document.createElement("div");
+
+      row.className =
+
+        "integration-result " +
+
+        (
+
+          item.status === "PASS"
+
+            ? "is-passed"
+
+            : item.status === "FAIL"
+
+              ? "is-failed"
+
+              : "is-skipped"
+
+        );
+
+      const id = document.createElement("span");
+
+      id.textContent = String(item.id).padStart(3, "0");
+
+      const name = document.createElement("span");
+
+      name.textContent = item.name;
+
+      const status = document.createElement("strong");
+
+      status.textContent = item.status;
+
+      row.append(id, name, status);
+
+      if (item.message || item.reason) {
+
+        const detail = document.createElement("div");
+
+        detail.className = "integration-detail";
+
+        detail.textContent =
+
+          item.message || item.reason;
+
+        row.append(detail);
+
+      }
+
+      $("results").append(row);
+
+    }
+
+    $("report").value = JSON.stringify(
+
+      report,
+
+      null,
+
+      2
+
+    );
+
+  }
+
+  /* ==============================================
+     Interface
+  ============================================== */
+
+  $("run").addEventListener("click", () => {
+
+    void runTests();
+
+  });
+
+  $("copy").addEventListener("click", async () => {
+
+    try {
+
+      await navigator.clipboard.writeText(
+
+        $("report").value
+
+      );
+
+      $("message").textContent =
+
+        "Отчёт скопирован.";
+
+    } catch {
+
+      $("report").focus();
+
+      $("report").select();
+
+      $("message").textContent =
+
+        "Скопируйте выделенный отчёт вручную.";
+
+    }
+
+  });
+
+  window.addEventListener("pagehide", event => {
+
+    if (!event.persisted) {
+
+      clearPreviews();
+
+    }
+
+  });
+
+  render();
+
+</script>
+
+</body>
+</html>
