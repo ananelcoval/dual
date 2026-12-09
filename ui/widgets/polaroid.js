@@ -1,6 +1,6 @@
 
 // ==================================================
-// DUAL. — Polaroid Widget
+// DUAL. — Polaroid Widget — Version 1.1.0
 // ==================================================
 
 import {
@@ -10,7 +10,8 @@ import {
 import {
   mediaManager as media
 } from "../../core/media.js";
-
+import illustrationResolver
+  from "../../core/illustration-resolver.js";
 import {
   EVENTS,
   on
@@ -269,8 +270,9 @@ export function createPolaroidWidget({
   // ------------------------------------------------
   // Clear displayed image
   //
-  // Object URLs are owned by core/media.js.
-  // The widget must not revoke them directly.
+  // Object URLs are managed by their source owners.
+  // Release illustration resources through
+  // the illustration resolver.
   // ------------------------------------------------
 
   function clearImage() {
@@ -282,6 +284,18 @@ export function createPolaroidWidget({
     caption.textContent = "";
 
     delete element.dataset.captionMode;
+
+    delete element.dataset.imageSource;
+
+    if (currentProfile) {
+
+      illustrationResolver.releaseScope(
+
+        currentProfile
+
+      );
+
+    }
 
     setVisibility(false);
 
@@ -442,7 +456,34 @@ export function createPolaroidWidget({
         settings.source;
 
       applyCaption(settings);
+
       setVisibility(true);
+
+      if (
+
+        settings.displayScope === profileId &&
+
+        settings.displayRequestId
+
+      ) {
+
+        illustrationResolver.acknowledgeDisplay(
+
+          settings.displayScope,
+
+          settings.displayRequestId
+
+        );
+
+      } else {
+
+        illustrationResolver.releaseScope(
+
+          profileId
+
+        );
+
+      }
 
       return true;
 
@@ -468,26 +509,21 @@ export function createPolaroidWidget({
   // Custom captions remain unchanged.
   // ------------------------------------------------
 
-    async function refreshCaption() {
+  async function refreshCaption() {
 
     if (destroyed || !visible) return;
 
     const profileId = getActiveProfileId();
+
     const requestId = generation;
 
     try {
 
       const settings =
-        await media.getDisplayedPolaroid(profileId);
+        await media.getCaptionSettings(profileId);
 
       if (!isCurrent(requestId, profileId)) {
-        return;
-      }
 
-      if (!settings.hasImage ||
-          settings.url !== currentUrl) {
-
-        void render();
         return;
 
       }
@@ -497,7 +533,9 @@ export function createPolaroidWidget({
     } catch (error) {
 
       if (isCurrent(requestId, profileId)) {
+
         onError(error);
+
       }
 
     }
