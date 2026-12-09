@@ -170,17 +170,43 @@ export function setVariables(
 }
 
 export function applyApplicationColors(
+
   element,
+
   color,
-  profileId
+
+  profileId,
+
+  appId = null,
+
+  {
+
+    windowScope = false
+
+  } = {}
+
 ) {
 
   return setVariables(
+
     element,
+
     buildApplicationVariables(
+
       color,
-      profileId
+
+      profileId,
+
+      appId,
+
+      {
+
+        windowScope
+
+      }
+
     )
+
   );
 
 }
@@ -997,7 +1023,8 @@ export function createApplicationIcon(
   applyApplicationColors(
     element,
     app.color,
-    profileId
+    profileId,
+    app.id
   );
 
   element.append(
