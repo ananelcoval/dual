@@ -324,6 +324,36 @@ export function createWindowInterface({
 
   }
 
+  // ------------------------------------------------
+  // Application window presentation
+  // ------------------------------------------------
+
+  function supportsToggleableNavigation(view) {
+
+    return view.app.id === "gallery";
+
+  }
+
+  function formatWindowTitle(app, title) {
+
+    const value =
+
+      typeof title === "string" && title.trim()
+
+        ? title.trim()
+
+        : app.name;
+
+    if (app.id !== "gallery") {
+
+      return value;
+
+    }
+
+    return `${value.replace(/\.+$/, "")}.`;
+
+  }
+
   function getNavigationNodes(view) {
 
     const layout = view.content.querySelector(
@@ -471,7 +501,20 @@ export function createWindowInterface({
 
     if (!isViewVisible(view)) return;
 
-    if (!view.compactNavigation) return;
+    const toggleable =
+      supportsToggleableNavigation(view);
+
+    if (
+
+      !view.compactNavigation &&
+
+      !toggleable
+
+    ) {
+
+      return;
+
+    }
 
     const { sidebar, content } =
       getNavigationNodes(view);
@@ -483,25 +526,35 @@ export function createWindowInterface({
         "is-navigation-open"
       );
 
-    if (open) {
-
-      if (
-
-        content &&
-
-        !content.contains(sidebar) &&
-
-        !sidebar.contains(content)
-
-      ) {
-
-        restrictNavigationNode(view, content);
-
-      }
-
-    } else {
+    if (!open) {
 
       restrictNavigationNode(view, sidebar);
+
+      return;
+
+    }
+
+    // Desktop sidebars must not block content.
+
+    if (!view.compactNavigation) {
+
+      return;
+
+    }
+
+    // Compact navigation behaves as an overlay.
+
+    if (
+
+      content &&
+
+      !content.contains(sidebar) &&
+
+      !sidebar.contains(content)
+
+    ) {
+
+      restrictNavigationNode(view, content);
 
     }
 
@@ -662,17 +715,32 @@ export function createWindowInterface({
         "is-navigation-open"
       );
 
+    const toggleable =
+      supportsToggleableNavigation(view);
+
     const next = Boolean(
 
       open &&
 
       available &&
 
-      view.compactNavigation &&
+      (
+
+        view.compactNavigation ||
+
+        toggleable
+
+      ) &&
 
       isViewVisible(view)
 
     );
+
+    const overlay =
+
+      next &&
+
+      view.compactNavigation;
 
     if (next && !wasOpen) {
 
@@ -688,9 +756,13 @@ export function createWindowInterface({
 
     }
 
-    if (next) {
+    if (overlay) {
 
       placeNavigationBackdrop(view, layout);
+
+    } else {
+
+      restoreNavigationBackdrop(view);
 
     }
 
@@ -710,13 +782,24 @@ export function createWindowInterface({
 
     );
 
-    view.navigationBackdrop.hidden = !next;
+    view.navigationButton.setAttribute(
 
-    if (!next) {
+      "aria-label",
 
-      restoreNavigationBackdrop(view);
+      next
+        ? "Скрыть боковую панель"
+        : "Показать боковую панель"
 
-    }
+    );
+
+    view.navigationButton.title =
+
+      next
+        ? "Скрыть боковую панель"
+        : "Показать боковую панель";
+
+    view.navigationBackdrop.hidden =
+      !overlay;
 
     synchronizeNavigationRestrictions(view);
 
@@ -753,7 +836,9 @@ export function createWindowInterface({
     const { layout, sidebar } =
       getNavigationNodes(view);
 
-    const available = Boolean(layout && sidebar);
+    const available = Boolean(
+      layout && sidebar
+    );
 
     const previousCompact =
       view.compactNavigation;
@@ -763,6 +848,23 @@ export function createWindowInterface({
       available &&
 
       isCompactNavigation(view);
+
+    const toggleable =
+
+      available &&
+
+      supportsToggleableNavigation(view);
+
+    const navigationAvailable =
+
+      available &&
+
+      (compact || toggleable);
+
+    const wasOpen =
+      view.element.classList.contains(
+        "is-navigation-open"
+      );
 
     view.compactNavigation = compact;
 
@@ -774,9 +876,16 @@ export function createWindowInterface({
 
     );
 
-    view.navigationButton.hidden =
+    view.element.classList.toggle(
 
-      !available || !compact;
+      "has-toggleable-navigation",
+
+      toggleable
+
+    );
+
+    view.navigationButton.hidden =
+      !navigationAvailable;
 
     if (sidebar) {
 
@@ -798,59 +907,62 @@ export function createWindowInterface({
     } else {
 
       view.navigationButton.removeAttribute(
-
         "aria-controls"
-
       );
 
     }
 
-    if (
+    const shouldRemainOpen =
 
-      !available ||
+      navigationAvailable &&
 
-      !compact ||
+      isViewVisible(view) &&
 
-      !isViewVisible(view)
+      wasOpen;
 
-    ) {
+    setNavigationOpen(
 
-      setNavigationOpen(
+      view,
 
-        view,
+      shouldRemainOpen,
 
-        false,
+      {
 
-        {
-          restoreFocus: false,
-          moveFocus: false
-        }
+        restoreFocus: false,
 
-      );
-
-    } else {
-
-      if (
-
-        view.element.classList.contains(
-          "is-navigation-open"
-        )
-
-      ) {
-
-        placeNavigationBackdrop(view, layout);
+        moveFocus: false
 
       }
 
-      synchronizeNavigationRestrictions(view);
+    );
+
+    // If desktop navigation becomes an overlay,
+    // move focus away from the restricted content.
+
+    if (
+
+      !previousCompact &&
+
+      compact &&
+
+      shouldRemainOpen
+
+    ) {
+
+      focusNavigationSidebar(view);
 
     }
+
+    // Preserve the original navigation behavior
+    // for applications with permanent sidebars.
 
     if (
 
       previousCompact &&
 
       !compact &&
+
+      !toggleable &&
 
       document.activeElement ===
         view.navigationButton &&
@@ -951,7 +1063,9 @@ export function createWindowInterface({
 
       "is-compact-navigation",
 
-      "is-navigation-open"
+      "is-navigation-open",
+
+      "has-toggleable-navigation"
 
     );
 
@@ -1451,7 +1565,10 @@ export function createWindowInterface({
 
       id: `title-${state.id}`,
 
-      text: state.title || app.name
+      text: formatWindowTitle(
+        app,
+        state.title
+      )
 
     });
 
@@ -1483,7 +1600,9 @@ export function createWindowInterface({
 
       appIcon,
 
-      title
+      supportsToggleableNavigation(view)
+        ? null
+        : title
 
     );
 
@@ -1559,7 +1678,9 @@ export function createWindowInterface({
 
     const navigationButton = createIconButton(
 
-      "menu",
+      supportsToggleableNavigation(view)
+        ? "sidebar"
+        : "menu",
 
       "Навигация приложения",
 
@@ -1613,17 +1734,36 @@ export function createWindowInterface({
 
     );
 
+    const centeredHeader =
+      supportsToggleableNavigation(view);
+
+    if (centeredHeader) {
+
+      identity.append(navigationButton);
+
+    }
+
     const header = createElement(
 
       "header",
 
       {
-        className: "window-header"
+
+        className: centeredHeader
+
+          ? "window-header window-header-centered"
+
+          : "window-header"
+
       },
 
-      navigationButton,
+      centeredHeader
+        ? identity
+        : navigationButton,
 
-      identity,
+      centeredHeader
+        ? title
+        : identity,
 
       controls
 
@@ -1892,10 +2032,10 @@ export function createWindowInterface({
 
         if (
 
+          !view.compactNavigation ||
+
           !view.element.classList.contains(
-
             "is-navigation-open"
-
           )
 
         ) {
@@ -2090,8 +2230,10 @@ export function createWindowInterface({
 
     );
 
-    const nextTitle =
-      state.title || view.app.name;
+    const nextTitle = formatWindowTitle(
+      view.app,
+      state.title
+    );
 
     if (view.title.textContent !== nextTitle) {
 
@@ -2148,14 +2290,26 @@ export function createWindowInterface({
 
     }
 
-    // Navigation is available in narrow windows,
-    // not only in fullscreen mode.
+    // Preserve desktop navigation when resizing
+    // or maximizing a toggleable application.
 
     if (
 
       !visible ||
 
-      previous?.mode !== state.mode
+      (
+
+        previous?.mode !== state.mode &&
+
+        (
+
+          view.compactNavigation ||
+
+          !supportsToggleableNavigation(view)
+
+        )
+
+      )
 
     ) {
 
@@ -2481,7 +2635,11 @@ export function createWindowInterface({
 
         view.app.color,
 
-        view.profileId
+        view.profileId,
+
+        view.app.id,
+
+        { windowScope: true }
 
       );
 
@@ -2564,18 +2722,28 @@ export function createWindowInterface({
 
     }
 
-    setNavigationOpen(
+    if (
 
-      view,
+      view.compactNavigation ||
 
-      false,
+      !supportsToggleableNavigation(view)
 
-      {
-        restoreFocus: false,
-        moveFocus: false
-      }
+    ) {
 
-    );
+      setNavigationOpen(
+
+        view,
+
+        false,
+
+        {
+          restoreFocus: false,
+          moveFocus: false
+        }
+
+      );
+
+    }
 
     perform(() => windows.focus(view.id));
 
@@ -3049,7 +3217,11 @@ export function createWindowInterface({
 
             view.app.color,
 
-            view.profileId
+            view.profileId,
+
+            view.app.id,
+
+            { windowScope: true }
 
           );
 
