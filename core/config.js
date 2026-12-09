@@ -1617,6 +1617,193 @@ export const CONFIG = {
 
 
   // ------------------------------------------------
+  // Application appearance
+  // ------------------------------------------------
+
+  applicationAppearance: {
+    enabled: false,
+
+    schemaVersion: 1,
+
+    storageProvider: "local",
+
+    storageScope: "system",
+
+    storageKey: "appearance/applications",
+
+    profiles: [
+      "ananel",
+      "milena"
+    ],
+
+    defaultMode: "inherit",
+
+    modes: {
+      inherit: "inherit",
+      profile: "profile",
+      brand: "brand"
+    },
+
+    policy: {
+      preserveApplicationIdentity: true,
+
+      inheritSystemTypography: true,
+
+      inheritSystemMotionSettings: true,
+
+      inheritSystemAccessibility: true,
+
+      inheritSeasonalColors: false,
+
+      independentProfilePalettes: true,
+
+      separateAppearanceFromAvailability: true,
+
+      allowUserOverrides: true,
+
+      preserveUserOverridesOnUpdate: true,
+
+      allowProfileReset: true,
+
+      allowApplicationReset: true,
+
+      requireValidColorValues: true,
+
+      requireReadableContrast: true,
+
+      preserveUnknownApplications: true,
+
+      allowGlobalThemeMutation: false
+    },
+
+    window: {
+      applyPaletteToWindow: true,
+
+      applyPaletteToApplicationContent: true,
+
+      preserveExistingWindowGeometry: true,
+
+      preserveExistingWindowControls: true,
+
+      preserveExistingWindowAnimations: true,
+
+      preserveExistingWindowLoading: true,
+
+      useApplicationScopedVariables: true,
+
+      title: {
+        enabled: true,
+
+        alignment: "center",
+
+        typography: "system-heading",
+
+        color: "#FFFFFF",
+
+        trailingPeriod: true,
+
+        allowSectionTitle: true
+      },
+
+      icon: {
+        inheritSystemSize: true,
+
+        inheritSystemBackground: true,
+
+        inheritSystemStroke: true
+      }
+    },
+
+    palette: {
+      requiredFields: [
+        "accent",
+        "background"
+      ],
+
+      derivedFields: [
+        "surface",
+        "softAccent",
+        "border",
+        "text",
+        "mutedText",
+        "onAccent"
+      ],
+
+      deriveMissingFields: true,
+
+      fallbackToProfileTheme: true
+    },
+
+    applications: {
+
+      settings: {
+        mode: "profile",
+
+        palettes: {
+
+          ananel: {
+            accent: "#535657"
+          },
+
+          milena: {
+            accent: "#646260"
+          }
+        }
+      },
+
+      gallery: {
+        mode: "profile",
+
+        palettes: {
+
+          ananel: {
+            accent: "#244B54",
+
+            background: "#F3EEE3"
+          },
+
+          milena: {
+            accent: "#547D85",
+
+            background: "#FBF7F0"
+          }
+        }
+      },
+
+      sole: {
+        mode: "brand",
+
+        palettes: {
+
+          ananel: {
+            accent: "#5C1616"
+          },
+
+          milena: {
+            accent: "#5C1616"
+          }
+        }
+      },
+
+      extra: {
+        mode: "brand",
+
+        palettes: {
+
+          ananel: {
+            accent: "#5F3F52"
+          },
+
+          milena: {
+            accent: "#5F3F52"
+          }
+        }
+      }
+    }
+  },
+
+
+  // ------------------------------------------------
   // Illustration architecture
   // ------------------------------------------------
 
@@ -2283,6 +2470,8 @@ export const CONFIG = {
     automaticSessionBreak: true,
 
     // Appearance features
+
+    applicationAppearance: false,
 
     calendarAppearance: true,
 
