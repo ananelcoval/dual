@@ -2,7 +2,7 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Import Engine
-   Version 1.2.1
+   Version 1.3.0
 ================================================== */
 
 import {
@@ -21,7 +21,9 @@ import mediaRegistry from "./media-registry.js";
 
 import {
 
-  MEDIA_STATUS
+  MEDIA_STATUS,
+
+  normalizeMediaOwnerScope
 
 } from "./media-model.js";
 
@@ -37,7 +39,7 @@ import {
   createDuplicateDetector
 } from "./duplicates.js";
 
-export const IMPORT_ENGINE_VERSION = "1.2.1";
+export const IMPORT_ENGINE_VERSION = "1.3.0";
 
 function fail(message, code) {
 
@@ -129,6 +131,8 @@ export function createImportEngine({
 
       mode = "smart",
 
+      ownerScope = "shared",
+
       requireTransparency = true,
 
       allowOpaque = false,
@@ -179,6 +183,8 @@ export function createImportEngine({
       originalName,
 
       visibility,
+
+      ownerScope: normalizeMediaOwnerScope(ownerScope),
 
       mode,
 
@@ -333,6 +339,32 @@ export function createImportEngine({
 
       // Recover an already completed preparation.
 
+      if (
+
+        record &&
+
+        normalizeMediaOwnerScope(
+
+          record.media.ownerScope
+
+        ) !== normalizeMediaOwnerScope(
+
+          job.job.ownerScope
+
+        )
+
+      ) {
+
+        fail(
+
+          "Принадлежность изображения не совпадает.",
+
+          "MEDIA_OWNER_SCOPE_MISMATCH"
+
+        );
+
+      }       
+
       if (record && record.media.status !== MEDIA_STATUS.LOCAL) {
 
         await validatePrepared(record, local);
@@ -459,6 +491,10 @@ export function createImportEngine({
 
           visibility: job.job.visibility,
 
+          ownerScope: normalizeMediaOwnerScope(
+            job.job.ownerScope
+          ),
+
           original: result.original
 
         });
@@ -562,6 +598,8 @@ export function createImportEngine({
 
       visibility = "private",
 
+      ownerScope = "shared",
+       
       mode = "smart",
 
       requireTransparency = true,
@@ -591,6 +629,8 @@ export function createImportEngine({
       let failed = 0;
       const seen = new Map();
 
+      const owner = normalizeMediaOwnerScope(ownerScope);
+       
       if (!["report", "allow"].includes(duplicatePolicy)) {
 
         fail(
@@ -620,6 +660,8 @@ export function createImportEngine({
 
                 visibility,
 
+                ownerScope: owner,
+                 
                 mode,
 
                 requireTransparency,
@@ -686,6 +728,8 @@ export function createImportEngine({
 
                 visibility,
 
+                ownerScope: owner,
+                 
                 mode,
 
                 requireTransparency,
@@ -727,7 +771,9 @@ export function createImportEngine({
               {
 
                 visibility,
-
+                 
+                ownerScope: owner,
+                 
                 mode,
 
                 requireTransparency,
