@@ -1,0 +1,4213 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+
+  <meta name="robots" content="noindex, nofollow">
+
+  <title>DUAL. — Hosting System Events</title>
+
+  <link rel="stylesheet" href="../diagnostics.css">
+
+  <style>
+
+    .event-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 16px 0;
+    }
+
+    .event-result {
+      display: grid;
+      grid-template-columns: 42px 1fr auto;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid rgba(128,128,128,.18);
+    }
+
+    .event-result.is-passed {
+      color: #428467;
+    }
+
+    .event-result.is-failed {
+      color: #B64B4B;
+    }
+
+    .event-detail {
+      grid-column: 2 / -1;
+      font-size: 12px;
+      overflow-wrap: anywhere;
+    }
+
+    .event-log {
+      max-height: 340px;
+      overflow: auto;
+      font-family: monospace;
+      font-size: 12px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      padding: 16px;
+      background: rgba(128,128,128,.06);
+      border-radius: 8px;
+    }
+
+    #report {
+      width: 100%;
+      min-height: 360px;
+      box-sizing: border-box;
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+<main class="diagnostics-shell">
+
+  <header class="diagnostics-header">
+
+    <div>
+
+      <div class="brand">DUAL.</div>
+
+      <div class="eyebrow">
+        Hosting / Integration
+      </div>
+
+      <h1 class="diagnostics-title">
+        System Events
+      </h1>
+
+      <p class="diagnostics-subtitle">
+        Подтверждённые изменения, системные события
+        и управление подписками.
+      </p>
+
+    </div>
+
+    <a class="button secondary" href="./index.html">
+      Hosting Diagnostics
+    </a>
+
+  </header>
+
+  <section class="summary">
+
+    <div class="metric is-passed">
+
+      <div class="metric-label">PASS</div>
+
+      <div class="metric-value" id="passed">0</div>
+
+    </div>
+
+    <div class="metric is-failed">
+
+      <div class="metric-label">FAIL</div>
+
+      <div class="metric-value" id="failed">0</div>
+
+    </div>
+
+    <div class="metric">
+
+      <div class="metric-label">События</div>
+
+      <div class="metric-value" id="eventCount">0</div>
+
+    </div>
+
+    <div class="metric">
+
+      <div class="metric-label">Время</div>
+
+      <div class="metric-value" id="duration">—</div>
+
+    </div>
+
+  </section>
+
+  <section class="control-panel">
+
+    <p>
+
+      Проверяются реальные системные события,
+      подтверждённые записи Storage Gateway,
+      транзакции IndexedDB и отменённые операции.
+
+      Рабочие репозитории, фотографии и настройки
+      не изменяются.
+
+    </p>
+
+    <div class="event-actions">
+
+      <button class="button" id="run">
+        Запустить тесты
+      </button>
+
+      <button class="button secondary" id="copy">
+        Скопировать отчёт
+      </button>
+
+    </div>
+
+  </section>
+
+  <div class="message" id="message" role="status">
+
+    Диагностика готова.
+
+  </div>
+
+  <section class="section">
+
+    <h2 class="section-title">
+      Результаты
+    </h2>
+
+    <div id="results"></div>
+
+  </section>
+
+  <section class="section">
+
+    <h2 class="section-title">
+      Журнал событий
+    </h2>
+
+    <pre class="event-log" id="eventLog"></pre>
+
+  </section>
+
+  <section class="section">
+
+    <h2 class="section-title">
+      Диагностический отчёт
+    </h2>
+
+    <textarea
+
+      id="report"
+
+      class="report-output"
+
+      readonly
+
+    ></textarea>
+
+  </section>
+
+  <footer class="diagnostics-footer">
+
+    <span>DUAL. / Hosting / System Events</span>
+
+    <span>Version 1.0.0</span>
+
+  </footer>
+
+</main>
+
+<script type="module">
+
+  import {
+
+    EVENTS,
+
+    emit,
+
+    on,
+
+    getEventNames,
+
+    isRegisteredEvent
+
+  } from "../../core/events.js";
+
+  import {
+
+    registerAdapter,
+
+    write,
+
+    readRecord,
+
+    remove
+
+  } from "../../core/storage.js";
+
+  import {
+
+    createHostingEventBridge,
+
+    HOSTING_EVENTS_VERSION
+
+  } from "../../engines/hosting/events.js";
+
+  import {
+
+    createLocalMediaStore
+
+  } from "../../engines/hosting/local-media.js";
+
+  import {
+
+    createMediaRegistry
+
+  } from "../../engines/hosting/media-registry.js";
+
+  import {
+
+    createUploadQueue
+
+  } from "../../engines/hosting/upload-queue.js";
+
+  import {
+
+    createImportEngine
+
+  } from "../../engines/hosting/import-engine.js";
+
+  import {
+
+    createHostingMetadataAdapter
+
+  } from "../../engines/hosting/metadata-storage.js";
+
+  import {
+
+    calculateImageHash
+
+  } from "../../engines/hosting/processing.js";
+
+  /* ==============================================
+     Configuration
+  ============================================== */
+
+  const VERSION = "1.0.0";
+
+  const $ = id => document.getElementById(id);
+
+  const EVENT_NAMES = [
+
+    EVENTS.MEDIA_CHANGED,
+
+    EVENTS.MEDIA_OPTIMIZED,
+
+    EVENTS.MEDIA_UPLOAD_STARTED,
+
+    EVENTS.MEDIA_UPLOAD_COMPLETED,
+
+    EVENTS.MEDIA_UPLOAD_FAILED,
+
+    EVENTS.HOSTING_CHANGED,
+
+    EVENTS.UPLOAD_QUEUE_CHANGED,
+
+    EVENTS.PUBLIC_URL_CHANGED,
+
+    EVENTS.HOSTING_BINARY_CHANGED,
+
+    EVENTS.HOSTING_PUBLICATION_CHANGED
+
+  ];
+
+  const SHA = "a".repeat(64);
+
+  const NEXT_SHA = "b".repeat(64);
+
+  const REMOTE_SHA = "c".repeat(40);
+
+  const SECRET = "DIAGNOSTIC_SECRET_MUST_NOT_LEAK";
+
+  const PRIVATE_FILENAME = "private-diagnostic-name.png";
+
+  const PRIVATE_URL =
+
+    "https://example.invalid/private-diagnostic.png";
+
+  let busy = false;
+
+  let results = [];
+
+  let events = [];
+
+  let metrics = {};
+
+  let durationMs = null;
+
+  let startedAt = null;
+
+  let finishedAt = null;
+
+  let cleanupComplete = false;
+
+  let storageIntegrity = false;
+
+  let fixture = null;
+
+  /* ==============================================
+     Assertions
+  ============================================== */
+
+  function assert(condition, message = "Assertion failed") {
+
+    if (!condition) {
+
+      throw new Error(message);
+
+    }
+
+  }
+
+  async function rejects(operation, code = null) {
+
+    let error = null;
+
+    try {
+
+      await operation();
+
+    } catch (value) {
+
+      error = value;
+
+    }
+
+    assert(error, "Ожидалось отклонение операции.");
+
+    if (code) {
+
+      assert(
+
+        error.code === code ||
+
+        error.name === code,
+
+        `Ожидалось ${code}, получено ${error.code || error.name}`
+
+      );
+
+    }
+
+    return error;
+
+  }
+
+  async function test(name, operation) {
+
+    const started = performance.now();
+
+    try {
+
+      const detail = await operation();
+
+      results.push({
+
+        id: results.length + 1,
+
+        name,
+
+        status: "PASS",
+
+        durationMs: Math.round(
+
+          performance.now() - started
+
+        ),
+
+        detail: detail ?? null
+
+      });
+
+      render();
+
+      return true;
+
+    } catch (error) {
+
+      results.push({
+
+        id: results.length + 1,
+
+        name,
+
+        status: "FAIL",
+
+        durationMs: Math.round(
+
+          performance.now() - started
+
+        ),
+
+        code: error?.code || error?.name || "TEST_FAILED",
+
+        message: String(error?.message || error)
+
+      });
+
+      render();
+
+      return false;
+
+    }
+
+  }
+
+  function countEvents(name) {
+
+    return events.filter(
+
+      event => event.name === name
+
+    ).length;
+
+  }
+
+  function lastEvent(name) {
+
+    return events
+
+      .filter(event => event.name === name)
+
+      .at(-1)?.detail || null;
+
+  }
+
+  function assertEventCount(name, before, delta = 1) {
+
+    assert(
+
+      countEvents(name) === before + delta,
+
+      `Неожиданное количество событий ${name}`
+
+    );
+
+  }
+
+  function assertNoEvents(before) {
+
+    assert(
+
+      events.length === before,
+
+      "Операция не должна была создавать событие."
+
+    );
+
+  }
+
+  /* ==============================================
+     Storage isolation
+  ============================================== */
+
+  function snapshotStorage() {
+
+    const snapshot = new Map();
+
+    for (let index = 0; index < localStorage.length; index++) {
+
+      const key = localStorage.key(index);
+
+      if (key !== null) {
+
+        snapshot.set(
+
+          key,
+
+          localStorage.getItem(key)
+
+        );
+
+      }
+
+    }
+
+    return snapshot;
+
+  }
+
+  function compareStorage(before, after) {
+
+    const added = [...after.keys()].filter(
+
+      key => !before.has(key)
+
+    );
+
+    const removed = [...before.keys()].filter(
+
+      key => !after.has(key)
+
+    );
+
+    const changed = [...before.keys()].filter(
+
+      key =>
+
+        after.has(key) &&
+
+        before.get(key) !== after.get(key)
+
+    );
+
+    return {
+
+      added,
+
+      removed,
+
+      changed,
+
+      unchanged:
+
+        added.length === 0 &&
+
+        removed.length === 0 &&
+
+        changed.length === 0
+
+    };
+
+  }
+
+  function deleteDatabase(name) {
+
+    assert(
+
+      name.startsWith("dual.diagnostics.events."),
+
+      "Удаление недиагностической базы запрещено."
+
+    );
+
+    return new Promise((resolve, reject) => {
+
+      const request = indexedDB.deleteDatabase(name);
+
+      request.onsuccess = () => resolve();
+
+      request.onerror = () => reject(request.error);
+
+      request.onblocked = () => reject(
+
+        new Error("Диагностическая база заблокирована.")
+
+      );
+
+    });
+
+  }
+
+  /* ==============================================
+     Synthetic image
+  ============================================== */
+
+  async function createImage(color = "#547565") {
+
+    const canvas = document.createElement("canvas");
+
+    canvas.width = 160;
+
+    canvas.height = 160;
+
+    try {
+
+      const context = canvas.getContext("2d");
+
+      assert(context);
+
+      context.clearRect(0, 0, 160, 160);
+
+      context.fillStyle = color;
+
+      context.fillRect(20, 20, 120, 120);
+
+      const blob = await new Promise((resolve, reject) => {
+
+        canvas.toBlob(value => {
+
+          if (value) resolve(value);
+
+          else reject(new Error("PNG encoding failed"));
+
+        }, "image/png");
+
+      });
+
+      return new File(
+
+        [blob],
+
+        PRIVATE_FILENAME,
+
+        { type: "image/png" }
+
+      );
+
+    } finally {
+
+      canvas.width = 0;
+
+      canvas.height = 0;
+
+    }
+
+  }
+
+  async function createProcessedResult(original) {
+
+    const blob = await createImage("#78434B");
+
+    const originalHash = await calculateImageHash(original);
+
+    const processedHash = await calculateImageHash(blob);
+
+    return {
+
+      blob,
+
+      original: {
+
+        size: original.size,
+
+        mimeType: original.type,
+
+        sha256: originalHash,
+
+        width: 160,
+
+        height: 160,
+
+        hasAlpha: true
+
+      },
+
+      processed: {
+
+        size: blob.size,
+
+        mimeType: blob.type,
+
+        sha256: processedHash,
+
+        width: 160,
+
+        height: 160,
+
+        hasAlpha: true
+
+      }
+
+    };
+
+  }
+
+  /* ==============================================
+     In-memory metadata adapter
+  ============================================== */
+
+  function createMemoryAdapter() {
+
+    const records = new Map();
+
+    let failNextWrite = false;
+
+    return {
+
+      async read(key) {
+
+        return structuredClone(
+
+          records.get(key) || null
+
+        );
+
+      },
+
+      async write(key, record) {
+
+        if (failNextWrite) {
+
+          failNextWrite = false;
+
+          throw new Error("Diagnostic write failure");
+
+        }
+
+        records.set(
+
+          key,
+
+          structuredClone(record)
+
+        );
+
+        return structuredClone(record);
+
+      },
+
+      async remove(key) {
+
+        records.delete(key);
+
+      },
+
+      async list(prefix = "") {
+
+        return [...records.keys()]
+
+          .filter(key => key.startsWith(prefix));
+
+      },
+
+      failNext() {
+
+        failNextWrite = true;
+
+      },
+
+      size() {
+
+        return records.size;
+
+      },
+
+      clear() {
+
+        records.clear();
+
+      }
+
+    };
+
+  }
+
+  /* ==============================================
+     Isolated diagnostic fixture
+  ============================================== */
+
+  function createFixture() {
+
+    const uuid = crypto.randomUUID();
+
+    const provider =
+
+      `diagnostic-events-${uuid}`;
+
+    const otherProvider =
+
+      `diagnostic-events-other-${uuid}`;
+
+    const importProvider =
+
+      `diagnostic-events-import-${uuid}`;
+
+    const binaryName =
+
+      `dual.diagnostics.events.binary.${uuid}`;
+
+    const silentName =
+
+      `dual.diagnostics.events.silent.${uuid}`;
+
+    const listenerFailureName =
+
+      `dual.diagnostics.events.listener-failure.${uuid}`;
+
+    const metadataName =
+
+      `dual.diagnostics.events.metadata.${uuid}`;
+
+    const adapter = createMemoryAdapter();
+
+    const otherAdapter = createMemoryAdapter();
+
+    registerAdapter(
+
+      provider,
+
+      adapter,
+
+      { visibility: "private", writable: true }
+
+    );
+
+    registerAdapter(
+
+      otherProvider,
+
+      otherAdapter,
+
+      { visibility: "private", writable: true }
+
+    );
+
+    const metadata = createHostingMetadataAdapter({
+
+      databaseName: metadataName
+
+    });
+
+    registerAdapter(
+
+      importProvider,
+
+      metadata,
+
+      {
+
+        visibility: "private",
+
+        writable: true,
+
+        type: "indexeddb",
+
+        capabilities: {
+
+          atomicRevisionCheck: true
+
+        }
+
+      }
+
+    );
+
+    const bridge = createHostingEventBridge({
+
+      provider
+
+    });
+
+    const importBridge = createHostingEventBridge({
+
+      provider: importProvider
+
+    });
+
+    let activeBridge = bridge;
+
+    const binaryChanges = [];
+
+    const files = createLocalMediaStore({
+
+      databaseName: binaryName,
+
+      onChange(detail) {
+
+        binaryChanges.push(
+
+          structuredClone(detail)
+
+        );
+
+        activeBridge.notifyBinaryChanged(detail);
+
+      }
+
+    });
+
+    const silentFiles = createLocalMediaStore({
+
+      databaseName: silentName
+
+    });
+
+    const listenerFailureFiles = createLocalMediaStore({
+
+      databaseName: listenerFailureName,
+
+      onChange() {
+
+        throw new Error("Intentional listener failure");
+
+      }
+
+    });
+
+    const registry = createMediaRegistry({
+
+      provider: importProvider,
+
+      index: metadata
+
+    });
+
+    const queue = createUploadQueue({
+
+      provider: importProvider,
+
+      index: metadata
+
+    });
+
+    const importer = createImportEngine({
+
+      media: registry,
+
+      queue,
+
+      files,
+
+      defaultDuplicatePolicy: "report",
+
+      lock: operation => operation()
+
+    });
+
+    const subscriptions = [];
+
+    function captureEvents() {
+
+      for (const name of EVENT_NAMES) {
+
+        subscriptions.push(
+
+          on(name, detail => {
+
+            events.push({
+
+              name,
+
+              detail: structuredClone(detail)
+
+            });
+
+          })
+
+        );
+
+      }
+
+    }
+
+    function useBridge(value) {
+
+      activeBridge = value;
+
+    }
+
+    async function close() {
+
+      bridge.destroy();
+
+      importBridge.destroy();
+
+      while (subscriptions.length) {
+
+        subscriptions.pop()();
+
+      }
+
+      const errors = [];
+
+      for (const item of [
+
+        files,
+
+        silentFiles,
+
+        listenerFailureFiles,
+
+        metadata
+
+      ]) {
+
+        try {
+
+          await item.close();
+
+        } catch (error) {
+
+          errors.push(error.message);
+
+        }
+
+      }
+
+      adapter.clear();
+
+      otherAdapter.clear();
+
+      for (const name of [
+
+        binaryName,
+
+        silentName,
+
+        listenerFailureName,
+
+        metadataName
+
+      ]) {
+
+        try {
+
+          await deleteDatabase(name);
+
+        } catch (error) {
+
+          errors.push(error.message);
+
+        }
+
+      }
+
+      assert(errors.length === 0, errors.join("; "));
+
+    }
+
+    return {
+
+      provider,
+
+      otherProvider,
+
+      importProvider,
+
+      adapter,
+
+      otherAdapter,
+
+      metadata,
+
+      bridge,
+
+      importBridge,
+
+      files,
+
+      silentFiles,
+
+      listenerFailureFiles,
+
+      registry,
+
+      queue,
+
+      importer,
+
+      binaryChanges,
+
+      captureEvents,
+
+      useBridge,
+
+      close
+
+    };
+
+  }
+
+  /* ==============================================
+     Metadata helpers
+  ============================================== */
+
+  function recordKey(kind, id) {
+
+    return `hosting/${kind}/${id}`;
+
+  }
+
+  function createMediaData(id, overrides = {}) {
+
+    return {
+
+      id,
+
+      name: PRIVATE_FILENAME,
+
+      originalName: PRIVATE_FILENAME,
+
+      visibility: "private",
+
+      status: "draft",
+
+      original: null,
+
+      processed: null,
+
+      destination: null,
+
+      diagnosticToken: SECRET,
+
+      diagnosticURL: PRIVATE_URL,
+
+      ...overrides
+
+    };
+
+  }
+
+  async function saveRecord(
+
+    kind,
+
+    id,
+
+    value,
+
+    options = {}
+
+  ) {
+
+    const provider =
+
+      options.provider || fixture.provider;
+
+    return write(
+
+      recordKey(kind, id),
+
+      value,
+
+      {
+
+        provider,
+
+        scope: "system",
+
+        visibility: "private",
+
+        schemaVersion: 1,
+
+        source: "hosting",
+
+        ...options
+
+      }
+
+    );
+
+  }
+
+  async function loadRecord(kind, id) {
+
+    return readRecord(
+
+      recordKey(kind, id),
+
+      {
+
+        provider: fixture.provider,
+
+        scope: "system"
+
+      }
+
+    );
+
+  }
+
+  async function changeMedia(id, patch) {
+
+    const previous = await loadRecord("media", id);
+
+    assert(previous);
+
+    return saveRecord(
+
+      "media",
+
+      id,
+
+      {
+
+        ...previous.data,
+
+        ...patch
+
+      },
+
+      {
+
+        expectedRevision: previous.revision
+
+      }
+
+    );
+
+  }
+
+  async function deleteRecord(kind, id) {
+
+    const previous = await loadRecord(kind, id);
+
+    return remove(
+
+      recordKey(kind, id),
+
+      {
+
+        provider: fixture.provider,
+
+        scope: "system",
+
+        confirmed: true,
+
+        expectedRevision: previous?.revision ?? 0,
+
+        source: "hosting"
+
+      }
+
+    );
+
+  }
+
+  /* ==============================================
+     Main diagnostics
+  ============================================== */
+
+  async function runTests() {
+
+    if (busy) return;
+
+    busy = true;
+
+    $("run").disabled = true;
+
+    results = [];
+
+    events = [];
+
+    metrics = {};
+
+    cleanupComplete = false;
+
+    storageIntegrity = false;
+
+    durationMs = null;
+
+    startedAt = new Date().toISOString();
+
+    finishedAt = null;
+
+    const started = performance.now();
+
+    const storageBefore = snapshotStorage();
+
+    const privateId = `media-${crypto.randomUUID()}`;
+
+    const publicId = `media-${crypto.randomUUID()}`;
+
+    const binaryId = `media-${crypto.randomUUID()}`;
+
+    const ignoredId = `media-${crypto.randomUUID()}`;
+
+    let original = null;
+
+    let processedResult = null;
+
+    let initialBridgeMetrics = null;
+
+    let importEventStart = null;
+
+    $("message").textContent =
+
+      "Выполняется диагностика…";
+
+    try {
+
+      fixture = createFixture();
+
+      const {
+
+        bridge,
+
+        importBridge,
+
+        files,
+
+        silentFiles,
+
+        listenerFailureFiles
+
+      } = fixture;
+
+      fixture.captureEvents();
+
+      /* ==========================================
+         01. Event registry
+      ========================================== */
+
+      await test("Registry / Hosting events version", () => {
+
+        assert(HOSTING_EVENTS_VERSION === "1.0.0");
+
+      });
+
+      await test("Registry / All ten events registered", () => {
+
+        assert(EVENT_NAMES.length === 10);
+
+        assert(
+
+          EVENT_NAMES.every(name =>
+
+            typeof name === "string" &&
+
+            isRegisteredEvent(name)
+
+          )
+
+        );
+
+      });
+
+      await test("Registry / No duplicate hosting event names", () => {
+
+        assert(
+
+          new Set(EVENT_NAMES).size ===
+
+          EVENT_NAMES.length
+
+        );
+
+        const names = getEventNames();
+
+        assert(new Set(names).size === names.length);
+
+      });
+
+      await test("Registry / Existing event bus preserved", () => {
+
+        let called = false;
+
+        const dispose = on(
+
+          "dual:diagnostic-hosting-contract",
+
+          detail => {
+
+            called = detail.value === 1;
+
+          }
+
+        );
+
+        try {
+
+          emit(
+
+            "dual:diagnostic-hosting-contract",
+
+            { value: 1 }
+
+          );
+
+          assert(called);
+
+        } finally {
+
+          dispose();
+
+        }
+
+      });
+
+      /* ==========================================
+         02. Initialization
+      ========================================== */
+
+      await test("Lifecycle / Initially inactive", () => {
+
+        const state = bridge.getDiagnostics();
+
+        assert(state.initialized === false);
+
+        assert(state.subscriptionCount === 0);
+
+      });
+
+      await test("Lifecycle / Initialize seven subscriptions", () => {
+
+        const state = bridge.initialize();
+
+        assert(state.initialized === true);
+
+        assert(state.subscriptionCount === 7);
+
+        assert(state.provider === fixture.provider);
+
+      });
+
+      await test("Lifecycle / Initialization is idempotent", () => {
+
+        const before = bridge.getDiagnostics();
+
+        bridge.initialize();
+
+        const after = bridge.getDiagnostics();
+
+        assert(after.subscriptionCount === 7);
+
+        assert(after.generation === before.generation);
+
+      });
+
+      /* ==========================================
+         03. Confirmed metadata changes
+      ========================================== */
+
+      await test("Metadata / Creation event after committed write", async () => {
+
+        const before = countEvents(EVENTS.MEDIA_CHANGED);
+
+        const saved = await saveRecord(
+
+          "media",
+
+          privateId,
+
+          createMediaData(privateId),
+
+          { expectedRevision: 0 }
+
+        );
+
+        assertEventCount(EVENTS.MEDIA_CHANGED, before);
+
+        const event = lastEvent(EVENTS.MEDIA_CHANGED);
+
+        assert(event.mediaId === privateId);
+
+        assert(event.operation === "create");
+
+        assert(event.revision === saved.revision);
+
+        assert(event.previousRevision === null);
+
+        assert(event.status === "draft");
+
+        assert(event.visibility === "private");
+
+        const persisted = await loadRecord(
+
+          "media",
+
+          privateId
+
+        );
+
+        assert(persisted.revision === event.revision);
+
+      });
+
+      await test("Metadata / Update revision and stable reference", async () => {
+
+        const before = countEvents(EVENTS.MEDIA_CHANGED);
+
+        const result = await changeMedia(privateId, {
+
+          name: "Renamed diagnostic image"
+
+        });
+
+        assertEventCount(EVENTS.MEDIA_CHANGED, before);
+
+        const event = lastEvent(EVENTS.MEDIA_CHANGED);
+
+        assert(event.operation === "update");
+
+        assert(event.revision === result.revision);
+
+        assert(event.previousRevision === result.revision - 1);
+
+        assert(event.reference === `media:${privateId}`);
+
+      });
+
+      await test("Metadata / Read operation emits no change", async () => {
+
+        const before = events.length;
+
+        assert(await loadRecord("media", privateId));
+
+        assertNoEvents(before);
+
+      });
+
+      await test("Metadata / Failed revision check emits no event", async () => {
+
+        const before = events.length;
+
+        await rejects(
+
+          () => saveRecord(
+
+            "media",
+
+            privateId,
+
+            createMediaData(privateId),
+
+            { expectedRevision: 0 }
+
+          ),
+
+          "REVISION_CONFLICT"
+
+        );
+
+        assertNoEvents(before);
+
+      });
+
+      await test("Metadata / Failed adapter write emits no event", async () => {
+
+        const before = events.length;
+
+        const saved = await loadRecord("media", privateId);
+
+        fixture.adapter.failNext();
+
+        await rejects(
+
+          () => changeMedia(privateId, {
+
+            name: "Must not be persisted"
+
+          })
+
+        );
+
+        assertNoEvents(before);
+
+        const after = await loadRecord("media", privateId);
+
+        assert(after.revision === saved.revision);
+
+        assert(after.data.name === saved.data.name);
+
+      });
+
+      /* ==========================================
+         04. Processing notifications
+      ========================================== */
+
+      await test("Processing / Processed image emits optimization event", async () => {
+
+        const before = countEvents(EVENTS.MEDIA_OPTIMIZED);
+
+        await changeMedia(privateId, {
+
+          status: "queued",
+
+          processed: {
+
+            sha256: SHA,
+
+            size: 500,
+
+            mimeType: "image/png"
+
+          }
+
+        });
+
+        assertEventCount(EVENTS.MEDIA_OPTIMIZED, before);
+
+        const event = lastEvent(EVENTS.MEDIA_OPTIMIZED);
+
+        assert(event.mediaId === privateId);
+
+        assert(event.status === "queued");
+
+      });
+
+      await test("Processing / Metadata rename does not repeat optimization", async () => {
+
+        const before = countEvents(EVENTS.MEDIA_OPTIMIZED);
+
+        await changeMedia(privateId, {
+
+          name: "Another diagnostic name"
+
+        });
+
+        assertEventCount(EVENTS.MEDIA_OPTIMIZED, before, 0);
+
+      });
+
+      await test("Processing / New processed hash emits optimization event", async () => {
+
+        const before = countEvents(EVENTS.MEDIA_OPTIMIZED);
+
+        await changeMedia(privateId, {
+
+          processed: {
+
+            sha256: NEXT_SHA,
+
+            size: 400,
+
+            mimeType: "image/png"
+
+          }
+
+        });
+
+        assertEventCount(EVENTS.MEDIA_OPTIMIZED, before);
+
+      });
+
+      /* ==========================================
+         05. Publication events
+      ========================================== */
+
+      await test("Publication / Public record creation", async () => {
+
+        await saveRecord(
+
+          "media",
+
+          publicId,
+
+          createMediaData(publicId, {
+
+            visibility: "public",
+
+            status: "queued",
+
+            processed: {
+
+              sha256: SHA
+
+            }
+
+          }),
+
+          { expectedRevision: 0 }
+
+        );
+
+        const event = lastEvent(EVENTS.MEDIA_CHANGED);
+
+        assert(event.visibility === "public");
+
+        assert(event.mediaId === publicId);
+
+      });
+
+      await test("Publication / Upload started event", async () => {
+
+        const before = countEvents(EVENTS.MEDIA_UPLOAD_STARTED);
+
+        await changeMedia(publicId, {
+
+          status: "uploading"
+
+        });
+
+        assertEventCount(EVENTS.MEDIA_UPLOAD_STARTED, before);
+
+        const event = lastEvent(EVENTS.MEDIA_UPLOAD_STARTED);
+
+        assert(event.previousStatus === "queued");
+
+        assert(event.status === "uploading");
+
+      });
+
+      await test("Publication / Unchanged uploading status does not duplicate start", async () => {
+
+        const before = countEvents(EVENTS.MEDIA_UPLOAD_STARTED);
+
+        await changeMedia(publicId, {
+
+          name: "Uploading diagnostic record"
+
+        });
+
+        assertEventCount(EVENTS.MEDIA_UPLOAD_STARTED, before, 0);
+
+      });
+
+      await test("Publication / Verification is not completion", async () => {
+
+        const before = countEvents(EVENTS.MEDIA_UPLOAD_COMPLETED);
+
+        await changeMedia(publicId, {
+
+          status: "verifying"
+
+        });
+
+        assertEventCount(EVENTS.MEDIA_UPLOAD_COMPLETED, before, 0);
+
+      });
+
+      await test("Publication / Confirmed publication emits completion", async () => {
+
+        const before = countEvents(EVENTS.MEDIA_UPLOAD_COMPLETED);
+
+        await changeMedia(publicId, {
+
+          status: "published",
+
+          destination: {
+
+            storageId: "media-01",
+
+            path: "images/diagnostic.png",
+
+            sha: REMOTE_SHA,
+
+            verifiedAt: new Date().toISOString()
+
+          }
+
+        });
+
+        assertEventCount(EVENTS.MEDIA_UPLOAD_COMPLETED, before);
+
+        const event = lastEvent(EVENTS.MEDIA_UPLOAD_COMPLETED);
+
+        assert(event.mediaId === publicId);
+
+        assert(event.status === "published");
+
+        assert(event.storageId === "media-01");
+
+      });
+
+      await test("Publication / Public link becomes available", () => {
+
+        const event = lastEvent(EVENTS.PUBLIC_URL_CHANGED);
+
+        assert(event.mediaId === publicId);
+
+        assert(event.available === true);
+
+        assert(!Object.hasOwn(event, "url"));
+
+      });
+
+      await test("Publication / Renaming preserves public link identity", async () => {
+
+        const before = countEvents(EVENTS.PUBLIC_URL_CHANGED);
+
+        await changeMedia(publicId, {
+
+          name: "Public record renamed"
+
+        });
+
+        assertEventCount(EVENTS.PUBLIC_URL_CHANGED, before, 0);
+
+      });
+
+      await test("Publication / Public destination change emits link notification", async () => {
+
+        const before = countEvents(EVENTS.PUBLIC_URL_CHANGED);
+
+        const record = await loadRecord("media", publicId);
+
+        await changeMedia(publicId, {
+
+          destination: {
+
+            ...record.data.destination,
+
+            path: "images/diagnostic-replacement.png"
+
+          }
+
+        });
+
+        assertEventCount(EVENTS.PUBLIC_URL_CHANGED, before);
+
+        assert(lastEvent(EVENTS.PUBLIC_URL_CHANGED).available);
+
+      });
+
+      await test("Publication / Failure transition emits one failure event", async () => {
+
+        const before = countEvents(EVENTS.MEDIA_UPLOAD_FAILED);
+
+        await changeMedia(privateId, {
+
+          status: "failed"
+
+        });
+
+        assertEventCount(EVENTS.MEDIA_UPLOAD_FAILED, before);
+
+        assert(
+
+          lastEvent(EVENTS.MEDIA_UPLOAD_FAILED).status === "failed"
+
+        );
+
+      });
+
+      await test("Publication / Repeated failed status does not duplicate event", async () => {
+
+        const before = countEvents(EVENTS.MEDIA_UPLOAD_FAILED);
+
+        await changeMedia(privateId, {
+
+          name: "Failed diagnostic record"
+
+        });
+
+        assertEventCount(EVENTS.MEDIA_UPLOAD_FAILED, before, 0);
+
+      });
+
+      await test("Publication / Private record never announces public link", async () => {
+
+        const before = countEvents(EVENTS.PUBLIC_URL_CHANGED);
+
+        await changeMedia(privateId, {
+
+          status: "published",
+
+          destination: {
+
+            storageId: "data-01",
+
+            path: "private/diagnostic.png",
+
+            sha: REMOTE_SHA,
+
+            verifiedAt: new Date().toISOString()
+
+          }
+
+        });
+
+        assertEventCount(EVENTS.PUBLIC_URL_CHANGED, before, 0);
+
+      });
+
+      /* ==========================================
+         06. Upload queue
+      ========================================== */
+
+      await test("Queue / Job created", async () => {
+
+        const before = countEvents(EVENTS.UPLOAD_QUEUE_CHANGED);
+
+        await saveRecord(
+
+          "upload-queue",
+
+          privateId,
+
+          {
+
+            id: privateId,
+
+            phase: "awaiting-file",
+
+            visibility: "private"
+
+          },
+
+          { expectedRevision: 0 }
+
+        );
+
+        assertEventCount(EVENTS.UPLOAD_QUEUE_CHANGED, before);
+
+        const event = lastEvent(EVENTS.UPLOAD_QUEUE_CHANGED);
+
+        assert(event.operation === "create");
+
+        assert(event.phase === "awaiting-file");
+
+        assert(event.previousPhase === null);
+
+      });
+
+      await test("Queue / Job staged", async () => {
+
+        const before = countEvents(EVENTS.UPLOAD_QUEUE_CHANGED);
+
+        await saveRecord(
+
+          "upload-queue",
+
+          privateId,
+
+          {
+
+            id: privateId,
+
+            phase: "staged",
+
+            visibility: "private"
+
+          },
+
+          { expectedRevision: 1 }
+
+        );
+
+        assertEventCount(EVENTS.UPLOAD_QUEUE_CHANGED, before);
+
+        const event = lastEvent(EVENTS.UPLOAD_QUEUE_CHANGED);
+
+        assert(event.previousPhase === "awaiting-file");
+
+        assert(event.phase === "staged");
+
+      });
+
+      await test("Queue / Job prepared", async () => {
+
+        const before = countEvents(EVENTS.UPLOAD_QUEUE_CHANGED);
+
+        await saveRecord(
+
+          "upload-queue",
+
+          privateId,
+
+          {
+
+            id: privateId,
+
+            phase: "prepared",
+
+            visibility: "private"
+
+          },
+
+          { expectedRevision: 2 }
+
+        );
+
+        assertEventCount(EVENTS.UPLOAD_QUEUE_CHANGED, before);
+
+        const event = lastEvent(EVENTS.UPLOAD_QUEUE_CHANGED);
+
+        assert(event.phase === "prepared");
+
+        assert(event.revision === 3);
+
+      });
+
+      await test("Queue / Job removed", async () => {
+
+        const before = countEvents(EVENTS.UPLOAD_QUEUE_CHANGED);
+
+        await deleteRecord("upload-queue", privateId);
+
+        assertEventCount(EVENTS.UPLOAD_QUEUE_CHANGED, before);
+
+        const event = lastEvent(EVENTS.UPLOAD_QUEUE_CHANGED);
+
+        assert(event.operation === "remove");
+
+        assert(event.previousPhase === "prepared");
+
+        assert(event.phase === null);
+
+        assert(event.revision === null);
+
+      });
+
+      await test("Queue / Missing deletion emits no event", async () => {
+
+        const before = events.length;
+
+        await deleteRecord("upload-queue", privateId);
+
+        assertNoEvents(before);
+
+      });
+
+      /* ==========================================
+         07. Publication permissions
+      ========================================== */
+
+      await test("Permissions / Authorization created", async () => {
+
+        const before = countEvents(
+
+          EVENTS.HOSTING_PUBLICATION_CHANGED
+
+        );
+
+        await saveRecord(
+
+          "publication-intents",
+
+          publicId,
+
+          {
+
+            id: publicId,
+
+            status: "active",
+
+            visibility: "public",
+
+            sha256: SHA
+
+          },
+
+          { expectedRevision: 0 }
+
+        );
+
+        assertEventCount(
+
+          EVENTS.HOSTING_PUBLICATION_CHANGED,
+
+          before
+
+        );
+
+        const event = lastEvent(
+
+          EVENTS.HOSTING_PUBLICATION_CHANGED
+
+        );
+
+        assert(event.status === "active");
+
+        assert(event.operation === "create");
+
+      });
+
+      await test("Permissions / Authorization paused", async () => {
+
+        const before = countEvents(
+
+          EVENTS.HOSTING_PUBLICATION_CHANGED
+
+        );
+
+        await saveRecord(
+
+          "publication-intents",
+
+          publicId,
+
+          {
+
+            id: publicId,
+
+            status: "paused",
+
+            visibility: "public"
+
+          },
+
+          { expectedRevision: 1 }
+
+        );
+
+        assertEventCount(
+
+          EVENTS.HOSTING_PUBLICATION_CHANGED,
+
+          before
+
+        );
+
+        const event = lastEvent(
+
+          EVENTS.HOSTING_PUBLICATION_CHANGED
+
+        );
+
+        assert(event.previousStatus === "active");
+
+        assert(event.status === "paused");
+
+      });
+
+      await test("Permissions / Authorization completed", async () => {
+
+        await saveRecord(
+
+          "publication-intents",
+
+          publicId,
+
+          {
+
+            id: publicId,
+
+            status: "completed",
+
+            visibility: "public"
+
+          },
+
+          { expectedRevision: 2 }
+
+        );
+
+        const event = lastEvent(
+
+          EVENTS.HOSTING_PUBLICATION_CHANGED
+
+        );
+
+        assert(event.previousStatus === "paused");
+
+        assert(event.status === "completed");
+
+      });
+
+      await test("Permissions / Authorization blocked", async () => {
+
+        await saveRecord(
+
+          "publication-intents",
+
+          publicId,
+
+          {
+
+            id: publicId,
+
+            status: "blocked",
+
+            visibility: "public"
+
+          },
+
+          { expectedRevision: 3 }
+
+        );
+
+        assert(
+
+          lastEvent(EVENTS.HOSTING_PUBLICATION_CHANGED)
+
+            .status === "blocked"
+
+        );
+
+      });
+
+      await test("Permissions / Authorization removal", async () => {
+
+        const before = countEvents(
+
+          EVENTS.HOSTING_PUBLICATION_CHANGED
+
+        );
+
+        await deleteRecord("publication-intents", publicId);
+
+        assertEventCount(
+
+          EVENTS.HOSTING_PUBLICATION_CHANGED,
+
+          before
+
+        );
+
+        assert(
+
+          lastEvent(EVENTS.HOSTING_PUBLICATION_CHANGED)
+
+            .operation === "remove"
+
+        );
+
+      });
+
+      /* ==========================================
+         08. Filtering
+      ========================================== */
+
+      await test("Filtering / Other provider ignored", async () => {
+
+        const before = events.length;
+
+        await saveRecord(
+
+          "media",
+
+          ignoredId,
+
+          createMediaData(ignoredId),
+
+          {
+
+            provider: fixture.otherProvider,
+
+            expectedRevision: 0
+
+          }
+
+        );
+
+        assertNoEvents(before);
+
+      });
+
+      await test("Filtering / Other system record ignored", async () => {
+
+        const before = events.length;
+
+        await write(
+
+          "diagnostic-settings",
+
+          { enabled: true },
+
+          {
+
+            provider: fixture.provider,
+
+            scope: "system",
+
+            visibility: "private",
+
+            schemaVersion: 1,
+
+            expectedRevision: 0
+
+          }
+
+        );
+
+        assertNoEvents(before);
+
+      });
+
+      await test("Filtering / Migration marker ignored", async () => {
+
+        const before = events.length;
+
+        await write(
+
+          "hosting/_metadata/migration-v1",
+
+          { complete: true },
+
+          {
+
+            provider: fixture.provider,
+
+            scope: "system",
+
+            visibility: "private",
+
+            schemaVersion: 1,
+
+            expectedRevision: 0
+
+          }
+
+        );
+
+        assertNoEvents(before);
+
+      });
+
+      await test("Filtering / Invalid media identity ignored", async () => {
+
+        const before = events.length;
+
+        await saveRecord(
+
+          "media",
+
+          "invalid-media-id",
+
+          { id: "invalid-media-id" },
+
+          { expectedRevision: 0 }
+
+        );
+
+        assertNoEvents(before);
+
+      });
+
+      await test("Filtering / Other workspace scope ignored", async () => {
+
+        const before = events.length;
+
+        await saveRecord(
+
+          "media",
+
+          ignoredId,
+
+          createMediaData(ignoredId),
+
+          {
+
+            scope: "milena",
+
+            expectedRevision: 0
+
+          }
+
+        );
+
+        assertNoEvents(before);
+
+      });
+
+      /* ==========================================
+         09. Actual binary transactions
+      ========================================== */
+
+      await test("Binary / Synthetic images prepared", async () => {
+
+        original = await createImage();
+
+        processedResult = await createProcessedResult(original);
+
+        assert(original.size > 0);
+
+        assert(processedResult.blob.size > 0);
+
+      });
+
+      await test("Binary / Original saved after transaction completion", async () => {
+
+        const before = countEvents(EVENTS.HOSTING_BINARY_CHANGED);
+
+        const result = await files.stageOriginal(
+
+          binaryId,
+
+          original
+
+        );
+
+        assertEventCount(EVENTS.HOSTING_BINARY_CHANGED, before);
+
+        const event = lastEvent(EVENTS.HOSTING_BINARY_CHANGED);
+
+        const persisted = await files.getLocalMedia(binaryId);
+
+        assert(event.operation === "original-saved");
+
+        assert(event.revision === result.revision);
+
+        assert(event.revision === persisted.revision);
+
+        assert(event.originalAvailable === true);
+
+        assert(event.processedAvailable === false);
+
+        assert(persisted.original instanceof Blob);
+
+      });
+
+      await test("Binary / Duplicate original abort emits no event", async () => {
+
+        const before = events.length;
+
+        await rejects(
+
+          () => files.stageOriginal(binaryId, original),
+
+          "LOCAL_MEDIA_EXISTS"
+
+        );
+
+        assertNoEvents(before);
+
+      });
+
+      await test("Binary / Read emits no event", async () => {
+
+        const before = events.length;
+
+        await files.getLocalMedia(binaryId);
+
+        await files.listLocalMediaIds();
+
+        assertNoEvents(before);
+
+      });
+
+      await test("Binary / Processed image committed", async () => {
+
+        const before = countEvents(EVENTS.HOSTING_BINARY_CHANGED);
+
+        const result = await files.saveProcessed(
+
+          binaryId,
+
+          processedResult,
+
+          { expectedRevision: 1 }
+
+        );
+
+        assertEventCount(EVENTS.HOSTING_BINARY_CHANGED, before);
+
+        const event = lastEvent(EVENTS.HOSTING_BINARY_CHANGED);
+
+        const persisted = await files.getLocalMedia(binaryId);
+
+        assert(event.operation === "processed-saved");
+
+        assert(event.revision === result.revision);
+
+        assert(event.revision === persisted.revision);
+
+        assert(event.originalAvailable === true);
+
+        assert(event.processedAvailable === true);
+
+        assert(persisted.processed instanceof Blob);
+
+      });
+
+      await test("Binary / Revision conflict emits no event", async () => {
+
+        const before = events.length;
+
+        await rejects(
+
+          () => files.saveProcessed(
+
+            binaryId,
+
+            processedResult,
+
+            { expectedRevision: 1 }
+
+          ),
+
+          "LOCAL_REVISION_CONFLICT"
+
+        );
+
+        assertNoEvents(before);
+
+      });
+
+      await test("Binary / Invalid hash emits no event", async () => {
+
+        const before = events.length;
+
+        await rejects(
+
+          () => files.saveProcessed(
+
+            binaryId,
+
+            {
+
+              ...processedResult,
+
+              processed: {
+
+                ...processedResult.processed,
+
+                sha256: "0".repeat(64)
+
+              }
+
+            },
+
+            { expectedRevision: 2 }
+
+          ),
+
+          "PROCESSED_HASH_MISMATCH"
+
+        );
+
+        assertNoEvents(before);
+
+      });
+
+      await test("Binary / Cleanup confirmation required", async () => {
+
+        const before = events.length;
+
+        await rejects(
+
+          () => files.removeProcessed(
+
+            binaryId,
+
+            { expectedRevision: 2 }
+
+          ),
+
+          "CONFIRMATION_REQUIRED"
+
+        );
+
+        assertNoEvents(before);
+
+      });
+
+      await test("Binary / Partial cleanup emits availability change", async () => {
+
+        const before = countEvents(EVENTS.HOSTING_BINARY_CHANGED);
+
+        const result = await files.removeProcessed(
+
+          binaryId,
+
+          {
+
+            expectedRevision: 2,
+
+            confirmed: true
+
+          }
+
+        );
+
+        assert(result.removed === true);
+
+        assertEventCount(EVENTS.HOSTING_BINARY_CHANGED, before);
+
+        const event = lastEvent(EVENTS.HOSTING_BINARY_CHANGED);
+
+        assert(event.operation === "processed-removed");
+
+        assert(event.revision === 3);
+
+        assert(event.originalAvailable === true);
+
+        assert(event.processedAvailable === false);
+
+        const persisted = await files.getLocalMedia(binaryId);
+
+        assert(persisted.processed === null);
+
+        assert(
+
+          await calculateImageHash(persisted.original) ===
+
+          await calculateImageHash(original)
+
+        );
+
+      });
+
+      await test("Binary / Repeated partial cleanup emits no event", async () => {
+
+        const before = events.length;
+
+        const result = await files.removeProcessed(
+
+          binaryId,
+
+          {
+
+            expectedRevision: 3,
+
+            confirmed: true
+
+          }
+
+        );
+
+        assert(result.alreadyAbsent === true);
+
+        assertNoEvents(before);
+
+      });
+
+      await test("Binary / Full cleanup emits removal", async () => {
+
+        const before = countEvents(EVENTS.HOSTING_BINARY_CHANGED);
+
+        const result = await files.removeLocalMedia(
+
+          binaryId,
+
+          {
+
+            expectedRevision: 3,
+
+            confirmed: true
+
+          }
+
+        );
+
+        assert(result === true);
+
+        assertEventCount(EVENTS.HOSTING_BINARY_CHANGED, before);
+
+        const event = lastEvent(EVENTS.HOSTING_BINARY_CHANGED);
+
+        assert(event.operation === "removed");
+
+        assert(event.originalAvailable === false);
+
+        assert(event.processedAvailable === false);
+
+        assert(await files.getLocalMedia(binaryId) === null);
+
+      });
+
+      await test("Binary / Missing removal emits no event", async () => {
+
+        const before = events.length;
+
+        const result = await files.removeLocalMedia(
+
+          binaryId,
+
+          {
+
+            expectedRevision: 3,
+
+            confirmed: true
+
+          }
+
+        );
+
+        assert(result === false);
+
+        assertNoEvents(before);
+
+      });
+
+      await test("Binary / Isolated instance without callback stays silent", async () => {
+
+        const before = events.length;
+
+        const id = `media-${crypto.randomUUID()}`;
+
+        await silentFiles.stageOriginal(id, original);
+
+        assert(await silentFiles.getLocalMedia(id));
+
+        assertNoEvents(before);
+
+      });
+
+      await test("Binary / Listener failure cannot invalidate committed write", async () => {
+
+        const before = events.length;
+
+        const id = `media-${crypto.randomUUID()}`;
+
+        const result = await listenerFailureFiles.stageOriginal(
+
+          id,
+
+          original
+
+        );
+
+        assert(result.revision === 1);
+
+        const persisted = await listenerFailureFiles.getLocalMedia(id);
+
+        assert(persisted.revision === 1);
+
+        assert(persisted.original instanceof Blob);
+
+        assertNoEvents(before);
+
+      });
+
+      await test("Binary / Exactly four committed change callbacks", () => {
+
+        assert(fixture.binaryChanges.length === 4);
+
+        const operations = fixture.binaryChanges.map(
+
+          item => item.operation
+
+        );
+
+        assert(
+
+          JSON.stringify(operations) === JSON.stringify([
+
+            "original-saved",
+
+            "processed-saved",
+
+            "processed-removed",
+
+            "removed"
+
+          ])
+
+        );
+
+      });
+
+      /* ==========================================
+         10. System state notifications
+      ========================================== */
+
+      await test("System / Initialized state notification", () => {
+
+        const before = countEvents(EVENTS.HOSTING_CHANGED);
+
+        bridge.notifyStateChanged(
+
+          "initialized",
+
+          {
+
+            initialized: true,
+
+            suspended: false,
+
+            remoteOperationsPermitted: false,
+
+            authorization: { authorized: false },
+
+            runtime: { started: true }
+
+          }
+
+        );
+
+        assertEventCount(EVENTS.HOSTING_CHANGED, before);
+
+        const event = lastEvent(EVENTS.HOSTING_CHANGED);
+
+        assert(event.reason === "initialized");
+
+        assert(event.initialized === true);
+
+        assert(event.runtimeStarted === true);
+
+        assert(event.remoteOperationsPermitted === false);
+
+      });
+
+      await test("System / Connection restored notification", () => {
+
+        const before = countEvents(EVENTS.HOSTING_CHANGED);
+
+        bridge.notifyStateChanged(
+
+          "connections-restored",
+
+          {
+
+            initialized: true,
+
+            remoteOperationsPermitted: true,
+
+            authorization: { authorized: true },
+
+            runtime: { started: true }
+
+          }
+
+        );
+
+        assertEventCount(EVENTS.HOSTING_CHANGED, before);
+
+        assert(lastEvent(EVENTS.HOSTING_CHANGED).authorized);
+
+      });
+
+      await test("System / Suspend notification", () => {
+
+        bridge.notifyStateChanged(
+
+          "suspended",
+
+          {
+
+            initialized: true,
+
+            suspended: true,
+
+            runtime: { started: false }
+
+          }
+
+        );
+
+        const event = lastEvent(EVENTS.HOSTING_CHANGED);
+
+        assert(event.reason === "suspended");
+
+        assert(event.suspended === true);
+
+        assert(event.runtimeStarted === false);
+
+      });
+
+      await test("System / Resume notification", () => {
+
+        bridge.notifyStateChanged(
+
+          "resumed",
+
+          {
+
+            initialized: true,
+
+            suspended: false,
+
+            runtime: { started: true }
+
+          }
+
+        );
+
+        const event = lastEvent(EVENTS.HOSTING_CHANGED);
+
+        assert(event.reason === "resumed");
+
+        assert(event.suspended === false);
+
+        assert(event.runtimeStarted === true);
+
+      });
+
+      await test("System / Connection mode event forwarded", () => {
+
+        const before = countEvents(EVENTS.HOSTING_CHANGED);
+
+        emit(EVENTS.CONNECTION_MODE_CHANGED, {
+
+          mode: "offline"
+
+        });
+
+        assertEventCount(EVENTS.HOSTING_CHANGED, before);
+
+        assert(
+
+          lastEvent(EVENTS.HOSTING_CHANGED).reason ===
+
+          "network-changed"
+
+        );
+
+      });
+
+      await test("System / Network availability event forwarded", () => {
+
+        const before = countEvents(EVENTS.HOSTING_CHANGED);
+
+        emit(EVENTS.NETWORK_AVAILABILITY_CHANGED, {
+
+          availability: "online"
+
+        });
+
+        assertEventCount(EVENTS.HOSTING_CHANGED, before);
+
+      });
+
+      await test("System / Authorization event forwarded without credentials", () => {
+
+        const before = countEvents(EVENTS.HOSTING_CHANGED);
+
+        emit(EVENTS.AUTH_CHANGED, {
+
+          authorized: true,
+
+          token: SECRET
+
+        });
+
+        assertEventCount(EVENTS.HOSTING_CHANGED, before);
+
+        const event = lastEvent(EVENTS.HOSTING_CHANGED);
+
+        assert(event.reason === "authorization-changed");
+
+        assert(!JSON.stringify(event).includes(SECRET));
+
+      });
+
+      await test("System / Storage registry event forwarded", () => {
+
+        const before = countEvents(EVENTS.HOSTING_CHANGED);
+
+        emit(EVENTS.STORAGE_REGISTRY_CHANGED, {
+
+          storageId: "media-01"
+
+        });
+
+        assertEventCount(EVENTS.HOSTING_CHANGED, before);
+
+        assert(
+
+          lastEvent(EVENTS.HOSTING_CHANGED).reason ===
+
+          "storage-changed"
+
+        );
+
+      });
+
+      await test("System / Storage status event forwarded", () => {
+
+        const before = countEvents(EVENTS.HOSTING_CHANGED);
+
+        emit(EVENTS.STORAGE_STATUS_CHANGED, {
+
+          storageId: "media-01"
+
+        });
+
+        assertEventCount(EVENTS.HOSTING_CHANGED, before);
+
+      });
+
+      await test("System / Storage capacity event forwarded", () => {
+
+        const before = countEvents(EVENTS.HOSTING_CHANGED);
+
+        emit(EVENTS.STORAGE_CAPACITY_CHANGED, {
+
+          storageId: "media-01"
+
+        });
+
+        assertEventCount(EVENTS.HOSTING_CHANGED, before);
+
+      });
+
+      await test("System / Invalid state reason rejected", () => {
+
+        const before = events.length;
+
+        assert(
+
+          bridge.notifyStateChanged("unknown-state") === false
+
+        );
+
+        assertNoEvents(before);
+
+      });
+
+      /* ==========================================
+         11. Event payload safety
+      ========================================== */
+
+      await test("Safety / Invalid binary operation rejected", () => {
+
+        const before = events.length;
+
+        assert(
+
+          bridge.notifyBinaryChanged({
+
+            mediaId: privateId,
+
+            operation: "unknown-operation"
+
+          }) === false
+
+        );
+
+        assertNoEvents(before);
+
+      });
+
+      await test("Safety / Invalid binary identity rejected", () => {
+
+        const before = events.length;
+
+        assert(
+
+          bridge.notifyBinaryChanged({
+
+            mediaId: "../private",
+
+            operation: "original-saved"
+
+          }) === false
+
+        );
+
+        assertNoEvents(before);
+
+      });
+
+      await test("Safety / No private filenames, URLs or credentials in events", () => {
+
+        const serialized = JSON.stringify(events);
+
+        assert(!serialized.includes(SECRET));
+
+        assert(!serialized.includes(PRIVATE_FILENAME));
+
+        assert(!serialized.includes(PRIVATE_URL));
+
+        assert(!serialized.includes("images/diagnostic.png"));
+
+      });
+
+      await test("Safety / No record or binary payloads", () => {
+
+        for (const item of events) {
+
+          const detail = item.detail;
+
+          for (const forbidden of [
+
+            "blob",
+
+            "original",
+
+            "processed",
+
+            "token",
+
+            "credentials",
+
+            "record",
+
+            "previous",
+
+            "url",
+
+            "path",
+
+            "destination",
+
+            "sha256"
+
+          ]) {
+
+            assert(
+
+              !Object.hasOwn(detail, forbidden),
+
+              `Недопустимое поле: ${forbidden}`
+
+            );
+
+          }
+
+        }
+
+      });
+
+      await test("Safety / Event envelope valid", () => {
+
+        assert(events.length > 0);
+
+        for (const item of events) {
+
+          assert(item.detail.source === "hosting");
+
+          assert(item.detail.schemaVersion === 1);
+
+          assert(Number.isSafeInteger(item.detail.sequence));
+
+          assert(Number.isFinite(Date.parse(item.detail.timestamp)));
+
+        }
+
+      });
+
+      await test("Safety / Event payload immutable", () => {
+
+        let frozen = false;
+
+        const dispose = on(
+
+          EVENTS.HOSTING_CHANGED,
+
+          detail => {
+
+            frozen = Object.isFrozen(detail);
+
+          }
+
+        );
+
+        try {
+
+          bridge.notifyStateChanged("initialized");
+
+          assert(frozen);
+
+        } finally {
+
+          dispose();
+
+        }
+
+      });
+
+      await test("Safety / Failing event listener does not block other listeners", () => {
+
+        let delivered = false;
+
+        let reported = false;
+
+        const disposeError = on(
+
+          EVENTS.EVENT_HANDLER_ERROR,
+
+          detail => {
+
+            if (detail.eventName === EVENTS.HOSTING_CHANGED) {
+
+              reported = detail.code === "EVENT_HANDLER_FAILED";
+
+            }
+
+          }
+
+        );
+
+        const disposeFailure = on(
+
+          EVENTS.HOSTING_CHANGED,
+
+          () => {
+
+            throw new Error(SECRET);
+
+          }
+
+        );
+
+        const disposeSuccess = on(
+
+          EVENTS.HOSTING_CHANGED,
+
+          () => {
+
+            delivered = true;
+
+          }
+
+        );
+
+        try {
+
+          bridge.notifyStateChanged("initialized");
+
+          assert(delivered);
+
+          assert(reported);
+
+        } finally {
+
+          disposeFailure();
+
+          disposeSuccess();
+
+          disposeError();
+
+        }
+
+      });
+
+      await test("Safety / Dispatch exception isolated", () => {
+
+        const isolated = createHostingEventBridge({
+
+          subscribe: () => () => {},
+
+          listen: () => () => {},
+
+          publish() {
+
+            throw new Error(SECRET);
+
+          }
+
+        });
+
+        isolated.initialize();
+
+        try {
+
+          const result = isolated.notifyStateChanged(
+
+            "initialized"
+
+          );
+
+          assert(result === false);
+
+          const diagnostics = isolated.getDiagnostics();
+
+          assert(diagnostics.statistics.deliveryFailures === 1);
+
+          assert(
+
+            diagnostics.lastError.code ===
+
+            "HOSTING_EVENT_DELIVERY_FAILED"
+
+          );
+
+          assert(!JSON.stringify(diagnostics).includes(SECRET));
+
+        } finally {
+
+          isolated.destroy();
+
+        }
+
+      });
+
+      /* ==========================================
+         12. Metadata removal
+      ========================================== */
+
+      await test("Metadata / Public deletion invalidates public link", async () => {
+
+        const before = countEvents(EVENTS.PUBLIC_URL_CHANGED);
+
+        await deleteRecord("media", publicId);
+
+        assertEventCount(EVENTS.PUBLIC_URL_CHANGED, before);
+
+        const event = lastEvent(EVENTS.PUBLIC_URL_CHANGED);
+
+        assert(event.operation === "remove");
+
+        assert(event.available === false);
+
+        assert(event.mediaId === publicId);
+
+      });
+
+      await test("Metadata / Private deletion emits change", async () => {
+
+        const before = countEvents(EVENTS.MEDIA_CHANGED);
+
+        await deleteRecord("media", privateId);
+
+        assertEventCount(EVENTS.MEDIA_CHANGED, before);
+
+        const event = lastEvent(EVENTS.MEDIA_CHANGED);
+
+        assert(event.operation === "remove");
+
+        assert(event.status === null);
+
+        assert(event.previousRevision > 0);
+
+        assert(await loadRecord("media", privateId) === null);
+
+      });
+
+      /* ==========================================
+         13. Ordering and counters
+      ========================================== */
+
+      await test("Ordering / Strictly increasing sequence", () => {
+
+        for (let index = 1; index < events.length; index++) {
+
+          assert(
+
+            events[index].detail.sequence ===
+
+            events[index - 1].detail.sequence + 1
+
+          );
+
+        }
+
+      });
+
+      await test("Ordering / Media change precedes optimization", () => {
+
+        for (let index = 0; index < events.length; index++) {
+
+          const item = events[index];
+
+          if (item.name !== EVENTS.MEDIA_OPTIMIZED) continue;
+
+          const previous = events[index - 1];
+
+          assert(previous.name === EVENTS.MEDIA_CHANGED);
+
+          assert(
+
+            previous.detail.mediaId === item.detail.mediaId
+
+          );
+
+          assert(
+
+            previous.detail.revision === item.detail.revision
+
+          );
+
+        }
+
+      });
+
+      await test("Diagnostics / Storage change counters balanced", () => {
+
+        const state = bridge.getDiagnostics();
+
+        const stats = state.statistics;
+
+        assert(
+
+          stats.receivedStorageChanges ===
+
+          stats.acceptedStorageChanges +
+
+          stats.ignoredStorageChanges
+
+        );
+
+        assert(stats.acceptedStorageChanges > 0);
+
+        assert(stats.ignoredStorageChanges >= 5);
+
+      });
+
+      await test("Diagnostics / Delivery counters match captured events", () => {
+
+        const state = bridge.getDiagnostics();
+
+        assert(
+
+          state.statistics.emittedEvents === events.length
+
+        );
+
+        assert(state.statistics.deliveryFailures === 0);
+
+        assert(state.lastError === null);
+
+        assert(state.statistics.binaryChanges === 4);
+
+        initialBridgeMetrics = state;
+
+      });
+
+      /* ==========================================
+         14. Destroy and reinitialize
+      ========================================== */
+
+      await test("Lifecycle / Destroy removes seven subscriptions", () => {
+
+        bridge.destroy();
+
+        const state = bridge.getDiagnostics();
+
+        assert(state.initialized === false);
+
+        assert(state.subscriptionCount === 0);
+
+      });
+
+      await test("Lifecycle / Destroyed bridge ignores metadata writes", async () => {
+
+        const before = events.length;
+
+        await saveRecord(
+
+          "media",
+
+          privateId,
+
+          createMediaData(privateId),
+
+          { expectedRevision: 0 }
+
+        );
+
+        assertNoEvents(before);
+
+      });
+
+      await test("Lifecycle / Destroyed bridge ignores system notifications", () => {
+
+        const before = events.length;
+
+        emit(EVENTS.AUTH_CHANGED, {
+
+          authorized: false
+
+        });
+
+        emit(EVENTS.NETWORK_AVAILABILITY_CHANGED, {
+
+          availability: "offline"
+
+        });
+
+        assertNoEvents(before);
+
+      });
+
+      await test("Lifecycle / Destroyed bridge ignores direct notifications", () => {
+
+        const before = events.length;
+
+        assert(
+
+          bridge.notifyStateChanged("destroyed") === false
+
+        );
+
+        assert(
+
+          bridge.notifyBinaryChanged({
+
+            mediaId: privateId,
+
+            operation: "removed"
+
+          }) === false
+
+        );
+
+        assertNoEvents(before);
+
+      });
+
+      await test("Lifecycle / Repeated destroy safe", () => {
+
+        bridge.destroy();
+
+        assert(
+
+          bridge.getDiagnostics().subscriptionCount === 0
+
+        );
+
+      });
+
+      await test("Lifecycle / Reinitialize without duplicate subscriptions", async () => {
+
+        bridge.initialize();
+
+        bridge.initialize();
+
+        assert(bridge.getDiagnostics().subscriptionCount === 7);
+
+        const before = countEvents(EVENTS.MEDIA_CHANGED);
+
+        await changeMedia(privateId, {
+
+          name: "After reinitialization"
+
+        });
+
+        assertEventCount(EVENTS.MEDIA_CHANGED, before);
+
+      });
+
+      await test("Lifecycle / Partial initialization cleanup", async () => {
+
+        let disposed = 0;
+
+        let subscriptions = 0;
+
+        const isolated = createHostingEventBridge({
+
+          subscribe: () => () => {
+
+            disposed++;
+
+          },
+
+          listen: () => {
+
+            subscriptions++;
+
+            if (subscriptions === 2) {
+
+              throw new Error("Diagnostic subscription failure");
+
+            }
+
+            return () => {
+
+              disposed++;
+
+            };
+
+          }
+
+        });
+
+        await rejects(
+
+          () => isolated.initialize()
+
+        );
+
+        const state = isolated.getDiagnostics();
+
+        assert(state.initialized === false);
+
+        assert(state.subscriptionCount === 0);
+
+        assert(disposed === 2);
+
+      });
+
+      bridge.destroy();
+
+      /* ==========================================
+         15. Actual import integration
+
+         Real importer, real metadata IndexedDB,
+         real binary transactions and real Event Bus.
+      ========================================== */
+
+      await test("Import / Initialize isolated production engines", () => {
+
+        importBridge.initialize();
+
+        fixture.useBridge(importBridge);
+
+        importEventStart = events.length;
+
+        assert(
+
+          importBridge.getDiagnostics().subscriptionCount === 7
+
+        );
+
+      });
+
+      let importedId = null;
+
+      await test("Import / Actual image import publishes events", async () => {
+
+        const image = await createImage("#596C91");
+
+        const result = await fixture.importer.importImages(
+
+          [image],
+
+          {
+
+            visibility: "private",
+
+            mode: "smart",
+
+            requireTransparency: true,
+
+            duplicatePolicy: "report"
+
+          }
+
+        );
+
+        assert(result.completed === 1);
+
+        assert(result.failed === 0);
+
+        importedId = result.results[0].id;
+
+        assert(importedId);
+
+        const record = await fixture.registry.getMediaRecord(
+
+          importedId
+
+        );
+
+        assert(record.media.status === "queued");
+
+        const job = await fixture.queue.getUploadJob(importedId);
+
+        assert(job.job.phase === "prepared");
+
+        const local = await files.getLocalMedia(importedId);
+
+        assert(local.original instanceof Blob);
+
+        assert(local.processed instanceof Blob);
+
+        return {
+
+          id: importedId,
+
+          revision: record.revision,
+
+          binaryRevision: local.revision
+
+        };
+
+      });
+
+      await test("Import / Actual media metadata events received", () => {
+
+        assert(importedId);
+
+        const importedEvents = events.slice(importEventStart);
+
+        const mediaEvents = importedEvents.filter(
+
+          item =>
+
+            item.name === EVENTS.MEDIA_CHANGED &&
+
+            item.detail.mediaId === importedId
+
+        );
+
+        assert(mediaEvents.length > 0);
+
+        assert(mediaEvents[0].detail.operation === "create");
+
+        assert(mediaEvents.at(-1).detail.status === "queued");
+
+        return {
+
+          mediaEvents: mediaEvents.length
+
+        };
+
+      });
+
+      await test("Import / Actual queue events received", () => {
+
+        const queueEvents = events.slice(importEventStart)
+
+          .filter(item =>
+
+            item.name === EVENTS.UPLOAD_QUEUE_CHANGED &&
+
+            item.detail.mediaId === importedId
+
+          );
+
+        assert(queueEvents.length > 0);
+
+        assert(queueEvents.at(-1).detail.phase === "prepared");
+
+        return {
+
+          queueEvents: queueEvents.length
+
+        };
+
+      });
+
+      await test("Import / Actual binary event order", () => {
+
+        const binaryEvents = events.slice(importEventStart)
+
+          .filter(item =>
+
+            item.name === EVENTS.HOSTING_BINARY_CHANGED &&
+
+            item.detail.mediaId === importedId
+
+          );
+
+        assert(binaryEvents.length === 2);
+
+        assert(
+
+          binaryEvents[0].detail.operation === "original-saved"
+
+        );
+
+        assert(
+
+          binaryEvents[1].detail.operation === "processed-saved"
+
+        );
+
+      });
+
+      await test("Import / Actual optimization notification", () => {
+
+        const optimized = events.slice(importEventStart)
+
+          .filter(item =>
+
+            item.name === EVENTS.MEDIA_OPTIMIZED &&
+
+            item.detail.mediaId === importedId
+
+          );
+
+        assert(optimized.length === 1);
+
+      });
+
+      await test("Import / Private import does not publish automatically", () => {
+
+        const importedEvents = events.slice(importEventStart);
+
+        assert(
+
+          !importedEvents.some(item => [
+
+            EVENTS.MEDIA_UPLOAD_STARTED,
+
+            EVENTS.MEDIA_UPLOAD_COMPLETED,
+
+            EVENTS.PUBLIC_URL_CHANGED,
+
+            EVENTS.HOSTING_PUBLICATION_CHANGED
+
+          ].includes(item.name))
+
+        );
+
+      });
+
+      await test("Import / Real event bridge statistics", () => {
+
+        const state = importBridge.getDiagnostics();
+
+        assert(state.statistics.mediaChanges > 0);
+
+        assert(state.statistics.queueChanges > 0);
+
+        assert(state.statistics.binaryChanges === 2);
+
+        assert(state.statistics.deliveryFailures === 0);
+
+        assert(state.lastError === null);
+
+        metrics.importBridge = state;
+
+      });
+
+      await test("Import / Sequence valid within independent bridge", () => {
+
+        const importedEvents = events.slice(importEventStart);
+
+        for (let index = 0; index < importedEvents.length; index++) {
+
+          assert(
+
+            importedEvents[index].detail.sequence === index + 1
+
+          );
+
+        }
+
+      });
+
+      /* ==========================================
+         16. Final diagnostics
+      ========================================== */
+
+      await test("Safety / No sensitive fields in actual import events", () => {
+
+        const serialized = JSON.stringify(events);
+
+        assert(!serialized.includes(SECRET));
+
+        assert(!serialized.includes(PRIVATE_FILENAME));
+
+        assert(!serialized.includes(PRIVATE_URL));
+
+      });
+
+      metrics.bridge = initialBridgeMetrics;
+
+      metrics.bridgeBeforeCleanup = bridge.getDiagnostics();
+
+      metrics.eventTypes = Object.fromEntries(
+
+        EVENT_NAMES.map(name => [
+
+          name,
+
+          countEvents(name)
+
+        ])
+
+      );
+
+      metrics.binaryCallbacks = fixture.binaryChanges.length;
+
+      metrics.actualImport = {
+
+        importedId,
+
+        events:
+
+          importEventStart === null
+
+            ? 0
+
+            : events.length - importEventStart
+
+      };
+
+    } catch (error) {
+
+      results.push({
+
+        id: results.length + 1,
+
+        name: "Diagnostic execution",
+
+        status: "FAIL",
+
+        code: error?.code || "DIAGNOSTIC_FAILED",
+
+        message: String(error?.message || error)
+
+      });
+
+    } finally {
+
+      await test("Cleanup / All diagnostic databases removed", async () => {
+
+        assert(fixture, "Diagnostic fixture not initialized");
+
+        await fixture.close();
+
+        cleanupComplete = true;
+
+        assert(
+
+          fixture.bridge.getDiagnostics().subscriptionCount === 0
+
+        );
+
+        assert(
+
+          fixture.importBridge.getDiagnostics().subscriptionCount === 0
+
+        );
+
+      });
+
+      await test("Cleanup / Production localStorage unchanged", () => {
+
+        const storageAfter = snapshotStorage();
+
+        metrics.storageChanges = compareStorage(
+
+          storageBefore,
+
+          storageAfter
+
+        );
+
+        storageIntegrity = metrics.storageChanges.unchanged;
+
+        assert(
+
+          storageIntegrity,
+
+          JSON.stringify(metrics.storageChanges)
+
+        );
+
+        return metrics.storageChanges;
+
+      });
+
+      durationMs = Math.round(
+
+        performance.now() - started
+
+      );
+
+      finishedAt = new Date().toISOString();
+
+      busy = false;
+
+      $("run").disabled = false;
+
+      render();
+
+      const failed = results.filter(
+
+        item => item.status === "FAIL"
+
+      ).length;
+
+      $("message").textContent = failed
+
+        ? "Диагностика завершена с ошибками."
+
+        : "Все проверки пройдены.";
+
+      $("message").className = failed
+
+        ? "message is-error"
+
+        : "message is-success";
+
+    }
+
+  }
+
+  /* ==============================================
+     Report
+  ============================================== */
+
+  function createReport() {
+
+    const passed = results.filter(
+
+      item => item.status === "PASS"
+
+    ).length;
+
+    const failed = results.filter(
+
+      item => item.status === "FAIL"
+
+    ).length;
+
+    return {
+
+      application: "DUAL.",
+
+      suite: "hosting-system-events",
+
+      version: VERSION,
+
+      eventBridgeVersion: HOSTING_EVENTS_VERSION,
+
+      timestamp: new Date().toISOString(),
+
+      startedAt,
+
+      finishedAt,
+
+      browser: navigator.userAgent,
+
+      total: results.length,
+
+      passed,
+
+      failed,
+
+      skipped: 0,
+
+      durationMs,
+
+      eventCount: events.length,
+
+      cleanupComplete,
+
+      storageIntegrity,
+
+      complete: finishedAt !== null,
+
+      valid:
+
+        finishedAt !== null &&
+
+        failed === 0 &&
+
+        cleanupComplete &&
+
+        storageIntegrity,
+
+      coverage: {
+
+        actualSystemEventBus: true,
+
+        actualStorageGateway: true,
+
+        actualEventBridge: true,
+
+        actualIndexedDBTransactions: true,
+
+        actualImportEngine: true,
+
+        actualMetadataIndexedDB: true,
+
+        committedBinaryNotifications: true,
+
+        abortedOperationSilence: true,
+
+        metadataRevisionControl: true,
+
+        publicationTransitionSimulation: true,
+
+        systemStateSimulation: true,
+
+        eventPayloadFiltering: true,
+
+        listenerErrorIsolation: true,
+
+        subscriptionCleanup: true,
+
+        crossTabDelivery: false,
+
+        persistentEventHistory: false,
+
+        actualRemotePublication: false,
+
+        productionRuntimeLifecycle: false
+
+      },
+
+      metrics,
+
+      results,
+
+      events
+
+    };
+
+  }
+
+  function render() {
+
+    const report = createReport();
+
+    $("passed").textContent = report.passed;
+
+    $("failed").textContent = report.failed;
+
+    $("eventCount").textContent = report.eventCount;
+
+    $("duration").textContent =
+
+      durationMs === null
+
+        ? "—"
+
+        : `${durationMs} ms`;
+
+    $("results").replaceChildren();
+
+    for (const item of results) {
+
+      const row = document.createElement("div");
+
+      row.className =
+
+        "event-result " +
+
+        (
+
+          item.status === "PASS"
+
+            ? "is-passed"
+
+            : "is-failed"
+
+        );
+
+      const id = document.createElement("span");
+
+      id.textContent = String(item.id).padStart(3, "0");
+
+      const name = document.createElement("span");
+
+      name.textContent = item.name;
+
+      const status = document.createElement("strong");
+
+      status.textContent = item.status;
+
+      row.append(id, name, status);
+
+      if (item.message) {
+
+        const detail = document.createElement("div");
+
+        detail.className = "event-detail";
+
+        detail.textContent = item.message;
+
+        row.append(detail);
+
+      }
+
+      $("results").append(row);
+
+    }
+
+    $("eventLog").textContent = events.map(item => {
+
+      const detail = item.detail;
+
+      return [
+
+        String(detail.sequence).padStart(3, "0"),
+
+        item.name,
+
+        detail.operation || detail.reason || "",
+
+        detail.status || detail.phase || "",
+
+        detail.mediaId || ""
+
+      ].filter(Boolean).join(" · ");
+
+    }).join("\n");
+
+    $("report").value = JSON.stringify(
+
+      report,
+
+      null,
+
+      2
+
+    );
+
+  }
+
+  /* ==============================================
+     Interface
+  ============================================== */
+
+  $("run").addEventListener("click", () => {
+
+    void runTests();
+
+  });
+
+  $("copy").addEventListener("click", async () => {
+
+    try {
+
+      await navigator.clipboard.writeText(
+
+        $("report").value
+
+      );
+
+      $("message").textContent =
+
+        "Отчёт скопирован.";
+
+    } catch {
+
+      $("report").focus();
+
+      $("report").select();
+
+      $("message").textContent =
+
+        "Скопируйте выделенный отчёт вручную.";
+
+    }
+
+  });
+
+  render();
+
+</script>
+
+</body>
+</html>
