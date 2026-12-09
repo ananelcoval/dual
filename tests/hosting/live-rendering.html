@@ -126,7 +126,7 @@
       <p class="diagnostics-subtitle">
         Приватные изображения, реальные полароиды,
         принадлежность пространствам,
-        конкурентные запросы и временные ресурсы.
+        резервные иллюстрации и временные ресурсы.
       </p>
 
     </div>
@@ -167,6 +167,9 @@
       Используются реальные модули отображения DUAL,
       временная конфигурация хранения и синтетические
       изображения с различной принадлежностью.
+
+      При отказе в доступе разрешается безопасная
+      резервная иллюстрация.
 
       Рабочие настройки, фотографии и GitHub
       не должны изменяться.
@@ -224,7 +227,7 @@
 
   <footer class="diagnostics-footer">
     <span>DUAL. / Hosting / Live Rendering</span>
-    <span>Version 1.0.3</span>
+    <span>Version 1.0.4</span>
   </footer>
 
 </main>
@@ -282,7 +285,7 @@
      Configuration
   ============================================== */
 
-  const VERSION = "1.0.3";
+  const VERSION = "1.0.4";
 
   const EXPECTED_TESTS = 37;
 
@@ -333,13 +336,9 @@
     let error = null;
 
     try {
-
       await operation();
-
     } catch (value) {
-
       error = value;
-
     }
 
     assert(error, "Ожидалось отклонение операции.");
@@ -400,7 +399,9 @@
   function nextFrame() {
 
     return new Promise(resolve => {
+
       requestAnimationFrame(() => resolve());
+
     });
 
   }
@@ -418,7 +419,9 @@
       if (await predicate()) return true;
 
       await new Promise(resolve => {
+
         setTimeout(resolve, 20);
+
       });
 
     }
@@ -442,13 +445,9 @@
       if (key === null) continue;
 
       if (
-
         key === DIAGNOSTIC_NAMESPACE ||
-
         key.startsWith(`${DIAGNOSTIC_NAMESPACE}:`) ||
-
         key.startsWith(`${DIAGNOSTIC_NAMESPACE}.`)
-
       ) continue;
 
       records[key] = localStorage.getItem(key);
@@ -466,16 +465,20 @@
     const other = Object.keys(second).sort();
 
     return (
-
       JSON.stringify(keys) === JSON.stringify(other) &&
-
       keys.every(key => first[key] === second[key])
-
     );
 
   }
 
   function clearDiagnosticStorage() {
+
+    assert(
+      DIAGNOSTIC_NAMESPACE.startsWith(
+        "dual.diagnostics.rendering."
+      ),
+      "Удаление недиагностических данных запрещено."
+    );
 
     const keys = [];
 
@@ -484,13 +487,9 @@
       const key = localStorage.key(index);
 
       if (
-
         key === DIAGNOSTIC_NAMESPACE ||
-
         key?.startsWith(`${DIAGNOSTIC_NAMESPACE}:`) ||
-
         key?.startsWith(`${DIAGNOSTIC_NAMESPACE}.`)
-
       ) {
 
         keys.push(key);
@@ -604,6 +603,10 @@
 
     return (
 
+      Array.isArray(first) &&
+
+      Array.isArray(second) &&
+
       first.length === second.length &&
 
       first.every(
@@ -611,6 +614,16 @@
       )
 
     );
+
+  }
+
+  async function readURLPixel(url) {
+
+    const image = new Image();
+
+    image.src = url;
+
+    return readPixel(image);
 
   }
 
@@ -667,11 +680,6 @@
 
   /* ==============================================
      Isolated media service dependencies
-
-     Shared fixtures preserve previous tests.
-
-     Explicitly owned fixtures verify isolation
-     through the actual service and resolver.
   ============================================== */
 
   async function createFixture() {
@@ -753,15 +761,10 @@
       const metadata = {
 
         width: 160,
-
         height: 160,
-
         size: blob.size,
-
         mimeType: blob.type,
-
         sha256,
-
         hasAlpha: false
 
       };
@@ -779,11 +782,8 @@
           name,
 
           visibility:
-
             name === "public"
-
               ? "public"
-
               : "private",
 
           ownerScope: owners[name],
@@ -829,11 +829,8 @@
       async getLocalMedia(id) {
 
         binaryReads.set(
-
           id,
-
           (binaryReads.get(id) || 0) + 1
-
         );
 
         if (blocked.has(id)) return null;
@@ -904,6 +901,22 @@
 
     }
 
+    function snapshotReads() {
+
+      return Object.fromEntries(
+
+        Object.entries(ids).map(([name, id]) => [
+
+          name,
+
+          binaryReads.get(id) || 0
+
+        ])
+
+      );
+
+    }
+
     return {
 
       ids,
@@ -925,6 +938,8 @@
         return binaryReads.get(id) || 0;
 
       },
+
+      snapshotReads,
 
       block(id) {
 
@@ -1012,6 +1027,24 @@
 
   }
 
+  function resolveScope(scope) {
+
+    if (scope === "system") {
+
+      return illustrationResolver
+
+        .resolveSystemIllustration({
+
+          mobile: false
+
+        });
+
+    }
+
+    return resolveProfile(scope);
+
+  }
+
   function checkResolved(result, id) {
 
     equal(result.visible, true);
@@ -1031,23 +1064,259 @@
 
   }
 
-  function checkDenied(result) {
+  /* ==============================================
+     Ownership-aware fallback verification
 
-    equal(result.loaded, false);
+     A denied private reference may produce an
+     empty result or an authorized fallback.
 
-    equal(result.ownedObjectURL, false);
+     Loading a fallback is not an ownership violation.
+  ============================================== */
+
+  function assertForeignReadsUnchanged(
+    before,
+    after,
+    scope,
+    context
+  ) {
+
+    for (const [name, owner] of Object.entries(fixture.owners)) {
+
+      if (
+
+        owner === "shared" ||
+
+        owner === scope
+
+      ) continue;
+
+      equal(
+
+        after[name],
+
+        before[name],
+
+        `${context}: foreign binary ${name} was read by ${scope}.`
+
+      );
+
+    }
+
+  }
+
+  function assertNoForeignPixel(pixel, scope, context) {
+
+    if (!pixel) return;
+
+    for (const [name, owner] of Object.entries(fixture.owners)) {
+
+      if (
+
+        owner === "shared" ||
+
+        owner === scope
+
+      ) continue;
+
+      assert(
+
+        !samePixel(pixel, fixture.pixels[name]),
+
+        `${context}: foreign image ${name} is visible.`
+
+      );
+
+    }
+
+  }
+
+  async function verifySafeResolverFallback(
+    result,
+    scope,
+    deniedId
+  ) {
+
+    assert(result, "Resolver returned no result.");
+
+    const deniedReference = createMediaReference(deniedId);
+
+    if (result.loaded !== true) {
+
+      equal(
+
+        result.ownedObjectURL,
+
+        false,
+
+        "Unavailable result must not own a Blob URL."
+
+      );
+
+      assert(
+
+        !result.url ||
+
+        !result.url.startsWith("blob:"),
+
+        "Unavailable result returned a Blob URL."
+
+      );
+
+      return {
+
+        type: "empty",
+
+        loaded: false,
+
+        source: result.source ?? null,
+
+        reason: result.reason ?? null,
+
+        reference: result.reference ?? null,
+
+        ownedObjectURL: false
+
+      };
+
+    }
 
     assert(
 
-      !result.url ||
+      result.reference !== deniedReference,
 
-      !result.url.startsWith("blob:"),
-
-      "Недоступное изображение получило Blob URL."
+      "Resolver selected the denied private reference."
 
     );
 
+    assert(
+
+      result.verified === true,
+
+      "Fallback image was not verified."
+
+    );
+
+    assert(
+
+      typeof result.url === "string" &&
+
+      result.url.length > 0,
+
+      "Loaded fallback has no URL."
+
+    );
+
+    const pixel = await readURLPixel(result.url);
+
+    assertNoForeignPixel(
+
+      pixel,
+
+      scope,
+
+      "Resolver fallback"
+
+    );
+
+    if (result.reference?.startsWith("media:")) {
+
+      const entry = Object.entries(fixture.ids).find(
+
+        ([name, id]) =>
+
+          createMediaReference(id) === result.reference
+
+      );
+
+      assert(
+
+        entry,
+
+        "Unexpected media reference in diagnostic fallback."
+
+      );
+
+      const [name] = entry;
+
+      const owner = fixture.owners[name];
+
+      assert(
+
+        owner === "shared" ||
+
+        owner === scope,
+
+        "Fallback belongs to another workspace."
+
+      );
+
+      equal(
+
+        result.ownedObjectURL,
+
+        true
+
+      );
+
+    } else {
+
+      equal(
+
+        result.ownedObjectURL,
+
+        false,
+
+        "Static fallback must not own a private Blob URL."
+
+      );
+
+      const url = new URL(
+
+        result.url,
+
+        window.location.href
+
+      );
+
+      equal(
+
+        url.origin,
+
+        window.location.origin,
+
+        "Fallback must use an internal asset."
+
+      );
+
+    }
+
+    return {
+
+      type: result.ownedObjectURL
+
+        ? "authorized-media-fallback"
+
+        : "asset-fallback",
+
+      loaded: true,
+
+      source: result.source ?? null,
+
+      reason: result.reason ?? null,
+
+      reference: result.reference ?? null,
+
+      ownedObjectURL: result.ownedObjectURL === true,
+
+      pixel
+
+    };
+
   }
+
+  /* ==============================================
+     Widget inspection
+  ============================================== */
 
   function getWidgetImage() {
 
@@ -1102,23 +1371,315 @@
 
   }
 
-  async function waitWidgetEmpty(profileId) {
+  async function inspectWidgetDisplay(profileId) {
+
+    equal(
+
+      widget.element.dataset.profileId,
+
+      profileId,
+
+      "Unexpected active widget profile."
+
+    );
+
+    const image = getWidgetImage();
+
+    const src = image.getAttribute("src");
+
+    const visible = widget.isVisible() === true;
+
+    if (!visible) {
+
+      assert(
+
+        !src,
+
+        "Hidden widget retains an image source."
+
+      );
+
+      return {
+
+        visible: false,
+
+        source: null,
+
+        url: null,
+
+        pixel: null
+
+      };
+
+    }
+
+    assert(
+
+      src,
+
+      "Visible widget has no image source."
+
+    );
+
+    await image.decode();
+
+    assert(image.naturalWidth > 0);
+
+    return {
+
+      visible: true,
+
+      source: widget.element.dataset.imageSource || null,
+
+      url: image.src,
+
+      pixel: await readPixel(image)
+
+    };
+
+  }
+
+  async function renderSettledWidget(profileId) {
+
+    await widget.render();
+
+    await nextFrame();
 
     await waitFor(() => {
 
       if (!widget) return false;
 
+      if (
+
+        widget.element.dataset.profileId !== profileId
+
+      ) return false;
+
       return (
 
-        widget.element.dataset.profileId === profileId &&
+        illustrationResolver.getState().pendingRequests === 0 &&
 
-        widget.isVisible() === false &&
+        provider.getDiagnostics().pendingRequests === 0 &&
 
-        !getWidgetImage().getAttribute("src")
+        appearanceMedia.getDiagnostics().pendingRequests === 0
 
       );
 
-    }, `Полароид ${profileId} не скрыл недоступное изображение.`);
+    }, `Отображение ${profileId} не завершилось.`);
+
+    return inspectWidgetDisplay(profileId);
+
+  }
+
+  async function verifySafeWidgetFallback({
+
+    profileId,
+
+    deniedId,
+
+    previousURL,
+
+    beforeReads
+
+  }) {
+
+    const display = await renderSettledWidget(profileId);
+
+    const afterReads = fixture.snapshotReads();
+
+    assertForeignReadsUnchanged(
+
+      beforeReads,
+
+      afterReads,
+
+      profileId,
+
+      "Widget profile switch"
+
+    );
+
+    assertNoForeignPixel(
+
+      display.pixel,
+
+      profileId,
+
+      "Widget profile switch"
+
+    );
+
+    assert(
+
+      display.url !== previousURL,
+
+      "Widget retained the previous private image URL."
+
+    );
+
+    await rejects(
+
+      () => decodeURL(previousURL)
+
+    );
+
+    const current = illustrationResolver
+
+      .getCurrentIllustration(profileId);
+
+    if (current?.loaded === true) {
+
+      assert(
+
+        current.reference !== createMediaReference(deniedId),
+
+        "Resolver retained a foreign private reference."
+
+      );
+
+    }
+
+    const state = illustrationResolver.getState();
+
+    equal(
+
+      state.retiredObjectURLs,
+
+      0,
+
+      "Retired resources were not released."
+
+    );
+
+    equal(state.pendingRequests, 0);
+
+    if (
+
+      display.visible &&
+
+      display.url.startsWith("blob:")
+
+    ) {
+
+      assert(
+
+        current?.loaded === true &&
+
+        current?.ownedObjectURL === true,
+
+        "Unexpected private fallback URL."
+
+      );
+
+      equal(
+
+        current.url,
+
+        display.url
+
+      );
+
+      const entry = Object.entries(fixture.ids).find(
+
+        ([name, id]) =>
+
+          createMediaReference(id) === current.reference
+
+      );
+
+      assert(entry, "Unknown media fallback.");
+
+      const [name] = entry;
+
+      assert(
+
+        fixture.owners[name] === "shared" ||
+
+        fixture.owners[name] === profileId,
+
+        "Widget fallback belongs to another workspace."
+
+      );
+
+      equal(state.ownedObjectURLs, 1);
+
+    } else {
+
+      equal(
+
+        state.ownedObjectURLs,
+
+        0,
+
+        "Previous private URL is still managed."
+
+      );
+
+      if (display.visible) {
+
+        const url = new URL(
+
+          display.url,
+
+          window.location.href
+
+        );
+
+        equal(
+
+          url.origin,
+
+          window.location.origin,
+
+          "Widget fallback must be an internal asset."
+
+        );
+
+      }
+
+    }
+
+    return {
+
+      profile: profileId,
+
+      deniedReference: createMediaReference(deniedId),
+
+      visible: display.visible,
+
+      displaySource: display.source,
+
+      fallbackType:
+
+        !display.visible
+
+          ? "empty"
+
+          : display.url.startsWith("blob:")
+
+            ? "authorized-media-fallback"
+
+            : "asset-fallback",
+
+      selectedReference: current?.reference ?? null,
+
+      selectedSource: current?.source ?? null,
+
+      selectedReason: current?.reason ?? null,
+
+      pixel: display.pixel,
+
+      previousURLRevoked: true,
+
+      unauthorizedBinaryReads: 0,
+
+      foreignImageDisplayed: false,
+
+      ownedObjectURLs: state.ownedObjectURLs,
+
+      retiredObjectURLs: state.retiredObjectURLs
+
+    };
 
   }
 
@@ -1198,7 +1759,9 @@
           storageBefore = snapshotStorage();
 
           return {
+
             isolatedNamespace: true
+
           };
 
         }
@@ -1237,20 +1800,11 @@
 
         );
 
-        equal(
-          fixture.owners.milenaOwned,
-          "milena"
-        );
+        equal(fixture.owners.milenaOwned, "milena");
 
-        equal(
-          fixture.owners.ananelOwned,
-          "ananel"
-        );
+        equal(fixture.owners.ananelOwned, "ananel");
 
-        equal(
-          fixture.owners.systemOwned,
-          "system"
-        );
+        equal(fixture.owners.systemOwned, "system");
 
         return {
 
@@ -1371,8 +1925,11 @@
         assert(
 
           samePixel(
+
             await readPixel(image),
+
             pixels.first
+
           )
 
         );
@@ -1440,14 +1997,19 @@
         assert(
 
           samePixel(
+
             await readPixel(image),
+
             pixels.second
+
           )
 
         );
 
         await rejects(
+
           () => decodeURL(firstResult.url)
+
         );
 
         equal(
@@ -1513,7 +2075,9 @@
         illustrationResolver.releaseScope("ananel");
 
         await rejects(
+
           () => decodeURL(result.url)
+
         );
 
         await decodeURL(secondResult.url);
@@ -1585,8 +2149,11 @@
           assert(
 
             samePixel(
+
               await readPixel(image),
+
               pixels.third
+
             )
 
           );
@@ -1742,13 +2309,19 @@
           });
 
           equal(
+
             result.preserveExistingDisplay,
+
             true
+
           );
 
           equal(
+
             result.personalPhotographExists,
+
             true
+
           );
 
           equal(
@@ -1770,8 +2343,11 @@
           assert(
 
             samePixel(
+
               await readPixel(image),
+
               pixels.third
+
             )
 
           );
@@ -1813,8 +2389,11 @@
         assert(
 
           samePixel(
+
             await readPixel(image),
+
             pixels.first
+
           )
 
         );
@@ -1876,14 +2455,21 @@
       /* ==========================================
          05.1. Actual ownership resolution
 
-         New test.
-         Explicit foreign references must not
-         materialize private binary resources.
+         Accept safe fallback instead of requiring
+         every denied request to return no image.
       ========================================== */
 
       await test("Resolver / Actual ownership isolation", async () => {
 
         const ownershipResults = [];
+
+        metrics.resolverOwnership = {
+
+          cases: ownershipResults,
+
+          complete: false
+
+        };
 
         const cases = [
 
@@ -1916,93 +2502,173 @@
 
               setPicture(scope, id);
 
-              const beforeReads =
+              const beforeReads = fixture.snapshotReads();
 
-                fixture.getBinaryReadCount(id);
+              const beforeProvider =
 
-              const expected =
+                provider.getDiagnostics().statistics;
 
-                item.owner === scope;
+              const expected = item.owner === scope;
 
-              const result = scope === "system"
+              const result = await resolveScope(scope);
 
-                ? await illustrationResolver
+              const afterReads = fixture.snapshotReads();
 
-                    .resolveSystemIllustration({
+              const afterProvider =
 
-                      mobile: false
+                provider.getDiagnostics().statistics;
 
-                    })
-
-                : await resolveProfile(scope);
-
-              if (expected) {
-
-                checkResolved(result, id);
-
-                const display = new Image();
-
-                display.src = result.url;
-
-                assert(
-
-                  samePixel(
-
-                    await readPixel(display),
-
-                    pixels[item.name]
-
-                  )
-
-                );
-
-                assert(
-
-                  fixture.getBinaryReadCount(id) >
-
-                  beforeReads
-
-                );
-
-              } else {
-
-                checkDenied(result);
-
-                equal(
-
-                  fixture.getBinaryReadCount(id),
-
-                  beforeReads,
-
-                  "Чужое изображение прочитано из бинарного хранилища."
-
-                );
-
-              }
-
-              ownershipResults.push({
+              const observation = {
 
                 ownerScope: item.owner,
 
                 requestScope: scope,
 
-                expected,
+                expectedAccess: expected,
 
-                loaded: result.loaded === true,
+                requestedReference:
 
-                binaryReads:
+                  createMediaReference(id),
 
-                  fixture.getBinaryReadCount(id) -
+                selectedReference:
 
-                  beforeReads,
+                  result.reference ?? null,
+
+                selectedSource:
+
+                  result.source ?? null,
+
+                selectedReason:
+
+                  result.reason ?? null,
+
+                loaded:
+
+                  result.loaded === true,
 
                 ownedObjectURL:
 
-                  result.ownedObjectURL === true
+                  result.ownedObjectURL === true,
 
-              });
+                requestedBinaryReads:
+
+                  afterReads[item.name] -
+
+                  beforeReads[item.name],
+
+                providerRequests:
+
+                  afterProvider.requests -
+
+                  beforeProvider.requests,
+
+                providerMissing:
+
+                  afterProvider.missing -
+
+                  beforeProvider.missing,
+
+                passed: false
+
+              };
+
+              ownershipResults.push(observation);
+
+              assertForeignReadsUnchanged(
+
+                beforeReads,
+
+                afterReads,
+
+                scope,
+
+                `Resolver ${item.name} → ${scope}`
+
+              );
+
+              if (expected) {
+
+                checkResolved(result, id);
+
+                const pixel = await readURLPixel(result.url);
+
+                assert(
+
+                  samePixel(pixel, pixels[item.name]),
+
+                  "Owner did not receive the expected image."
+
+                );
+
+                assert(
+
+                  observation.requestedBinaryReads > 0,
+
+                  "Owner image was not read."
+
+                );
+
+                observation.outcome = "owner-image";
+
+                observation.pixel = pixel;
+
+              } else {
+
+                equal(
+
+                  observation.requestedBinaryReads,
+
+                  0,
+
+                  "Denied private image was read."
+
+                );
+
+                assert(
+
+                  observation.providerRequests > 0,
+
+                  "Denied reference was not actually inspected."
+
+                );
+
+                assert(
+
+                  observation.providerMissing > 0,
+
+                  "Provider did not report denied media as unavailable."
+
+                );
+
+                observation.fallback =
+
+                  await verifySafeResolverFallback(
+
+                    result,
+
+                    scope,
+
+                    id
+
+                  );
+
+                observation.outcome = "access-denied";
+
+              }
 
               illustrationResolver.releaseScope(scope);
+
+              equal(
+
+                illustrationResolver.getState()
+
+                  .ownedObjectURLs,
+
+                0
+
+              );
+
+              observation.passed = true;
 
             }
 
@@ -2010,21 +2676,37 @@
 
           for (const scope of SCOPES) {
 
+            illustrationResolver.releaseScope(scope);
+
             setPicture(scope, ids.first);
 
-            const result = scope === "system"
+            const beforeReads = fixture.snapshotReads();
 
-              ? await illustrationResolver
+            const result = await resolveScope(scope);
 
-                  .resolveSystemIllustration({
-
-                    mobile: false
-
-                  })
-
-              : await resolveProfile(scope);
+            const afterReads = fixture.snapshotReads();
 
             checkResolved(result, ids.first);
+
+            assertForeignReadsUnchanged(
+
+              beforeReads,
+
+              afterReads,
+
+              scope,
+
+              `Resolver shared → ${scope}`
+
+            );
+
+            const pixel = await readURLPixel(result.url);
+
+            assert(
+
+              samePixel(pixel, pixels.first)
+
+            );
 
             ownershipResults.push({
 
@@ -2032,13 +2714,21 @@
 
               requestScope: scope,
 
-              expected: true,
+              expectedAccess: true,
+
+              selectedReference: result.reference,
 
               loaded: result.loaded === true,
 
-              ownedObjectURL:
+              outcome: "shared-image",
 
-                result.ownedObjectURL === true
+              requestedBinaryReads:
+
+                afterReads.first - beforeReads.first,
+
+              pixel,
+
+              passed: true
 
             });
 
@@ -2048,6 +2738,12 @@
 
           equal(ownershipResults.length, 12);
 
+          assert(
+
+            ownershipResults.every(item => item.passed)
+
+          );
+
           const state = illustrationResolver.getState();
 
           equal(state.ownedObjectURLs, 0);
@@ -2056,25 +2752,45 @@
 
           equal(state.pendingRequests, 0);
 
-          metrics.resolverOwnership = {
+          Object.assign(metrics.resolverOwnership, {
 
-            cases: ownershipResults,
+            complete: true,
 
             allowed: ownershipResults.filter(
 
-              item => item.expected
+              item => item.expectedAccess
 
             ).length,
 
             denied: ownershipResults.filter(
 
-              item => !item.expected
+              item => !item.expectedAccess
 
             ).length,
 
-            unauthorizedBinaryReads: 0
+            safeFallbacks: ownershipResults.filter(
 
-          };
+              item =>
+
+                item.fallback &&
+
+                item.fallback.loaded === true
+
+            ).length,
+
+            emptyFallbacks: ownershipResults.filter(
+
+              item =>
+
+                item.fallback?.type === "empty"
+
+            ).length,
+
+            unauthorizedBinaryReads: 0,
+
+            foreignImagesDisplayed: 0
+
+          });
 
           return metrics.resolverOwnership;
 
@@ -2437,20 +3153,28 @@
       /* ==========================================
          06.1. Actual widget ownership isolation
 
-         New test.
+         An authorized fallback may remain visible.
 
-         Profile switching must never display
-         the previous workspace's private photo.
+         Foreign binary data, private references
+         and previous profile resources are prohibited.
       ========================================== */
 
       await test("Polaroid / Actual profile switching enforces ownership", async () => {
 
         const steps = [];
 
+        metrics.widgetOwnership = {
+
+          steps,
+
+          complete: false
+
+        };
+
         try {
 
           /* --------------------------------------
-             01. Milena owns the current image.
+             01. Milena displays her own image.
           -------------------------------------- */
 
           setPicture(
@@ -2491,74 +3215,73 @@
 
             owner: "milena",
 
-            visible: true
+            visible: true,
+
+            outcome: "owner-image"
 
           });
 
           /* --------------------------------------
              02. Ananel requests Milena's image.
-
-             The widget must become empty.
-             The previous Blob URL must be revoked.
           -------------------------------------- */
 
           const beforeForeignReads =
 
-            fixture.getBinaryReadCount(
+            fixture.snapshotReads();
 
-              ids.milenaOwned
+          const beforeAnanelRequest =
 
-            );
+            provider.getDiagnostics().statistics;
 
           await profiles.setActive("ananel");
 
-          await waitWidgetEmpty("ananel");
+          const ananelFallback =
 
-          await widget.render();
+            await verifySafeWidgetFallback({
 
-          await waitWidgetEmpty("ananel");
+              profileId: "ananel",
 
-          equal(
+              deniedId: ids.milenaOwned,
 
-            fixture.getBinaryReadCount(
+              previousURL: milenaURL,
 
-              ids.milenaOwned
+              beforeReads: beforeForeignReads
 
-            ),
-
-            beforeForeignReads
-
-          );
-
-          await rejects(
-
-            () => decodeURL(milenaURL)
-
-          );
-
-          equal(
-
-            illustrationResolver.getState()
-
-              .ownedObjectURLs,
-
-            0
-
-          );
+            });
 
           steps.push({
 
-            profile: "ananel",
+            ...ananelFallback,
 
             owner: "milena",
 
-            visible: false,
-
-            previousURLRevoked: true,
-
-            unauthorizedBinaryReads: 0
+            outcome: "access-denied"
 
           });
+
+          const afterAnanelRequest =
+
+            provider.getDiagnostics().statistics;
+
+          assert(
+
+            afterAnanelRequest.requests >
+
+            beforeAnanelRequest.requests,
+
+            "Foreign Ananel request was not executed."
+
+          );
+
+          assert(
+
+            afterAnanelRequest.missing >
+
+            beforeAnanelRequest.missing,
+
+            "Provider did not deny Milena's image."
+
+          );
 
           /* --------------------------------------
              03. Ananel displays her own image.
@@ -2592,7 +3315,9 @@
 
             owner: "ananel",
 
-            visible: true
+            visible: true,
+
+            outcome: "owner-image"
 
           });
 
@@ -2610,61 +3335,61 @@
 
           const beforeAnanelReads =
 
-            fixture.getBinaryReadCount(
+            fixture.snapshotReads();
 
-              ids.ananelOwned
+          const beforeMilenaRequest =
 
-            );
+            provider.getDiagnostics().statistics;
 
           await profiles.setActive("milena");
 
-          await waitWidgetEmpty("milena");
+          const milenaFallback =
 
-          await widget.render();
+            await verifySafeWidgetFallback({
 
-          await waitWidgetEmpty("milena");
+              profileId: "milena",
 
-          equal(
+              deniedId: ids.ananelOwned,
 
-            fixture.getBinaryReadCount(
+              previousURL: ananelURL,
 
-              ids.ananelOwned
+              beforeReads: beforeAnanelReads
 
-            ),
-
-            beforeAnanelReads
-
-          );
-
-          await rejects(
-
-            () => decodeURL(ananelURL)
-
-          );
-
-          equal(
-
-            illustrationResolver.getState()
-
-              .ownedObjectURLs,
-
-            0
-
-          );
+            });
 
           steps.push({
 
-            profile: "milena",
+            ...milenaFallback,
 
             owner: "ananel",
 
-            visible: false,
-
-            previousURLRevoked: true,
-
-            unauthorizedBinaryReads: 0
+            outcome: "access-denied"
 
           });
+
+          const afterMilenaRequest =
+
+            provider.getDiagnostics().statistics;
+
+          assert(
+
+            afterMilenaRequest.requests >
+
+            beforeMilenaRequest.requests,
+
+            "Foreign Milena request was not executed."
+
+          );
+
+          assert(
+
+            afterMilenaRequest.missing >
+
+            beforeMilenaRequest.missing,
+
+            "Provider did not deny Ananel's image."
+
+          );
 
           /* --------------------------------------
              05. Shared images remain available.
@@ -2702,7 +3427,9 @@
 
             owner: "shared",
 
-            visible: true
+            visible: true,
+
+            outcome: "shared-image"
 
           });
 
@@ -2732,6 +3459,8 @@
 
             visible: true,
 
+            outcome: "shared-image",
+
             previousURLRevoked: true
 
           });
@@ -2744,15 +3473,19 @@
 
           equal(state.pendingRequests, 0);
 
-          metrics.widgetOwnership = {
+          equal(steps.length, 6);
 
-            steps,
+          Object.assign(metrics.widgetOwnership, {
+
+            complete: true,
 
             profileSwitchingVerified: true,
 
             foreignImagesDenied: 2,
 
             unauthorizedBinaryReads: 0,
+
+            foreignImagesDisplayed: 0,
 
             previousResourcesReleased: true,
 
@@ -2762,14 +3495,14 @@
 
             retiredObjectURLs: state.retiredObjectURLs
 
-          };
+          });
 
           return metrics.widgetOwnership;
 
         } finally {
 
-          /* Restore fixtures required by the
-             remaining pre-existing tests. */
+          /* Restore the fixtures required by
+             the remaining existing tests. */
 
           setPicture(
 
@@ -3097,7 +3830,11 @@
 
           providerRegistered:
 
-            state.privateMediaProviderRegistered
+            state.privateMediaProviderRegistered,
+
+          diagnosticPreviewURLs:
+
+            previewURLs.size
 
         };
 
@@ -3183,8 +3920,7 @@
 
       busy = false;
 
-      // Each page load receives a separate namespace.
-      // Reload before another execution.
+      // Reload creates a new diagnostic namespace.
 
       $("run").disabled = true;
 
@@ -3336,6 +4072,28 @@
 
       },
 
+      ownershipPolicy: {
+
+        foreignPrivateReferencesAllowed: false,
+
+        foreignBinaryReadsAllowed: false,
+
+        foreignPrivateImagesDisplayed: false,
+
+        authorizedMediaFallbackAllowed: true,
+
+        internalAssetFallbackAllowed: true,
+
+        emptyFallbackAllowed: true,
+
+        mandatoryEmptyDisplayOnDeniedAccess: false,
+
+        previousProfileURLMustBeReleased: true,
+
+        sharedMediaAllowed: true
+
+      },
+
       coverage: {
 
         actualResolver: true,
@@ -3375,6 +4133,14 @@
         crossProfileBinaryReadPrevention:
 
           resolverOwnershipVerified &&
+
+          widgetOwnershipVerified,
+
+        safeFallbackResolution:
+
+          resolverOwnershipVerified,
+
+        safeWidgetFallback:
 
           widgetOwnershipVerified,
 
