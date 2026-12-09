@@ -248,7 +248,11 @@ export function createHostingEventBridge({
 
   publish = emit,
 
-  listen = on
+  listen = on,
+
+  binarySourceConnected = false,
+
+  lifecycleSourceConnected = false
 
 } = {}) {
 
@@ -1190,9 +1194,11 @@ export function createHostingEventBridge({
 
         remoteSynchronization: false,
 
-        binarySourceConnected: false,
+        binarySourceConnected:
+          initialized && binarySourceConnected,
 
-        lifecycleSourceConnected: false
+        lifecycleSourceConnected:
+          initialized && lifecycleSourceConnected
 
       }
 
@@ -1221,7 +1227,9 @@ export function createHostingEventBridge({
 ================================================== */
 
 export const hostingEvents =
-
-  createHostingEventBridge();
+  createHostingEventBridge({
+    binarySourceConnected: true,
+    lifecycleSourceConnected: true
+  });
 
 export default hostingEvents;
