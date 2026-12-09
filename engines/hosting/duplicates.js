@@ -2,7 +2,7 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Duplicate Detection
-   Version 1.0.0
+   Version 1.1.0
 ================================================== */
 
 import {
@@ -11,11 +11,15 @@ import {
   PROCESSING_POLICIES
 } from "./processing.js";
 
+import {
+  normalizeMediaOwnerScope
+} from "./media-model.js";
+
 import mediaRegistry from "./media-registry.js";
 
 import uploadQueue from "./upload-queue.js";
 
-export const DUPLICATE_DETECTION_VERSION = "1.0.0";
+export const DUPLICATE_DETECTION_VERSION = "1.1.0";
 
 export const DUPLICATE_POLICY = Object.freeze({
 
@@ -167,6 +171,8 @@ export function createDuplicateDetector({
 
       visibility = "private",
 
+      ownerScope = "shared",
+
       mode = "smart",
 
       requireTransparency = true,
@@ -180,6 +186,8 @@ export function createDuplicateDetector({
     checkAbort(signal);
 
     const hash = validateHash(inputHash);
+
+    const owner = normalizeMediaOwnerScope(ownerScope);
 
     validateOptions({
 
@@ -199,6 +207,8 @@ export function createDuplicateDetector({
 
         visibility,
 
+        ownerScope: owner,
+
         type: "original"
 
       }
@@ -213,17 +223,33 @@ export function createDuplicateDetector({
 
       const item = record.media;
 
-      // Never match records across visibility boundaries.
-
       if (
 
         item.visibility !== visibility ||
+
+        normalizeMediaOwnerScope(
+
+          item.ownerScope
+
+        ) !== owner ||
 
         item.original?.sha256 !== hash
 
       ) continue;
 
       const job = await queue.getUploadJob(item.id);
+
+      const sameOwner = Boolean(
+
+        job &&
+
+        normalizeMediaOwnerScope(
+
+          job.job.ownerScope
+
+        ) === owner
+
+      );
 
       const sameMode = job?.job.mode === mode;
 
@@ -240,6 +266,8 @@ export function createDuplicateDetector({
         item.processed?.hasAlpha === true;
 
       const reusable = Boolean(
+
+        sameOwner &&
 
         sameMode &&
 
@@ -259,6 +287,8 @@ export function createDuplicateDetector({
 
         visibility: item.visibility,
 
+        ownerScope: owner,
+
         status: item.status,
 
         mode: job?.job.mode ?? null,
@@ -274,6 +304,8 @@ export function createDuplicateDetector({
         processedBytes:
 
           item.processed?.size ?? null,
+
+        sameOwner,
 
         sameMode,
 
@@ -300,6 +332,44 @@ export function createDuplicateDetector({
       });
 
     }
+
+    matches.sort((a, b) =>
+
+      Number(b.reusable) - Number(a.reusable) ||
+
+      priority(a.status) - priority(b.status) ||
+
+      a.id.localeCompare(b.id)
+
+    );
+
+    return {
+
+      version: DUPLICATE_DETECTION_VERSION,
+
+      hash,
+
+      visibility,
+
+      ownerScope: owner,
+
+      mode,
+
+      duplicate: matches.length > 0,
+
+      reusable: matches.some(item => item.reusable),
+
+      recommended: matches.find(
+
+        item => item.reusable
+
+      ) ?? null,
+
+      matches
+
+    };
+
+  }
 
     matches.sort((a, b) =>
 
