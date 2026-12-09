@@ -24,6 +24,8 @@ import sessionAppearance from "./core/session-appearance.js";
 import illustrationResolver from "./core/illustration-resolver.js";
 import createIdleMonitor from "./core/idle-monitor.js";
 import appearanceMedia from "./core/appearance-media.js";
+import hostingMediaProvider
+  from "./engines/hosting/media-provider.js";
 import calendar from "./core/calendar.js";
 import notes from "./core/notes.js";
 import notifications from "./core/notifications.js";
@@ -524,7 +526,14 @@ function createDiagnosticReport() {
     connectivity:
       connectivity.getDiagnostics(),
 
-    hosting: getHostingState(),
+    hosting: {
+
+      ...getHostingState(),
+
+      mediaProvider:
+        hostingMediaProvider.getDiagnostics()
+
+    },
     
     sessionScreen: {
 
@@ -2793,6 +2802,20 @@ async function initializeCore() {
     );
 
     illustrationResolver.initialize();
+
+    ensureStartupActive();
+
+    try {
+
+      hostingMediaProvider.initialize();
+
+    } catch (error) {
+
+      reportError(error, {
+        source: "hosting-media-provider-initialization"
+      });
+
+    }
 
     ensureStartupActive();
 
@@ -5414,6 +5437,18 @@ export function destroy() {
   lifecycle.destroy();
 
   appearanceMedia.destroy();
+
+  try {
+
+    hostingMediaProvider.destroy();
+
+  } catch (error) {
+
+    reportError(error, {
+      source: "hosting-media-provider-destroy"
+    });
+
+  }
 
   illustrationResolver.destroy();
 
