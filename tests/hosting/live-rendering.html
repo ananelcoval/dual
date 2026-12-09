@@ -1,0 +1,2676 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+
+  <meta charset="UTF-8">
+
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+
+  <meta name="robots" content="noindex, nofollow">
+
+  <title>DUAL. — Live Rendering Diagnostics</title>
+
+  <link rel="stylesheet" href="../diagnostics.css">
+
+  <script type="importmap">
+  {
+    "imports": {
+      "../../core/config.js":
+        "./fixtures/rendering-config.js",
+
+      "../../core/session-appearance.js":
+        "./fixtures/rendering-appearance.js"
+    }
+  }
+  </script>
+
+  <style>
+
+    .rendering-actions {
+
+      display: flex;
+
+      flex-wrap: wrap;
+
+      gap: 10px;
+
+      margin: 16px 0;
+
+    }
+
+    .rendering-preview {
+
+      min-height: 220px;
+
+      display: flex;
+
+      flex-wrap: wrap;
+
+      align-items: flex-start;
+
+      gap: 24px;
+
+      padding: 20px 0;
+
+    }
+
+    .rendering-preview img {
+
+      width: 180px;
+
+      height: 180px;
+
+      object-fit: contain;
+
+      background: rgba(128,128,128,.08);
+
+      border-radius: 8px;
+
+    }
+
+    .rendering-preview figure {
+
+      margin: 0;
+
+    }
+
+    .rendering-preview figcaption {
+
+      margin-top: 8px;
+
+      font-size: 13px;
+
+    }
+
+    .rendering-preview button {
+
+      background: none;
+
+      border: 0;
+
+      padding: 0;
+
+    }
+
+    .rendering-preview svg {
+
+      width: 18px;
+
+      height: 18px;
+
+    }
+
+    .rendering-result {
+
+      display: grid;
+
+      grid-template-columns: 42px 1fr auto;
+
+      gap: 12px;
+
+      padding: 12px 0;
+
+      border-bottom: 1px solid rgba(128,128,128,.18);
+
+    }
+
+    .rendering-result.is-passed {
+
+      color: #428467;
+
+    }
+
+    .rendering-result.is-failed {
+
+      color: #B64B4B;
+
+    }
+
+    .rendering-detail {
+
+      grid-column: 2 / -1;
+
+      font-size: 12px;
+
+      overflow-wrap: anywhere;
+
+    }
+
+    #report {
+
+      width: 100%;
+
+      min-height: 360px;
+
+      box-sizing: border-box;
+
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+<main class="diagnostics-shell">
+
+  <header class="diagnostics-header">
+
+    <div>
+
+      <div class="brand">DUAL.</div>
+
+      <div class="eyebrow">
+        Hosting / Integration
+      </div>
+
+      <h1 class="diagnostics-title">
+        Live Rendering
+      </h1>
+
+      <p class="diagnostics-subtitle">
+
+        Приватные изображения, реальные полароиды,
+        конкурентные запросы и временные ресурсы.
+
+      </p>
+
+    </div>
+
+    <a class="button secondary" href="./index.html">
+
+      Hosting Diagnostics
+
+    </a>
+
+  </header>
+
+  <section class="summary">
+
+    <div class="metric is-passed">
+
+      <div class="metric-label">PASS</div>
+
+      <div class="metric-value" id="passed">0</div>
+
+    </div>
+
+    <div class="metric is-failed">
+
+      <div class="metric-label">FAIL</div>
+
+      <div class="metric-value" id="failed">0</div>
+
+    </div>
+
+    <div class="metric">
+
+      <div class="metric-label">Время</div>
+
+      <div class="metric-value" id="duration">—</div>
+
+    </div>
+
+  </section>
+
+  <section class="control-panel">
+
+    <p>
+
+      Используются реальные модули отображения DUAL,
+      временная конфигурация хранения и синтетические
+      изображения.
+
+      Рабочие настройки, фотографии и GitHub
+      не должны изменяться.
+
+    </p>
+
+    <div class="rendering-actions">
+
+      <button class="button" id="run">
+
+        Запустить тесты
+
+      </button>
+
+      <button class="button secondary" id="copy">
+
+        Скопировать отчёт
+
+      </button>
+
+    </div>
+
+  </section>
+
+  <div class="message" id="message" role="status">
+
+    Диагностика готова.
+
+  </div>
+
+  <section class="section">
+
+    <h2 class="section-title">
+
+      Браузерное отображение
+
+    </h2>
+
+    <div class="rendering-preview" id="preview"></div>
+
+  </section>
+
+  <section class="section">
+
+    <h2 class="section-title">Результаты</h2>
+
+    <div id="results"></div>
+
+  </section>
+
+  <section class="section">
+
+    <h2 class="section-title">
+
+      Диагностический отчёт
+
+    </h2>
+
+    <textarea
+
+      class="report-output"
+
+      id="report"
+
+      readonly
+
+    ></textarea>
+
+  </section>
+
+  <footer class="diagnostics-footer">
+
+    <span>DUAL. / Hosting / Live Rendering</span>
+
+    <span>Version 1.0.0</span>
+
+  </footer>
+
+</main>
+
+<script type="module">
+
+  import CONFIG from "../../core/config.js";
+
+  import {
+
+    DIAGNOSTIC_NAMESPACE
+
+  } from "./fixtures/rendering-config.js";
+
+  import {
+
+    setDiagnosticAppearance,
+
+    resetDiagnosticAppearance
+
+  } from "./fixtures/rendering-appearance.js";
+
+  import {
+
+    EVENTS,
+
+    emit
+
+  } from "../../core/events.js";
+
+  import profiles
+    from "../../core/profiles.js";
+
+  import media
+    from "../../core/media.js";
+
+  import appearanceMedia
+    from "../../core/appearance-media.js";
+
+  import illustrationResolver
+    from "../../core/illustration-resolver.js";
+
+  import {
+
+    createPolaroidWidget
+
+  } from "../../ui/widgets/polaroid.js";
+
+  import {
+
+    createMediaService,
+
+    createMediaReference
+
+  } from "../../engines/hosting/service.js";
+
+  import {
+
+    createHostingMediaProvider
+
+  } from "../../engines/hosting/media-provider.js";
+
+  import {
+
+    calculateImageHash
+
+  } from "../../engines/hosting/processing.js";
+
+  /* ==============================================
+     Configuration
+  ============================================== */
+
+  const VERSION = "1.0.0";
+
+  const $ = id => document.getElementById(id);
+
+  const SCOPES = ["system", "ananel", "milena"];
+
+  let busy = false;
+
+  let results = [];
+
+  let metrics = {};
+
+  let durationMs = null;
+
+  let startedAt = null;
+
+  let finishedAt = null;
+
+  let cleanupComplete = false;
+
+  let storageIntegrity = false;
+
+  let fixture = null;
+
+  let provider = null;
+
+  let widget = null;
+
+  let widgetErrors = [];
+
+  let testDatabaseOpened = false;
+
+  const previewURLs = new Set();
+
+  /* ==============================================
+     Assertions
+  ============================================== */
+
+  function assert(condition, message = "Assertion failed") {
+
+    if (!condition) {
+
+      throw new Error(message);
+
+    }
+
+  }
+
+  async function rejects(operation, code = null) {
+
+    let error = null;
+
+    try {
+
+      await operation();
+
+    } catch (value) {
+
+      error = value;
+
+    }
+
+    assert(error, "Ожидалось отклонение операции.");
+
+    if (code) {
+
+      assert(
+
+        error.code === code ||
+
+        error.name === code,
+
+        `Ожидалось ${code}, получено ${error.code || error.name}`
+
+      );
+
+    }
+
+    return error;
+
+  }
+
+  async function test(name, operation) {
+
+    const started = performance.now();
+
+    try {
+
+      const detail = await operation();
+
+      results.push({
+
+        id: results.length + 1,
+
+        name,
+
+        status: "PASS",
+
+        durationMs: Math.round(
+
+          performance.now() - started
+
+        ),
+
+        detail: detail ?? null
+
+      });
+
+      render();
+
+      return true;
+
+    } catch (error) {
+
+      results.push({
+
+        id: results.length + 1,
+
+        name,
+
+        status: "FAIL",
+
+        durationMs: Math.round(
+
+          performance.now() - started
+
+        ),
+
+        code: error?.code || error?.name || "TEST_FAILED",
+
+        message: String(error?.message || error)
+
+      });
+
+      render();
+
+      return false;
+
+    }
+
+  }
+
+  function nextFrame() {
+
+    return new Promise(resolve => {
+
+      requestAnimationFrame(() => resolve());
+
+    });
+
+  }
+
+  async function waitFor(
+
+    predicate,
+
+    message,
+
+    timeoutMs = 5000
+
+  ) {
+
+    const deadline = performance.now() + timeoutMs;
+
+    while (performance.now() < deadline) {
+
+      if (await predicate()) return true;
+
+      await new Promise(resolve => {
+
+        setTimeout(resolve, 20);
+
+      });
+
+    }
+
+    throw new Error(message);
+
+  }
+
+  /* ==============================================
+     Storage isolation
+  ============================================== */
+
+  function snapshotStorage() {
+
+    const records = {};
+
+    for (let index = 0; index < localStorage.length; index++) {
+
+      const key = localStorage.key(index);
+
+      if (key === null) continue;
+
+      if (
+
+        key === DIAGNOSTIC_NAMESPACE ||
+
+        key.startsWith(`${DIAGNOSTIC_NAMESPACE}:`)
+
+      ) continue;
+
+      records[key] = localStorage.getItem(key);
+
+    }
+
+    return records;
+
+  }
+
+  function sameSnapshot(first, second) {
+
+    const keys = Object.keys(first).sort();
+
+    const other = Object.keys(second).sort();
+
+    return (
+
+      JSON.stringify(keys) === JSON.stringify(other) &&
+
+      keys.every(key => first[key] === second[key])
+
+    );
+
+  }
+
+  function clearDiagnosticStorage() {
+
+    const keys = [];
+
+    for (let index = 0; index < localStorage.length; index++) {
+
+      const key = localStorage.key(index);
+
+      if (
+
+        key === DIAGNOSTIC_NAMESPACE ||
+
+        key?.startsWith(`${DIAGNOSTIC_NAMESPACE}:`)
+
+      ) {
+
+        keys.push(key);
+
+      }
+
+    }
+
+    for (const key of keys) {
+
+      localStorage.removeItem(key);
+
+    }
+
+    return keys.length;
+
+  }
+
+  /* ==============================================
+     Synthetic image bytes
+  ============================================== */
+
+  async function makeBlob(color) {
+
+    const canvas = document.createElement("canvas");
+
+    canvas.width = 160;
+
+    canvas.height = 160;
+
+    try {
+
+      const context = canvas.getContext("2d");
+
+      assert(context);
+
+      context.clearRect(0, 0, 160, 160);
+
+      context.fillStyle = color;
+
+      context.fillRect(0, 0, 160, 160);
+
+      return await new Promise((resolve, reject) => {
+
+        canvas.toBlob(blob => {
+
+          if (blob) resolve(blob);
+
+          else reject(new Error("PNG encoding failed"));
+
+        }, "image/png");
+
+      });
+
+    } finally {
+
+      canvas.width = 0;
+
+      canvas.height = 0;
+
+    }
+
+  }
+
+  async function decodeURL(url) {
+
+    const image = new Image();
+
+    image.src = url;
+
+    await image.decode();
+
+    assert(image.naturalWidth > 0);
+
+    assert(image.naturalHeight > 0);
+
+    return {
+
+      width: image.naturalWidth,
+
+      height: image.naturalHeight
+
+    };
+
+  }
+
+  async function readPixel(image) {
+
+    await image.decode();
+
+    const canvas = document.createElement("canvas");
+
+    canvas.width = 1;
+
+    canvas.height = 1;
+
+    try {
+
+      const context = canvas.getContext("2d");
+
+      context.drawImage(image, 0, 0, 1, 1);
+
+      return Array.from(
+
+        context.getImageData(0, 0, 1, 1).data
+
+      );
+
+    } finally {
+
+      canvas.width = 0;
+
+      canvas.height = 0;
+
+    }
+
+  }
+
+  function samePixel(first, second) {
+
+    return first.every(
+
+      (value, index) => value === second[index]
+
+    );
+
+  }
+
+  function clearPreviews() {
+
+    $("preview").replaceChildren();
+
+    for (const url of previewURLs) {
+
+      URL.revokeObjectURL(url);
+
+    }
+
+    previewURLs.clear();
+
+  }
+
+  async function showPreview(blob, title) {
+
+    const url = URL.createObjectURL(blob);
+
+    previewURLs.add(url);
+
+    const figure = document.createElement("figure");
+
+    const image = document.createElement("img");
+
+    const caption = document.createElement("figcaption");
+
+    image.src = url;
+
+    image.alt = title;
+
+    await image.decode();
+
+    caption.textContent = title;
+
+    figure.append(image, caption);
+
+    $("preview").append(figure);
+
+  }
+
+  /* ==============================================
+     Isolated media service dependencies
+  ============================================== */
+
+  async function createFixture() {
+
+    const records = new Map();
+
+    const binaries = new Map();
+
+    const blocked = new Set();
+
+    let pendingGate = null;
+
+    const colors = {
+
+      first: "#547565",
+
+      second: "#78434B",
+
+      third: "#596C91",
+
+      public: "#B9A471"
+
+    };
+
+    const pixels = {
+
+      first: [84, 117, 101, 255],
+
+      second: [120, 67, 75, 255],
+
+      third: [89, 108, 145, 255],
+
+      public: [185, 164, 113, 255]
+
+    };
+
+    const ids = {};
+
+    for (const name of Object.keys(colors)) {
+
+      const id = `media-${crypto.randomUUID()}`;
+
+      const blob = await makeBlob(colors[name]);
+
+      const sha256 = await calculateImageHash(blob);
+
+      const metadata = {
+
+        width: 160,
+
+        height: 160,
+
+        size: blob.size,
+
+        mimeType: blob.type,
+
+        sha256,
+
+        hasAlpha: false
+
+      };
+
+      ids[name] = id;
+
+      records.set(id, {
+
+        revision: 1,
+
+        media: {
+
+          id,
+
+          name,
+
+          visibility:
+
+            name === "public"
+
+              ? "public"
+
+              : "private",
+
+          status: "queued",
+
+          original: { ...metadata },
+
+          processed: { ...metadata }
+
+        }
+
+      });
+
+      binaries.set(id, {
+
+        original: blob,
+
+        processed: blob,
+
+        originalHash: sha256,
+
+        processedHash: sha256
+
+      });
+
+    }
+
+    const registry = {
+
+      async getMediaRecord(id) {
+
+        return structuredClone(
+
+          records.get(id) || null
+
+        );
+
+      }
+
+    };
+
+    const files = {
+
+      async getLocalMedia(id) {
+
+        if (blocked.has(id)) return null;
+
+        const gate = pendingGate;
+
+        if (gate && gate.id === id) {
+
+          gate.entered = true;
+
+          await gate.promise;
+
+        }
+
+        return binaries.get(id) || null;
+
+      }
+
+    };
+
+    const service = createMediaService({
+
+      registry,
+
+      files,
+
+      remotePermitted: () => false
+
+    });
+
+    function delayNextRead(id) {
+
+      assert(!pendingGate);
+
+      let release;
+
+      const promise = new Promise(resolve => {
+
+        release = resolve;
+
+      });
+
+      const gate = {
+
+        id,
+
+        entered: false,
+
+        promise,
+
+        release() {
+
+          if (pendingGate === gate) {
+
+            pendingGate = null;
+
+          }
+
+          release();
+
+        }
+
+      };
+
+      pendingGate = gate;
+
+      return gate;
+
+    }
+
+    return {
+
+      ids,
+
+      pixels,
+
+      service,
+
+      getBlob(id) {
+
+        return binaries.get(id)?.processed || null;
+
+      },
+
+      block(id) {
+
+        blocked.add(id);
+
+      },
+
+      unblock(id) {
+
+        blocked.delete(id);
+
+      },
+
+      delayNextRead,
+
+      releasePending() {
+
+        pendingGate?.release();
+
+      }
+
+    };
+
+  }
+
+  /* ==============================================
+     Diagnostic appearance configuration
+  ============================================== */
+
+  function setPicture(scope, id) {
+
+    setDiagnosticAppearance(scope, {
+
+      settings: {
+
+        illustration: {
+
+          enabled: true,
+
+          automatic: true
+
+        }
+
+      },
+
+      appearance: {
+
+        id: "diagnostic-rendering",
+
+        collectionId: "custom",
+
+        illustrations: {
+
+          [scope]: {
+
+            source: createMediaReference(id),
+
+            automatic: true
+
+          }
+
+        }
+
+      }
+
+    });
+
+  }
+
+  function resolveProfile(scope, options = {}) {
+
+    return illustrationResolver
+
+      .resolvePolaroidIllustration(scope, {
+
+        mobile: false,
+
+        existingUserPhoto: null,
+
+        existingPlaceholder: null,
+
+        ...options
+
+      });
+
+  }
+
+  function checkResolved(result, id) {
+
+    assert(result.visible === true);
+
+    assert(result.loaded === true);
+
+    assert(result.verified === true);
+
+    assert(result.ownedObjectURL === true);
+
+    assert(result.reference === createMediaReference(id));
+
+    assert(result.url.startsWith("blob:"));
+
+  }
+
+  function getWidgetImage() {
+
+    assert(widget, "Виджет не создан.");
+
+    const image = widget.element.querySelector(
+
+      ".polaroid-image"
+
+    );
+
+    assert(image, "Изображение виджета отсутствует.");
+
+    return image;
+
+  }
+
+  async function waitWidgetPicture(profileId, pixel) {
+
+    await waitFor(async () => {
+
+      if (!widget) return false;
+
+      if (
+
+        widget.element.dataset.profileId !== profileId ||
+
+        widget.element.hidden ||
+
+        widget.element.dataset.imageSource !== "appearance"
+
+      ) return false;
+
+      const image = getWidgetImage();
+
+      if (!image.getAttribute("src")) return false;
+
+      try {
+
+        return samePixel(
+
+          await readPixel(image),
+
+          pixel
+
+        );
+
+      } catch {
+
+        return false;
+
+      }
+
+    }, `Полароид ${profileId} не отобразил ожидаемый файл.`);
+
+    return getWidgetImage();
+
+  }
+
+  /* ==============================================
+     Main diagnostics
+  ============================================== */
+
+  async function runTests() {
+
+    if (busy) return;
+
+    busy = true;
+
+    $("run").disabled = true;
+
+    clearPreviews();
+
+    results = [];
+
+    metrics = {};
+
+    widgetErrors = [];
+
+    cleanupComplete = false;
+
+    storageIntegrity = false;
+
+    startedAt = new Date().toISOString();
+
+    finishedAt = null;
+
+    durationMs = null;
+
+    const started = performance.now();
+
+    let storageBefore = null;
+
+    let isolated = false;
+
+    let image = null;
+
+    let firstResult = null;
+
+    let secondResult = null;
+
+    $("message").textContent =
+
+      "Выполняется диагностика…";
+
+    try {
+
+      /* ==========================================
+         01. Isolation
+      ========================================== */
+
+      const isolationPassed = await test(
+
+        "Isolation / Diagnostic configuration active",
+
+        () => {
+
+          assert(
+
+            CONFIG.storage.local.namespace ===
+
+            DIAGNOSTIC_NAMESPACE
+
+          );
+
+          assert(
+
+            DIAGNOSTIC_NAMESPACE.startsWith(
+
+              "dual.diagnostics.rendering."
+
+            )
+
+          );
+
+          isolated = true;
+
+          storageBefore = snapshotStorage();
+
+          return {
+
+            isolatedNamespace: true
+
+          };
+
+        }
+
+      );
+
+      if (!isolationPassed) {
+
+        throw new Error(
+
+          "Диагностика остановлена: изоляция не подтверждена."
+
+        );
+
+      }
+
+      await test("Isolation / Synthetic media fixtures", async () => {
+
+        fixture = await createFixture();
+
+        assert(fixture.ids.first !== fixture.ids.second);
+
+        assert(
+
+          await calculateImageHash(
+
+            fixture.getBlob(fixture.ids.first)
+
+          ) !==
+
+          await calculateImageHash(
+
+            fixture.getBlob(fixture.ids.second)
+
+          )
+
+        );
+
+      });
+
+      assert(fixture, "Fixture creation failed.");
+
+      const { ids, pixels, service } = fixture;
+
+      /* ==========================================
+         02. Actual resolver initialization
+      ========================================== */
+
+      await test("Resolver / Initialization", () => {
+
+        resetDiagnosticAppearance();
+
+        const result = illustrationResolver.initialize();
+
+        assert(result.initialized === true);
+
+      });
+
+      await test("Resolver / Register actual Hosting provider", () => {
+
+        provider = createHostingMediaProvider({
+
+          resolver: illustrationResolver,
+
+          service
+
+        });
+
+        const state = provider.initialize();
+
+        assert(state.registered === true);
+
+        assert(
+
+          illustrationResolver.getState()
+
+            .privateMediaProviderRegistered === true
+
+        );
+
+      });
+
+      /* ==========================================
+         03. Real browser resolution
+      ========================================== */
+
+      await test("Resolver / Private Blob materialization", async () => {
+
+        setPicture("milena", ids.first);
+
+        firstResult = await resolveProfile("milena");
+
+        checkResolved(firstResult, ids.first);
+
+        assert(firstResult.width === 160);
+
+        assert(firstResult.height === 160);
+
+        assert(
+
+          illustrationResolver.getState()
+
+            .ownedObjectURLs === 1
+
+        );
+
+      });
+
+      await test("Resolver / Apply real image to DOM", async () => {
+
+        image = document.createElement("img");
+
+        const applied = illustrationResolver
+
+          .applyIllustrationToImage(
+
+            image,
+
+            firstResult,
+
+            { alt: "Diagnostic rendering" }
+
+          );
+
+        assert(applied.applied === true);
+
+        assert(applied.visible === true);
+
+        assert(image.src === firstResult.url);
+
+        assert(
+
+          samePixel(await readPixel(image), pixels.first)
+
+        );
+
+        $("preview").append(image);
+
+      });
+
+      await test("Resolver / Replacement retains previous URL", async () => {
+
+        setPicture("milena", ids.second);
+
+        secondResult = await resolveProfile("milena");
+
+        checkResolved(secondResult, ids.second);
+
+        assert(secondResult.url !== firstResult.url);
+
+        assert(
+
+          illustrationResolver.getState()
+
+            .retiredObjectURLs === 1
+
+        );
+
+        await decodeURL(firstResult.url);
+
+      });
+
+      await test("Resolver / Stale acknowledgement rejected", () => {
+
+        const result = illustrationResolver
+
+          .acknowledgeDisplay(
+
+            "milena",
+
+            firstResult.requestId
+
+          );
+
+        assert(result.acknowledged === false);
+
+        assert(result.released === 0);
+
+      });
+
+      await test("Resolver / Replacement acknowledgement releases old URL", async () => {
+
+        const applied = illustrationResolver
+
+          .applyIllustrationToImage(
+
+            image,
+
+            secondResult
+
+          );
+
+        assert(applied.applied === true);
+
+        assert(
+
+          samePixel(await readPixel(image), pixels.second)
+
+        );
+
+        await rejects(
+
+          () => decodeURL(firstResult.url)
+
+        );
+
+        assert(
+
+          illustrationResolver.getState()
+
+            .retiredObjectURLs === 0
+
+        );
+
+        assert(
+
+          illustrationResolver.getState()
+
+            .ownedObjectURLs === 1
+
+        );
+
+      });
+
+      await test("Resolver / Repeated acknowledgement safe", () => {
+
+        const result = illustrationResolver
+
+          .acknowledgeDisplay(
+
+            "milena",
+
+            secondResult.requestId
+
+          );
+
+        assert(result.acknowledged === true);
+
+        assert(result.released === 0);
+
+      });
+
+      await test("Resolver / Independent profile resources", async () => {
+
+        setPicture("ananel", ids.third);
+
+        const result = await resolveProfile("ananel");
+
+        checkResolved(result, ids.third);
+
+        assert(result.url !== secondResult.url);
+
+        assert(
+
+          illustrationResolver.getState()
+
+            .ownedObjectURLs === 2
+
+        );
+
+        illustrationResolver.releaseScope("ananel");
+
+        await rejects(() => decodeURL(result.url));
+
+        await decodeURL(secondResult.url);
+
+      });
+
+      /* ==========================================
+         04. Cancellation and stale requests
+      ========================================== */
+
+      await test("Resolver / Concurrent request replaces stale request", async () => {
+
+        const gate = fixture.delayNextRead(ids.first);
+
+        let stale;
+
+        try {
+
+          setPicture("milena", ids.first);
+
+          stale = resolveProfile("milena");
+
+          const rejection = rejects(
+
+            () => stale,
+
+            "REQUEST_CANCELLED"
+
+          );
+
+          await waitFor(
+
+            () => gate.entered,
+
+            "Delayed read was not reached."
+
+          );
+
+          setPicture("milena", ids.third);
+
+          const latest = await resolveProfile("milena");
+
+          checkResolved(latest, ids.third);
+
+          gate.release();
+
+          await rejection;
+
+          assert(
+
+            illustrationResolver
+
+              .getCurrentIllustration("milena")
+
+              .requestId === latest.requestId
+
+          );
+
+          illustrationResolver.applyIllustrationToImage(
+
+            image,
+
+            latest
+
+          );
+
+          assert(
+
+            samePixel(await readPixel(image), pixels.third)
+
+          );
+
+        } finally {
+
+          gate.release();
+
+          if (stale) await stale.catch(() => {});
+
+        }
+
+      });
+
+      await test("Resolver / External cancellation", async () => {
+
+        const gate = fixture.delayNextRead(ids.first);
+
+        const controller = new AbortController();
+
+        let request;
+
+        try {
+
+          setPicture("ananel", ids.first);
+
+          request = resolveProfile("ananel", {
+
+            signal: controller.signal
+
+          });
+
+          const rejection = rejects(
+
+            () => request,
+
+            "REQUEST_CANCELLED"
+
+          );
+
+          await waitFor(
+
+            () => gate.entered,
+
+            "Delayed read was not reached."
+
+          );
+
+          controller.abort();
+
+          gate.release();
+
+          await rejection;
+
+        } finally {
+
+          controller.abort();
+
+          gate.release();
+
+          if (request) await request.catch(() => {});
+
+        }
+
+      });
+
+      await test("Resolver / Scope release cancels pending read", async () => {
+
+        const gate = fixture.delayNextRead(ids.first);
+
+        let request;
+
+        try {
+
+          setPicture("ananel", ids.first);
+
+          request = resolveProfile("ananel");
+
+          const rejection = rejects(
+
+            () => request,
+
+            "REQUEST_CANCELLED"
+
+          );
+
+          await waitFor(
+
+            () => gate.entered,
+
+            "Delayed read was not reached."
+
+          );
+
+          illustrationResolver.releaseScope("ananel");
+
+          gate.release();
+
+          await rejection;
+
+          assert(
+
+            illustrationResolver
+
+              .getCurrentIllustration("ananel") === null
+
+          );
+
+        } finally {
+
+          gate.release();
+
+          if (request) await request.catch(() => {});
+
+        }
+
+      });
+
+      /* ==========================================
+         05. Privacy and personal priority
+      ========================================== */
+
+      await test("Resolver / Public media is not accepted", async () => {
+
+        setPicture("ananel", ids.public);
+
+        const result = await resolveProfile("ananel");
+
+        assert(result.loaded === false);
+
+        assert(result.ownedObjectURL === false);
+
+      });
+
+      await test("Resolver / Missing personal image preserves display", async () => {
+
+        fixture.block(ids.first);
+
+        try {
+
+          setPicture("milena", ids.second);
+
+          const result = await resolveProfile("milena", {
+
+            existingUserPhoto: {
+
+              reference: createMediaReference(ids.first)
+
+            }
+
+          });
+
+          assert(result.preserveExistingDisplay === true);
+
+          assert(result.personalPhotographExists === true);
+
+          assert(
+
+            result.reason === "personal-photograph-unavailable"
+
+          );
+
+          const applied = illustrationResolver
+
+            .applyIllustrationToImage(image, result);
+
+          assert(applied.applied === false);
+
+          assert(applied.preserved === true);
+
+          assert(
+
+            samePixel(await readPixel(image), pixels.third)
+
+          );
+
+        } finally {
+
+          fixture.unblock(ids.first);
+
+        }
+
+      });
+
+      await test("Resolver / Personal image overrides appearance", async () => {
+
+        setPicture("milena", ids.second);
+
+        const result = await resolveProfile("milena", {
+
+          existingUserPhoto: {
+
+            reference: createMediaReference(ids.first)
+
+          }
+
+        });
+
+        checkResolved(result, ids.first);
+
+        assert(result.source === "user-photograph");
+
+        illustrationResolver.applyIllustrationToImage(
+
+          image,
+
+          result
+
+        );
+
+        assert(
+
+          samePixel(await readPixel(image), pixels.first)
+
+        );
+
+      });
+
+      await test("Resolver / Hidden mobile system image makes no request", async () => {
+
+        const before = provider.getDiagnostics()
+
+          .statistics.requests;
+
+        setPicture("system", ids.first);
+
+        const result = await illustrationResolver
+
+          .resolveSystemIllustration({
+
+            mobile: true
+
+          });
+
+        assert(result.visible === false);
+
+        assert(result.loaded === false);
+
+        assert(
+
+          provider.getDiagnostics().statistics.requests ===
+
+          before
+
+        );
+
+      });
+
+      await test("Resolver / Scope cleanup releases all resources", () => {
+
+        image.removeAttribute("src");
+
+        image.remove();
+
+        for (const scope of SCOPES) {
+
+          illustrationResolver.releaseScope(scope);
+
+        }
+
+        const state = illustrationResolver.getState();
+
+        assert(state.ownedObjectURLs === 0);
+
+        assert(state.retiredObjectURLs === 0);
+
+        assert(state.pendingRequests === 0);
+
+      });
+
+      /* ==========================================
+         06. Actual Polaroid infrastructure
+      ========================================== */
+
+      const widgetSetup = await test(
+
+        "Polaroid / Initialize isolated profile storage",
+
+        async () => {
+
+          await profiles.initialize();
+
+          testDatabaseOpened = true;
+
+          await media.initialize();
+
+          assert(await media.get("milena") === null);
+
+          assert(await media.get("ananel") === null);
+
+          await profiles.setActive("milena");
+
+          assert(profiles.getActiveId() === "milena");
+
+        }
+
+      );
+
+      if (!widgetSetup) {
+
+        throw new Error(
+
+          "Невозможно безопасно продолжить проверку виджета."
+
+        );
+
+      }
+
+      await test("Polaroid / Register actual Appearance Media", () => {
+
+        const state = appearanceMedia.initialize();
+
+        assert(state.initialized === true);
+
+        assert(state.profiles.milena.registered);
+
+        assert(state.profiles.ananel.registered);
+
+      });
+
+      await test("Polaroid / Actual Media Manager returns display metadata", async () => {
+
+        setPicture("milena", ids.first);
+
+        const result = await media.getDisplayedPolaroid(
+
+          "milena"
+
+        );
+
+        assert(result.hasImage === true);
+
+        assert(result.source === "appearance");
+
+        assert(result.ownedObjectURL === true);
+
+        assert(result.displayScope === "milena");
+
+        assert(result.displayRequestId);
+
+        assert(result.url.startsWith("blob:"));
+
+        await decodeURL(result.url);
+
+        illustrationResolver.releaseScope("milena");
+
+      });
+
+      await test("Polaroid / Actual widget rendering", async () => {
+
+        setPicture("milena", ids.first);
+
+        setPicture("ananel", ids.third);
+
+        widget = createPolaroidWidget({
+
+          onError(error) {
+
+            widgetErrors.push({
+
+              code: error?.code || null,
+
+              message: String(error?.message || error)
+
+            });
+
+          }
+
+        });
+
+        $("preview").append(widget.element);
+
+        await widget.ready;
+
+        const rendered = await waitWidgetPicture(
+
+          "milena",
+
+          pixels.first
+
+        );
+
+        assert(rendered.src.startsWith("blob:"));
+
+        assert(widget.isVisible());
+
+        return {
+
+          profile: "milena",
+
+          source: widget.element.dataset.imageSource
+
+        };
+
+      });
+
+      await test("Polaroid / Actual replacement releases previous URL", async () => {
+
+        const previousURL = getWidgetImage().src;
+
+        setPicture("milena", ids.second);
+
+        await widget.render();
+
+        await waitWidgetPicture("milena", pixels.second);
+
+        assert(getWidgetImage().src !== previousURL);
+
+        await rejects(
+
+          () => decodeURL(previousURL)
+
+        );
+
+        assert(
+
+          illustrationResolver.getState()
+
+            .retiredObjectURLs === 0
+
+        );
+
+      });
+
+      await test("Polaroid / Caption refresh retains current URL", async () => {
+
+        const previousURL = getWidgetImage().src;
+
+        const before = provider.getDiagnostics()
+
+          .statistics.requests;
+
+        await widget.refreshCaption();
+
+        assert(getWidgetImage().src === previousURL);
+
+        assert(
+
+          provider.getDiagnostics().statistics.requests ===
+
+          before
+
+        );
+
+      });
+
+      await test("Polaroid / Actual profile switching", async () => {
+
+        const previousURL = getWidgetImage().src;
+
+        await profiles.setActive("ananel");
+
+        await waitWidgetPicture("ananel", pixels.third);
+
+        await rejects(
+
+          () => decodeURL(previousURL)
+
+        );
+
+        await profiles.setActive("milena");
+
+        await waitWidgetPicture("milena", pixels.second);
+
+      });
+
+      await test("Polaroid / Rapid profile switch during pending request", async () => {
+
+        const gate = fixture.delayNextRead(ids.first);
+
+        let stale;
+
+        try {
+
+          setPicture("milena", ids.first);
+
+          stale = widget.render();
+
+          await waitFor(
+
+            () => gate.entered,
+
+            "Widget delayed read was not reached."
+
+          );
+
+          await profiles.setActive("ananel");
+
+          await waitWidgetPicture("ananel", pixels.third);
+
+          gate.release();
+
+          await stale;
+
+          assert(
+
+            widget.element.dataset.profileId === "ananel"
+
+          );
+
+          assert(
+
+            samePixel(
+
+              await readPixel(getWidgetImage()),
+
+              pixels.third
+
+            )
+
+          );
+
+          assert(
+
+            illustrationResolver
+
+              .getCurrentIllustration("milena") === null
+
+          );
+
+        } finally {
+
+          gate.release();
+
+          if (stale) await stale.catch(() => {});
+
+        }
+
+      });
+
+      await test("Polaroid / Repeated profile changes do not accumulate URLs", async () => {
+
+        setPicture("milena", ids.second);
+
+        for (let index = 0; index < 6; index++) {
+
+          const profileId =
+
+            index % 2 === 0
+
+              ? "milena"
+
+              : "ananel";
+
+          await profiles.setActive(profileId);
+
+          await waitWidgetPicture(
+
+            profileId,
+
+            profileId === "milena"
+
+              ? pixels.second
+
+              : pixels.third
+
+          );
+
+        }
+
+        const state = illustrationResolver.getState();
+
+        assert(state.ownedObjectURLs === 1);
+
+        assert(state.retiredObjectURLs === 0);
+
+        assert(state.pendingRequests === 0);
+
+        return {
+
+          ownedObjectURLs: state.ownedObjectURLs,
+
+          retiredObjectURLs: state.retiredObjectURLs
+
+        };
+
+      });
+
+      await test("Polaroid / Existing personal photograph keeps priority", async () => {
+
+        const blob = fixture.getBlob(ids.first);
+
+        await media.set(blob, {
+
+          profileId: "ananel",
+
+          caption: "Diagnostic caption"
+
+        });
+
+        await waitFor(async () => {
+
+          return (
+
+            widget.element.dataset.imageSource === "custom" &&
+
+            getWidgetImage().complete &&
+
+            getWidgetImage().naturalWidth > 0
+
+          );
+
+        }, "Personal photograph did not override appearance.");
+
+        const metadata = await media.getMetadata("ananel");
+
+        assert(metadata.caption === "Diagnostic caption");
+
+        assert(
+
+          widget.element.querySelector(".polaroid-caption")
+
+            .textContent === "Diagnostic caption"
+
+        );
+
+        await widget.refreshCaption();
+
+        assert(
+
+          widget.element.querySelector(".polaroid-caption")
+
+            .textContent === "Diagnostic caption"
+
+        );
+
+        assert(
+
+          illustrationResolver.getState()
+
+            .ownedObjectURLs === 0
+
+        );
+
+      });
+
+      await test("Polaroid / Removing isolated personal image restores appearance", async () => {
+
+        await media.remove({
+
+          profileId: "ananel",
+
+          confirmed: true
+
+        });
+
+        await waitWidgetPicture("ananel", pixels.third);
+
+        assert(await media.get("ananel") === null);
+
+      });
+
+      await test("Polaroid / Destroy releases displayed resources", async () => {
+
+        const url = getWidgetImage().src;
+
+        assert(url.startsWith("blob:"));
+
+        widget.destroy();
+
+        widget = null;
+
+        await rejects(() => decodeURL(url));
+
+        const state = illustrationResolver.getState();
+
+        assert(state.ownedObjectURLs === 0);
+
+        assert(state.retiredObjectURLs === 0);
+
+      });
+
+      await test("Polaroid / No runtime errors", () => {
+
+        assert(
+
+          widgetErrors.length === 0,
+
+          JSON.stringify(widgetErrors)
+
+        );
+
+      });
+
+      /* ==========================================
+         07. Visual preview
+      ========================================== */
+
+      await test("Browser / Diagnostic images decoded", async () => {
+
+        await showPreview(
+
+          fixture.getBlob(ids.first),
+
+          "Локальный источник · 01"
+
+        );
+
+        await showPreview(
+
+          fixture.getBlob(ids.second),
+
+          "Локальный источник · 02"
+
+        );
+
+        await showPreview(
+
+          fixture.getBlob(ids.third),
+
+          "Локальный источник · 03"
+
+        );
+
+      });
+
+      metrics = {
+
+        provider: provider.getDiagnostics(),
+
+        appearanceMedia: appearanceMedia.getDiagnostics(),
+
+        resolver: illustrationResolver.getDiagnostics(),
+
+        widgetErrors: [...widgetErrors],
+
+        testDatabaseOpened
+
+      };
+
+    } catch (error) {
+
+      results.push({
+
+        id: results.length + 1,
+
+        name: "Diagnostic execution",
+
+        status: "FAIL",
+
+        code: error?.code || "DIAGNOSTIC_FAILED",
+
+        message: String(error?.message || error)
+
+      });
+
+    } finally {
+
+      await test("Cleanup / Runtime resources", async () => {
+
+        fixture?.releasePending();
+
+        widget?.destroy();
+
+        widget = null;
+
+        if (isolated) {
+
+          appearanceMedia.destroy();
+
+          provider?.destroy();
+
+          illustrationResolver.destroy();
+
+          resetDiagnosticAppearance();
+
+        }
+
+        if (image) {
+
+          image.removeAttribute("src");
+
+          image.remove();
+
+        }
+
+        const state = illustrationResolver.getState();
+
+        assert(state.ownedObjectURLs === 0);
+
+        assert(state.retiredObjectURLs === 0);
+
+        assert(state.pendingRequests === 0);
+
+        assert(!state.privateMediaProviderRegistered);
+
+        cleanupComplete = true;
+
+      });
+
+      await test("Cleanup / Original localStorage unchanged", () => {
+
+        assert(isolated);
+
+        const removedKeys = clearDiagnosticStorage();
+
+        storageIntegrity = sameSnapshot(
+
+          storageBefore,
+
+          snapshotStorage()
+
+        );
+
+        assert(
+
+          storageIntegrity,
+
+          "Обнаружены изменения вне диагностической области."
+
+        );
+
+        return {
+
+          removedDiagnosticKeys: removedKeys,
+
+          productionStorageUnchanged: storageIntegrity
+
+        };
+
+      });
+
+      durationMs = Math.round(
+
+        performance.now() - started
+
+      );
+
+      finishedAt = new Date().toISOString();
+
+      busy = false;
+
+      // Each page load receives a separate namespace.
+      // Reload before another execution.
+
+      $("run").disabled = true;
+
+      render();
+
+      const failed = results.filter(
+
+        item => item.status === "FAIL"
+
+      ).length;
+
+      $("message").textContent = failed
+
+        ? "Диагностика завершена с ошибками."
+
+        : "Все выполненные проверки пройдены.";
+
+      $("message").className = failed
+
+        ? "message is-error"
+
+        : "message is-success";
+
+    }
+
+  }
+
+  /* ==============================================
+     Report
+  ============================================== */
+
+  function createReport() {
+
+    const passed = results.filter(
+
+      item => item.status === "PASS"
+
+    ).length;
+
+    const failed = results.filter(
+
+      item => item.status === "FAIL"
+
+    ).length;
+
+    return {
+
+      application: "DUAL.",
+
+      suite: "hosting-live-rendering",
+
+      version: VERSION,
+
+      timestamp: new Date().toISOString(),
+
+      startedAt,
+
+      finishedAt,
+
+      browser: navigator.userAgent,
+
+      total: results.length,
+
+      passed,
+
+      failed,
+
+      skipped: 0,
+
+      durationMs,
+
+      cleanupComplete,
+
+      storageIntegrity,
+
+      complete: finishedAt !== null,
+
+      valid:
+
+        finishedAt !== null &&
+
+        failed === 0 &&
+
+        cleanupComplete &&
+
+        storageIntegrity,
+
+      isolation: {
+
+        diagnosticNamespace: DIAGNOSTIC_NAMESPACE,
+
+        appearanceSettings: "in-memory-fixture",
+
+        mediaBinaryFixtures: "in-memory",
+
+        productionPhotoWrites: false,
+
+        actualGitHubOperations: false,
+
+        isolatedPolaroidDatabaseOpened:
+
+          testDatabaseOpened,
+
+        isolatedPolaroidDatabaseDeleted: false
+
+      },
+
+      coverage: {
+
+        actualResolver: true,
+
+        actualMediaService: true,
+
+        actualHostingProvider: true,
+
+        actualAppearanceMedia: true,
+
+        actualMediaManager: true,
+
+        actualWidget: true,
+
+        actualDOMImageDecoding: true,
+
+        actualDisplayAcknowledgement: true,
+
+        actualWidgetProfileSwitch: true,
+
+        controlledDelayedReads: true,
+
+        productionAppearanceSettings: false,
+
+        profileOwnershipEnforcement: false,
+
+        fullWorkspaceIntegration: false
+
+      },
+
+      metrics,
+
+      results
+
+    };
+
+  }
+
+  function render() {
+
+    const report = createReport();
+
+    $("passed").textContent = report.passed;
+
+    $("failed").textContent = report.failed;
+
+    $("duration").textContent =
+
+      durationMs === null
+
+        ? "—"
+
+        : `${durationMs} ms`;
+
+    $("results").replaceChildren();
+
+    for (const item of results) {
+
+      const row = document.createElement("div");
+
+      row.className =
+
+        "rendering-result " +
+
+        (
+
+          item.status === "PASS"
+
+            ? "is-passed"
+
+            : "is-failed"
+
+        );
+
+      const id = document.createElement("span");
+
+      id.textContent = String(item.id).padStart(3, "0");
+
+      const name = document.createElement("span");
+
+      name.textContent = item.name;
+
+      const status = document.createElement("strong");
+
+      status.textContent = item.status;
+
+      row.append(id, name, status);
+
+      if (item.message) {
+
+        const detail = document.createElement("div");
+
+        detail.className = "rendering-detail";
+
+        detail.textContent = item.message;
+
+        row.append(detail);
+
+      }
+
+      $("results").append(row);
+
+    }
+
+    $("report").value = JSON.stringify(
+
+      report,
+
+      null,
+
+      2
+
+    );
+
+  }
+
+  /* ==============================================
+     Interface
+  ============================================== */
+
+  $("run").addEventListener("click", () => {
+
+    void runTests();
+
+  });
+
+  $("copy").addEventListener("click", async () => {
+
+    try {
+
+      await navigator.clipboard.writeText(
+
+        $("report").value
+
+      );
+
+      $("message").textContent =
+
+        "Отчёт скопирован.";
+
+    } catch {
+
+      $("report").focus();
+
+      $("report").select();
+
+      $("message").textContent =
+
+        "Скопируйте выделенный отчёт вручную.";
+
+    }
+
+  });
+
+  window.addEventListener("pagehide", event => {
+
+    if (!event.persisted) {
+
+      fixture?.releasePending();
+
+      clearPreviews();
+
+    }
+
+  });
+
+  render();
+
+</script>
+
+</body>
+</html>
