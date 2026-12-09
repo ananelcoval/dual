@@ -2,7 +2,7 @@
 /* ==================================================
    DUAL.
    Hosting Engine — System Runtime
-   Version 1.3.0
+   Version 1.4.0
 ================================================== */
 
 import {
@@ -23,7 +23,9 @@ import {
 
 import uploadRuntime from "./upload-runtime.js";
 
-export const HOSTING_RUNTIME_VERSION = "1.3.0";
+import hostingEvents from "./events.js";
+
+export const HOSTING_RUNTIME_VERSION = "1.4.0";
 
 const CREDENTIAL_KEY =
   "dual.hosting.github.credential.v1";
@@ -86,6 +88,86 @@ function rememberError(error, source) {
 }
 
 /* ==================================================
+   System event integration
+================================================== */
+
+function notifyState(reason) {
+
+  try {
+
+    hostingEvents.notifyStateChanged(
+
+      reason,
+
+      getHostingState()
+
+    );
+
+  } catch {
+
+    // System notifications must never interrupt
+
+    // local recovery or connection restoration.
+
+    console.warn(
+
+      "[DUAL Hosting] State notification failed."
+
+    );
+
+  }
+
+}
+
+function getConnectionReason(result) {
+
+  if (
+
+    !result ||
+
+    result.cancelled === true
+
+  ) {
+
+    return "connection-deferred";
+
+  }
+
+  if (
+
+    Number.isFinite(result.failed) &&
+
+    result.failed > 0
+
+  ) {
+
+    return "connection-failed";
+
+  }
+
+  if (result.deferred === true) {
+
+    return "connection-deferred";
+
+  }
+
+  if (
+
+    Number.isFinite(result.restored) &&
+
+    result.restored > 0
+
+  ) {
+
+    return "connections-restored";
+
+  }
+
+  return "connection-deferred";
+
+}
+
+/* ==================================================
    Connection restoration
 ================================================== */
 
@@ -107,6 +189,8 @@ export function refreshHostingConnections({
 
   if (!remotePermitted()) {
 
+    notifyState("connection-deferred");
+
     return Promise.resolve({
 
       deferred: true,
@@ -124,6 +208,8 @@ export function refreshHostingConnections({
   }
 
   const expected = generation;
+
+  let outcome = null;
 
   const task = Promise.resolve()
 
@@ -151,6 +237,8 @@ export function refreshHostingConnections({
 
     .then(result => {
 
+      outcome = getConnectionReason(result);
+
       if (isCurrent(expected)) {
 
         lastConnectionResult = structuredClone(result);
@@ -170,6 +258,8 @@ export function refreshHostingConnections({
     })
 
     .catch(error => {
+
+      outcome = "connection-failed";
 
       if (isCurrent(expected)) {
 
@@ -196,6 +286,20 @@ export function refreshHostingConnections({
       if (connectionTask === task) {
 
         connectionTask = null;
+
+      }
+
+      if (
+
+        isCurrent(expected) &&
+
+        !suspended &&
+
+        outcome
+
+      ) {
+
+        notifyState(outcome);
 
       }
 
@@ -285,6 +389,12 @@ function handleStorageChange(event) {
 
         uploadRuntime.wake();
 
+        notifyState(
+
+          getConnectionReason(result)
+
+        );
+
       }
 
     })
@@ -294,6 +404,12 @@ function handleStorageChange(event) {
       if (isCurrent(expected)) {
 
         rememberError(error, "authorization");
+
+        if (!suspended) {
+
+          notifyState("connection-failed");
+
+        }
 
       }
 
@@ -311,9 +427,13 @@ function handlePageHide(event) {
 
   if (event.persisted) {
 
+    if (suspended) return;
+
     suspended = true;
 
     uploadRuntime.stop();
+
+    notifyState("suspended");
 
     return;
 
@@ -331,13 +451,17 @@ function handlePageShow(event) {
 
     destroyed ||
 
-    !event.persisted
+    !event.persisted ||
+
+    !suspended
 
   ) return;
 
   suspended = false;
 
   uploadRuntime.start();
+
+  notifyState("resumed");
 
   handleConnectivityChange();
 
@@ -467,11 +591,17 @@ export function initializeHosting({
 
   try {
 
+    // Subscribe before starting recovery.
+
+    hostingEvents.initialize();
+
     installSubscriptions();
 
     // Local recovery must not depend on GitHub.
 
     uploadRuntime.start();
+
+    notifyState("initialized");
 
     const task = refreshHostingConnections();
 
@@ -532,6 +662,10 @@ export function getHostingState() {
     authorization,
 
     runtime,
+
+    eventBridge:
+
+      hostingEvents.getDiagnostics(),
 
     lastConnectionResult:
 
@@ -625,7 +759,25 @@ export function destroyHosting() {
 
   );
 
-  destroyAuthorization();
+  try {
+
+    destroyAuthorization();
+
+  } catch (error) {
+
+    rememberError(error, "authorization-cleanup");
+
+  } finally {
+
+    // Publish the terminal state before removing
+
+    // the event bridge subscriptions.
+
+    notifyState("destroyed");
+
+    hostingEvents.destroy();
+
+  }
 
 }
 
