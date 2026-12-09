@@ -1,6 +1,6 @@
-
 /* ==================================================
    DUAL. — Window Interface
+   Application Appearance & Adaptive Navigation
    ================================================== */
 
 /* --------------------------------------------------
@@ -24,6 +24,10 @@
 
   --window-navigation-width: 280px;
 
+  --window-sidebar-width: 205px;
+  --window-sidebar-min-width: 145px;
+  --window-sidebar-max-width: 290px;
+
   --window-safe-top:
     env(safe-area-inset-top, 0px);
 
@@ -37,13 +41,13 @@
     env(safe-area-inset-left, 0px);
 }
 
+
 /* ==================================================
    WINDOW LAYER
    ================================================== */
 
 .window-layer {
   position: fixed;
-
   inset: 0;
 
   z-index: var(--z-windows, 100);
@@ -57,6 +61,7 @@
 .window-layer[hidden] {
   display: none !important;
 }
+
 
 /* ==================================================
    WINDOW CONTAINER
@@ -84,7 +89,6 @@
   pointer-events: auto;
 
   box-sizing: border-box;
-
   isolation: isolate;
 }
 
@@ -97,6 +101,74 @@
 .dual-window[hidden] {
   display: none !important;
 }
+
+
+/* ==================================================
+   APPLICATION APPEARANCE
+   ================================================== */
+
+.dual-window[data-app-id="gallery"] {
+  --window-navigation-width: 280px;
+
+  --gallery-sidebar-width:
+    var(--window-sidebar-width);
+
+  --gallery-sidebar-min-width:
+    var(--window-sidebar-min-width);
+
+  --gallery-sidebar-max-width:
+    var(--window-sidebar-max-width);
+
+  background: var(
+    --app-background,
+    var(--color-background)
+  );
+
+  border-color: var(
+    --app-border,
+    var(--color-border)
+  );
+
+  color: var(
+    --app-text,
+    var(--color-text)
+  );
+}
+
+.dual-window[data-app-id="gallery"][data-profile-id="ananel"] {
+  --gallery-sidebar-background: #F9F5EC;
+}
+
+.dual-window[data-app-id="gallery"][data-profile-id="milena"] {
+  --gallery-sidebar-background: #FFFCF7;
+}
+
+.dual-window[data-app-id="gallery"] .window-body {
+  background: var(
+    --app-background,
+    var(--color-background)
+  );
+
+  color: var(
+    --app-text,
+    var(--color-text)
+  );
+}
+
+.dual-window[data-app-id="gallery"] .window-content {
+  background: var(
+    --app-background,
+    var(--color-background)
+  );
+}
+
+.dual-window[data-app-id="gallery"] .app-content {
+  background: var(
+    --app-background,
+    var(--color-background)
+  );
+}
+
 
 /* ==================================================
    WINDOW HEADER
@@ -134,17 +206,15 @@
   -webkit-user-select: none;
 }
 
-.dual-window[data-draggable="true"]
-.window-header {
+.dual-window[data-draggable="true"] .window-header {
   cursor: grab;
-
   touch-action: none;
 }
 
-.dual-window.is-dragging
-.window-header {
+.dual-window.is-dragging .window-header {
   cursor: grabbing;
 }
+
 
 /* --------------------------------------------------
    Window identity
@@ -190,6 +260,8 @@
 .window-app-icon svg {
   width: 16px;
   height: 16px;
+
+  pointer-events: none;
 }
 
 .window-title {
@@ -203,11 +275,135 @@
   font-size: 13px;
   font-weight: 600;
 
-  white-space: nowrap;
+  color: inherit;
 
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+
+/* --------------------------------------------------
+   Centered application header
+   -------------------------------------------------- */
+
+.window-header.window-header-centered {
+  display: grid;
+
+  grid-template-columns:
+    minmax(0, 1fr)
+    minmax(0, auto)
+    minmax(0, 1fr);
+
+  align-items: center;
+
+  column-gap: 8px;
+
+  padding-inline: 10px;
+
+  min-height: var(--window-header-height, 44px);
+}
+
+.window-header-centered > .window-header-identity {
+  grid-column: 1;
+
+  justify-self: start;
+
+  display: flex;
+  align-items: center;
+
+  gap: 5px;
+
+  min-width: 0;
+  max-width: 100%;
+
+  overflow: visible;
+}
+
+.window-header-centered > .window-title {
+  grid-column: 2;
+
+  justify-self: center;
+
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+
+  margin: 0;
+
+  color: inherit;
+
+  font-family: var(--font-heading);
+  font-size: 21px;
+  font-weight: 400;
+
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+
+  text-align: center;
+
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  pointer-events: none;
+}
+
+.window-header-centered > .window-controls {
+  grid-column: 3;
+
+  justify-self: end;
+
+  min-width: max-content;
+}
+
+.window-header-centered .window-navigation-toggle {
+  flex-shrink: 0;
+
+  pointer-events: auto;
+}
+
+.window-header-centered .window-app-icon {
+  width: 28px;
+  height: 28px;
+
+  color: inherit;
+
+  background: color-mix(
+    in srgb,
+    currentColor 15%,
+    transparent
+  );
+}
+
+.window-header-centered .window-app-icon svg {
+  width: 19px;
+  height: 19px;
+}
+
+
+/* --------------------------------------------------
+   Centered title — collision protection
+   -------------------------------------------------- */
+
+.dual-window[data-app-id="gallery"] .window-header-centered {
+  --window-title-side-space:
+    calc(
+      var(--window-control-size) * 3 + 6px
+    );
+
+  grid-template-columns:
+    minmax(var(--window-title-side-space), 1fr)
+    minmax(0, auto)
+    minmax(var(--window-title-side-space), 1fr);
+}
+
+.dual-window[data-app-id="gallery"][data-mode="fullscreen"]
+.window-header-centered {
+  --window-title-side-space:
+    calc(var(--window-control-size) + 36px);
+}
+
 
 /* ==================================================
    WINDOW CONTROLS
@@ -294,6 +490,7 @@
   display: none;
 }
 
+
 /* ==================================================
    WINDOW CONTENT
    ================================================== */
@@ -347,6 +544,7 @@
   min-height: 100%;
 }
 
+
 /* --------------------------------------------------
    Applications with their own internal shell
    -------------------------------------------------- */
@@ -371,6 +569,7 @@
   box-sizing: border-box;
 }
 
+
 /* ==================================================
    APPLICATION LAYOUT INTEGRATION
    ================================================== */
@@ -378,7 +577,6 @@
 .dual-window .app-layout {
   min-width: 0;
   min-height: 0;
-
   max-width: 100%;
 }
 
@@ -400,7 +598,6 @@
 
   min-width: 0;
   min-height: 0;
-
   max-width: 100%;
 
   overflow: auto;
@@ -436,6 +633,208 @@
     var(--color-primary)
   );
 }
+
+
+/* ==================================================
+   TOGGLEABLE DESKTOP NAVIGATION
+   ================================================== */
+
+.dual-window.has-toggleable-navigation
+.window-navigation-toggle {
+  display: grid;
+  place-items: center;
+
+  pointer-events: auto;
+}
+
+.dual-window.has-toggleable-navigation:not(.is-compact-navigation)
+.app-layout {
+  position: relative;
+
+  display: flex;
+  flex-direction: row;
+
+  align-items: stretch;
+
+  min-width: 0;
+  min-height: 0;
+
+  max-width: 100%;
+}
+
+.dual-window.has-toggleable-navigation:not(.is-compact-navigation)
+.app-content {
+  flex: 1 1 0;
+
+  width: auto;
+
+  min-width: 0;
+  min-height: 0;
+
+  overflow: auto;
+}
+
+
+/* --------------------------------------------------
+   Closed desktop navigation
+   -------------------------------------------------- */
+
+.dual-window.has-toggleable-navigation:not(.is-compact-navigation):not(.is-navigation-open)
+.app-sidebar {
+  display: none !important;
+}
+
+.dual-window.has-toggleable-navigation:not(.is-compact-navigation)
+.window-navigation-backdrop {
+  display: none !important;
+}
+
+
+/* --------------------------------------------------
+   Open desktop navigation
+   -------------------------------------------------- */
+
+.dual-window.has-toggleable-navigation:not(.is-compact-navigation).is-navigation-open
+.app-sidebar {
+  position: relative;
+
+  display: flex;
+  flex-direction: column;
+
+  flex: 0 0 auto;
+
+  width: clamp(
+    var(--window-sidebar-min-width),
+    var(--window-sidebar-width),
+    var(--window-sidebar-max-width)
+  );
+
+  min-width: var(--window-sidebar-min-width);
+  max-width: var(--window-sidebar-max-width);
+
+  min-height: 0;
+  max-height: none;
+
+  border-right: 1px solid var(
+    --app-border,
+    var(--color-border)
+  );
+
+  background: var(
+    --gallery-sidebar-background,
+    var(--app-surface, var(--color-surface))
+  );
+
+  overflow-x: hidden;
+  overflow-y: auto;
+
+  overscroll-behavior: contain;
+
+  box-shadow: none;
+}
+
+.dual-window[data-app-id="gallery"].has-toggleable-navigation:not(.is-compact-navigation).is-navigation-open
+.app-sidebar {
+  width: clamp(
+    var(--gallery-sidebar-min-width),
+    var(--gallery-sidebar-width),
+    var(--gallery-sidebar-max-width)
+  );
+
+  min-width: var(--gallery-sidebar-min-width);
+  max-width: var(--gallery-sidebar-max-width);
+}
+
+
+/* --------------------------------------------------
+   Optional navigation structure
+   -------------------------------------------------- */
+
+.dual-window.has-toggleable-navigation
+.app-sidebar-header {
+  flex: 0 0 auto;
+
+  min-width: 0;
+}
+
+.dual-window.has-toggleable-navigation
+.app-sidebar-scroll {
+  flex: 1 1 auto;
+
+  min-width: 0;
+  min-height: 0;
+
+  overflow-x: hidden;
+  overflow-y: auto;
+
+  overscroll-behavior: contain;
+}
+
+.dual-window.has-toggleable-navigation
+.app-sidebar-footer {
+  flex: 0 0 auto;
+
+  min-width: 0;
+
+  margin-top: auto;
+}
+
+
+/* --------------------------------------------------
+   Sidebar resize handle
+   -------------------------------------------------- */
+
+.app-sidebar-resize-handle {
+  position: absolute;
+
+  top: 0;
+  right: 0;
+  bottom: 0;
+
+  z-index: 3;
+
+  width: 5px;
+
+  padding: 0;
+  border: 0;
+
+  background: transparent;
+
+  cursor: ew-resize;
+  touch-action: none;
+
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.app-sidebar-resize-handle:hover,
+
+.app-sidebar-resize-handle:focus-visible,
+
+.dual-window.is-sidebar-resizing
+.app-sidebar-resize-handle {
+  background: var(
+    --app-accent,
+    var(--app-color, var(--color-accent))
+  );
+}
+
+.dual-window.is-sidebar-resizing {
+  cursor: ew-resize;
+
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.dual-window.is-sidebar-resizing .app-content {
+  pointer-events: none;
+}
+
+.dual-window.is-compact-navigation
+.app-sidebar-resize-handle {
+  display: none !important;
+}
+
 
 /* ==================================================
    OPTIONAL WINDOW FOOTER
@@ -498,6 +897,7 @@
 
   white-space: nowrap;
 }
+
 
 /* ==================================================
    LOADING AND ERROR STATES
@@ -612,8 +1012,8 @@
 
   border-radius: 50%;
 
-  animation: window-spinner
-    700ms linear infinite;
+  animation:
+    window-spinner 700ms linear infinite;
 }
 
 @keyframes window-spinner {
@@ -621,6 +1021,7 @@
     transform: rotate(360deg);
   }
 }
+
 
 /* ==================================================
    RESIZE HANDLES
@@ -637,6 +1038,7 @@
   -webkit-user-select: none;
 }
 
+
 /* Top */
 
 .window-resize-n {
@@ -648,6 +1050,7 @@
 
   cursor: ns-resize;
 }
+
 
 /* Bottom */
 
@@ -661,6 +1064,7 @@
   cursor: ns-resize;
 }
 
+
 /* Right */
 
 .window-resize-e {
@@ -673,6 +1077,7 @@
   cursor: ew-resize;
 }
 
+
 /* Left */
 
 .window-resize-w {
@@ -684,6 +1089,7 @@
 
   cursor: ew-resize;
 }
+
 
 /* Corners */
 
@@ -760,6 +1166,7 @@
   display: none;
 }
 
+
 /* ==================================================
    DRAGGING AND RESIZING STATES
    ================================================== */
@@ -783,6 +1190,7 @@ body.is-window-interacting {
   -webkit-user-select: none;
 }
 
+
 /* ==================================================
    MAXIMIZED MODE
 
@@ -798,9 +1206,9 @@ body.is-window-interacting {
 .dual-window[data-mode="maximized"]
 .window-header {
   cursor: default;
-
   touch-action: auto;
 }
+
 
 /* ==================================================
    FULLSCREEN MODE
@@ -816,7 +1224,6 @@ body.is-window-interacting {
 .dual-window[data-mode="fullscreen"]
 .window-header {
   cursor: default;
-
   touch-action: auto;
 }
 
@@ -828,11 +1235,9 @@ body.is-window-interacting {
   display: none;
 }
 
+
 /* --------------------------------------------------
    Fullscreen safe areas
-
-   Safe areas are applied inside the window rather
-   than modifying its core-controlled geometry.
    -------------------------------------------------- */
 
 .dual-window[data-mode="fullscreen"]
@@ -854,11 +1259,27 @@ body.is-window-interacting {
 }
 
 .dual-window[data-mode="fullscreen"]
+.window-header-centered {
+  padding-left: max(
+    10px,
+    var(--window-safe-left),
+    var(--window-safe-right)
+  );
+
+  padding-right: max(
+    10px,
+    var(--window-safe-left),
+    var(--window-safe-right)
+  );
+}
+
+.dual-window[data-mode="fullscreen"]
 .window-body {
   padding-left: var(--window-safe-left);
   padding-right: var(--window-safe-right);
   padding-bottom: var(--window-safe-bottom);
 }
+
 
 /* ==================================================
    RESPONSIVE APPLICATION NAVIGATION
@@ -872,20 +1293,32 @@ body.is-window-interacting {
   display: none;
 }
 
-/*
-   The mobile navigation class can be applied by
-   the window controller when compact navigation
-   is required.
 
-   Width-based mobile rules remain available as
-   a fallback.
-*/
+/* --------------------------------------------------
+   Navigation toggle availability
+   -------------------------------------------------- */
 
 .dual-window.is-compact-navigation
+.window-navigation-toggle,
+
+.dual-window.has-toggleable-navigation
 .window-navigation-toggle {
   display: grid;
   place-items: center;
 }
+
+.window-navigation-toggle[aria-expanded="true"] {
+  background: color-mix(
+    in srgb,
+    currentColor 20%,
+    transparent
+  );
+}
+
+
+/* --------------------------------------------------
+   Compact application layout
+   -------------------------------------------------- */
 
 .dual-window.is-compact-navigation
 .window-content.is-app-shell {
@@ -924,6 +1357,11 @@ body.is-window-interacting {
   display: none;
 }
 
+
+/* --------------------------------------------------
+   Compact navigation backdrop
+   -------------------------------------------------- */
+
 .dual-window.is-compact-navigation
 .window-navigation-backdrop {
   position: absolute;
@@ -947,6 +1385,11 @@ body.is-window-interacting {
   z-index: auto;
 }
 
+
+/* --------------------------------------------------
+   Open compact navigation
+   -------------------------------------------------- */
+
 .dual-window.is-compact-navigation.is-navigation-open
 .app-sidebar {
   position: absolute;
@@ -968,12 +1411,14 @@ body.is-window-interacting {
   max-width: 82%;
   max-height: none;
 
+  min-width: 0;
   min-height: 0;
 
   border-right: 1px solid var(--color-border);
 
   background: var(--color-surface);
 
+  overflow-x: hidden;
   overflow-y: auto;
 
   overscroll-behavior: contain;
@@ -989,20 +1434,22 @@ body.is-window-interacting {
   z-index: 11;
 }
 
-.window-navigation-toggle[aria-expanded="true"] {
-  background: color-mix(
-    in srgb,
-    currentColor 20%,
-    transparent
+.dual-window[data-app-id="gallery"].is-compact-navigation.is-navigation-open
+.app-sidebar {
+  background: var(
+    --gallery-sidebar-background,
+    var(--app-surface, var(--color-surface))
+  );
+
+  border-color: var(
+    --app-border,
+    var(--color-border)
   );
 }
 
-/* --------------------------------------------------
-   Navigation backdrop inside the app layout
 
-   The controller may move the backdrop into the
-   app layout to keep sidebar and backdrop within
-   the same local stacking context.
+/* --------------------------------------------------
+   Backdrop inside application layout
    -------------------------------------------------- */
 
 .dual-window.is-navigation-open
@@ -1017,6 +1464,7 @@ body.is-window-interacting {
 
   background: rgb(0 0 0 / 25%);
 }
+
 
 /* ==================================================
    TABLET — 601px to 1024px
@@ -1035,9 +1483,19 @@ body.is-window-interacting {
     padding-inline: 12px 8px;
   }
 
+  .window-header.window-header-centered {
+    column-gap: 8px;
+
+    padding-inline: 10px;
+  }
+
   .window-control svg {
     width: 17px;
     height: 17px;
+  }
+
+  .window-header-centered > .window-title {
+    font-size: 20px;
   }
 
   .window-footer {
@@ -1045,6 +1503,7 @@ body.is-window-interacting {
   }
 
 }
+
 
 /* ==================================================
    MOBILE — up to 600px
@@ -1071,7 +1530,10 @@ body.is-window-interacting {
 
     min-height: 48px;
 
-    padding-top: 6px;
+    padding-top: max(
+      6px,
+      var(--window-safe-top)
+    );
 
     padding-right: max(
       8px,
@@ -1081,6 +1543,15 @@ body.is-window-interacting {
     padding-left: max(
       10px,
       var(--window-safe-left)
+    );
+  }
+
+  .dual-window[data-mode="fullscreen"]
+  .window-header-centered {
+    padding-inline: max(
+      8px,
+      var(--window-safe-left),
+      var(--window-safe-right)
     );
   }
 
@@ -1102,6 +1573,31 @@ body.is-window-interacting {
     height: 18px;
   }
 
+  .window-header-centered {
+    column-gap: 5px;
+  }
+
+  .window-header-centered
+  .window-header-identity {
+    gap: 3px;
+  }
+
+  .window-header-centered
+  .window-app-icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .window-header-centered
+  .window-app-icon svg {
+    width: 19px;
+    height: 19px;
+  }
+
+  .window-header-centered > .window-title {
+    font-size: 19px;
+  }
+
   .window-resize-handle {
     display: none !important;
   }
@@ -1112,6 +1608,7 @@ body.is-window-interacting {
     padding-right: var(--window-safe-right);
     padding-bottom: var(--window-safe-bottom);
   }
+
 
   /* ----------------------------------------------
      Mobile navigation fallback
@@ -1172,12 +1669,14 @@ body.is-window-interacting {
     max-width: 82%;
     max-height: none;
 
+    min-width: 0;
     min-height: 0;
 
     border-right: 1px solid var(--color-border);
 
     background: var(--color-surface);
 
+    overflow-x: hidden;
     overflow-y: auto;
 
     overscroll-behavior: contain;
@@ -1206,6 +1705,10 @@ body.is-window-interacting {
     touch-action: manipulation;
   }
 
+  .app-sidebar-resize-handle {
+    display: none !important;
+  }
+
   .window-footer {
     flex-wrap: wrap;
 
@@ -1218,10 +1721,10 @@ body.is-window-interacting {
     padding: 20px 16px;
   }
 
-  /*
+
+  /* ----------------------------------------------
      Prevent automatic input zoom in iOS Safari
-     without disabling user-controlled page zoom.
-  */
+     ---------------------------------------------- */
 
   .dual-window input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
 
@@ -1235,6 +1738,7 @@ body.is-window-interacting {
   }
 
 }
+
 
 /* ==================================================
    NARROW MOBILE — up to 360px
@@ -1266,6 +1770,27 @@ body.is-window-interacting {
     gap: 2px;
   }
 
+  .window-header-centered
+  .window-header-identity {
+    gap: 2px;
+  }
+
+  .window-header-centered
+  .window-app-icon {
+    width: 25px;
+    height: 25px;
+  }
+
+  .window-header-centered
+  .window-app-icon svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .window-header-centered > .window-title {
+    font-size: 17px;
+  }
+
   .window-state {
     padding: 16px 12px;
   }
@@ -1275,6 +1800,7 @@ body.is-window-interacting {
   }
 
 }
+
 
 /* ==================================================
    SHORT VIEWPORTS / LANDSCAPE
@@ -1296,6 +1822,10 @@ body.is-window-interacting {
       4px,
       var(--window-safe-top)
     );
+  }
+
+  .window-header-centered > .window-title {
+    font-size: 18px;
   }
 
   .window-state {
@@ -1324,6 +1854,7 @@ body.is-window-interacting {
   }
 
 }
+
 
 /* ==================================================
    TOUCH DEVICES
@@ -1358,6 +1889,10 @@ body.is-window-interacting {
     min-height: 40px;
   }
 
+  .app-sidebar-resize-handle {
+    width: 8px;
+  }
+
 }
 
 @media (pointer: coarse) and (max-width: 600px) {
@@ -1373,6 +1908,7 @@ body.is-window-interacting {
 
 }
 
+
 /* ==================================================
    ACCESSIBILITY
    ================================================== */
@@ -1382,6 +1918,12 @@ body.is-window-interacting {
 }
 
 .dual-window[inert] {
+  pointer-events: none;
+}
+
+.dual-window .app-sidebar[inert],
+
+.dual-window .app-content[inert] {
   pointer-events: none;
 }
 
@@ -1409,11 +1951,13 @@ button:focus-visible {
   outline-offset: -3px;
 }
 
-.dual-window .window-navigation-backdrop:focus-visible {
+.dual-window
+.window-navigation-backdrop:focus-visible {
   outline: 2px solid var(--color-accent);
 
   outline-offset: -3px;
 }
+
 
 /* ==================================================
    REDUCED MOTION
@@ -1434,6 +1978,7 @@ button:focus-visible {
   }
 
 }
+
 
 /* ==================================================
    End of Window Interface
