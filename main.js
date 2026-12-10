@@ -14,6 +14,8 @@ import commands from "./core/commands.js";
 import windows from "./core/windows.js";
 import desktop from "./core/desktop.js";
 import themes from "./core/themes.js";
+import applicationAppearance
+  from "./core/application-appearance.js";
 import typography from "./core/typography.js";
 import media from "./core/media.js";
 import time from "./core/time.js";
@@ -558,6 +560,9 @@ function createDiagnosticReport() {
 
     },
     
+    applicationAppearance:
+      applicationAppearance.getDiagnostics(),
+
     appearanceMedia:
       appearanceMedia.getDiagnostics(),
 
@@ -1978,6 +1983,21 @@ async function openApplication(
 
   }
 
+  // Compatibility with legacy Hosting navigation.
+  // Hosting Engine identifiers remain unchanged.
+
+  if (
+
+    appId === "hosting" &&
+
+    registry.hasApp("gallery")
+
+  ) {
+
+    appId = "gallery";
+
+  }
+
   const app = registry.getApp(appId);
 
   if (!app) {
@@ -3010,6 +3030,44 @@ async function initializeCore() {
   await themes.initialize();
 
   ensureStartupActive();
+
+  // Independent application appearance
+
+  if (
+
+    CONFIG.applicationAppearance?.enabled &&
+
+    CONFIG.features?.applicationAppearance
+
+  ) {
+
+    setStartupStatus(
+
+      "Загрузка оформления приложений…"
+
+    );
+
+    try {
+
+      await applicationAppearance.initialize();
+
+    } catch (error) {
+
+      // Appearance storage failure must not
+      // prevent the workspace from opening.
+      // Factory palettes remain available.
+
+      reportError(error, {
+
+        source: "application-appearance-initialization"
+
+      });
+
+    }
+
+    ensureStartupActive();
+
+  }
 
   setStartupStatus(
 
@@ -5062,6 +5120,34 @@ function subscribe(eventName, handler) {
 
 function installSystemSubscriptions() {
 
+  cleanup.add(
+
+    applicationAppearance.subscribe(() => {
+
+      if (destroyed) return;
+
+      try {
+
+        controllers.windowInterface?.updateColors();
+
+        scheduleWorkspaceUpdate();
+
+        scheduleViewportUpdate();
+
+      } catch (error) {
+
+        reportError(error, {
+
+          source: "application-appearance-update"
+
+        });
+
+      }
+
+    })
+
+  );
+
   subscribe(
 
     EVENTS.LIFECYCLE_STATE_CHANGED,
@@ -5295,6 +5381,22 @@ function exposePublicInterface() {
     }),
 
     appearance: sessionAppearance,
+
+    applicationAppearance: Object.freeze({
+
+      getState:
+        applicationAppearance.getState,
+
+      getDiagnostics:
+        applicationAppearance.getDiagnostics,
+
+      get:
+        applicationAppearance.get,
+
+      resolvePalette:
+        themes.resolveApplicationPalette
+
+    }),
 
     appearanceMedia: Object.freeze({
       getDiagnostics:
