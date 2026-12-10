@@ -13,6 +13,17 @@
 
 import CONFIG from "../core/config.js";
 
+import registry from "../core/registry.js";
+
+import themes from "../core/themes.js";
+
+import applicationAppearance
+  from "../core/application-appearance.js";
+
+import {
+  createApplicationIcon
+} from "./dom.js";
+
 import sessionAppearance
   from "../core/session-appearance.js";
 
@@ -88,6 +99,11 @@ const TABS = Object.freeze([
   {
     id: "calendar",
     label: "Календарь"
+  },
+
+  {
+    id: "applications",
+    label: "Приложения"
   },
 
   {
@@ -2069,7 +2085,10 @@ export function createAppearanceGallery({
 
   let activeTab =
     "gallery";
-
+  
+  let selectedAppearanceAppId = 
+    "gallery";
+  
   let collectionFilter =
     "all";
 
@@ -5593,7 +5612,850 @@ export function createAppearanceGallery({
 
   }
 
+  // =================================================
+  // Independent application appearance
+  // =================================================
 
+  function renderApplicationAppearance() {
+
+    const section = element(
+      "section",
+      "appearance-settings-section appearance-app-settings"
+    );
+
+    section.append(
+
+      element(
+        "h3",
+        "",
+        "Оформление приложений"
+      ),
+
+      element(
+        "p",
+        "appearance-muted",
+        "Индивидуальные цвета приложений не зависят от календарных оформлений."
+      )
+
+    );
+
+    const enabled = Boolean(
+
+      CONFIG.applicationAppearance?.enabled &&
+
+      CONFIG.features?.applicationAppearance
+
+    );
+
+    if (!enabled) {
+
+      section.append(
+
+        element(
+          "p",
+          "appearance-muted",
+          "Индивидуальные палитры пока отключены."
+        )
+
+      );
+
+      content.replaceChildren(section);
+
+      return;
+
+    }
+
+    if (scope === "system") {
+
+      section.append(
+
+        element(
+          "p",
+          "appearance-muted",
+          "Выберите пространство Ananel. или Milena. для настройки приложений."
+        )
+
+      );
+
+      content.replaceChildren(section);
+
+      return;
+
+    }
+
+    if (!applicationAppearance.getState().initialized) {
+
+      section.append(
+
+        element(
+          "p",
+          "appearance-muted",
+          "Не удалось загрузить сохранённые палитры."
+        ),
+
+        button(
+
+          "Повторить загрузку",
+
+          "appearance-secondary-button",
+
+          () => void mutate(
+
+            () => applicationAppearance.initialize()
+
+          )
+
+        )
+
+      );
+
+      content.replaceChildren(section);
+
+      return;
+
+    }
+
+    const profileId = scope;
+
+    const configured = new Set(
+
+      applicationAppearance.getConfiguredApplications()
+
+        .map(item => item.appId)
+
+    );
+
+    const applications = registry.getAppsForProfile(
+
+      profileId,
+
+      {
+
+        includePlanned: true,
+
+        includeDevelopment: true
+
+      }
+
+    ).filter(app => configured.has(app.id));
+
+    if (!applications.length) {
+
+      section.append(
+
+        element(
+          "p",
+          "appearance-muted",
+          "Нет приложений с индивидуальным оформлением."
+        )
+
+      );
+
+      content.replaceChildren(section);
+
+      return;
+
+    }
+
+    if (!applications.some(
+
+      app => app.id === selectedAppearanceAppId
+
+    )) {
+
+      selectedAppearanceAppId =
+
+        applications.find(app => app.id === "gallery")?.id
+
+        ?? applications[0].id;
+
+    }
+
+    const appSelector = element(
+
+      "div",
+
+      "appearance-app-selector"
+
+    );
+
+    for (const app of applications) {
+
+      const control = button(
+
+        "",
+
+        "appearance-app-option",
+
+        () => {
+
+          if (busy) return;
+
+          selectedAppearanceAppId = app.id;
+
+          renderApplicationAppearance();
+
+        }
+
+      );
+
+      const selected =
+
+        selectedAppearanceAppId === app.id;
+
+      control.dataset.selected = String(selected);
+
+      control.setAttribute(
+
+        "aria-pressed",
+
+        String(selected)
+
+      );
+
+      control.append(
+
+        createApplicationIcon(app, {
+
+          profileId,
+
+          className: "appearance-app-option-icon",
+
+          size: 23
+
+        }),
+
+        element(
+
+          "span",
+
+          "appearance-app-option-name",
+
+          app.shortName || app.name
+
+        )
+
+      );
+
+      control.disabled = busy;
+
+      appSelector.append(control);
+
+    }
+
+    section.append(appSelector);
+
+    const app = applications.find(
+
+      item => item.id === selectedAppearanceAppId
+
+    );
+
+    const current = applicationAppearance.get(
+
+      app.id,
+
+      profileId
+
+    );
+
+    const resolved = themes.resolveApplicationPalette(
+
+      app.id,
+
+      app.color,
+
+      profileId
+
+    );
+
+    const editorPanel = element(
+
+      "div",
+
+      "appearance-app-palette-panel"
+
+    );
+
+    editorPanel.append(
+
+      element(
+
+        "h4",
+
+        "appearance-app-palette-title",
+
+        app.name
+
+      ),
+
+      element(
+
+        "p",
+
+        "appearance-muted",
+
+        current.customized
+
+          ? "Пользовательское оформление"
+
+          : "Исходное оформление"
+
+      )
+
+    );
+
+    // ----------------------------------------------
+    // Appearance mode
+    // ----------------------------------------------
+
+    let selectedMode = current.mode;
+
+    const modeControl = select(
+
+      [
+
+        {
+
+          value: "inherit",
+
+          label: "Тема пространства"
+
+        },
+
+        {
+
+          value: "profile",
+
+          label: "Индивидуальная палитра"
+
+        },
+
+        {
+
+          value: "brand",
+
+          label: "Фирменная палитра"
+
+        }
+
+      ],
+
+      current.mode,
+
+      value => {
+
+        selectedMode = value;
+
+        applyModeButton.disabled =
+
+          busy || value === current.mode;
+
+      }
+
+    );
+
+    const applyModeButton = button(
+
+      "Применить режим",
+
+      "appearance-secondary-button",
+
+      () => void mutate(
+
+        () => applicationAppearance.setMode(
+
+          app.id,
+
+          selectedMode,
+
+          { profileId }
+
+        ),
+
+        {
+
+          message: "Режим оформления сохранён."
+
+        }
+
+      )
+
+    );
+
+    modeControl.disabled = busy;
+
+    applyModeButton.disabled = true;
+
+    editorPanel.append(
+
+      label("Источник цветов", modeControl),
+
+      applyModeButton
+
+    );
+
+    // ----------------------------------------------
+    // Palette editing
+    // ----------------------------------------------
+
+    if (current.mode !== "inherit") {
+
+      const fields = [
+
+        ["accent", "Акцентный цвет"],
+
+        ["background", "Основной фон"],
+
+        ["surface", "Поверхность"],
+
+        ["text", "Основной текст"]
+
+      ];
+
+      const patch = {};
+
+      const displayed = {
+
+        accent: resolved.accent,
+
+        background: resolved.background,
+
+        surface: resolved.surface,
+
+        text: resolved.text
+
+      };
+
+      const fieldGrid = element(
+
+        "div",
+
+        "appearance-app-palette-grid"
+
+      );
+
+      const preview = element(
+
+        "div",
+
+        "appearance-app-preview"
+
+      );
+
+      const previewHeader = element(
+
+        "div",
+
+        "appearance-app-preview-header",
+
+        `${app.name.replace(/\.+$/, "")}.`
+
+      );
+
+      const previewBody = element(
+
+        "div",
+
+        "appearance-app-preview-body"
+
+      );
+
+      const previewHeading = element(
+
+        "h4",
+
+        "appearance-app-preview-heading",
+
+        "Предпросмотр"
+
+      );
+
+      const previewSurface = element(
+
+        "div",
+
+        "appearance-app-preview-surface",
+
+        "Основной текст приложения"
+
+      );
+
+      const previewButton = element(
+
+        "span",
+
+        "appearance-app-preview-button",
+
+        "Основное действие"
+
+      );
+
+      previewBody.append(
+
+        previewHeading,
+
+        previewSurface,
+
+        previewButton
+
+      );
+
+      preview.append(
+
+        previewHeader,
+
+        previewBody
+
+      );
+
+      function refreshPreview() {
+
+        for (const [key, value] of
+
+          Object.entries(displayed)
+
+        ) {
+
+          preview.style.setProperty(
+
+            `--app-preview-${key}`,
+
+            value
+
+          );
+
+        }
+
+      }
+
+      const saveButton = button(
+
+        "Сохранить палитру",
+
+        "appearance-primary-button",
+
+        () => {
+
+          if (busy) return;
+
+          for (const control of
+
+            fieldGrid.querySelectorAll("input")
+
+          ) {
+
+            if (!control.checkValidity()) {
+
+              control.reportValidity();
+
+              return;
+
+            }
+
+          }
+
+          void mutate(
+
+            () => applicationAppearance.setPalette(
+
+              app.id,
+
+              { ...patch },
+
+              { profileId }
+
+            ),
+
+            {
+
+              message: "Палитра приложения сохранена."
+
+            }
+
+          );
+
+        }
+
+      );
+
+      saveButton.disabled = true;
+
+      for (const [key, title] of fields) {
+
+        const field = element(
+
+          "div",
+
+          "appearance-app-palette-field"
+
+        );
+
+        const source = element(
+
+          "span",
+
+          "appearance-muted",
+
+          Object.hasOwn(
+
+            current.override?.palette ?? {},
+
+            key
+
+          )
+
+            ? "Индивидуальный цвет"
+
+            : "Исходный или вычисляемый цвет"
+
+        );
+
+        const control = colorInput(
+
+          displayed[key],
+
+          value => {
+
+            patch[key] = value;
+
+            displayed[key] = value;
+
+            source.textContent =
+
+              "Изменено";
+
+            saveButton.disabled = busy;
+
+            applyModeButton.disabled = true;
+
+            modeControl.disabled = true;
+
+            refreshPreview();
+
+          }
+
+        );
+
+        const reset = button(
+
+          "Вернуть исходный цвет",
+
+          "appearance-text-button",
+
+          () => askConfirmation({
+
+            title: "Восстановить цвет?",
+
+            description:
+
+              `Будет сброшен только параметр «${title}» приложения ${app.name}.`,
+
+            action: () => mutate(
+
+              () => applicationAppearance.setPalette(
+
+                app.id,
+
+                { [key]: null },
+
+                { profileId }
+
+              ),
+
+              {
+
+                message: "Исходный цвет восстановлен."
+
+              }
+
+            )
+
+          })
+
+        );
+
+        reset.disabled =
+
+          busy ||
+
+          !Object.hasOwn(
+
+            current.override?.palette ?? {},
+
+            key
+
+          );
+
+        field.append(
+
+          label(title, control),
+
+          source,
+
+          reset
+
+        );
+
+        fieldGrid.append(field);
+
+      }
+
+      refreshPreview();
+
+      editorPanel.append(
+
+        fieldGrid,
+
+        preview,
+
+        element(
+
+          "p",
+
+          "appearance-muted",
+
+          "Предпросмотр показывает выбранные цвета. При применении система дополнительно рассчитывает контрастность и производные оттенки."
+
+        ),
+
+        saveButton,
+
+        button(
+
+          "Отменить несохранённые изменения",
+
+          "appearance-text-button",
+
+          () => {
+
+            if (!busy) {
+
+              renderApplicationAppearance();
+
+            }
+
+          }
+
+        )
+
+      );
+
+    } else {
+
+      editorPanel.append(
+
+        element(
+
+          "p",
+
+          "appearance-muted",
+
+          "Приложение наследует тему пространства. Сохранённые индивидуальные цвета не удаляются."
+
+        )
+
+      );
+
+    }
+
+    // ----------------------------------------------
+    // Factory reset
+    // ----------------------------------------------
+
+    const resetApplication = button(
+
+      "Восстановить исходное оформление приложения",
+
+      "appearance-secondary-button",
+
+      () => askConfirmation({
+
+        title: "Восстановить оформление приложения?",
+
+        description:
+
+          `Индивидуальные настройки ${app.name} в пространстве ${profileId} будут сброшены. Другие приложения не изменятся.`,
+
+        action: () => mutate(
+
+          () => applicationAppearance.resetApplication(
+
+            app.id,
+
+            {
+
+              profileId,
+
+              confirmed: true
+
+            }
+
+          ),
+
+          {
+
+            message: "Исходное оформление восстановлено."
+
+          }
+
+        )
+
+      })
+
+    );
+
+    resetApplication.disabled =
+
+      busy || !current.customized;
+
+    editorPanel.append(resetApplication);
+
+    section.append(editorPanel);
+
+    section.append(
+
+      button(
+
+        "Восстановить палитры всех приложений пространства",
+
+        "appearance-text-button",
+
+        () => askConfirmation({
+
+          title: "Сбросить палитры приложений?",
+
+          description:
+
+            `Будут восстановлены исходные палитры приложений пространства ${profileId}. Основная тема, календарные оформления и фотографии сохранятся.`,
+
+          action: () => mutate(
+
+            () => applicationAppearance.resetProfile({
+
+              profileId,
+
+              confirmed: true
+
+            }),
+
+            {
+
+              message: "Палитры пространства восстановлены."
+
+            }
+
+          )
+
+        })
+
+      )
+
+    );
+
+    content.replaceChildren(section);
+
+  }
   // =================================================
   // Settings page
   // ==================================================
@@ -9770,6 +10632,12 @@ export function createAppearanceGallery({
       case "calendar":
 
         renderCalendar();
+
+        break;
+
+      case "applications":
+
+        renderApplicationAppearance();
 
         break;
 
