@@ -813,7 +813,7 @@ const APPLICATIONS = [
 
     icon: "package",
 
-    color: "#5B1F1D",
+    color: "#5C1616",
 
     profiles: ["ananel"],
 
@@ -855,7 +855,7 @@ const APPLICATIONS = [
 
     icon: "gift",
 
-    color: "#634C58",
+    color: "#5F3F52",
 
     profiles: ["ananel"],
 
@@ -884,37 +884,65 @@ const APPLICATIONS = [
   },
 
   // ------------------------------------------------
-  // Hosting
+  // Gallery
   // ------------------------------------------------
+
   {
 
-    id: "hosting",
+    id: "gallery",
 
-    name: "Фотохостинг",
+    name: "Gallery",
 
-    shortName: "Хостинг",
+    shortName: "Gallery",
 
-    category: "utilities",
+    description:
+      "Библиотека изображений и фотохостинг DUAL",
 
-    icon: "image",
+    version: "1.0.0",
 
-    color: "primary",
+    category: "media",
 
-    profiles: ["*"],
+    icon: "gallery",
+
+    color: "#244B54",
+
+    profiles: ["ananel", "milena"],
 
     status: "development",
 
-    entry: "apps/hosting/index.js",
+    developmentStage: "development",
+
+    lifecycle: "active",
+
+    entry: "apps/gallery/index.js",
 
     keywords: [
 
+      "gallery",
+
+      "галерея",
+
       "фото",
+
+      "фотографии",
 
       "изображения",
 
+      "фотохостинг",
+
+      "хостинг",
+
       "github",
 
-      "загрузка"
+      "загрузка",
+
+      "папки",
+
+      "медиатека",
+
+      "bbcode",
+
+      "ссылки"
 
     ],
 
@@ -935,6 +963,286 @@ const APPLICATIONS = [
       pinned: true,
 
       order: 30
+
+    },
+
+    window: {
+
+      width: 1100,
+
+      height: 760,
+
+      resizable: true,
+
+      maximizable: true,
+
+      singleton: true
+
+    },
+
+    navigation: {
+
+      defaultRoute: "home",
+
+      routes: [
+
+        {
+
+          id: "home",
+
+          title: "Главная",
+
+          parameters: ["source"]
+
+        },
+
+        {
+
+          id: "all",
+
+          title: "Все изображения",
+
+          parameters: ["source"]
+
+        },
+
+        {
+
+          id: "favorites",
+
+          title: "Избранное",
+
+          parameters: ["source"]
+
+        },
+
+        {
+
+          id: "unfiled",
+
+          title: "Без папки",
+
+          parameters: ["source"]
+
+        },
+
+        {
+
+          id: "folder",
+
+          title: "Папка",
+
+          visible: false,
+
+          parameters: [
+
+            "folderId",
+
+            "source"
+
+          ]
+
+        },
+
+        {
+
+          id: "viewer",
+
+          title: "Просмотр изображения",
+
+          visible: false,
+
+          parameters: [
+
+            "mediaId",
+
+            "folderId",
+
+            "source"
+
+          ]
+
+        },
+
+        {
+
+          id: "import",
+
+          title: "Импорт",
+
+          visible: false,
+
+          parameters: [
+
+            "folderId",
+
+            "draftId",
+
+            "source"
+
+          ]
+
+        },
+
+        {
+
+          id: "uploading",
+
+          title: "Очередь загрузки",
+
+          parameters: [
+
+            "batchId",
+
+            "source"
+
+          ]
+
+        },
+
+        {
+
+          id: "drafts",
+
+          title: "Черновики импорта",
+
+          parameters: ["source"]
+
+        },
+
+        {
+
+          id: "search",
+
+          title: "Поиск",
+
+          visible: false,
+
+          parameters: [
+
+            "query",
+
+            "folderId",
+
+            "source"
+
+          ]
+
+        },
+
+        {
+
+          id: "archive",
+
+          title: "Архив",
+
+          parameters: [
+
+            "folderId",
+
+            "source"
+
+          ]
+
+        },
+
+        {
+
+          id: "storage",
+
+          title: "Хранилища",
+
+          parameters: [
+
+            "storageId",
+
+            "section",
+
+            "source"
+
+          ]
+
+        },
+
+        {
+
+          id: "settings",
+
+          title: "Настройки",
+
+          parameters: [
+
+            "section",
+
+            "source"
+
+          ]
+
+        }
+
+      ]
+
+    },
+
+    dependencies: {
+
+      requiredApps: [],
+
+      optionalApps: [],
+
+      services: [
+
+        "hosting",
+
+        "storage"
+
+      ]
+
+    },
+
+    data: {
+
+      schemaVersion: 1,
+
+      visibility: "mixed",
+
+      stores: [],
+
+      preserveHistory: true,
+
+      preserveUnknownFields: true,
+
+      supportsExport: false,
+
+      supportsImport: false
+
+    },
+
+    integrations: {
+
+      quickCapture: false,
+
+      globalSearch: false,
+
+      notifications: false,
+
+      calendar: false,
+
+      notes: false,
+
+      compass: false,
+
+      timers: false,
+
+      history: false,
+
+      offline: false,
+
+      synchronization: false,
+
+      diagnostics: false,
+
+      sources: []
 
     }
 
