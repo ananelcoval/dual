@@ -413,6 +413,37 @@ function normalizeGroup(group) {
 
 }
 
+// --------------------------------------------------
+// Application identity compatibility
+// --------------------------------------------------
+
+// Gallery replaces the reserved Hosting application.
+// Hosting Engine identifiers and storage keys are
+// intentionally unaffected.
+
+const LEGACY_APPLICATION_IDS = Object.freeze({
+
+  hosting: "gallery"
+
+});
+
+
+function resolveDesktopAppId(appId) {
+
+  const id = validateAppId(appId);
+
+  return Object.hasOwn(
+    LEGACY_APPLICATION_IDS,
+    id
+  )
+
+    ? LEGACY_APPLICATION_IDS[id]
+
+    : id;
+
+}
+
+
 function normalizeConfiguration(value) {
 
   if (
@@ -431,8 +462,10 @@ function normalizeConfiguration(value) {
   }
 
   if (
+
     value.groups.length >
     DESKTOP_CONFIG.maxGroups
+
   ) {
 
     throw new DesktopError(
@@ -449,6 +482,14 @@ function normalizeConfiguration(value) {
 
   const desktopAppIds = new Set();
 
+  const explicitAppIds = new Set(
+
+    groups.flatMap(
+      group => group.appIds
+    )
+
+  );
+
   for (const group of groups) {
 
     if (groupIds.has(group.id)) {
@@ -462,7 +503,27 @@ function normalizeConfiguration(value) {
 
     groupIds.add(group.id);
 
-    for (const appId of group.appIds) {
+    const normalizedAppIds = [];
+
+    for (const originalId of group.appIds) {
+
+      const appId =
+        resolveDesktopAppId(originalId);
+
+      // If the new ID is already explicitly present,
+      // preserve its existing position.
+
+      if (
+
+        originalId !== appId &&
+
+        explicitAppIds.has(appId)
+
+      ) {
+
+        continue;
+
+      }
 
       if (isPermanentSystemApp(appId)) {
 
@@ -484,17 +545,52 @@ function normalizeConfiguration(value) {
 
       desktopAppIds.add(appId);
 
+      normalizedAppIds.push(appId);
+
     }
+
+    group.appIds = normalizedAppIds;
 
   }
 
-  const dock = normalizeAppList(
+  const originalDock = normalizeAppList(
 
     value.dock,
 
     DESKTOP_CONFIG.maxDockApps
 
   );
+
+  const explicitDockIds =
+    new Set(originalDock);
+
+  const dock = originalDock
+
+    .filter(originalId => {
+
+      const appId =
+        resolveDesktopAppId(originalId);
+
+      return (
+
+        originalId === appId ||
+
+        !explicitDockIds.has(appId)
+
+      );
+
+    })
+
+    .map(resolveDesktopAppId);
+
+  if (new Set(dock).size !== dock.length) {
+
+    throw new DesktopError(
+      "Duplicate applications.",
+      "DUPLICATE_APP"
+    );
+
+  }
 
   if (dock.some(isPermanentSystemApp)) {
 
@@ -505,7 +601,7 @@ function normalizeConfiguration(value) {
 
   }
 
-    return {
+  return {
 
     ...clone(value),
 
@@ -516,6 +612,8 @@ function normalizeConfiguration(value) {
     dock
 
   };
+
+}
 
 }
 
