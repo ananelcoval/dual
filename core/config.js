@@ -1621,7 +1621,7 @@ export const CONFIG = {
   // ------------------------------------------------
 
   applicationAppearance: {
-    enabled: false,
+    enabled: true,
 
     schemaVersion: 1,
 
@@ -2471,7 +2471,7 @@ export const CONFIG = {
 
     // Appearance features
 
-    applicationAppearance: false,
+    applicationAppearance: true,
 
     calendarAppearance: true,
 
