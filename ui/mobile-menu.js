@@ -17,6 +17,9 @@ import commands from "../core/commands.js";
 import lifecycle from "../core/lifecycle.js";
 import connectivity from "../core/connectivity.js";
 
+import applicationAppearance
+  from "../core/application-appearance.js";
+
 import {
   EVENTS,
   on
@@ -27,6 +30,7 @@ import {
   createIcon,
   createIconButton,
   createApplicationIcon,
+  applyApplicationColors,
   replaceChildren,
   createCleanupGroup,
   onEscape
@@ -1327,7 +1331,33 @@ export function createMobileMenu({
               : null
 
           );
+        if (action.id === "settings") {
 
+          const icon = button.querySelector(
+
+            ".mobile-menu-system-icon"
+
+          );
+
+          const app = registry.getApp("settings");
+
+          if (icon) {
+
+            applyApplicationColors(
+
+              icon,
+
+              app?.color ?? "primary",
+
+              activeProfile(),
+
+              "settings"
+
+            );
+
+          }
+
+        }
         button.disabled =
 
           actionPending ||
@@ -2801,8 +2831,88 @@ export function createMobileMenu({
     refresh
 
   );
+  cleanup.add(
 
+    applicationAppearance.subscribe(detail => {
 
+      if (!opened || destroyed) return;
+
+      const profileId = activeProfile();
+
+      if (
+
+        detail.profileId &&
+
+        detail.profileId !== profileId
+
+      ) {
+
+        return;
+
+      }
+
+      for (const button of pinnedList.querySelectorAll(
+
+        "[data-app-id]"
+
+      )) {
+
+        const app = registry.getApp(
+
+          button.dataset.appId
+
+        );
+
+        const icon = button.querySelector(
+
+          ".mobile-menu-app-icon"
+
+        );
+
+        if (!app || !icon) continue;
+
+        applyApplicationColors(
+
+          icon,
+
+          app.color,
+
+          profileId,
+
+          app.id
+
+        );
+
+      }
+
+      const settingsIcon = systemList.querySelector(
+
+        '[data-action-id="settings"] ' +
+        ".mobile-menu-system-icon"
+
+      );
+
+      if (settingsIcon) {
+
+        const app = registry.getApp("settings");
+
+        applyApplicationColors(
+
+          settingsIcon,
+
+          app?.color ?? "primary",
+
+          profileId,
+
+          "settings"
+
+        );
+
+      }
+
+    })
+
+  );
   // ------------------------------------------------
   // Notifications
   // ------------------------------------------------
