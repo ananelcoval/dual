@@ -655,7 +655,15 @@ function normalizeCover(value = {}) {
 
 }
 
-function createCover(folders, excludeId = null) {
+function createCover(
+
+  folders,
+
+  excludeId = null,
+
+  previous = null
+
+) {
 
   const used = new Set(
 
@@ -678,6 +686,12 @@ function createCover(folders, excludeId = null) {
       )
 
   );
+
+  const previousKey = previous
+
+    ? `${previous.contour}:${previous.light}`
+
+    : null;
 
   const combinations = [];
 
@@ -703,11 +717,19 @@ function createCover(folders, excludeId = null) {
 
     ) {
 
+      const key = `${contour}:${light}`;
+
+      if (key === previousKey) {
+
+        continue;
+
+      }
+
       const pair = { contour, light };
 
       combinations.push(pair);
 
-      if (!used.has(`${contour}:${light}`)) {
+      if (!used.has(key)) {
 
         available.push(pair);
 
@@ -2196,6 +2218,8 @@ export function createGalleryData({
 
     icon = GALLERY_DATA_CONFIG.defaultFolderIcon,
 
+    cover = null,
+
     ownerScope = null,
 
     defaultVisibility = null,
@@ -2276,7 +2300,17 @@ export function createGalleryData({
 
           icon,
 
-          cover: createCover(document.folders),
+          cover:
+
+            parentId !== null
+
+              ? normalizeCover({})
+
+              : cover === null
+
+                ? createCover(document.folders)
+
+                : normalizeCover(cover),
 
           defaultVisibility,
 
@@ -2341,6 +2375,8 @@ export function createGalleryData({
 
       "icon",
 
+      "cover",
+
       "defaultVisibility",
 
       "settings"
@@ -2379,6 +2415,24 @@ export function createGalleryData({
 
         );
 
+        if (Object.hasOwn(patch, "cover")) {
+
+          if (folder.parentId !== null) {
+
+            fail(
+
+              "Декоративные обложки доступны только корневым папкам.",
+
+              "ROOT_FOLDER_REQUIRED"
+
+            );
+
+          }
+
+          patch.cover = normalizeCover(patch.cover);
+
+        }
+        
         const updated = normalizeFolder({
 
           ...folder,
@@ -2448,51 +2502,15 @@ export function createGalleryData({
 
         }
 
-        const previous = folder.cover;
+        folder.cover = createCover(
 
-        let next = createCover(document.folders);
+          document.folders,
 
-        for (
+          folder.id,
 
-          let attempt = 0;
+          folder.cover
 
-          attempt < 10 &&
-
-          next.contour === previous.contour &&
-
-          next.light === previous.light;
-
-          attempt++
-
-        ) {
-
-          next = createCover(document.folders);
-
-        }
-
-        if (
-
-          next.contour === previous.contour &&
-
-          next.light === previous.light
-
-        ) {
-
-          next = {
-
-            contour: previous.contour,
-
-            light:
-
-              (previous.light + 1) %
-
-              GALLERY_DATA_CONFIG.coverLightCount
-
-          };
-
-        }
-
-        folder.cover = next;
+        );
 
         folder.updatedAt = now();
 
