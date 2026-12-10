@@ -1,7 +1,7 @@
 
 // ==================================================
 // DUAL. — Gallery Import Drafts
-// Version 1.0.0
+// Version 1.1.0
 // ==================================================
 
 import {
@@ -9,7 +9,7 @@ import {
   isValidProfile
 } from "../../core/profiles.js";
 
-export const GALLERY_DRAFTS_VERSION = "1.0.0";
+export const GALLERY_DRAFTS_VERSION = "1.1.0";
 
 const SCHEMA_VERSION = 1;
 
@@ -1404,6 +1404,215 @@ export function createGalleryDraftStore({
 
 
   // ================================================
+  // Selective draft preview loading
+  // ================================================
+
+  async function getDraftPreviews(
+
+    id,
+
+    {
+
+      profileId = activeProfile(),
+
+      limit = 3,
+
+      expectedRevision,
+
+      signal
+
+    } = {}
+
+  ) {
+
+    validateDraftId(id);
+
+    validateProfile(profileId);
+
+    checkAbort(signal);
+
+    if (expectedRevision !== undefined) {
+
+      validateRevision(expectedRevision);
+
+    }
+
+    if (
+
+      !Number.isSafeInteger(limit) ||
+
+      limit < 1 ||
+
+      limit > 5
+
+    ) {
+
+      fail(
+
+        "Некорректное количество миниатюр.",
+
+        "INVALID_PREVIEW_LIMIT"
+
+      );
+
+    }
+
+    return transaction(
+
+      "readonly",
+
+      ({ drafts, files, setResult, abort }) => {
+
+        const request = drafts.get(id);
+
+        request.onsuccess = () => {
+
+          try {
+
+            const record = requireDraft(
+
+              request.result,
+
+              profileId,
+
+              expectedRevision
+
+            );
+
+            const selected = record.items.slice(
+
+              0,
+
+              limit
+
+            );
+
+            if (!selected.length) {
+
+              setResult({
+
+                draftId: id,
+
+                revision: record.revision,
+
+                profileId,
+
+                total: record.fileCount,
+
+                items: []
+
+              });
+
+              return;
+
+            }
+
+            const previews = new Map();
+
+            let remaining = selected.length;
+
+            for (const item of selected) {
+
+              const read = files.get(
+
+                fileKey(id, item.id)
+
+              );
+
+              read.onsuccess = () => {
+
+                try {
+
+                  const stored = read.result;
+
+                  const available = Boolean(
+
+                    stored &&
+
+                    stored.draftId === id &&
+
+                    stored.profileId === profileId &&
+
+                    stored.id === item.id &&
+
+                    stored.file instanceof Blob &&
+
+                    stored.file.size === item.size &&
+
+                    stored.file.type === item.mimeType
+
+                  );
+
+                  previews.set(item.id, {
+
+                    id: item.id,
+
+                    name: item.name,
+
+                    mimeType: item.mimeType,
+
+                    size: item.size,
+
+                    available,
+
+                    blob: available
+
+                      ? stored.file
+
+                      : null
+
+                  });
+
+                  remaining--;
+
+                  if (!remaining) {
+
+                    setResult({
+
+                      draftId: id,
+
+                      revision: record.revision,
+
+                      profileId,
+
+                      total: record.fileCount,
+
+                      items: selected.map(
+
+                        entry => previews.get(entry.id)
+
+                      )
+
+                    });
+
+                  }
+
+                } catch (error) {
+
+                  abort(error);
+
+                }
+
+              };
+
+            }
+
+          } catch (error) {
+
+            abort(error);
+
+          }
+
+        };
+
+      },
+
+      { signal }
+
+    );
+
+  }
+  // ================================================
   // Update metadata without rewriting files
   // ================================================
 
@@ -2147,7 +2356,9 @@ export function createGalleryDraftStore({
         revisionChecks: true,
 
         metadataOnlyListing: true,
-
+        
+        selectivePreviewLoading: true,
+        
         separateBinaryStorage: true,
 
         incrementalFileUpdates: true,
@@ -2189,6 +2400,8 @@ export function createGalleryDraftStore({
 
     loadDraft,
 
+    getDraftPreviews,
+    
     updateDraft,
 
     appendFiles,
