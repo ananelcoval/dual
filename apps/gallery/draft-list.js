@@ -1,7 +1,7 @@
 
 // ==================================================
 // DUAL. — Gallery Draft List
-// Version 1.0.0
+// Version 1.1.0
 // ==================================================
 
 import galleryDrafts from "./drafts.js";
@@ -11,7 +11,7 @@ import {
   createIcon
 } from "../../ui/dom.js";
 
-export const GALLERY_DRAFT_LIST_VERSION = "1.0.0";
+export const GALLERY_DRAFT_LIST_VERSION = "1.1.0";
 
 
 // ==================================================
@@ -439,7 +439,7 @@ export async function renderDraftListScreen(context) {
 
     for (const control of root.querySelectorAll(
 
-      "button"
+      "button, input"
 
     )) {
 
@@ -590,6 +590,319 @@ export async function renderDraftListScreen(context) {
 
 
   // ================================================
+  // Temporary draft previews
+  // ================================================
+
+  const previewURLs = new Set();
+
+  let previewGeneration = 0;
+
+  let previewController = new AbortController();
+
+  function releasePreviews() {
+
+    previewGeneration++;
+
+    previewController.abort();
+
+    previewController = new AbortController();
+
+    for (const url of previewURLs) {
+
+      URL.revokeObjectURL(url);
+
+    }
+
+    previewURLs.clear();
+
+  }
+
+  async function loadPreviews(draft, target) {
+
+    const expected = previewGeneration;
+
+    const previewSignal = previewController.signal;
+
+    function isPreviewCurrent() {
+
+      return (
+
+        isCurrent() &&
+
+        !previewSignal.aborted &&
+
+        expected === previewGeneration
+
+      );
+
+    }
+
+    try {
+
+      const result = await galleryDrafts.getDraftPreviews(
+
+        draft.id,
+
+        {
+
+          profileId,
+
+          limit: 3,
+
+          expectedRevision: draft.revision,
+
+          signal: previewSignal
+
+        }
+
+      );
+
+      if (!isPreviewCurrent()) return;
+
+      const available = result.items.filter(
+
+        item => item.available &&
+
+          item.blob instanceof Blob
+
+      );
+
+      if (!available.length) return;
+
+      const fragment =
+
+        document.createDocumentFragment();
+
+      const createdURLs = [];
+
+      try {
+
+        for (const [index, item] of available.entries()) {
+
+          const url = URL.createObjectURL(item.blob);
+
+          createdURLs.push(url);
+
+          previewURLs.add(url);
+
+          const frame = createElement("span", {
+
+            className: "gallery-draft-preview-frame"
+
+          });
+
+          frame.dataset.position = String(index);
+
+          const image = createElement("img", {
+
+            attributes: {
+
+              alt: "",
+
+              loading: "lazy",
+
+              decoding: "async",
+
+              draggable: "false"
+
+            }
+
+          });
+
+          image.addEventListener("error", () => {
+
+            URL.revokeObjectURL(url);
+
+            previewURLs.delete(url);
+
+            frame.remove();
+
+            if (
+
+              isPreviewCurrent() &&
+
+              !target.querySelector(
+
+                ".gallery-draft-preview-frame"
+
+              )
+
+            ) {
+
+              target.dataset.previewCount = "0";
+
+              target.replaceChildren(
+
+                createIcon("file", { size: 25 })
+
+              );
+
+            }
+
+          }, { once: true });
+
+          image.src = url;
+
+          frame.append(image);
+
+          fragment.append(frame);
+
+        }
+
+        if (!isPreviewCurrent()) {
+
+          for (const url of createdURLs) {
+
+            URL.revokeObjectURL(url);
+
+            previewURLs.delete(url);
+
+          }
+
+          return;
+
+        }
+
+        target.dataset.previewCount =
+
+          String(available.length);
+
+        target.replaceChildren(fragment);
+
+      } catch (error) {
+
+        for (const url of createdURLs) {
+
+          URL.revokeObjectURL(url);
+
+          previewURLs.delete(url);
+
+        }
+
+        throw error;
+
+      }
+
+    } catch (error) {
+
+      if (
+
+        !isPreviewCurrent() ||
+
+        error?.name === "AbortError"
+
+      ) return;
+
+      // Preview failure must never prevent
+      // access to the saved draft.
+
+      target.dataset.previewCount = "0";
+
+      target.replaceChildren(
+
+        createIcon("file", { size: 25 })
+
+      );
+
+    }
+
+  }
+
+
+  // ================================================
+  // Inline draft renaming
+  // ================================================
+
+  async function renameDraft(draft, name) {
+
+    if (!canInteract()) return;
+
+    busy = true;
+
+    synchronizeControls();
+
+    setStatus("Сохранение названия…");
+
+    try {
+
+      const updated = await galleryDrafts.updateDraft(
+
+        draft.id,
+
+        { name },
+
+        {
+
+          profileId,
+
+          expectedRevision: draft.revision
+
+        }
+
+      );
+
+      if (!isCurrent()) return;
+
+      records = records.map(item =>
+
+        item.id === updated.id
+
+          ? updated
+
+          : item
+
+      );
+
+      records.sort((a, b) =>
+
+        b.updatedAt.localeCompare(a.updatedAt)
+
+      );
+
+      renderList();
+
+      setStatus("");
+
+      context.showFeedback("Название сохранено.");
+
+    } catch (error) {
+
+      if (!isCurrent()) return;
+
+      context.reportError(error);
+
+      if (
+
+        error.code === "DRAFT_REVISION_CONFLICT" ||
+
+        error.code === "DRAFT_NOT_FOUND"
+
+      ) {
+
+        await load();
+
+      } else {
+
+        setStatus(
+
+          error.message ||
+
+          "Не удалось сохранить название."
+
+        );
+
+      }
+
+    } finally {
+
+      busy = false;
+
+      synchronizeControls();
+
+    }
+
+  }
+  // ================================================
   // Draft card
   // ================================================
 
@@ -605,7 +918,9 @@ export async function renderDraftListScreen(context) {
 
     const symbol = createElement("div", {
 
-      className: "gallery-draft-symbol",
+      className:
+
+        "gallery-draft-symbol gallery-draft-previews",
 
       attributes: {
 
@@ -621,21 +936,153 @@ export async function renderDraftListScreen(context) {
 
     );
 
+    if (draft.fileCount > 0) {
+
+      void loadPreviews(draft, symbol);
+
+    }
+
     const information = createElement("div", {
 
       className: "gallery-draft-information"
 
     });
 
-    const title = text(
+    const title = createElement("button", {
 
-      "h2",
+      className:
 
-      "gallery-draft-name",
+        "gallery-draft-name gallery-inline-name",
 
-      draft.name
+      text: draft.name,
 
-    );
+      attributes: {
+
+        type: "button",
+
+        title: draft.name,
+
+        "aria-label":
+
+          `Переименовать ${draft.name}`
+
+      }
+
+    });
+
+    title.addEventListener("click", () => {
+
+      if (!canInteract()) return;
+
+      const input = createElement("input", {
+
+        className:
+
+          "gallery-input gallery-draft-name-input",
+
+        attributes: {
+
+          type: "text",
+
+          maxlength: "180",
+
+          autocomplete: "off",
+
+          "aria-label": "Название черновика"
+
+        }
+
+      });
+
+      input.value = draft.name;
+
+      let finished = false;
+
+      function finish(cancelled = false) {
+
+        if (finished) return;
+
+        finished = true;
+
+        if (!isCurrent()) return;
+
+        const value = input.value.trim();
+
+        input.replaceWith(title);
+
+        if (cancelled || value === draft.name) {
+
+          if (cancelled) {
+
+            title.focus({
+
+              preventScroll: true
+
+            });
+
+          }
+
+          return;
+
+        }
+
+        if (!value || value.length > 180) {
+
+          setStatus("Некорректное название.");
+
+          return;
+
+        }
+
+        if (!canInteract()) return;
+
+        void renameDraft(draft, value);
+
+      }
+
+      input.addEventListener("keydown", event => {
+
+        if (event.isComposing) return;
+
+        if (event.key === "Enter") {
+
+          event.preventDefault();
+
+          event.stopPropagation();
+
+          finish();
+
+        }
+
+        if (event.key === "Escape") {
+
+          event.preventDefault();
+
+          event.stopPropagation();
+
+          finish(true);
+
+        }
+
+      });
+
+      input.addEventListener("blur", () => {
+
+        finish();
+
+      });
+
+      title.replaceWith(input);
+
+      input.focus({
+
+        preventScroll: true
+
+      });
+
+      input.select();
+
+    });
 
     const destination = resolveFolderName(
 
@@ -829,6 +1276,8 @@ export async function renderDraftListScreen(context) {
 
     if (!isCurrent()) return;
 
+    releasePreviews();
+
     const totalBytes = records.reduce(
 
       (sum, item) => sum + item.totalBytes,
@@ -1014,6 +1463,8 @@ export async function renderDraftListScreen(context) {
 
     records = [];
 
+    releasePreviews();
+
     signal.removeEventListener(
 
       "abort",
@@ -1090,6 +1541,10 @@ export async function renderDraftListScreen(context) {
       capabilities: {
 
         metadataOnlyListing: true,
+
+        selectivePreviews: true,
+
+        inlineRenaming: true,
 
         profileIsolation: true,
 
