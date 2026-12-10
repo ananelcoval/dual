@@ -5,6 +5,9 @@
 
 import profiles from "../core/profiles.js";
 import registry from "../core/registry.js";
+
+import applicationAppearance
+  from "../core/application-appearance.js";
 import desktop, {
   DESKTOP_CONFIG
 } from "../core/desktop.js";
@@ -20,6 +23,7 @@ import {
   createIconButton,
   createButton,
   createApplicationIcon,
+  applyApplicationColors,
   replaceChildren,
   createCleanupGroup,
   onEscape
@@ -1650,7 +1654,61 @@ export function createAppLibrary({
     EVENTS.THEME_PREVIEW_CHANGED,
     refreshPlacement
   );
+  cleanup.add(
 
+    applicationAppearance.subscribe(detail => {
+
+      if (!opened || destroyed) return;
+
+      if (
+
+        detail.profileId &&
+
+        detail.profileId !== profileId
+
+      ) {
+
+        return;
+
+      }
+
+      for (const item of applicationGrid.querySelectorAll(
+
+        ".app-library-item[data-app-id]"
+
+      )) {
+
+        const app = registry.getApp(
+
+          item.dataset.appId
+
+        );
+
+        const icon = item.querySelector(
+
+          ".app-library-icon"
+
+        );
+
+        if (!app || !icon) continue;
+
+        applyApplicationColors(
+
+          icon,
+
+          app.color,
+
+          profileId,
+
+          app.id
+
+        );
+
+      }
+
+    })
+
+  );
   // ------------------------------------------------
   // Destroy
   // ------------------------------------------------
