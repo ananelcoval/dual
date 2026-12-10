@@ -1,6 +1,6 @@
 /* ==================================================
    DUAL. — Gallery
-   Version 1.1.0
+   Version 1.2.0
    Vintage Petrol
    ================================================== */
 
@@ -4805,6 +4805,393 @@ button:disabled {
 }
 
 
+
 /* ==================================================
-   END — GALLERY IMPORT
+   57. DRAFTS SCREEN
+   ================================================== */
+
+.gallery-app .gallery-drafts-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+
+  gap: 18px;
+
+  width: 100%;
+  min-width: 0;
+}
+
+.gallery-app .gallery-drafts-screen
+> .gallery-screen-heading-row {
+  margin-bottom: 0;
+}
+
+.gallery-app .gallery-drafts-screen
+.gallery-screen-heading-row
+> .gallery-screen-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.gallery-app .gallery-drafts-screen
+> .gallery-empty-description {
+  max-width: 100%;
+}
+
+
+/* ==================================================
+   58. DRAFT COLLECTION SUMMARY
+   ================================================== */
+
+.gallery-app .gallery-drafts-summary {
+  margin-bottom: 0;
+  padding-block: 3px 13px;
+
+  border-bottom: 1px solid var(--gallery-border);
+}
+
+.gallery-app .gallery-drafts-summary
+.gallery-toolbar-count {
+  color: var(--gallery-heading);
+
+  font-size: 12px;
+  font-weight: 500;
+}
+
+
+/* ==================================================
+   59. DRAFT COLLECTION
+   ================================================== */
+
+.gallery-app .gallery-draft-list {
+  display: flex;
+  flex-direction: column;
+
+  gap: 10px;
+
+  width: 100%;
+  min-width: 0;
+}
+
+.gallery-app .gallery-draft-card {
+  display: grid;
+
+  grid-template-columns:
+    52px
+    minmax(0, 1fr)
+    auto;
+
+  align-items: center;
+
+  gap: 15px;
+
+  width: 100%;
+  min-width: 0;
+
+  padding: 15px 17px;
+
+  border: 1px solid var(--gallery-border);
+  border-radius: var(--gallery-radius);
+
+  background: var(--gallery-surface);
+
+  transition:
+    border-color var(--gallery-transition),
+    background-color var(--gallery-transition);
+}
+
+
+/* ==================================================
+   60. DRAFT INFORMATION
+   ================================================== */
+
+.gallery-app .gallery-draft-symbol {
+  display: grid;
+  place-items: center;
+
+  width: 52px;
+  height: 52px;
+
+  border-radius: var(--gallery-radius-small);
+
+  background: var(--gallery-soft);
+  color: var(--gallery-accent);
+}
+
+.gallery-app .gallery-draft-symbol svg {
+  width: 24px;
+  height: 24px;
+}
+
+.gallery-app .gallery-draft-information {
+  display: flex;
+  flex-direction: column;
+
+  gap: 4px;
+
+  width: 100%;
+  min-width: 0;
+}
+
+.gallery-app .gallery-draft-name {
+  color: var(--gallery-heading);
+
+  font-family: var(--gallery-font-editorial);
+  font-size: 23px;
+  font-weight: 400;
+
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+
+  overflow-wrap: anywhere;
+}
+
+.gallery-app .gallery-draft-details {
+  color: var(--gallery-text);
+
+  font-size: 12px;
+  line-height: 1.5;
+
+  font-variant-numeric: tabular-nums;
+}
+
+.gallery-app .gallery-draft-information
+.gallery-field-description {
+  overflow-wrap: anywhere;
+}
+
+.gallery-app .gallery-draft-date {
+  margin-top: 3px;
+
+  color: var(--gallery-muted);
+
+  font-size: 10px;
+  line-height: 1.4;
+
+  font-variant-numeric: tabular-nums;
+}
+
+
+/* ==================================================
+   61. DRAFT ACTIONS
+   ================================================== */
+
+.gallery-app .gallery-draft-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+
+  gap: 7px;
+
+  min-width: 0;
+}
+
+.gallery-app .gallery-draft-actions
+.gallery-primary-button {
+  min-height: 34px;
+  padding-inline: 14px;
+}
+
+.gallery-app .gallery-draft-delete {
+  color: var(--gallery-muted);
+}
+
+.gallery-app .gallery-draft-delete svg {
+  width: 16px;
+  height: 16px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+
+  .gallery-app .gallery-draft-card:hover {
+    border-color: var(--gallery-border-strong);
+  }
+
+  .gallery-app .gallery-draft-delete:hover {
+    background: var(--gallery-soft);
+    color: var(--gallery-danger);
+  }
+
+}
+
+
+/* ==================================================
+   62. DRAFT EMPTY STATE
+   ================================================== */
+
+.gallery-app .gallery-draft-list
+> .gallery-empty-state {
+  min-height: 280px;
+
+  padding-block: 30px;
+}
+
+.gallery-app .gallery-draft-list
+.gallery-empty-title {
+  font-size: 28px;
+}
+
+.gallery-app .gallery-draft-list
+.gallery-signature-button {
+  margin-top: 5px;
+}
+
+
+/* ==================================================
+   63. DRAFT RESPONSIVENESS
+   ================================================== */
+
+@container (max-width: 600px) {
+
+  .gallery-app .gallery-draft-card {
+    grid-template-columns:
+      44px
+      minmax(0, 1fr);
+
+    gap: 12px;
+
+    padding: 13px;
+  }
+
+  .gallery-app .gallery-draft-symbol {
+    align-self: start;
+
+    width: 44px;
+    height: 44px;
+  }
+
+  .gallery-app .gallery-draft-symbol svg {
+    width: 21px;
+    height: 21px;
+  }
+
+  .gallery-app .gallery-draft-actions {
+    grid-column: 2;
+  }
+
+  .gallery-app .gallery-draft-name {
+    font-size: 21px;
+  }
+
+}
+
+@container (max-width: 430px) {
+
+  .gallery-app .gallery-drafts-screen {
+    gap: 15px;
+  }
+
+  .gallery-app .gallery-drafts-screen
+  > .gallery-screen-heading-row {
+    flex-wrap: wrap;
+  }
+
+  .gallery-app .gallery-drafts-screen
+  .gallery-screen-heading-row
+  > .gallery-screen-title {
+    flex: 1 1 calc(100% - 60px);
+  }
+
+  .gallery-app .gallery-drafts-screen
+  .gallery-screen-heading-row
+  > .gallery-signature-button {
+    margin-left: auto;
+  }
+
+  .gallery-app .gallery-draft-card {
+    grid-template-columns:
+      38px
+      minmax(0, 1fr);
+
+    gap: 10px;
+
+    padding: 12px;
+  }
+
+  .gallery-app .gallery-draft-symbol {
+    width: 38px;
+    height: 38px;
+  }
+
+  .gallery-app .gallery-draft-symbol svg {
+    width: 19px;
+    height: 19px;
+  }
+
+  .gallery-app .gallery-draft-actions {
+    grid-column: 1 / -1;
+
+    padding-top: 8px;
+
+    border-top: 1px solid var(--gallery-border);
+  }
+
+  .gallery-app .gallery-draft-actions
+  .gallery-primary-button {
+    flex: 1 1 auto;
+  }
+
+}
+
+@media (pointer: coarse) {
+
+  .gallery-app .gallery-draft-actions
+  .gallery-primary-button {
+    min-height: 44px;
+  }
+
+  .gallery-app .gallery-draft-delete {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+}
+
+
+/* ==================================================
+   64. DRAFT ACCESSIBILITY
+   ================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .gallery-app .gallery-draft-card {
+    transition: none;
+  }
+
+}
+
+@media (prefers-contrast: more) {
+
+  .gallery-app .gallery-draft-card,
+  .gallery-app .gallery-draft-symbol {
+    border: 1px solid var(--gallery-text);
+  }
+
+}
+
+@media (forced-colors: active) {
+
+  .gallery-app .gallery-draft-card {
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  .gallery-app .gallery-draft-symbol {
+    border: 1px solid CanvasText;
+
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  .gallery-app .gallery-draft-delete {
+    color: ButtonText;
+  }
+
+}
+
+
+/* ==================================================
+   END — GALLERY DRAFTS
    ================================================== */
