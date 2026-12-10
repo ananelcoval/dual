@@ -5562,3 +5562,383 @@ textarea.appearance-input {
 /* ==================================================
    END — DUAL. APPEARANCE GALLERY
    ================================================== */
+/* ==================================================
+   DUAL. — Application Appearance Editor
+   ================================================== */
+
+.appearance-app-settings {
+  max-width: 1000px;
+}
+
+.appearance-app-selector {
+  display: grid;
+
+  grid-template-columns:
+    repeat(auto-fill, minmax(min(128px, 100%), 1fr));
+
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+
+.appearance-app-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  gap: 10px;
+
+  min-width: 0;
+  min-height: 98px;
+
+  padding: 15px 10px;
+
+  border: 1px solid var(--appearance-border);
+  border-radius: var(--appearance-card-radius);
+
+  background: var(--appearance-surface);
+  color: var(--appearance-text);
+
+  cursor: pointer;
+
+  transition:
+    background-color var(--appearance-transition),
+    border-color var(--appearance-transition);
+}
+
+.appearance-app-option[data-selected="true"] {
+  border-color: var(--appearance-primary);
+
+  background: var(--appearance-hover);
+
+  box-shadow:
+    0 0 0 1px var(--appearance-primary);
+}
+
+.appearance-app-option-icon {
+  display: grid;
+  place-items: center;
+
+  flex-shrink: 0;
+
+  width: 42px;
+  height: 42px;
+
+  border-radius: 10px;
+
+  background: var(
+    --app-icon-background,
+    var(--appearance-primary)
+  );
+
+  color: var(--app-icon-text, #FFFFFF);
+}
+
+.appearance-app-option-icon svg {
+  width: 23px;
+  height: 23px;
+}
+
+.appearance-app-option-name {
+  max-width: 100%;
+
+  font-size: 12px;
+  font-weight: 500;
+
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+
+/* Palette panel */
+
+.appearance-app-palette-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+
+  gap: 17px;
+
+  width: 100%;
+  min-width: 0;
+
+  padding: 20px;
+
+  border: 1px solid var(--appearance-border);
+  border-radius: var(--appearance-radius);
+
+  background: var(--appearance-background);
+}
+
+.appearance-app-palette-title {
+  color: var(--appearance-primary);
+
+  font-family: var(--appearance-font-editorial);
+  font-size: 27px;
+  font-weight: 400;
+
+  line-height: 1.2;
+}
+
+.appearance-app-palette-panel > .appearance-field {
+  max-width: 480px;
+}
+
+.appearance-app-palette-panel > button {
+  max-width: 100%;
+}
+
+.appearance-app-palette-grid {
+  display: grid;
+
+  grid-template-columns:
+    repeat(2, minmax(0, 1fr));
+
+  gap: 12px;
+
+  width: 100%;
+  min-width: 0;
+}
+
+.appearance-app-palette-field {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+
+  gap: 9px;
+
+  min-width: 0;
+
+  padding: 14px;
+
+  border: 1px solid var(--appearance-border);
+  border-radius: var(--appearance-control-radius);
+
+  background: var(--appearance-surface);
+}
+
+.appearance-app-palette-field > .appearance-muted {
+  font-size: 10px;
+}
+
+.appearance-app-palette-field > button {
+  align-self: flex-start;
+
+  min-height: 26px;
+
+  padding-block: 3px;
+
+  font-size: 10px;
+
+  text-align: left;
+}
+
+
+/* Isolated application preview */
+
+.appearance-app-preview {
+  --app-preview-accent: #244B54;
+  --app-preview-background: #F3EEE3;
+  --app-preview-surface: #FFFCF7;
+  --app-preview-text: #303030;
+
+  width: 100%;
+  max-width: 640px;
+
+  min-width: 0;
+
+  overflow: hidden;
+
+  isolation: isolate;
+
+  border: 1px solid var(--appearance-border);
+  border-radius: var(--appearance-radius);
+
+  background: var(--app-preview-background);
+
+  color: var(--app-preview-text);
+}
+
+.appearance-app-preview-header {
+  display: flex;
+
+  align-items: center;
+  justify-content: center;
+
+  min-height: 38px;
+
+  padding: 8px 14px;
+
+  color: #FFFFFF;
+
+  background: var(--app-preview-accent);
+
+  font-family: var(--appearance-font-heading);
+  font-size: 19px;
+  font-weight: 400;
+
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.appearance-app-preview-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+
+  gap: 14px;
+
+  padding: 22px;
+
+  background: var(--app-preview-background);
+
+  color: var(--app-preview-text);
+}
+
+.appearance-app-preview-heading {
+  color: var(--app-preview-accent);
+
+  font-family: var(--appearance-font-heading);
+  font-size: 24px;
+  font-weight: 400;
+
+  line-height: 1.2;
+}
+
+.appearance-app-preview-surface {
+  width: 100%;
+
+  padding: 17px;
+
+  border: 1px solid color-mix(
+    in srgb,
+    var(--app-preview-accent) 18%,
+    var(--app-preview-surface)
+  );
+
+  border-radius: 8px;
+
+  background: var(--app-preview-surface);
+
+  color: var(--app-preview-text);
+
+  overflow-wrap: anywhere;
+}
+
+.appearance-app-preview-button {
+  display: inline-flex;
+
+  align-items: center;
+  justify-content: center;
+
+  min-height: 33px;
+
+  padding: 8px 15px;
+
+  border-radius: 8px;
+
+  background: var(--app-preview-accent);
+
+  color: #FFFFFF;
+
+  font-family: var(--appearance-font-heading);
+  font-size: 14px;
+
+  text-align: center;
+}
+
+
+/* Hover */
+
+@media (hover: hover) and (pointer: fine) {
+
+  .appearance-app-option:hover:not(:disabled) {
+    border-color: var(--appearance-primary);
+    background: var(--appearance-hover);
+  }
+
+}
+
+
+/* Mobile */
+
+@media (max-width: 600px) {
+
+  .appearance-app-selector {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+
+  .appearance-app-option {
+    min-height: 90px;
+    padding: 12px 8px;
+  }
+
+  .appearance-app-palette-panel {
+    gap: 14px;
+    padding: 13px;
+  }
+
+  .appearance-app-palette-grid {
+    grid-template-columns:
+      minmax(0, 1fr);
+  }
+
+  .appearance-app-palette-field {
+    padding: 12px;
+  }
+
+  .appearance-app-palette-field
+  .appearance-input {
+    font-size: 16px;
+  }
+
+  .appearance-app-preview-body {
+    padding: 15px;
+  }
+
+  .appearance-app-palette-panel > button {
+    width: 100%;
+  }
+
+}
+
+
+/* Accessibility */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .appearance-app-option {
+    transition: none;
+  }
+
+}
+
+@media (forced-colors: active) {
+
+  .appearance-app-option,
+  .appearance-app-palette-panel,
+  .appearance-app-palette-field {
+    border-color: CanvasText;
+    color: CanvasText;
+    background: Canvas;
+  }
+
+  .appearance-app-option[data-selected="true"] {
+    border-color: Highlight;
+    outline: 2px solid Highlight;
+    box-shadow: none;
+  }
+
+  .appearance-app-preview,
+  .appearance-app-preview * {
+    forced-color-adjust: none;
+  }
+
+}
+
+
+/* ==================================================
+   END — APPLICATION APPEARANCE EDITOR
+   ================================================== */
