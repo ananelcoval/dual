@@ -4145,3 +4145,111 @@
     min-height: 36px;
   }
 }
+/* ==================================================
+   DUAL. — Independent Application Appearance
+   ================================================== */
+
+/* Settings — permanent Dock control */
+
+.desktop-dock
+.dock-system-button.dock-system-settings {
+
+  background: transparent;
+
+  color: var(
+
+    --app-color,
+
+    var(--color-primary)
+
+  );
+
+}
+
+.desktop-dock
+.dock-system-button.dock-system-settings:hover {
+
+  background: var(
+
+    --app-color-soft,
+
+    var(--color-surface-hover)
+
+  );
+
+}
+
+.desktop-dock
+.dock-system-button.dock-system-settings:focus-visible {
+
+  outline-color: var(
+
+    --app-color,
+
+    var(--color-primary)
+
+  );
+
+}
+
+.desktop-dock
+.dock-system-button.dock-system-settings.is-running::after {
+
+  background: var(
+
+    --app-color,
+
+    var(--color-primary)
+
+  );
+
+}
+
+
+/* Mobile system settings */
+
+.mobile-menu
+[data-action-id="settings"]
+.mobile-menu-system-icon {
+
+  color: var(
+
+    --app-color,
+
+    var(--color-primary)
+
+  );
+
+}
+
+
+/* Preserve accessibility in forced-color mode */
+
+@media (forced-colors: active) {
+
+  .desktop-dock
+  .dock-system-button.dock-system-settings,
+
+  .mobile-menu
+  [data-action-id="settings"]
+  .mobile-menu-system-icon {
+
+    color: ButtonText;
+
+    background: transparent;
+
+  }
+
+  .desktop-dock
+  .dock-system-button.dock-system-settings:focus-visible {
+
+    outline-color: Highlight;
+
+  }
+
+}
+
+
+/* ==================================================
+   End — Independent Application Appearance
+   ================================================== */
