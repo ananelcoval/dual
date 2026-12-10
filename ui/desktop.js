@@ -12,6 +12,9 @@ import profiles from "../core/profiles.js";
 import desktop from "../core/desktop.js";
 import registry from "../core/registry.js";
 
+import applicationAppearance
+  from "../core/application-appearance.js";
+
 import {
   EVENTS,
   on
@@ -22,6 +25,7 @@ import {
   createButton,
   createIconButton,
   createApplicationIcon,
+  applyApplicationColors,
   replaceChildren,
   createCleanupGroup
 } from "./dom.js";
@@ -4908,7 +4912,66 @@ export function createDesktop({
     }
 
   }
+  // Independent application appearance
 
+  cleanup.add(
+
+    applicationAppearance.subscribe(detail => {
+
+      if (destroyed) return;
+
+      const profileId = activeProfile();
+
+      if (
+
+        detail.profileId &&
+
+        detail.profileId !== profileId
+
+      ) {
+
+        return;
+
+      }
+
+      for (const tile of groups.querySelectorAll(
+
+        ".desktop-app-tile[data-app-id], " +
+        ".desktop-tool-tile[data-app-id]"
+
+      )) {
+
+        const app = registry.getApp(
+
+          tile.dataset.appId
+
+        );
+
+        const icon = tile.querySelector(
+
+          ".desktop-app-icon, .desktop-tool-icon"
+
+        );
+
+        if (!app || !icon) continue;
+
+        applyApplicationColors(
+
+          icon,
+
+          app.color,
+
+          profileId,
+
+          app.id
+
+        );
+
+      }
+
+    })
+
+  );
   // ------------------------------------------------
   // Initialization
   // ------------------------------------------------
