@@ -1,7 +1,7 @@
 
 // ==================================================
 // DUAL. — Gallery Import
-// Version 1.0.0
+// Version 1.1.0
 // ==================================================
 
 import {
@@ -9,7 +9,9 @@ import {
   createIcon
 } from "../../ui/dom.js";
 
-export const GALLERY_IMPORT_VERSION = "1.0.0";
+import galleryDrafts from "./drafts.js";
+
+export const GALLERY_IMPORT_VERSION = "1.1.0";
 
 const MAX_INPUT_BYTES = 30 * 1024 * 1024;
 
@@ -406,6 +408,86 @@ export function createImportSelection({
 
   }
 
+  function restore(input) {
+
+    requireActive();
+
+    const restored = new Map();
+
+    try {
+
+      for (const item of input) {
+
+        if (
+
+          typeof item.id !== "string" ||
+
+          restored.has(item.id) ||
+
+          validateFile(item.file) ||
+
+          typeof item.name !== "string" ||
+
+          !item.name.trim() ||
+
+          item.name.length > 180
+
+        ) {
+
+          fail(
+
+            "Не удалось восстановить фотографию.",
+
+            "INVALID_RESTORED_ITEM"
+
+          );
+
+        }
+
+        restored.set(item.id, {
+
+          id: item.id,
+
+          file: item.file,
+
+          name: item.name,
+
+          originalName: item.originalName,
+
+          size: item.file.size,
+
+          mimeType: item.file.type,
+
+          previewURL: createURL(item.file)
+
+        });
+
+      }
+
+    } catch (error) {
+
+      for (const item of restored.values()) {
+
+        revokeURL(item.previewURL);
+
+      }
+
+      throw error;
+
+    }
+
+    clear();
+
+    for (const [id, item] of restored) {
+
+      items.set(id, item);
+
+    }
+
+    return getState();
+
+  }
+  
   function rename(id, value) {
 
     requireActive();
@@ -506,6 +588,8 @@ export function createImportSelection({
 
     addFiles,
 
+    restore,
+    
     remove,
 
     rename,
@@ -634,6 +718,10 @@ export async function renderImportScreen(context) {
 
   const selection = createImportSelection();
 
+  let draft = null;
+
+  let saving = false;
+  
   let disposed = false;
 
   let visible = context.isVisible();
@@ -670,7 +758,17 @@ export async function renderImportScreen(context) {
 
   function canInteract() {
 
-    return isCurrent() && visible;
+    return (
+
+      isCurrent() &&
+
+      visible &&
+
+      !saving &&
+
+      !resolving
+
+    );
 
   }
 
@@ -699,18 +797,6 @@ export async function renderImportScreen(context) {
       onClick: () => {
 
         if (!canInteract()) return;
-
-        if (
-
-          selection.getState().count &&
-
-          !window.confirm(
-
-            "Закрыть импорт без сохранения выбранных фотографий?"
-
-          )
-
-        ) return;
 
         context.goBack();
 
@@ -874,9 +960,15 @@ export async function renderImportScreen(context) {
 
         )) return;
 
-        selection.clear();
+        void removeDraftItems(
 
-        renderCollection();
+          selection.getItems().map(
+
+            item => item.id
+
+          )
+
+        );
 
       }
 
@@ -1092,6 +1184,198 @@ export async function renderImportScreen(context) {
 
   }
 
+  // ================================================
+  // Persistent draft controller
+  // ================================================
+
+  const draftStatus = text(
+
+    "p",
+
+    "gallery-field-description",
+
+    ""
+
+  );
+
+  draftStatus.setAttribute("role", "status");
+
+  draftStatus.setAttribute("aria-live", "polite");
+
+  root.append(draftStatus);
+
+  function updateDraftStatus() {
+
+    if (!isCurrent()) return;
+
+    draftStatus.textContent = saving
+
+      ? "Сохранение черновика…"
+
+      : draft
+
+        ? "Черновик сохранён на этом устройстве"
+
+        : "";
+
+    draftStatus.hidden = !saving && !draft;
+
+  }
+
+  function synchronizeBusyControls() {
+
+    if (!isCurrent()) return;
+
+    for (const control of root.querySelectorAll(
+
+      "button, input, select"
+
+    )) {
+
+      control.disabled = saving || resolving;
+
+    }
+
+    if (!saving && !resolving) {
+
+      autoCopy.disabled =
+
+        effectiveContext?.visibility !== "public";
+
+    }
+
+    root.setAttribute(
+
+      "aria-busy",
+
+      String(saving || resolving)
+
+    );
+
+  }
+
+  async function saveOperation(operation) {
+
+    if (!canInteract()) return null;
+
+    saving = true;
+
+    synchronizeBusyControls();
+
+    updateDraftStatus();
+
+    try {
+
+      // Once started, local persistence must not be
+      // cancelled merely because a screen is closed.
+
+      return await operation();
+
+    } catch (error) {
+
+      if (isCurrent()) {
+
+        showMessage(
+
+          error?.message ||
+
+          "Не удалось сохранить черновик."
+
+        );
+
+        context.reportError(error);
+
+      }
+
+      return null;
+
+    } finally {
+
+      saving = false;
+
+      if (isCurrent()) {
+
+        synchronizeBusyControls();
+
+        updateDraftStatus();
+
+      }
+
+    }
+
+  }
+
+  function synchronizeDraftRoute() {
+
+    if (
+
+      !draft ||
+
+      !isCurrent() ||
+
+      !visible ||
+
+      navigation.parameters.draftId === draft.id
+
+    ) return;
+
+    context.navigate(
+
+      "import",
+
+      {
+
+        ...navigation.parameters,
+
+        draftId: draft.id
+
+      },
+
+      { rememberHistory: false }
+
+    );
+
+  }
+
+  async function removeDraftItems(ids) {
+
+    return saveOperation(async () => {
+
+      if (draft) {
+
+        draft = await galleryDrafts.removeFiles(
+
+          draft.id,
+
+          ids,
+
+          {
+
+            profileId,
+
+            expectedRevision: draft.revision,
+
+            confirmed: true
+
+          }
+
+        );
+
+      }
+
+      if (!isCurrent()) return;
+
+      for (const id of ids) {
+
+        selection.remove(id);
+
+      }
+
+      renderCollection();
+
+    });
+
+  }
 
   // ================================================
   // Resolve effective preferences
@@ -1229,25 +1513,98 @@ export async function renderImportScreen(context) {
 
   }
 
+
+  function updateImportOptions(changes) {
+
+    if (!canInteract()) return;
+
+    const next = {
+
+      folderId,
+
+      visibility: visibilityOverride,
+
+      overrides,
+
+      ...changes
+
+    };
+
+    return saveOperation(async () => {
+
+      try {
+
+        if (draft) {
+
+          draft = await galleryDrafts.updateDraft(
+
+            draft.id,
+
+            next,
+
+            {
+
+              profileId,
+
+              expectedRevision: draft.revision
+
+            }
+
+          );
+
+        }
+
+        if (!isCurrent()) return;
+
+        folderId = next.folderId;
+
+        visibilityOverride = next.visibility;
+
+        overrides = structuredClone(next.overrides);
+
+        folderSelect.value = folderId ?? "";
+
+        await synchronizeSettings();
+
+      } catch (error) {
+
+        if (isCurrent()) {
+
+          folderSelect.value = folderId ?? "";
+
+          await synchronizeSettings();
+
+        }
+
+        throw error;
+
+      }
+
+    });
+
+  }
+
   function updateOverride(section, key, value) {
 
     if (!canInteract()) return;
 
-    overrides = {
+    void updateImportOptions({
 
-      ...overrides,
+      overrides: {
 
-      [section]: {
+        ...overrides,
 
-        ...(overrides[section] || {}),
+        [section]: {
 
-        [key]: value
+          ...(overrides[section] || {}),
+
+          [key]: value
+
+        }
 
       }
 
-    };
-
-    void synchronizeSettings();
+    });
 
   }
 
@@ -1255,13 +1612,15 @@ export async function renderImportScreen(context) {
 
     if (!canInteract()) return;
 
-    folderId = folderSelect.value || null;
+    void updateImportOptions({
 
-    visibilityOverride = null;
+      folderId: folderSelect.value || null,
 
-    overrides = {};
+      visibility: null,
 
-    void synchronizeSettings();
+      overrides: {}
+
+    });
 
   });
 
@@ -1269,9 +1628,11 @@ export async function renderImportScreen(context) {
 
     if (!canInteract()) return;
 
-    visibilityOverride = visibilitySelect.value;
+    void updateImportOptions({
 
-    void synchronizeSettings();
+      visibility: visibilitySelect.value
+
+    });
 
   });
 
@@ -1418,9 +1779,13 @@ export async function renderImportScreen(context) {
 
         if (!canInteract()) return;
 
-        selection.remove(item.id);
+        if (!window.confirm(
 
-        renderCollection();
+          "Убрать фотографию из черновика?"
+
+        )) return;
+
+        void removeDraftItems([item.id]);
 
       }
 
@@ -1460,29 +1825,87 @@ export async function renderImportScreen(context) {
 
       input.value = item.name;
 
+
       input.addEventListener("change", () => {
 
-        if (!canInteract()) return;
-
-        try {
-
-          input.value = selection.rename(
-
-            item.id,
-
-            input.value
-
-          );
-
-        } catch (error) {
+        if (!canInteract()) {
 
           input.value = item.name;
 
-          showMessage(error.message);
+          return;
 
         }
 
+        const next = input.value.trim();
+
+        if (!next || next.length > 180) {
+
+          input.value = item.name;
+
+          showMessage("Некорректное название.");
+
+          return;
+
+        }
+
+        void saveOperation(async () => {
+
+          const names = selection.getItems().map(
+
+            entry => entry.id === item.id
+
+              ? next
+
+              : entry.name
+
+          );
+
+          try {
+
+            if (draft) {
+
+              draft = await galleryDrafts.updateDraft(
+
+                draft.id,
+
+                { names },
+
+                {
+
+                  profileId,
+
+                  expectedRevision: draft.revision
+
+                }
+
+              );
+
+            }
+
+            if (isCurrent()) {
+
+              selection.rename(item.id, next);
+
+              renderCollection();
+
+            }
+
+          } catch (error) {
+
+            if (isCurrent()) {
+
+              input.value = item.name;
+
+            }
+
+            throw error;
+
+          }
+
+        });
+
       });
+
 
       details.append(input);
 
@@ -1558,6 +1981,8 @@ export async function renderImportScreen(context) {
 
     previews.replaceChildren(fragment);
 
+    synchronizeBusyControls();
+
   }
 
 
@@ -1565,57 +1990,136 @@ export async function renderImportScreen(context) {
   // File intake
   // ================================================
 
-  function addFiles(files) {
+
+  function addFiles(input) {
 
     if (!canInteract()) return;
 
-    const result = selection.addFiles(files);
+    // Capture FileList before the picker is reset.
+    const files = Array.from(input || []);
 
-    renderCollection();
+    return saveOperation(async () => {
 
-    if (result.rejected.length) {
+      const result = selection.addFiles(files);
 
-      const reasons = {
+      const addedIds = new Set(result.added);
 
-        INVALID_FILE: "Некорректный файл",
+      const additions = selection.getItems().filter(
 
-        EMPTY_FILE: "Пустой файл",
-
-        IMAGE_SIZE_LIMIT: "Превышен лимит 30 МБ",
-
-        UNSUPPORTED_IMAGE_FORMAT:
-
-          "Неподдерживаемый формат",
-
-        PREVIEW_CREATION_FAILED:
-
-          "Ошибка предпросмотра"
-
-      };
-
-      showMessage(
-
-        result.rejected.map(item =>
-
-          `${item.name}: ${
-
-            reasons[item.code] || item.code
-
-          }`
-
-        ).join(" · ")
+        item => addedIds.has(item.id)
 
       );
 
-    } else {
+      try {
 
-      showMessage("");
+        if (additions.length) {
 
-    }
+          if (!draft) {
 
-    return result;
+            draft = await galleryDrafts.createDraft({
+
+              profileId,
+
+              items: additions,
+
+              folderId,
+
+              visibility: visibilityOverride,
+
+              overrides
+
+            });
+
+          } else {
+
+            draft = await galleryDrafts.appendFiles(
+
+              draft.id,
+
+              additions,
+
+              {
+
+                profileId,
+
+                expectedRevision: draft.revision
+
+              }
+
+            );
+
+          }
+
+        }
+
+      } catch (error) {
+
+        if (isCurrent()) {
+
+          for (const id of result.added) {
+
+            selection.remove(id);
+
+          }
+
+          renderCollection();
+
+        }
+
+        throw error;
+
+      }
+
+      if (!isCurrent()) return;
+
+      renderCollection();
+
+      if (result.rejected.length) {
+
+        const reasons = {
+
+          INVALID_FILE: "Некорректный файл",
+
+          EMPTY_FILE: "Пустой файл",
+
+          IMAGE_SIZE_LIMIT: "Превышен лимит 30 МБ",
+
+          UNSUPPORTED_IMAGE_FORMAT:
+            "Неподдерживаемый формат",
+
+          PREVIEW_CREATION_FAILED:
+            "Ошибка предпросмотра"
+
+        };
+
+        showMessage(
+
+          result.rejected.map(item =>
+
+            `${item.name}: ${
+
+              reasons[item.code] || item.code
+
+            }`
+
+          ).join(" · ")
+
+        );
+
+      } else {
+
+        showMessage("");
+
+      }
+
+      synchronizeDraftRoute();
+
+      return result;
+
+    });
 
   }
+
 
   picker.addEventListener("change", () => {
 
@@ -1747,6 +2251,8 @@ export async function renderImportScreen(context) {
 
       disposed ||
 
+      saving ||
+
       resolving ||
 
       !effectiveContext
@@ -1774,6 +2280,14 @@ export async function renderImportScreen(context) {
     return {
 
       ...payload,
+
+      draftId: draft?.id ?? null,
+
+      draftRevision: draft?.revision ?? null,
+
+      itemIds: selection.getItems().map(
+        item => item.id
+      ),
 
       names: useCustomNames
 
@@ -1882,9 +2396,49 @@ export async function renderImportScreen(context) {
 
   try {
 
+    await galleryDrafts.initialize();
+
+    if (navigation.parameters.draftId) {
+
+      const restored = await galleryDrafts.loadDraft(
+
+        navigation.parameters.draftId,
+
+        { profileId, signal }
+
+      );
+
+      if (!isCurrent()) {
+
+        throw new DOMException(
+
+          "Импорт закрыт.",
+
+          "AbortError"
+
+        );
+
+      }
+
+      draft = restored.draft;
+
+      folderId = draft.folderId;
+
+      visibilityOverride = draft.visibility;
+
+      overrides = structuredClone(draft.overrides);
+
+      selection.restore(restored.items);
+
+      folderSelect.value = folderId ?? "";
+
+    }
+
     renderCollection();
 
     await synchronizeSettings();
+
+    updateDraftStatus();
 
     if (!isCurrent()) {
 
@@ -1927,6 +2481,12 @@ export async function renderImportScreen(context) {
       resolving,
 
       disposed,
+
+      draftId: draft?.id ?? null,
+
+      draftRevision: draft?.revision ?? null,
+
+      saving,
 
       ...selection.getState()
 
