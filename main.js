@@ -913,7 +913,7 @@ const APPLICATIONS = [
 
     profiles: ["ananel", "milena"],
 
-    status: "development",
+    status: "available",
 
     developmentStage: "development",
 
