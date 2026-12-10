@@ -1,6 +1,6 @@
 /* ==================================================
    DUAL. — Gallery
-   Version 1.0.0
+   Version 1.1.0
    Vintage Petrol
    ================================================== */
 
@@ -4231,6 +4231,580 @@ button:disabled {
 }
 
 
+
 /* ==================================================
-   END — GALLERY FOLDER MANAGEMENT
+   48. IMPORT SCREEN
+   ================================================== */
+
+.gallery-app .gallery-import-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 22px;
+  min-height: 100%;
+}
+
+.gallery-app .gallery-import-screen
+> .gallery-screen-heading-row {
+  margin-bottom: 0;
+}
+
+.gallery-app .gallery-import-screen
+> .gallery-screen-heading-row
+.gallery-screen-title {
+  color: var(--gallery-accent);
+}
+
+
+/* ==================================================
+   49. IMPORT DROP ZONE
+   ================================================== */
+
+.gallery-app .gallery-import-dropzone {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  gap: 14px;
+
+  width: 100%;
+  min-width: 0;
+  min-height: 340px;
+
+  padding: 40px 24px;
+
+  border: 1px dashed var(--gallery-border-strong);
+  border-radius: 15px;
+
+  background: var(--gallery-surface);
+
+  text-align: center;
+
+  transition:
+    background-color var(--gallery-transition),
+    border-color var(--gallery-transition);
+}
+
+.gallery-app .gallery-import-drop-icon {
+  display: grid;
+  place-items: center;
+
+  width: 76px;
+  height: 76px;
+
+  margin-bottom: 5px;
+
+  border: 1px solid var(--gallery-border);
+  border-radius: 50%;
+
+  background: var(--gallery-soft);
+  color: var(--gallery-accent);
+}
+
+.gallery-app .gallery-import-drop-icon svg {
+  width: 30px;
+  height: 30px;
+}
+
+.gallery-app .gallery-import-dropzone
+.gallery-section-title {
+  font-size: clamp(25px, 3vw, 34px);
+}
+
+.gallery-app .gallery-import-dropzone
+.gallery-empty-description {
+  max-width: 340px;
+
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.gallery-app .gallery-import-dropzone
+.gallery-signature-button {
+  margin-top: 8px;
+  padding-inline: 24px;
+}
+
+.gallery-app .gallery-import-screen.is-dragging
+.gallery-import-dropzone {
+  border-color: var(--gallery-accent);
+  background: var(--gallery-soft);
+}
+
+.gallery-app .gallery-import-screen.is-dragging {
+  outline: 2px dashed var(--gallery-accent);
+  outline-offset: -8px;
+}
+
+
+/* ==================================================
+   50. IMPORT COLLECTION SUMMARY
+   ================================================== */
+
+.gallery-app .gallery-import-summary {
+  gap: 10px;
+
+  margin-bottom: 0;
+  padding-block: 2px 13px;
+
+  border-bottom: 1px solid var(--gallery-border);
+}
+
+.gallery-app .gallery-import-summary
+.gallery-toolbar-count {
+  color: var(--gallery-heading);
+
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.gallery-app .gallery-import-summary
+.gallery-toolbar-group {
+  gap: 13px;
+}
+
+.gallery-app .gallery-import-summary
+.gallery-text-button {
+  color: var(--gallery-muted);
+}
+
+
+/* ==================================================
+   51. IMPORT PREVIEW GRID
+   ================================================== */
+
+.gallery-app .gallery-import-preview-grid {
+  display: grid;
+
+  grid-template-columns:
+    repeat(
+      auto-fill,
+      minmax(min(130px, 100%), 1fr)
+    );
+
+  align-items: start;
+  gap: 13px;
+
+  width: 100%;
+  min-width: 0;
+}
+
+.gallery-app .gallery-import-preview {
+  display: flex;
+  flex-direction: column;
+
+  gap: 8px;
+
+  width: 100%;
+  min-width: 0;
+
+  padding: 6px;
+
+  border: 1px solid var(--gallery-border);
+  border-radius: var(--gallery-radius);
+
+  background: var(--gallery-surface);
+}
+
+.gallery-app .gallery-import-preview-surface {
+  position: relative;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 100%;
+  min-width: 0;
+
+  aspect-ratio: 1 / 1;
+
+  overflow: hidden;
+
+  border-radius: var(--gallery-radius-small);
+
+  background: var(--gallery-background);
+}
+
+.gallery-app .gallery-import-preview-surface img {
+  display: block;
+
+  width: 100%;
+  height: 100%;
+
+  padding: 7px;
+
+  object-fit: contain;
+  object-position: center;
+
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.gallery-app .gallery-import-preview-surface
+> .gallery-field-description {
+  padding: 10px;
+  text-align: center;
+}
+
+.gallery-app .gallery-import-preview-details {
+  display: flex;
+  flex-direction: column;
+
+  gap: 4px;
+
+  width: 100%;
+  min-width: 0;
+
+  padding: 1px 3px 5px;
+}
+
+.gallery-app .gallery-import-preview-name {
+  display: block;
+
+  min-width: 0;
+
+  overflow: hidden;
+
+  color: var(--gallery-text);
+
+  font-size: 11px;
+  line-height: 1.4;
+
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.gallery-app .gallery-import-preview-details
+.gallery-field-description {
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.gallery-app .gallery-import-preview-details
+.gallery-input {
+  min-height: 29px;
+
+  padding: 5px 7px;
+
+  font-size: 11px;
+}
+
+
+/* ==================================================
+   52. IMPORT PREVIEW ACTIONS
+   ================================================== */
+
+.gallery-app .gallery-import-remove {
+  position: absolute;
+
+  top: 5px;
+  right: 5px;
+
+  z-index: 2;
+
+  width: 25px;
+  height: 25px;
+
+  border: 1px solid var(--gallery-border);
+  border-radius: 50%;
+
+  background: var(--gallery-sidebar-surface);
+  color: var(--gallery-muted);
+}
+
+.gallery-app .gallery-import-remove svg {
+  width: 12px;
+  height: 12px;
+}
+
+.gallery-app .gallery-import-remove:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+
+  .gallery-app .gallery-import-remove {
+    opacity: 0;
+
+    transition:
+      opacity var(--gallery-transition),
+      color var(--gallery-transition),
+      background-color var(--gallery-transition);
+  }
+
+  .gallery-app .gallery-import-preview:hover
+  .gallery-import-remove,
+
+  .gallery-app .gallery-import-preview:focus-within
+  .gallery-import-remove {
+    opacity: 1;
+  }
+
+  .gallery-app .gallery-import-remove:hover {
+    opacity: 1;
+
+    background: var(--gallery-soft);
+    color: var(--gallery-danger);
+  }
+
+}
+
+
+/* ==================================================
+   53. IMPORT SETTINGS
+   ================================================== */
+
+.gallery-app .gallery-import-settings {
+  display: flex;
+  flex-direction: column;
+
+  gap: 17px;
+
+  width: 100%;
+  min-width: 0;
+
+  padding: 20px;
+
+  border: 1px solid var(--gallery-border);
+  border-radius: 12px;
+
+  background: var(--gallery-surface);
+}
+
+.gallery-app .gallery-import-settings
+> .gallery-section-title {
+  font-size: 26px;
+}
+
+.gallery-app .gallery-import-controls {
+  display: grid;
+
+  grid-template-columns:
+    repeat(3, minmax(0, 1fr));
+
+  align-items: start;
+
+  gap: 16px 14px;
+
+  width: 100%;
+  min-width: 0;
+}
+
+.gallery-app .gallery-import-controls
+.gallery-field-label {
+  color: var(--gallery-heading);
+}
+
+.gallery-app .gallery-import-controls
+.gallery-select {
+  min-height: 38px;
+
+  text-overflow: ellipsis;
+}
+
+.gallery-app .gallery-import-controls
+.gallery-checkbox {
+  align-self: end;
+
+  min-height: 38px;
+  padding-block: 8px;
+}
+
+.gallery-app .gallery-import-controls
+.gallery-checkbox:has(input:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.gallery-app .gallery-import-settings
+> .gallery-field-description {
+  padding-top: 12px;
+
+  border-top: 1px solid var(--gallery-border);
+
+  font-size: 11px;
+}
+
+
+/* ==================================================
+   54. IMPORT FEEDBACK
+   ================================================== */
+
+.gallery-app .gallery-import-message {
+  width: 100%;
+  min-width: 0;
+
+  padding: 11px 14px;
+
+  border: 1px solid var(--gallery-border);
+  border-inline-start: 3px solid var(--gallery-warning);
+
+  border-radius: var(--gallery-radius-small);
+
+  background: var(--gallery-surface);
+  color: var(--gallery-text);
+
+  font-size: 12px;
+  line-height: 1.6;
+
+  overflow-wrap: anywhere;
+}
+
+
+/* ==================================================
+   55. IMPORT RESPONSIVENESS
+   ================================================== */
+
+@container (max-width: 720px) {
+
+  .gallery-app .gallery-import-controls {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+
+  .gallery-app .gallery-import-preview-grid {
+    grid-template-columns:
+      repeat(
+        auto-fill,
+        minmax(min(115px, 100%), 1fr)
+      );
+
+    gap: 10px;
+  }
+
+  .gallery-app .gallery-import-dropzone {
+    min-height: 300px;
+  }
+
+}
+
+@container (max-width: 430px) {
+
+  .gallery-app .gallery-import-screen {
+    gap: 17px;
+  }
+
+  .gallery-app .gallery-import-dropzone {
+    min-height: 280px;
+
+    padding: 25px 15px;
+  }
+
+  .gallery-app .gallery-import-drop-icon {
+    width: 65px;
+    height: 65px;
+  }
+
+  .gallery-app .gallery-import-settings {
+    gap: 14px;
+    padding: 15px;
+  }
+
+  .gallery-app .gallery-import-controls {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 13px;
+  }
+
+  .gallery-app .gallery-import-preview-grid {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+
+  .gallery-app .gallery-import-summary {
+    align-items: flex-start;
+  }
+
+  .gallery-app .gallery-import-summary
+  .gallery-toolbar-group {
+    gap: 7px;
+  }
+
+}
+
+@media (max-width: 600px) {
+
+  .gallery-app .gallery-import-preview-details
+  .gallery-input {
+    min-height: 38px;
+    font-size: 16px;
+  }
+
+  .gallery-app .gallery-import-controls
+  .gallery-select {
+    min-height: 44px;
+  }
+
+}
+
+@media (pointer: coarse) {
+
+  .gallery-app .gallery-import-remove {
+    width: 36px;
+    height: 36px;
+
+    opacity: 1;
+  }
+
+  .gallery-app .gallery-import-remove svg {
+    width: 15px;
+    height: 15px;
+  }
+
+}
+
+
+/* ==================================================
+   56. IMPORT ACCESSIBILITY
+   ================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .gallery-app .gallery-import-dropzone,
+  .gallery-app .gallery-import-remove {
+    transition: none;
+  }
+
+}
+
+@media (prefers-contrast: more) {
+
+  .gallery-app .gallery-import-dropzone,
+  .gallery-app .gallery-import-preview,
+  .gallery-app .gallery-import-settings,
+  .gallery-app .gallery-import-remove {
+    border-color: var(--gallery-text);
+  }
+
+}
+
+@media (forced-colors: active) {
+
+  .gallery-app .gallery-import-dropzone,
+  .gallery-app .gallery-import-preview,
+  .gallery-app .gallery-import-settings,
+  .gallery-app .gallery-import-preview-surface,
+  .gallery-app .gallery-import-message {
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  .gallery-app .gallery-import-remove,
+  .gallery-app .gallery-import-drop-icon {
+    border-color: ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+
+  .gallery-app .gallery-import-screen.is-dragging {
+    outline-color: Highlight;
+  }
+
+}
+
+
+/* ==================================================
+   END — GALLERY IMPORT
    ================================================== */
