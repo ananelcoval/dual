@@ -1,0 +1,1114 @@
+
+// ==================================================
+// DUAL. — Gallery Draft List
+// Version 1.0.0
+// ==================================================
+
+import galleryDrafts from "./drafts.js";
+
+import {
+  createElement,
+  createIcon
+} from "../../ui/dom.js";
+
+export const GALLERY_DRAFT_LIST_VERSION = "1.0.0";
+
+
+// ==================================================
+// Presentation utilities
+// ==================================================
+
+function text(tag, className, value) {
+
+  return createElement(tag, {
+    className,
+    text: value
+  });
+
+}
+
+function formatBytes(bytes) {
+
+  if (bytes < 1024) {
+
+    return `${bytes} Б`;
+
+  }
+
+  if (bytes < 1024 * 1024) {
+
+    return `${(bytes / 1024).toFixed(1)} КБ`;
+
+  }
+
+  if (bytes < 1024 * 1024 * 1024) {
+
+    return `${(
+      bytes / (1024 * 1024)
+    ).toFixed(2)} МБ`;
+
+  }
+
+  return `${(
+    bytes / (1024 * 1024 * 1024)
+  ).toFixed(2)} ГБ`;
+
+}
+
+function formatDate(value) {
+
+  const date = new Date(value);
+
+  if (!Number.isFinite(date.getTime())) {
+
+    return "Дата неизвестна";
+
+  }
+
+  return new Intl.DateTimeFormat("ru-RU", {
+
+    day: "numeric",
+
+    month: "long",
+
+    year: "numeric",
+
+    hour: "2-digit",
+
+    minute: "2-digit"
+
+  }).format(date);
+
+}
+
+function button({
+
+  label,
+
+  icon = null,
+
+  className = "gallery-secondary-button",
+
+  onClick
+
+}) {
+
+  const control = createElement("button", {
+
+    className,
+
+    attributes: {
+
+      type: "button",
+
+      title: label,
+
+      "aria-label": label
+
+    }
+
+  });
+
+  if (icon) {
+
+    control.append(
+
+      createIcon(icon, { size: 17 })
+
+    );
+
+  }
+
+  control.append(
+
+    text("span", "gallery-button-label", label)
+
+  );
+
+  control.addEventListener("click", onClick);
+
+  return control;
+
+}
+
+
+// ==================================================
+// Draft presentation
+// ==================================================
+
+function resolveFolderName(
+  data,
+  profileId,
+  folderId
+) {
+
+  if (!folderId) {
+
+    return "Без папки";
+
+  }
+
+  const folder = data.getFolder(
+
+    folderId,
+
+    profileId
+
+  );
+
+  if (!folder || folder.state !== "active") {
+
+    return "Папка недоступна";
+
+  }
+
+  const path = data.getBreadcrumbs(
+
+    folderId,
+
+    profileId
+
+  );
+
+  return path.length
+
+    ? path.map(item => item.name).join(" / ")
+
+    : folder.name;
+
+}
+
+function visibilityName(value) {
+
+  return {
+
+    public: "Публичное",
+
+    private: "Приватное"
+
+  }[value] || "По настройкам папки";
+
+}
+
+
+// ==================================================
+// Draft list screen
+// ==================================================
+
+export async function renderDraftListScreen(context) {
+
+  const {
+
+    profileId,
+
+    data,
+
+    signal
+
+  } = context;
+
+  let disposed = false;
+
+  let visible = context.isVisible();
+
+  let busy = false;
+
+  let generation = 0;
+
+  let records = [];
+
+  let loading = false;
+
+  let lastError = null;
+
+
+  // ================================================
+  // Lifecycle guards
+  // ================================================
+
+  function isCurrent() {
+
+    return (
+
+      !disposed &&
+
+      !signal.aborted &&
+
+      context.isCurrent()
+
+    );
+
+  }
+
+  function canInteract() {
+
+    return (
+
+      isCurrent() &&
+
+      visible &&
+
+      !busy &&
+
+      !loading
+
+    );
+
+  }
+
+
+  // ================================================
+  // Screen structure
+  // ================================================
+
+  const root = createElement("section", {
+
+    className: "gallery-screen gallery-drafts-screen"
+
+  });
+
+  const heading = createElement("div", {
+
+    className: "gallery-screen-heading-row"
+
+  });
+
+  const back = button({
+
+    label: "Назад",
+
+    icon: "arrow-left",
+
+    className: "gallery-back-button",
+
+    onClick: () => {
+
+      if (canInteract()) {
+
+        context.goBack();
+
+      }
+
+    }
+
+  });
+
+  const add = button({
+
+    label: "Новый импорт",
+
+    icon: "plus",
+
+    className: "gallery-signature-button",
+
+    onClick: () => {
+
+      if (canInteract()) {
+
+        context.navigate("import");
+
+      }
+
+    }
+
+  });
+
+  heading.append(
+
+    back,
+
+    text(
+
+      "h1",
+
+      "gallery-screen-title",
+
+      "Черновики"
+
+    ),
+
+    add
+
+  );
+
+  root.append(heading);
+
+  const description = text(
+
+    "p",
+
+    "gallery-empty-description",
+
+    "Незавершённые импорты, сохранённые на этом устройстве."
+
+  );
+
+  root.append(description);
+
+
+  // ================================================
+  // Collection summary
+  // ================================================
+
+  const summary = createElement("div", {
+
+    className: "gallery-toolbar gallery-drafts-summary"
+
+  });
+
+  const count = text(
+
+    "span",
+
+    "gallery-toolbar-count",
+
+    ""
+
+  );
+
+  count.setAttribute("aria-live", "polite");
+
+  const refresh = button({
+
+    label: "Обновить",
+
+    icon: "refresh",
+
+    className: "gallery-secondary-button",
+
+    onClick: () => {
+
+      if (canInteract()) {
+
+        void load();
+
+      }
+
+    }
+
+  });
+
+  summary.append(count, refresh);
+
+  root.append(summary);
+
+  const status = text(
+
+    "p",
+
+    "gallery-field-description",
+
+    ""
+
+  );
+
+  status.setAttribute("role", "status");
+
+  status.setAttribute("aria-live", "polite");
+
+  status.hidden = true;
+
+  root.append(status);
+
+  const list = createElement("div", {
+
+    className: "gallery-draft-list"
+
+  });
+
+  root.append(list);
+
+
+  // ================================================
+  // Busy state
+  // ================================================
+
+  function synchronizeControls() {
+
+    if (!isCurrent()) return;
+
+    const disabled = busy || loading;
+
+    root.setAttribute(
+
+      "aria-busy",
+
+      String(disabled)
+
+    );
+
+    for (const control of root.querySelectorAll(
+
+      "button"
+
+    )) {
+
+      control.disabled = disabled;
+
+    }
+
+  }
+
+  function setStatus(message = "") {
+
+    if (!isCurrent()) return;
+
+    status.textContent = message;
+
+    status.hidden = !message;
+
+  }
+
+
+  // ================================================
+  // Continue existing import
+  // ================================================
+
+  function openDraft(draft) {
+
+    if (!canInteract()) return;
+
+    // The import controller restores its destination
+    // from the persisted draft itself.
+
+    context.navigate(
+
+      "import",
+
+      {
+
+        draftId: draft.id
+
+      }
+
+    );
+
+  }
+
+
+  // ================================================
+  // Explicit deletion
+  // ================================================
+
+  async function removeDraft(draft) {
+
+    if (!canInteract()) return;
+
+    const confirmed = window.confirm(
+
+      `Удалить черновик «${draft.name}»?\n\n` +
+
+      `Фотографий: ${draft.fileCount}.\n` +
+
+      "Это действие нельзя отменить."
+
+    );
+
+    if (!confirmed) return;
+
+    busy = true;
+
+    synchronizeControls();
+
+    setStatus("Удаление черновика…");
+
+    try {
+
+      await galleryDrafts.removeDraft(
+
+        draft.id,
+
+        {
+
+          profileId,
+
+          expectedRevision: draft.revision,
+
+          confirmed: true
+
+        }
+
+      );
+
+      if (!isCurrent()) return;
+
+      records = records.filter(
+
+        item => item.id !== draft.id
+
+      );
+
+      renderList();
+
+      setStatus("");
+
+      context.showFeedback(
+
+        "Черновик удалён."
+
+      );
+
+    } catch (error) {
+
+      if (!isCurrent()) return;
+
+      context.reportError(error);
+
+      if (
+
+        error.code ===
+
+          "DRAFT_REVISION_CONFLICT" ||
+
+        error.code === "DRAFT_NOT_FOUND"
+
+      ) {
+
+        await load();
+
+      } else {
+
+        setStatus(
+
+          error.message ||
+
+          "Не удалось удалить черновик."
+
+        );
+
+      }
+
+    } finally {
+
+      busy = false;
+
+      synchronizeControls();
+
+    }
+
+  }
+
+
+  // ================================================
+  // Draft card
+  // ================================================
+
+  function createDraftCard(draft) {
+
+    const card = createElement("article", {
+
+      className: "gallery-draft-card"
+
+    });
+
+    card.dataset.draftId = draft.id;
+
+    const symbol = createElement("div", {
+
+      className: "gallery-draft-symbol",
+
+      attributes: {
+
+        "aria-hidden": "true"
+
+      }
+
+    });
+
+    symbol.append(
+
+      createIcon("file", { size: 25 })
+
+    );
+
+    const information = createElement("div", {
+
+      className: "gallery-draft-information"
+
+    });
+
+    const title = text(
+
+      "h2",
+
+      "gallery-draft-name",
+
+      draft.name
+
+    );
+
+    const destination = resolveFolderName(
+
+      data,
+
+      profileId,
+
+      draft.folderId
+
+    );
+
+    const details = text(
+
+      "p",
+
+      "gallery-draft-details",
+
+      `${draft.fileCount} фото · ` +
+
+      formatBytes(draft.totalBytes)
+
+    );
+
+    const folder = text(
+
+      "p",
+
+      "gallery-field-description",
+
+      destination + " · " +
+
+      visibilityName(draft.visibility)
+
+    );
+
+    const updated = text(
+
+      "p",
+
+      "gallery-draft-date",
+
+      formatDate(draft.updatedAt)
+
+    );
+
+    information.append(
+
+      title,
+
+      details,
+
+      folder,
+
+      updated
+
+    );
+
+    const actions = createElement("div", {
+
+      className: "gallery-draft-actions"
+
+    });
+
+    actions.append(
+
+      button({
+
+        label: "Продолжить",
+
+        className: "gallery-primary-button",
+
+        onClick: () => openDraft(draft)
+
+      }),
+
+      button({
+
+        label: "Удалить черновик",
+
+        icon: "trash",
+
+        className:
+
+          "gallery-icon-button gallery-draft-delete",
+
+        onClick: () => {
+
+          void removeDraft(draft);
+
+        }
+
+      })
+
+    );
+
+    card.append(
+
+      symbol,
+
+      information,
+
+      actions
+
+    );
+
+    return card;
+
+  }
+
+
+  // ================================================
+  // Empty state
+  // ================================================
+
+  function createEmptyState() {
+
+    const empty = createElement("div", {
+
+      className: "gallery-empty-state"
+
+    });
+
+    const symbol = createElement("span", {
+
+      className: "gallery-empty-icon"
+
+    });
+
+    symbol.append(
+
+      createIcon("file", { size: 27 })
+
+    );
+
+    empty.append(
+
+      symbol,
+
+      text(
+
+        "h2",
+
+        "gallery-empty-title",
+
+        "Нет черновиков"
+
+      ),
+
+      text(
+
+        "p",
+
+        "gallery-empty-description",
+
+        "Незавершённые импорты будут сохраняться здесь."
+
+      ),
+
+      button({
+
+        label: "Добавить фотографии",
+
+        icon: "plus",
+
+        className: "gallery-signature-button",
+
+        onClick: () => {
+
+          if (canInteract()) {
+
+            context.navigate("import");
+
+          }
+
+        }
+
+      })
+
+    );
+
+    return empty;
+
+  }
+
+
+  // ================================================
+  // Render current collection
+  // ================================================
+
+  function renderList() {
+
+    if (!isCurrent()) return;
+
+    const totalBytes = records.reduce(
+
+      (sum, item) => sum + item.totalBytes,
+
+      0
+
+    );
+
+    count.textContent =
+
+      `Черновиков: ${records.length} · ` +
+
+      formatBytes(totalBytes);
+
+    if (lastError) {
+
+      list.replaceChildren();
+
+      synchronizeControls();
+
+      return;
+
+    }
+
+    const fragment =
+
+      document.createDocumentFragment();
+
+    if (!records.length) {
+
+      fragment.append(createEmptyState());
+
+    } else {
+
+      for (const draft of records) {
+
+        fragment.append(createDraftCard(draft));
+
+      }
+
+    }
+
+    list.replaceChildren(fragment);
+
+    synchronizeControls();
+
+  }
+
+
+  // ================================================
+  // Load metadata only
+  // ================================================
+
+  async function load() {
+
+    if (!isCurrent()) return;
+
+    const expected = ++generation;
+
+    loading = true;
+
+    lastError = null;
+
+    synchronizeControls();
+
+    setStatus("Загрузка черновиков…");
+
+    try {
+
+      const result = await galleryDrafts.listDrafts({
+
+        profileId,
+
+        signal
+
+      });
+
+      if (
+
+        !isCurrent() ||
+
+        expected !== generation
+
+      ) return;
+
+      records = result.filter(
+
+        item => item.profileId === profileId
+
+      );
+
+      renderList();
+
+      setStatus("");
+
+    } catch (error) {
+
+      if (
+
+        !isCurrent() ||
+
+        expected !== generation ||
+
+        error?.name === "AbortError"
+
+      ) return;
+
+      lastError =
+
+        error.message ||
+
+        "Не удалось загрузить черновики.";
+
+      renderList();
+
+      setStatus(lastError);
+
+      context.reportError(error);
+
+    } finally {
+
+      if (
+
+        isCurrent() &&
+
+        expected === generation
+
+      ) {
+
+        loading = false;
+
+        synchronizeControls();
+
+      }
+
+    }
+
+  }
+
+
+  // ================================================
+  // Visibility lifecycle
+  // ================================================
+
+  function onVisibilityChange(nextVisible) {
+
+    const previous = visible;
+
+    visible = nextVisible === true;
+
+    if (
+
+      visible &&
+
+      !previous &&
+
+      !busy &&
+
+      !loading &&
+
+      isCurrent()
+
+    ) {
+
+      void load();
+
+    }
+
+  }
+
+
+  // ================================================
+  // Cleanup
+  // ================================================
+
+  function destroy() {
+
+    if (disposed) return;
+
+    disposed = true;
+
+    generation++;
+
+    records = [];
+
+    signal.removeEventListener(
+
+      "abort",
+
+      destroy
+
+    );
+
+  }
+
+  signal.addEventListener(
+
+    "abort",
+
+    destroy,
+
+    { once: true }
+
+  );
+
+  try {
+
+    await load();
+
+    if (!isCurrent()) {
+
+      throw new DOMException(
+
+        "Экран черновиков закрыт.",
+
+        "AbortError"
+
+      );
+
+    }
+
+  } catch (error) {
+
+    destroy();
+
+    throw error;
+
+  }
+
+
+  // ================================================
+  // Public screen interface
+  // ================================================
+
+  return Object.freeze({
+
+    element: root,
+
+    destroy,
+
+    onVisibilityChange,
+
+    getDiagnostics: () => ({
+
+      version: GALLERY_DRAFT_LIST_VERSION,
+
+      profileId,
+
+      count: records.length,
+
+      loading,
+
+      busy,
+
+      disposed,
+
+      lastError,
+
+      capabilities: {
+
+        metadataOnlyListing: true,
+
+        profileIsolation: true,
+
+        draftRecovery: true,
+
+        confirmedDeletion: true,
+
+        revisionChecks: true,
+
+        automaticDeletion: false,
+
+        automaticPublication: false
+
+      }
+
+    })
+
+  });
+
+}
+
+export default renderDraftListScreen;
