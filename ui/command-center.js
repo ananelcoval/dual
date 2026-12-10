@@ -7,6 +7,9 @@ import profiles from "../core/profiles.js";
 import registry from "../core/registry.js";
 import commands from "../core/commands.js";
 
+import applicationAppearance
+  from "../core/application-appearance.js";
+
 import {
   EVENTS,
   on
@@ -18,6 +21,7 @@ import {
   createIconButton,
   createButton,
   createApplicationIcon,
+  applyApplicationColors,
   replaceChildren,
   createCleanupGroup
 } from "./dom.js";
@@ -1629,7 +1633,80 @@ export function createCommandCenter({
     refresh
 
   );
+  cleanup.add(
 
+    applicationAppearance.subscribe(detail => {
+
+      if (!opened || destroyed) return;
+
+      const profileId =
+        profiles.getActiveId();
+
+      if (
+
+        detail.profileId &&
+
+        detail.profileId !== profileId
+
+      ) {
+
+        return;
+
+      }
+
+      for (const row of resultContainer.querySelectorAll(
+
+        ".command-result[data-index]"
+
+      )) {
+
+        const item = results[
+
+          Number(row.dataset.index)
+
+        ];
+
+        if (!item) continue;
+
+        const app =
+
+          item.type === "application"
+
+            ? registry.getApp(item.id)
+
+            : item.command?.appId
+
+              ? registry.getApp(
+                  item.command.appId
+                )
+
+              : null;
+
+        const icon = row.querySelector(
+
+          ".command-result-icon"
+
+        );
+
+        if (!app || !icon) continue;
+
+        applyApplicationColors(
+
+          icon,
+
+          app.color,
+
+          profileId,
+
+          app.id
+
+        );
+
+      }
+
+    })
+
+  );
   // ------------------------------------------------
   // Destroy
   // ------------------------------------------------
