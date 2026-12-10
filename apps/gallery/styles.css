@@ -3211,6 +3211,1026 @@
 }
 
 /* ==================================================
-   END — DUAL. GALLERY
-   Version 1.0.0
+   37. FOLDER SCREEN
+   ================================================== */
+
+.gallery-app .gallery-folder-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.gallery-app .gallery-folder-heading {
+  margin-bottom: 0;
+  align-items: center;
+  gap: 13px;
+}
+
+.gallery-app .gallery-folder-heading > .gallery-screen-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: clamp(27px, 3.5vw, 38px);
+}
+
+.gallery-app .gallery-folder-heading-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.gallery-app .gallery-folder-screen > .gallery-breadcrumbs {
+  margin-top: -13px;
+  margin-bottom: 0;
+  padding-left: 55px;
+}
+
+.gallery-app .gallery-subfolders-section,
+.gallery-app .gallery-folder-media-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+}
+
+.gallery-app .gallery-folder-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.gallery-app .gallery-folder-section-heading
+.gallery-section-title,
+.gallery-app .gallery-folder-media-section
+.gallery-section-title {
+  font-size: 25px;
+}
+
+.gallery-app .gallery-subfolders-section
+.gallery-subfolder-grid {
+  margin-bottom: 0;
+}
+
+.gallery-app .gallery-subfolders-section
+.gallery-empty-description {
+  padding: 7px 0;
+}
+
+.gallery-app .gallery-folder-media-section
+.gallery-empty-state {
+  min-height: 190px;
+  padding: 24px 15px;
+}
+
+.gallery-app .gallery-folder-media-section
+.gallery-empty-title {
+  font-size: 23px;
+}
+
+
+/* ==================================================
+   38. SHARED WINDOW DIALOGS
+   ================================================== */
+
+.gallery-app .gallery-dialog-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 0;
+  min-height: 0;
+  padding: 18px;
+
+  overflow: hidden;
+  overscroll-behavior: contain;
+
+  background: rgba(24, 36, 35, 0.25);
+
+  isolation: isolate;
+}
+
+.gallery-app .gallery-dialog {
+  position: relative;
+
+  display: flex;
+  flex-direction: column;
+
+  width: min(100%, 650px);
+  max-width: 100%;
+  max-height: 100%;
+  min-width: 0;
+  min-height: 0;
+
+  overflow: hidden;
+
+  border: 1px solid var(--gallery-border);
+  border-radius: 13px;
+
+  background: var(--gallery-sidebar-surface);
+  color: var(--gallery-text);
+
+  box-shadow:
+    0 18px 55px rgba(24, 36, 35, 0.16),
+    0 3px 10px rgba(24, 36, 35, 0.05);
+}
+
+.gallery-app .gallery-dialog:focus {
+  outline: none;
+}
+
+.gallery-app .gallery-dialog-header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 12px;
+  min-width: 0;
+
+  padding: 17px 20px 13px;
+
+  border-bottom:
+    1px solid var(--gallery-border);
+}
+
+.gallery-app .gallery-dialog-title {
+  min-width: 0;
+
+  font-family: var(--gallery-font-editorial);
+  font-size: 29px;
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+
+  color: var(--gallery-heading);
+
+  overflow-wrap: anywhere;
+}
+
+.gallery-app .gallery-dialog-header
+.gallery-icon-button {
+  width: 30px;
+  height: 30px;
+}
+
+.gallery-app .gallery-dialog-body {
+  flex: 1 1 auto;
+
+  min-width: 0;
+  min-height: 0;
+
+  padding: 20px;
+
+  overflow-x: hidden;
+  overflow-y: auto;
+
+  overscroll-behavior: contain;
+
+  scrollbar-width: thin;
+  scrollbar-color:
+    var(--gallery-border-strong)
+    transparent;
+}
+
+.gallery-app .gallery-dialog-footer {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+
+  align-items: center;
+  justify-content: flex-end;
+
+  gap: 8px;
+
+  padding: 13px 20px;
+
+  border-top: 1px solid var(--gallery-border);
+
+  background: var(--gallery-sidebar-surface);
+}
+
+.gallery-app .gallery-dialog-footer > button {
+  min-width: 90px;
+}
+
+.gallery-app .gallery-dialog-error {
+  padding: 10px 12px;
+
+  border: 1px solid
+    color-mix(
+      in srgb,
+      var(--gallery-danger) 25%,
+      transparent
+    );
+
+  border-radius: var(--gallery-radius-small);
+
+  background: color-mix(
+    in srgb,
+    var(--gallery-danger) 7%,
+    var(--gallery-sidebar-surface)
+  );
+
+  color: var(--gallery-danger);
+
+  font-size: 12px;
+  line-height: 1.5;
+
+  overflow-wrap: anywhere;
+}
+
+.gallery-app .gallery-dialog[data-busy="true"] {
+  cursor: progress;
+}
+
+.gallery-app .gallery-dialog[data-busy="true"]
+button:disabled {
+  cursor: progress;
+}
+
+
+/* ==================================================
+   39. FOLDER EDITOR COMPOSITION
+   ================================================== */
+
+.gallery-app .gallery-folder-editor {
+  width: min(100%, 760px);
+  container-type: inline-size;
+}
+
+.gallery-app .gallery-folder-editor-form {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+
+  min-width: 0;
+  min-height: 0;
+
+  overflow: hidden;
+}
+
+.gallery-app .gallery-folder-editor-body {
+  display: grid;
+
+  grid-template-columns:
+    minmax(175px, 0.85fr)
+    minmax(0, 1.15fr);
+
+  align-items: start;
+  gap: 22px;
+
+  padding: 20px;
+}
+
+.gallery-app .gallery-folder-editor-preview {
+  position: sticky;
+  top: 0;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  gap: 13px;
+
+  width: 100%;
+  min-width: 0;
+
+  padding: 16px 13px;
+
+  border: 1px solid var(--gallery-border);
+  border-radius: var(--gallery-radius);
+
+  background: var(--gallery-background);
+}
+
+.gallery-app .gallery-folder-preview-host {
+  width: 100%;
+  max-width: 290px;
+  min-width: 0;
+}
+
+.gallery-app .gallery-folder-preview-host
+.gallery-root-folder,
+.gallery-app .gallery-folder-preview-host
+.gallery-subfolder {
+  width: 100%;
+  cursor: default;
+  pointer-events: none;
+}
+
+.gallery-app .gallery-folder-preview-host
+.gallery-root-folder {
+  padding: 6px 6px 13px;
+  transform: none;
+}
+
+.gallery-app .gallery-folder-preview-host
+.gallery-root-folder-cover {
+  aspect-ratio: 1.65 / 1;
+  padding: 13px;
+}
+
+.gallery-app .gallery-folder-preview-host
+.gallery-root-folder-name {
+  font-size: clamp(19px, 2.3vw, 25px);
+}
+
+.gallery-app .gallery-folder-preview-host
+.gallery-subfolder {
+  min-height: 105px;
+  transform: none;
+}
+
+.gallery-app .gallery-folder-editor-preview
+.gallery-field-description {
+  text-align: center;
+  font-size: 11px;
+}
+
+.gallery-app .gallery-cover-reroll {
+  width: 100%;
+  min-height: 34px;
+
+  padding: 7px 10px;
+
+  background: var(--gallery-sidebar-surface);
+
+  font-size: 11px;
+}
+
+.gallery-app .gallery-cover-reroll svg {
+  width: 15px;
+  height: 15px;
+}
+
+.gallery-app .gallery-folder-editor-controls {
+  display: flex;
+  flex-direction: column;
+
+  gap: 17px;
+
+  width: 100%;
+  min-width: 0;
+}
+
+.gallery-app .gallery-folder-editor-controls
+.gallery-field-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--gallery-heading);
+}
+
+
+/* ==================================================
+   40. FOLDER COLOR PALETTE
+   ================================================== */
+
+.gallery-app .gallery-folder-color-section,
+.gallery-app .gallery-folder-icon-section {
+  display: flex;
+  flex-direction: column;
+
+  gap: 9px;
+
+  width: 100%;
+  min-width: 0;
+}
+
+.gallery-app .gallery-folder-color-grid {
+  display: grid;
+
+  grid-template-columns:
+    repeat(8, minmax(0, 1fr));
+
+  gap: 6px;
+
+  width: 100%;
+  min-width: 0;
+}
+
+.gallery-app .gallery-folder-color-swatch {
+  position: relative;
+
+  display: grid;
+  place-items: center;
+
+  width: 100%;
+  min-width: 0;
+
+  aspect-ratio: 1 / 1;
+
+  padding: 0;
+
+  border: 1px solid rgba(0, 0, 0, 0.07);
+  border-radius: 5px;
+
+  background: var(--gallery-swatch-color);
+  color: var(--gallery-swatch-text);
+
+  cursor: pointer;
+
+  transition:
+    transform var(--gallery-transition),
+    box-shadow var(--gallery-transition);
+}
+
+.gallery-app .gallery-folder-color-swatch svg {
+  width: 14px;
+  height: 14px;
+
+  opacity: 0;
+}
+
+.gallery-app
+.gallery-folder-color-swatch[data-selected="true"] {
+  outline: 1px solid var(--gallery-accent);
+  outline-offset: 2px;
+}
+
+.gallery-app
+.gallery-folder-color-swatch[data-selected="true"] svg {
+  opacity: 1;
+}
+
+.gallery-app
+.gallery-folder-color-swatch:focus-visible {
+  outline-width: 2px;
+  outline-offset: 2px;
+}
+
+
+/* Custom color */
+
+.gallery-app .gallery-folder-color-controls {
+  display: flex;
+  align-items: center;
+
+  gap: 9px;
+
+  width: 100%;
+  min-width: 0;
+
+  margin-top: 3px;
+}
+
+.gallery-app .gallery-folder-color-picker {
+  display: block;
+
+  flex: 0 0 38px;
+
+  width: 38px;
+  height: 38px;
+  min-width: 0;
+
+  padding: 3px;
+
+  border: 1px solid var(--gallery-border);
+  border-radius: 6px;
+
+  background: var(--gallery-sidebar-surface);
+
+  cursor: pointer;
+
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.gallery-app
+.gallery-folder-color-picker::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.gallery-app
+.gallery-folder-color-picker::-webkit-color-swatch {
+  border: 0;
+  border-radius: 3px;
+}
+
+.gallery-app
+.gallery-folder-color-picker::-moz-color-swatch {
+  border: 0;
+  border-radius: 3px;
+}
+
+.gallery-app .gallery-folder-hex-input {
+  flex: 1 1 auto;
+
+  width: auto;
+
+  font-family:
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+
+  font-size: 12px;
+  letter-spacing: 0.035em;
+
+  text-transform: uppercase;
+}
+
+
+/* ==================================================
+   41. FOLDER SYMBOL PALETTE
+   ================================================== */
+
+.gallery-app .gallery-folder-icon-grid {
+  display: grid;
+
+  grid-template-columns:
+    repeat(8, minmax(0, 1fr));
+
+  gap: 5px;
+
+  width: 100%;
+  min-width: 0;
+}
+
+.gallery-app .gallery-folder-icon-option {
+  display: grid;
+  place-items: center;
+
+  width: 100%;
+  min-width: 0;
+
+  aspect-ratio: 1 / 1;
+
+  padding: 3px;
+
+  border: 1px solid var(--gallery-border);
+  border-radius: 5px;
+
+  background: transparent;
+  color: var(--gallery-accent);
+
+  cursor: pointer;
+
+  transition:
+    background-color var(--gallery-transition),
+    border-color var(--gallery-transition);
+}
+
+.gallery-app .gallery-folder-icon-option svg {
+  width: 18px;
+  height: 18px;
+}
+
+.gallery-app
+.gallery-folder-icon-option[data-selected="true"] {
+  border-color: var(--gallery-accent);
+
+  background: var(--gallery-soft);
+  color: var(--gallery-accent);
+
+  box-shadow:
+    inset 0 0 0 1px var(--gallery-accent);
+}
+
+.gallery-app .gallery-folder-icon-section
+.gallery-field-description {
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+
+/* ==================================================
+   42. CONTEXT MENU — FINE LINE
+   ================================================== */
+
+.gallery-app .gallery-context-menu {
+  position: absolute;
+  z-index: 50;
+
+  display: flex;
+  flex-direction: column;
+
+  gap: 2px;
+
+  width: max-content;
+  min-width: min(195px, calc(100% - 8px));
+  max-width: min(270px, calc(100% - 8px));
+  max-height: calc(100% - 8px);
+
+  padding: 5px;
+
+  overflow-x: hidden;
+  overflow-y: auto;
+
+  overscroll-behavior: contain;
+
+  border: 1px solid var(--gallery-border);
+  border-radius: 9px;
+
+  background: var(--gallery-sidebar-surface);
+  color: var(--gallery-text);
+
+  box-shadow:
+    0 8px 27px rgba(24, 36, 35, 0.14),
+    0 2px 6px rgba(24, 36, 35, 0.04);
+}
+
+.gallery-app .gallery-context-menu:focus {
+  outline: none;
+}
+
+.gallery-app .gallery-context-item {
+  display: flex;
+  flex: 0 0 auto;
+
+  align-items: center;
+  justify-content: flex-start;
+
+  gap: 10px;
+
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+
+  padding: 7px 10px;
+
+  border: 0;
+  border-radius: 5px;
+
+  background: transparent;
+  color: var(--gallery-text);
+
+  font-family: var(--gallery-font-body);
+  font-size: 11px;
+  line-height: 1.35;
+
+  text-align: left;
+
+  cursor: pointer;
+}
+
+.gallery-app .gallery-context-item svg {
+  flex: 0 0 15px;
+
+  width: 15px;
+  height: 15px;
+
+  color: var(--gallery-accent);
+}
+
+.gallery-app .gallery-context-item
+.gallery-button-label {
+  flex: 1 1 auto;
+  min-width: 0;
+
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.gallery-app .gallery-context-item:focus-visible {
+  background: var(--gallery-soft);
+  outline-offset: -1px;
+}
+
+.gallery-app
+.gallery-context-item[data-danger="true"] {
+  color: var(--gallery-danger);
+}
+
+.gallery-app
+.gallery-context-item[data-danger="true"] svg {
+  color: var(--gallery-danger);
+}
+
+.gallery-app .gallery-context-divider {
+  flex: 0 0 1px;
+
+  height: 1px;
+
+  margin: 4px 6px;
+
+  background: var(--gallery-border);
+}
+
+
+/* ==================================================
+   43. FOLDER EDITOR INTERACTIONS
+   ================================================== */
+
+@media (hover: hover) and (pointer: fine) {
+
+  .gallery-app
+  .gallery-folder-color-swatch:hover:not(:disabled) {
+    transform: translateY(-1px);
+
+    box-shadow:
+      0 2px 6px rgba(24, 36, 35, 0.1);
+  }
+
+  .gallery-app
+  .gallery-folder-icon-option:hover:not(:disabled) {
+    border-color: var(--gallery-border-strong);
+    background: var(--gallery-soft);
+  }
+
+  .gallery-app
+  .gallery-context-item:hover:not(:disabled) {
+    background: var(--gallery-soft);
+  }
+
+}
+
+.gallery-app .gallery-breadcrumb-item
+.gallery-button-label {
+  overflow-wrap: anywhere;
+}
+
+.gallery-app
+.gallery-breadcrumb-item[aria-current="page"] {
+  cursor: default;
+}
+
+.gallery-app .gallery-folder-preview-host
+.gallery-root-folder:hover,
+.gallery-app .gallery-folder-preview-host
+.gallery-subfolder:hover {
+  transform: none;
+}
+
+
+/* ==================================================
+   44. DIALOG RESPONSIVENESS
+   ================================================== */
+
+@container (max-width: 570px) {
+
+  .gallery-app .gallery-folder-editor-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 17px;
+    padding: 16px;
+  }
+
+  .gallery-app .gallery-folder-editor-preview {
+    position: relative;
+    top: auto;
+
+    padding: 12px;
+  }
+
+  .gallery-app .gallery-folder-preview-host {
+    max-width: 230px;
+  }
+
+  .gallery-app .gallery-cover-reroll {
+    width: auto;
+    max-width: 100%;
+  }
+
+  .gallery-app .gallery-folder-color-grid,
+  .gallery-app .gallery-folder-icon-grid {
+    grid-template-columns:
+      repeat(8, minmax(0, 1fr));
+  }
+
+}
+
+@container (max-width: 360px) {
+
+  .gallery-app .gallery-folder-color-grid,
+  .gallery-app .gallery-folder-icon-grid {
+    grid-template-columns:
+      repeat(6, minmax(0, 1fr));
+  }
+
+  .gallery-app .gallery-dialog-title {
+    font-size: 25px;
+  }
+
+}
+
+
+/* ==================================================
+   45. NARROW FOLDER SCREENS
+   ================================================== */
+
+@container (max-width: 520px) {
+
+  .gallery-app .gallery-folder-heading {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .gallery-app .gallery-folder-heading
+  > .gallery-screen-title {
+    flex: 1 1 calc(100% - 52px);
+    font-size: 31px;
+  }
+
+  .gallery-app .gallery-folder-heading-actions {
+    flex: 1 1 100%;
+    justify-content: flex-end;
+  }
+
+  .gallery-app .gallery-folder-screen
+  > .gallery-breadcrumbs {
+    padding-left: 0;
+    margin-top: -9px;
+  }
+
+  .gallery-app .gallery-folder-screen {
+    gap: 18px;
+  }
+
+}
+
+
+/* ==================================================
+   46. MOBILE FOLDER EDITOR
+   ================================================== */
+
+@media (max-width: 600px) {
+
+  .gallery-app .gallery-dialog-overlay {
+    padding: 8px;
+  }
+
+  .gallery-app .gallery-dialog {
+    border-radius: 10px;
+  }
+
+  .gallery-app .gallery-dialog-header {
+    padding: 12px 14px;
+  }
+
+  .gallery-app .gallery-dialog-title {
+    font-size: 26px;
+  }
+
+  .gallery-app .gallery-folder-editor-body {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 14px;
+    gap: 16px;
+  }
+
+  .gallery-app .gallery-folder-editor-preview {
+    position: relative;
+    top: auto;
+
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .gallery-app .gallery-folder-preview-host {
+    max-width: 220px;
+  }
+
+  .gallery-app .gallery-folder-editor-controls {
+    gap: 15px;
+  }
+
+  .gallery-app .gallery-folder-color-picker {
+    flex-basis: 44px;
+    width: 44px;
+    height: 44px;
+  }
+
+  .gallery-app .gallery-folder-hex-input {
+    font-size: 16px;
+  }
+
+  .gallery-app .gallery-dialog-footer {
+    padding: 11px 14px;
+  }
+
+  .gallery-app .gallery-dialog-footer > button {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .gallery-app .gallery-context-item {
+    min-height: 42px;
+    font-size: 12px;
+  }
+
+  .gallery-app .gallery-folder-media-section
+  .gallery-empty-state {
+    min-height: 170px;
+  }
+
+}
+
+@media (pointer: coarse) {
+
+  .gallery-app .gallery-folder-icon-grid {
+    grid-template-columns:
+      repeat(auto-fill, minmax(36px, 1fr));
+  }
+
+  .gallery-app .gallery-folder-color-grid {
+    grid-template-columns:
+      repeat(auto-fill, minmax(32px, 1fr));
+  }
+
+  .gallery-app .gallery-context-item {
+    min-height: 44px;
+  }
+
+  .gallery-app .gallery-dialog-header
+  .gallery-icon-button {
+    width: 40px;
+    height: 40px;
+  }
+
+}
+
+@media (max-height: 500px) {
+
+  .gallery-app .gallery-dialog-overlay {
+    padding: 8px;
+  }
+
+  .gallery-app .gallery-dialog-header {
+    padding-block: 9px;
+  }
+
+  .gallery-app .gallery-dialog-title {
+    font-size: 24px;
+  }
+
+  .gallery-app .gallery-dialog-footer {
+    padding-block: 8px;
+  }
+
+  .gallery-app .gallery-folder-editor-preview {
+    position: relative;
+    top: auto;
+  }
+
+}
+
+
+/* ==================================================
+   47. ACCESSIBILITY AND LAYER PROTECTION
+   ================================================== */
+
+.gallery-app > [inert] {
+  pointer-events: none;
+}
+
+.gallery-app .gallery-dialog-overlay[hidden],
+.gallery-app .gallery-context-menu[hidden] {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .gallery-app .gallery-folder-color-swatch,
+  .gallery-app .gallery-folder-icon-option,
+  .gallery-app .gallery-context-item {
+    transition: none;
+    transform: none !important;
+  }
+
+}
+
+@media (forced-colors: active) {
+
+  .gallery-app .gallery-dialog,
+  .gallery-app .gallery-dialog-header,
+  .gallery-app .gallery-dialog-footer,
+  .gallery-app .gallery-folder-editor-preview,
+  .gallery-app .gallery-context-menu {
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  .gallery-app .gallery-folder-color-swatch {
+    forced-color-adjust: none;
+  }
+
+  .gallery-app
+  .gallery-folder-color-swatch[data-selected="true"] {
+    outline-color: Highlight;
+  }
+
+  .gallery-app
+  .gallery-folder-icon-option[data-selected="true"] {
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .gallery-app .gallery-context-item:focus-visible {
+    background: Highlight;
+    color: HighlightText;
+  }
+
+}
+
+
+/* ==================================================
+   END — GALLERY FOLDER MANAGEMENT
    ================================================== */
