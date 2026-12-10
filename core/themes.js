@@ -12,6 +12,9 @@ import {
 
 import { CONFIG } from "./config.js";
 
+import applicationAppearance
+  from "./application-appearance.js";
+
 import { storage } from "./storage.js";
 
 import { EVENTS, emit, on } from "./events.js";
@@ -648,7 +651,57 @@ function readableAcross(
     .color;
 
 }
+// --------------------------------------------------
+// Preferred application foreground
+// --------------------------------------------------
 
+// Preserve the preferred brand color whenever
+// it already provides sufficient contrast.
+//
+// Only use the strongest readable alternative
+// when the preferred color is insufficient.
+
+function preferredReadableAcross(
+
+  backgrounds,
+
+  preferred,
+
+  minimumContrast = 4.5
+
+) {
+
+  const color = normalizeHex(preferred);
+
+  const readable = backgrounds.every(
+
+    background =>
+
+      getContrastRatio(
+
+        color,
+
+        background
+
+      ) >= minimumContrast
+
+  );
+
+  if (readable) {
+
+    return color;
+
+  }
+
+  return readableAcross(
+
+    backgrounds,
+
+    color
+
+  );
+
+}
 // --------------------------------------------------
 // Theme validation
 // --------------------------------------------------
@@ -1314,9 +1367,64 @@ export function resolveApplicationPalette(
 
   validateProfile(profileId);
 
+  const configuration =
+    CONFIG.applicationAppearance;
+
+  const enabled = Boolean(
+
+    CONFIG.features?.applicationAppearance &&
+
+    configuration?.enabled
+
+  );
+
+  const canResolveAppearance = Boolean(
+
+    enabled &&
+
+    typeof appId === "string" &&
+
+    /^[a-z][a-z0-9-]*$/.test(appId) &&
+
+    configuration.profiles.includes(profileId)
+
+  );
+
+  const appearance = canResolveAppearance
+
+    ? applicationAppearance.get(
+        appId,
+        profileId
+      )
+
+    : null;
+
+  const mode =
+    appearance?.mode ?? "inherit";
+
+  const independent = Boolean(
+
+    appearance &&
+
+    (
+
+      mode === "profile" ||
+
+      mode === "brand"
+
+    )
+
+  );
+
+  // Independent application palettes must not
+  // follow temporary desktop theme previews.
+
   const theme =
 
+    !independent &&
+
     previewProfileId === profileId &&
+
     previewThemeState !== null
 
       ? previewThemeState
@@ -1337,60 +1445,11 @@ export function resolveApplicationPalette(
 
   };
 
-  const configuration =
-    CONFIG.applicationAppearance;
+  const palette = independent
 
-  const enabled = Boolean(
+    ? appearance.palette
 
-    CONFIG.features?.applicationAppearance &&
-
-    configuration?.enabled
-
-  );
-
-  const applications =
-    configuration?.applications ?? {};
-
-  const application =
-
-    enabled &&
-
-    typeof appId === "string" &&
-
-    Object.hasOwn(applications, appId)
-
-      ? applications[appId]
-
-      : null;
-
-  const mode =
-
-    application?.mode ||
-
-    configuration?.defaultMode ||
-
-    "inherit";
-
-  const independent = Boolean(
-
-    application &&
-
-    (mode === "profile" || mode === "brand")
-
-  );
-
-  const palettes =
-    application?.palettes ?? {};
-
-  const palette =
-
-    independent &&
-
-    Object.hasOwn(palettes, profileId)
-
-      ? palettes[profileId]
-
-      : {};
+    : {};
 
   const inheritedAccent = normalizeHex(
 
@@ -1468,15 +1527,17 @@ export function resolveApplicationPalette(
 
   );
 
-  const text = readableAcross(
+  const text = preferredReadableAcross(
 
     [background, surface],
 
-    palette.text ?? c.text
+    normalizeHex(
+      palette.text ?? c.text
+    )
 
   );
 
-  const heading = readableAcross(
+  const heading = preferredReadableAcross(
 
     [background, surface],
 
@@ -1484,7 +1545,7 @@ export function resolveApplicationPalette(
 
   );
 
-  const mutedText = readableAcross(
+  const mutedText = preferredReadableAcross(
 
     [background, surface],
 
@@ -1492,9 +1553,13 @@ export function resolveApplicationPalette(
 
   );
 
-  const onAccent = readableForeground(
+  const hover = darken(accent, 5);
 
-    accent,
+  const active = darken(accent, 10);
+
+  const onAccent = preferredReadableAcross(
+
+    [accent, hover, active],
 
     "#FFFFFF"
 
@@ -1507,13 +1572,28 @@ export function resolveApplicationPalette(
     profileId,
 
     mode: independent
+
       ? mode
+
       : "inherit",
 
     independent,
 
+    customized:
+      appearance?.customized === true,
+
     customBackground: Boolean(
+
       palette.background
+
+    ),
+
+    customSurface: Boolean(
+
+      palette.background ||
+
+      palette.surface
+
     ),
 
     accent,
@@ -1536,9 +1616,9 @@ export function resolveApplicationPalette(
 
     onAccent,
 
-    hover: darken(accent, 5),
+    hover,
 
-    active: darken(accent, 10)
+    active
 
   };
 
@@ -1717,12 +1797,12 @@ export function buildApplicationVariables(
         : null,
 
     "--color-surface":
-      scoped && palette.customBackground
+      scoped && palette.customSurface
         ? surface
         : null,
 
     "--color-surface-raised":
-      scoped && palette.customBackground
+      scoped && palette.customSurface
         ? surface
         : null,
 
