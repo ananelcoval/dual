@@ -1,7 +1,7 @@
 
 // ==================================================
 // DUAL. — Gallery Import
-// Version 1.1.0
+// Version 1.2.0
 // ==================================================
 
 import {
@@ -11,7 +11,7 @@ import {
 
 import galleryDrafts from "./drafts.js";
 
-export const GALLERY_IMPORT_VERSION = "1.1.0";
+export const GALLERY_IMPORT_VERSION = "1.2.0";
 
 const MAX_INPUT_BYTES = 30 * 1024 * 1024;
 
@@ -999,20 +999,6 @@ export async function renderImportScreen(context) {
 
   });
 
-  settingsPanel.append(
-
-    text(
-
-      "h2",
-
-      "gallery-section-title",
-
-      "Параметры импорта"
-
-    )
-
-  );
-
   const controls = createElement("div", {
 
     className: "gallery-import-controls"
@@ -1151,7 +1137,52 @@ export async function renderImportScreen(context) {
 
   );
 
-  root.append(settingsPanel);
+
+  const settingsDisclosure = createElement("details", {
+
+    className: "gallery-import-settings-disclosure"
+
+  });
+
+  settingsDisclosure.open = true;
+
+  const settingsSummary = createElement("summary", {
+
+    className: "gallery-import-settings-summary"
+
+  });
+
+  settingsSummary.append(
+
+    text(
+
+      "span",
+
+      "gallery-import-settings-title",
+
+      "Параметры импорта"
+
+    ),
+
+    createIcon("chevron-down", { size: 17 })
+
+  );
+
+  settingsDisclosure.append(
+
+    settingsSummary,
+
+    settingsPanel
+
+  );
+
+  root.insertBefore(
+
+    settingsDisclosure,
+
+    previews
+
+  );
 
 
   // ================================================
@@ -1202,7 +1233,7 @@ export async function renderImportScreen(context) {
 
   draftStatus.setAttribute("aria-live", "polite");
 
-  root.append(draftStatus);
+  root.insertBefore(draftStatus, previews);
 
   function updateDraftStatus() {
 
@@ -1799,17 +1830,50 @@ export async function renderImportScreen(context) {
 
     });
 
-    if (
+
+    const customNaming =
 
       effectiveContext?.settings.namingMode ===
 
-      "custom"
+      "custom";
 
-    ) {
+    const displayedName = customNaming
+
+      ? item.name
+
+      : defaultName(item.file);
+
+    const nameControl = createElement("button", {
+
+      className:
+
+        "gallery-import-preview-name gallery-inline-name",
+
+      text: displayedName,
+
+      attributes: {
+
+        type: "button",
+
+        title: displayedName,
+
+        "aria-label":
+
+          `Переименовать ${displayedName}`
+
+      }
+
+    });
+
+    nameControl.addEventListener("click", () => {
+
+      if (!canInteract()) return;
 
       const input = createElement("input", {
 
-        className: "gallery-input",
+        className:
+
+          "gallery-input gallery-inline-name-input",
 
         attributes: {
 
@@ -1817,30 +1881,69 @@ export async function renderImportScreen(context) {
 
           maxlength: "180",
 
+          autocomplete: "off",
+
           "aria-label": "Название изображения"
 
         }
 
       });
 
-      input.value = item.name;
+      input.value = displayedName;
 
+      let finished = false;
 
-      input.addEventListener("change", () => {
+      function restoreLabel({ focus = false } = {}) {
 
-        if (!canInteract()) {
+        if (!isCurrent()) return;
 
-          input.value = item.name;
+        input.replaceWith(nameControl);
+
+        if (focus && nameControl.isConnected) {
+
+          nameControl.focus({
+
+            preventScroll: true
+
+          });
+
+        }
+
+      }
+
+      function finish({
+
+        cancelled = false,
+
+        focus = false
+
+      } = {}) {
+
+        if (finished) return;
+
+        finished = true;
+
+        if (!isCurrent()) return;
+
+        const next = input.value.trim();
+
+        if (
+
+          cancelled ||
+
+          next === displayedName
+
+        ) {
+
+          restoreLabel({ focus });
 
           return;
 
         }
 
-        const next = input.value.trim();
-
         if (!next || next.length > 180) {
 
-          input.value = item.name;
+          restoreLabel({ focus });
 
           showMessage("Некорректное название.");
 
@@ -1848,7 +1951,31 @@ export async function renderImportScreen(context) {
 
         }
 
+        if (!canInteract()) {
+
+          restoreLabel({ focus });
+
+          return;
+
+        }
+
+        restoreLabel();
+
         void saveOperation(async () => {
+
+          const nextOverrides = {
+
+            ...overrides,
+
+            import: {
+
+              ...(overrides.import || {}),
+
+              namingMode: "custom"
+
+            }
+
+          };
 
           const names = selection.getItems().map(
 
@@ -1860,72 +1987,95 @@ export async function renderImportScreen(context) {
 
           );
 
-          try {
+          if (draft) {
 
-            if (draft) {
+            draft = await galleryDrafts.updateDraft(
 
-              draft = await galleryDrafts.updateDraft(
+              draft.id,
 
-                draft.id,
+              {
 
-                { names },
+                names,
 
-                {
+                overrides: nextOverrides
 
-                  profileId,
+              },
 
-                  expectedRevision: draft.revision
+              {
 
-                }
+                profileId,
 
-              );
+                expectedRevision: draft.revision
 
-            }
+              }
 
-            if (isCurrent()) {
-
-              selection.rename(item.id, next);
-
-              renderCollection();
-
-            }
-
-          } catch (error) {
-
-            if (isCurrent()) {
-
-              input.value = item.name;
-
-            }
-
-            throw error;
+            );
 
           }
 
+          if (!isCurrent()) return;
+
+          selection.rename(item.id, next);
+
+          overrides = nextOverrides;
+
+          await synchronizeSettings();
+
         });
+
+      }
+
+      input.addEventListener("keydown", event => {
+
+        if (event.isComposing) return;
+
+        if (event.key === "Enter") {
+
+          event.preventDefault();
+
+          event.stopPropagation();
+
+          finish();
+
+        }
+
+        if (event.key === "Escape") {
+
+          event.preventDefault();
+
+          event.stopPropagation();
+
+          finish({
+
+            cancelled: true,
+
+            focus: true
+
+          });
+
+        }
 
       });
 
+      input.addEventListener("blur", () => {
 
-      details.append(input);
+        finish();
 
-    } else {
+      });
 
-      const name = text(
+      nameControl.replaceWith(input);
 
-        "span",
+      input.focus({
 
-        "gallery-import-preview-name",
+        preventScroll: true
 
-        defaultName(item.file)
+      });
 
-      );
+      input.select();
 
-      name.title = item.originalName;
+    });
 
-      details.append(name);
-
-    }
+    details.append(nameControl);
 
     details.append(
 
@@ -1961,7 +2111,7 @@ export async function renderImportScreen(context) {
 
     previews.hidden = !populated;
 
-    settingsPanel.hidden = !populated;
+    settingsDisclosure.hidden = !populated;
 
     count.textContent =
 
