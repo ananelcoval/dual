@@ -4,11 +4,16 @@
 // ==================================================
 
 import profiles from "../core/profiles.js";
+
 import desktop, {
   DESKTOP_CONFIG
 } from "../core/desktop.js";
 import registry from "../core/registry.js";
+
 import windows from "../core/windows.js";
+
+import applicationAppearance
+  from "../core/application-appearance.js";
 
 import {
   EVENTS,
@@ -1792,7 +1797,9 @@ export function createDock({
 
       app.color,
 
-      profileId
+      profileId,
+
+      app.id
 
     );
 
@@ -2039,7 +2046,7 @@ export function createDock({
 
       const state = getApplicationState(action.id);
 
-      return createIconButton(
+      const button = createIconButton(
 
         action.icon,
 
@@ -2054,6 +2061,9 @@ export function createDock({
             "dock-app",
 
             "dock-system-button",
+
+            action.id === "settings" &&
+              "dock-system-settings",
 
             state.running && "is-running",
 
@@ -2070,6 +2080,26 @@ export function createDock({
         }
 
       );
+
+      if (action.id === "settings") {
+
+        const app = registry.getApp("settings");
+
+        applyApplicationColors(
+
+          button,
+
+          app?.color ?? "primary",
+
+          activeProfile(),
+
+          "settings"
+
+        );
+
+      }
+
+      return button;
 
     });
 
@@ -2681,7 +2711,80 @@ export function createDock({
     }
 
   );
+  cleanup.add(
 
+    applicationAppearance.subscribe(detail => {
+
+      if (destroyed) return;
+
+      if (
+
+        detail.profileId &&
+
+        detail.profileId !== activeProfile()
+
+      ) {
+
+        return;
+
+      }
+
+      const profileId = activeProfile();
+
+      for (const button of pinnedContainer.querySelectorAll(
+
+        ".dock-app[data-app-id]"
+
+      )) {
+
+        const app = registry.getApp(
+
+          button.dataset.appId
+
+        );
+
+        if (!app) continue;
+
+        applyApplicationColors(
+
+          button,
+
+          app.color,
+
+          profileId,
+
+          app.id
+
+        );
+
+      }
+
+      const settingsButton =
+        systemContainer.querySelector(
+          '[data-action-id="settings"]'
+        );
+
+      if (settingsButton) {
+
+        const app = registry.getApp("settings");
+
+        applyApplicationColors(
+
+          settingsButton,
+
+          app?.color ?? "primary",
+
+          profileId,
+
+          "settings"
+
+        );
+
+      }
+
+    })
+
+  );
   // ------------------------------------------------
   // Initialization
   // ------------------------------------------------
