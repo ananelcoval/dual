@@ -1,6 +1,6 @@
 // ==================================================
 // DUAL. — Gallery Application
-// Version 1.1.0
+// Version 1.2.0
 // ==================================================
 
 import galleryData from "./data.js";
@@ -15,6 +15,10 @@ import gallerySettings, {
   GALLERY_POLICIES
 } from "./settings.js";
 import { createGalleryMedia } from "./media.js";
+
+import renderImportScreen from "./import.js";
+
+import renderDraftListScreen from "./draft-list.js";
 import {
   getActiveProfileId,
   isValidProfile
@@ -31,7 +35,7 @@ import {
 // Configuration
 // ==================================================
 
-export const GALLERY_VERSION = "1.1.0";
+export const GALLERY_VERSION = "1.2.0";
 
 export const GALLERY_APP_ID = "gallery";
 
@@ -979,6 +983,25 @@ export function registerGalleryScreen(
 
 }
 
+// ==================================================
+// Built-in Gallery screens
+// ==================================================
+
+registerGalleryScreen(
+
+  GALLERY_ROUTES.IMPORT,
+
+  renderImportScreen
+
+);
+
+registerGalleryScreen(
+
+  GALLERY_ROUTES.DRAFTS,
+
+  renderDraftListScreen
+
+);
 
 // ==================================================
 // Application stylesheet
@@ -2081,6 +2104,32 @@ export async function mount(context) {
   function validateDestination(navigation) {
 
     const { route, parameters } = navigation;
+
+    // A saved draft owns its destination parameters.
+    // Restore it even if the previous folder
+    // has become unavailable.
+
+    if (
+
+      route === "import" &&
+
+      parameters.draftId
+
+    ) {
+
+      return {
+
+        route,
+
+        parameters: {
+
+          draftId: parameters.draftId
+
+        }
+
+      };
+
+    }
 
     if (parameters.folderId) {
 
@@ -4493,7 +4542,11 @@ export async function mount(context) {
 
         generation === renderGeneration,
 
-      isVisible: () => visible,
+      isVisible: () =>
+
+        visible &&
+
+        getActiveProfileId() === profileId,
 
       data: galleryData,
 
@@ -4786,6 +4839,23 @@ export async function mount(context) {
         synchronizeSidebarWidth();
 
         renderSidebar();
+
+        // Preserve the active import controller.
+        // Data and settings updates must not
+        // recreate an unfinished import.
+
+        if (
+
+          activeNavigation?.route === "import" &&
+
+          typeof screenController?.getImportPayload ===
+            "function"
+
+        ) {
+
+          return;
+
+        }
 
         await renderScreen();
 
@@ -5225,6 +5295,9 @@ export async function mount(context) {
         gallerySettings.getDiagnostics(profileId),
 
       media: media.getDiagnostics(),
+
+      screen: screenController
+        ?.getDiagnostics?.() ?? null,
 
       browserTestsCompleted: false
 
