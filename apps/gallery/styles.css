@@ -1,0 +1,3029 @@
+/* ==================================================
+   DUAL. — Gallery
+   Version 1.0.0
+   Vintage Petrol
+   ================================================== */
+
+
+/* ==================================================
+   01. APPLICATION VARIABLES
+   ================================================== */
+
+.gallery-app {
+  --gallery-accent:
+    var(--app-accent, #244B54);
+
+  --gallery-background:
+    var(--app-background, #F3EEE3);
+
+  --gallery-surface:
+    var(--app-surface, #F9F5EC);
+
+  --gallery-text:
+    var(--app-text, #303936);
+
+  --gallery-heading:
+    var(--app-heading, #244B54);
+
+  --gallery-muted:
+    var(--app-text-muted, #697773);
+
+  --gallery-border:
+    var(--app-border, #D7DCD4);
+
+  --gallery-border-strong:
+    var(--app-border-strong, #B5C2BE);
+
+  --gallery-on-accent:
+    var(--app-on-accent, #FFFFFF);
+
+  --gallery-soft:
+    var(--app-accent-soft, #E2E8E2);
+
+  --gallery-sidebar-surface:
+    var(--gallery-sidebar-background, #F9F5EC);
+
+  --gallery-font-body:
+    var(--font-body, Arial, sans-serif);
+
+  --gallery-font-heading:
+    var(--font-heading, Georgia, serif);
+
+  --gallery-font-editorial:
+    var(
+      --font-editorial,
+      var(--gallery-font-heading)
+    );
+
+  --gallery-sidebar-width: 205px;
+
+  --gallery-sidebar-min-width: 145px;
+
+  --gallery-sidebar-max-width: 290px;
+
+  --gallery-padding:
+    clamp(20px, 3vw, 40px);
+
+  --gallery-radius: 9px;
+
+  --gallery-radius-small: 6px;
+
+  --gallery-transition: 140ms ease;
+
+  --gallery-warning: #A87D43;
+
+  --gallery-danger: #A14F4F;
+
+  --gallery-success: #587A65;
+
+  --gallery-folder-columns: 3;
+
+  --gallery-photo-columns: 6;
+
+  --gallery-folder-light-opacity: 0.07;
+
+  --gallery-folder-contour-opacity: 0.20;
+
+  --gallery-content-width: 1440px;
+
+  --gallery-checker-light: #FFFFFF;
+
+  --gallery-checker-dark: #DFE0DC;
+}
+
+
+/* ==================================================
+   02. APPLICATION FOUNDATION
+   ================================================== */
+
+.gallery-app {
+  position: relative;
+
+  display: flex;
+
+  flex: 1 1 auto;
+
+  align-items: stretch;
+
+  width: 100%;
+
+  height: 100%;
+
+  min-width: 0;
+
+  min-height: 0;
+
+  max-width: 100%;
+
+  overflow: hidden;
+
+  isolation: isolate;
+
+  background: var(--gallery-background);
+
+  color: var(--gallery-text);
+
+  font-family: var(--gallery-font-body);
+
+  font-size: 13px;
+
+  line-height: 1.5;
+
+  -webkit-font-smoothing: antialiased;
+}
+
+.gallery-app,
+
+.gallery-app *,
+
+.gallery-app *::before,
+
+.gallery-app *::after {
+  box-sizing: border-box;
+}
+
+.gallery-app [hidden] {
+  display: none !important;
+}
+
+.gallery-app h1,
+
+.gallery-app h2,
+
+.gallery-app h3,
+
+.gallery-app h4,
+
+.gallery-app p,
+
+.gallery-app figure {
+  margin: 0;
+}
+
+.gallery-app button,
+
+.gallery-app input,
+
+.gallery-app select,
+
+.gallery-app textarea {
+  font-family: inherit;
+}
+
+.gallery-app button {
+  -webkit-appearance: none;
+
+  appearance: none;
+
+  -webkit-tap-highlight-color: transparent;
+}
+
+.gallery-app button:disabled {
+  opacity: 0.45;
+
+  cursor: not-allowed;
+}
+
+.gallery-app :focus-visible {
+  outline: 2px solid var(--gallery-accent);
+
+  outline-offset: 3px;
+}
+
+.gallery-app ::selection {
+  color: var(--gallery-on-accent);
+
+  background: var(--gallery-accent);
+}
+
+.gallery-app svg {
+  flex-shrink: 0;
+}
+
+
+/* ==================================================
+   03. PROFILE PRESENTATION
+   ================================================== */
+
+.gallery-app[data-profile-id="ananel"] {
+  --gallery-sidebar-surface:
+    var(--gallery-sidebar-background, #F9F5EC);
+}
+
+.gallery-app[data-profile-id="milena"] {
+  --gallery-sidebar-surface:
+    var(--gallery-sidebar-background, #FFFCF7);
+}
+
+
+/* ==================================================
+   04. MAIN CONTENT
+   ================================================== */
+
+.gallery-app .gallery-content {
+  position: relative;
+
+  display: block;
+
+  flex: 1 1 0;
+
+  width: auto;
+
+  min-width: 0;
+
+  min-height: 0;
+
+  max-width: 100%;
+
+  overflow-x: hidden;
+
+  overflow-y: auto;
+
+  overscroll-behavior: contain;
+
+  scrollbar-width: thin;
+
+  scrollbar-color:
+    var(--gallery-border-strong)
+    transparent;
+
+  background: var(--gallery-background);
+
+  color: var(--gallery-text);
+}
+
+.gallery-app .gallery-screen-host {
+  display: flex;
+
+  flex-direction: column;
+
+  width: 100%;
+
+  min-width: 0;
+
+  min-height: 100%;
+}
+
+.gallery-app .gallery-screen {
+  position: relative;
+
+  width: 100%;
+
+  max-width: var(--gallery-content-width);
+
+  min-width: 0;
+
+  min-height: 0;
+
+  margin-inline: auto;
+
+  padding: var(--gallery-padding);
+}
+
+.gallery-app .gallery-screen-title {
+  min-width: 0;
+
+  color: var(--gallery-heading);
+
+  font-family: var(--gallery-font-editorial);
+
+  font-size: clamp(30px, 4vw, 44px);
+
+  font-weight: 400;
+
+  line-height: 1.12;
+
+  letter-spacing: -0.035em;
+
+  overflow-wrap: anywhere;
+}
+
+.gallery-app .gallery-section-title {
+  color: var(--gallery-heading);
+
+  font-family: var(--gallery-font-editorial);
+
+  font-size: clamp(24px, 3vw, 31px);
+
+  font-weight: 400;
+
+  line-height: 1.2;
+
+  letter-spacing: -0.025em;
+}
+
+.gallery-app .gallery-screen-heading-row {
+  display: flex;
+
+  align-items: center;
+
+  gap: 14px;
+
+  width: 100%;
+
+  min-width: 0;
+
+  margin-bottom: 20px;
+}
+
+.gallery-app .gallery-empty-description {
+  max-width: 540px;
+
+  color: var(--gallery-muted);
+
+  font-size: 13px;
+
+  line-height: 1.65;
+
+  overflow-wrap: anywhere;
+}
+
+
+/* ==================================================
+   05. SIDEBAR FOUNDATION
+   ================================================== */
+
+.gallery-app .gallery-sidebar {
+  position: relative;
+
+  display: flex;
+
+  flex: 0 0 auto;
+
+  flex-direction: column;
+
+  width: clamp(
+    var(--gallery-sidebar-min-width),
+    var(--gallery-sidebar-width),
+    var(--gallery-sidebar-max-width)
+  );
+
+  min-width: var(--gallery-sidebar-min-width);
+
+  max-width: var(--gallery-sidebar-max-width);
+
+  min-height: 0;
+
+  padding: 0;
+
+  overflow: hidden;
+
+  border-right: 1px solid var(--gallery-border);
+
+  background: var(--gallery-sidebar-surface);
+
+  color: var(--gallery-text);
+
+  box-shadow: none;
+}
+
+.dual-window[data-app-id="gallery"]
+.gallery-app .gallery-sidebar {
+  background: var(--gallery-sidebar-surface);
+}
+
+.dual-window[data-app-id="gallery"]
+.gallery-app .gallery-sidebar-header,
+
+.dual-window[data-app-id="gallery"]
+.gallery-app .gallery-sidebar-footer {
+  flex: 0 0 auto;
+}
+
+
+/* --------------------------------------------------
+   Sidebar heading
+   -------------------------------------------------- */
+
+.gallery-app .gallery-sidebar-header {
+  display: flex;
+
+  align-items: center;
+
+  min-width: 0;
+
+  padding: 22px 17px 18px;
+}
+
+.gallery-app .gallery-sidebar-title {
+  min-width: 0;
+
+  color: var(--gallery-heading);
+
+  font-family: var(--gallery-font-editorial);
+
+  font-size: 27px;
+
+  font-weight: 400;
+
+  line-height: 1.1;
+
+  letter-spacing: -0.04em;
+
+  overflow: hidden;
+
+  white-space: nowrap;
+
+  text-overflow: ellipsis;
+}
+
+
+/* --------------------------------------------------
+   Scrollable navigation
+   -------------------------------------------------- */
+
+.gallery-app .gallery-sidebar-scroll {
+  display: flex;
+
+  flex: 1 1 auto;
+
+  flex-direction: column;
+
+  gap: 22px;
+
+  width: 100%;
+
+  min-width: 0;
+
+  min-height: 0;
+
+  padding: 0 9px 18px;
+
+  overflow-x: hidden;
+
+  overflow-y: auto;
+
+  overscroll-behavior: contain;
+
+  scrollbar-width: thin;
+
+  scrollbar-color:
+    var(--gallery-border)
+    transparent;
+}
+
+
+/* --------------------------------------------------
+   Permanent settings control
+   -------------------------------------------------- */
+
+.gallery-app .gallery-sidebar-footer {
+  display: flex;
+
+  align-items: center;
+
+  width: 100%;
+
+  min-width: 0;
+
+  margin-top: auto;
+
+  padding: 11px 9px;
+
+  border-top: 1px solid var(--gallery-border);
+
+  background: var(--gallery-sidebar-surface);
+}
+
+.gallery-app
+.gallery-sidebar-footer
+.gallery-nav-item {
+  color: var(--gallery-muted);
+}
+
+.gallery-app
+.gallery-sidebar-footer
+.gallery-nav-item svg {
+  color: var(--gallery-muted);
+}
+
+.gallery-app
+.gallery-sidebar-footer
+.gallery-nav-item.is-active {
+  color: var(--gallery-heading);
+}
+
+
+/* ==================================================
+   06. SIDEBAR NAVIGATION
+   ================================================== */
+
+.gallery-app .gallery-nav-section {
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 3px;
+
+  width: 100%;
+
+  min-width: 0;
+}
+
+.gallery-app .gallery-nav-section-heading {
+  min-width: 0;
+
+  padding: 0 8px 6px;
+
+  color: var(--gallery-muted);
+
+  font-family: var(--gallery-font-body);
+
+  font-size: 9px;
+
+  font-weight: 500;
+
+  line-height: 1.5;
+
+  letter-spacing: 0.075em;
+
+  text-transform: uppercase;
+
+  overflow-wrap: anywhere;
+}
+
+.gallery-app .gallery-nav-item {
+  position: relative;
+
+  display: flex;
+
+  flex: 0 0 auto;
+
+  align-items: center;
+
+  justify-content: flex-start;
+
+  gap: 9px;
+
+  width: 100%;
+
+  min-width: 0;
+
+  min-height: 33px;
+
+  padding: 7px 8px;
+
+  border: 1px solid transparent;
+
+  border-radius: var(--gallery-radius-small);
+
+  background: transparent;
+
+  color: var(--gallery-text);
+
+  font-family: var(--gallery-font-body);
+
+  font-size: 11px;
+
+  font-weight: 400;
+
+  line-height: 1.35;
+
+  text-align: left;
+
+  cursor: pointer;
+
+  transition:
+    color var(--gallery-transition),
+    background-color var(--gallery-transition),
+    border-color var(--gallery-transition);
+}
+
+.gallery-app .gallery-nav-item svg {
+  width: 15px;
+
+  height: 15px;
+
+  color: var(--gallery-accent);
+}
+
+.gallery-app
+.gallery-nav-item
+.gallery-button-label {
+  display: block;
+
+  flex: 1;
+
+  min-width: 0;
+
+  overflow: hidden;
+
+  white-space: nowrap;
+
+  text-overflow: ellipsis;
+}
+
+.gallery-app .gallery-nav-item.is-active,
+
+.gallery-app
+.gallery-nav-item[aria-current="page"] {
+  border-color: transparent;
+
+  background: var(--gallery-soft);
+
+  color: var(--gallery-heading);
+
+  font-weight: 500;
+}
+
+.gallery-app
+.gallery-nav-item.is-active svg {
+  color: var(--gallery-accent);
+}
+
+.gallery-app .gallery-nav-item:focus-visible {
+  outline-offset: -2px;
+}
+
+
+/* ==================================================
+   07. FOLDER NAVIGATION
+   ================================================== */
+
+.gallery-app .gallery-folder-section-header {
+  display: flex;
+
+  align-items: center;
+
+  justify-content: space-between;
+
+  gap: 3px;
+
+  width: 100%;
+
+  min-width: 0;
+
+  margin-bottom: 3px;
+}
+
+.gallery-app .gallery-folder-section-toggle {
+  display: flex;
+
+  flex: 1 1 auto;
+
+  align-items: center;
+
+  gap: 5px;
+
+  min-width: 0;
+
+  min-height: 28px;
+
+  padding: 4px 5px;
+
+  border: 0;
+
+  border-radius: var(--gallery-radius-small);
+
+  background: transparent;
+
+  color: var(--gallery-muted);
+
+  font-size: 9px;
+
+  font-weight: 500;
+
+  letter-spacing: 0.075em;
+
+  text-align: left;
+
+  text-transform: uppercase;
+
+  cursor: pointer;
+}
+
+.gallery-app
+.gallery-folder-section-toggle svg {
+  width: 12px;
+
+  height: 12px;
+}
+
+.gallery-app
+.gallery-folder-section-toggle
+.gallery-button-label {
+  min-width: 0;
+
+  overflow: hidden;
+
+  white-space: nowrap;
+
+  text-overflow: ellipsis;
+}
+
+.gallery-app .gallery-folder-add {
+  display: grid;
+
+  flex: 0 0 26px;
+
+  place-items: center;
+
+  width: 26px;
+
+  height: 26px;
+
+  padding: 0;
+
+  border: 0;
+
+  border-radius: var(--gallery-radius-small);
+
+  background: transparent;
+
+  color: var(--gallery-accent);
+
+  cursor: pointer;
+}
+
+.gallery-app .gallery-folder-add svg {
+  width: 15px;
+
+  height: 15px;
+}
+
+.gallery-app
+.gallery-folder-add
+.gallery-button-label,
+
+.gallery-app
+.gallery-folder-expand
+.gallery-button-label {
+  display: none;
+}
+
+
+/* --------------------------------------------------
+   Folder tree
+   -------------------------------------------------- */
+
+.gallery-app .gallery-folder-tree {
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 2px;
+
+  width: 100%;
+
+  min-width: 0;
+}
+
+.gallery-app .gallery-folder-tree-row {
+  --gallery-folder-depth: 0;
+
+  position: relative;
+
+  display: flex;
+
+  align-items: center;
+
+  gap: 1px;
+
+  width: 100%;
+
+  min-width: 0;
+
+  padding-inline-start:
+    calc(var(--gallery-folder-depth) * 10px);
+}
+
+.gallery-app
+.gallery-folder-tree-row::before {
+  content: "";
+
+  position: absolute;
+
+  top: 0;
+
+  bottom: 0;
+
+  left: 0;
+
+  width:
+    calc(var(--gallery-folder-depth) * 10px);
+
+  background-image:
+    repeating-linear-gradient(
+      to right,
+      transparent 0 9px,
+      var(--gallery-border) 9px 10px
+    );
+
+  pointer-events: none;
+}
+
+.gallery-app .gallery-folder-expand {
+  display: grid;
+
+  flex: 0 0 14px;
+
+  place-items: center;
+
+  width: 14px;
+
+  height: 26px;
+
+  padding: 0;
+
+  border: 0;
+
+  border-radius: 4px;
+
+  background: transparent;
+
+  color: var(--gallery-muted);
+
+  cursor: pointer;
+}
+
+.gallery-app .gallery-folder-expand svg {
+  width: 11px;
+
+  height: 11px;
+}
+
+.gallery-app .gallery-folder-expand-placeholder {
+  flex: 0 0 14px;
+
+  width: 14px;
+}
+
+.gallery-app
+.gallery-folder-tree-row
+.gallery-nav-item {
+  flex: 1 1 0;
+
+  width: auto;
+
+  min-height: 30px;
+
+  gap: 6px;
+
+  padding: 5px 5px;
+
+  font-size: 11px;
+}
+
+.gallery-app
+.gallery-folder-tree-row
+.gallery-nav-item svg {
+  width: 14px;
+
+  height: 14px;
+
+  color: var(
+    --gallery-folder-color,
+    var(--gallery-accent)
+  );
+}
+
+.gallery-app .gallery-sidebar-empty {
+  padding: 8px;
+
+  color: var(--gallery-muted);
+
+  font-size: 10px;
+
+  line-height: 1.5;
+}
+
+
+/* ==================================================
+   08. SIDEBAR RESIZE
+   ================================================== */
+
+.gallery-app .gallery-sidebar-resize {
+  position: absolute;
+
+  top: 0;
+
+  right: 0;
+
+  bottom: 0;
+
+  z-index: 5;
+
+  width: 5px;
+
+  min-width: 5px;
+
+  padding: 0;
+
+  border: 0;
+
+  background: transparent;
+
+  cursor: ew-resize;
+
+  touch-action: none;
+
+  user-select: none;
+
+  -webkit-user-select: none;
+}
+
+.gallery-app .gallery-sidebar-resize:focus-visible {
+  background: var(--gallery-accent);
+
+  outline: none;
+}
+
+.dual-window.is-sidebar-resizing
+.gallery-app .gallery-sidebar-resize {
+  background: var(--gallery-accent);
+}
+
+.dual-window.is-sidebar-resizing
+.gallery-app .gallery-content {
+  pointer-events: none;
+
+  user-select: none;
+
+  -webkit-user-select: none;
+}
+
+
+/* ==================================================
+   09. HOME SCREEN
+   ================================================== */
+
+.gallery-app .gallery-home {
+  display: flex;
+
+  flex-direction: column;
+
+  align-items: stretch;
+
+  gap: 38px;
+
+  padding-top:
+    clamp(30px, 5vh, 65px);
+
+  padding-bottom: 38px;
+}
+
+.gallery-app .gallery-home-hero {
+  display: flex;
+
+  flex-direction: column;
+
+  align-items: center;
+
+  width: 100%;
+
+  min-width: 0;
+
+  gap: 8px;
+
+  text-align: center;
+}
+
+.gallery-app .gallery-home-title {
+  color: var(--gallery-heading);
+
+  font-family: var(--gallery-font-editorial);
+
+  font-size: clamp(52px, 7vw, 78px);
+
+  font-weight: 400;
+
+  line-height: 0.98;
+
+  letter-spacing: -0.055em;
+}
+
+.gallery-app .gallery-home-subtitle {
+  margin-top: 6px;
+
+  color: var(--gallery-muted);
+
+  font-family: var(--gallery-font-body);
+
+  font-size: 12px;
+
+  font-weight: 400;
+
+  letter-spacing: 0.02em;
+
+  line-height: 1.5;
+}
+
+
+/* ==================================================
+   10. HOME SEARCH
+   ================================================== */
+
+.gallery-app .gallery-home-search {
+  display: flex;
+
+  align-items: center;
+
+  gap: 10px;
+
+  width: min(100%, 430px);
+
+  min-width: 0;
+
+  min-height: 44px;
+
+  margin-top: 18px;
+
+  padding: 0 17px;
+
+  border: 1px solid var(--gallery-border);
+
+  border-radius: 999px;
+
+  background: var(--gallery-sidebar-surface);
+
+  color: var(--gallery-accent);
+
+  transition:
+    border-color var(--gallery-transition),
+    box-shadow var(--gallery-transition);
+}
+
+.gallery-app .gallery-home-search svg {
+  width: 17px;
+
+  height: 17px;
+}
+
+.gallery-app
+.gallery-home-search:focus-within {
+  border-color: var(--gallery-accent);
+
+  box-shadow:
+    0 0 0 2px var(--gallery-soft);
+}
+
+.gallery-app .gallery-home-search-input {
+  display: block;
+
+  flex: 1 1 auto;
+
+  width: 100%;
+
+  min-width: 0;
+
+  min-height: 42px;
+
+  padding: 0;
+
+  border: 0;
+
+  border-radius: 0;
+
+  outline: none;
+
+  background: transparent;
+
+  color: var(--gallery-text);
+
+  font-family: var(--gallery-font-body);
+
+  font-size: 12px;
+
+  line-height: 1.4;
+
+  -webkit-appearance: none;
+
+  appearance: none;
+}
+
+.gallery-app
+.gallery-home-search-input:focus-visible {
+  outline: none;
+}
+
+.gallery-app
+.gallery-home-search-input::placeholder {
+  color: var(--gallery-muted);
+
+  opacity: 0.8;
+}
+
+
+/* ==================================================
+   11. HOME QUICK ACTIONS
+   ================================================== */
+
+.gallery-app .gallery-home-actions {
+  display: flex;
+
+  flex-wrap: wrap;
+
+  align-items: flex-start;
+
+  justify-content: center;
+
+  gap: clamp(17px, 3vw, 32px);
+
+  width: 100%;
+
+  min-width: 0;
+
+  margin-top: 20px;
+}
+
+.gallery-app .gallery-home-action {
+  display: flex;
+
+  flex: 0 0 auto;
+
+  flex-direction: column;
+
+  align-items: center;
+
+  justify-content: flex-start;
+
+  gap: 9px;
+
+  min-width: 68px;
+
+  padding: 0;
+
+  border: 0;
+
+  border-radius: var(--gallery-radius);
+
+  background: transparent;
+
+  color: var(--gallery-heading);
+
+  cursor: pointer;
+}
+
+.gallery-app .gallery-home-action-icon {
+  display: grid;
+
+  place-items: center;
+
+  width: 54px;
+
+  height: 54px;
+
+  border: 1px solid transparent;
+
+  border-radius: 50%;
+
+  background: var(--gallery-soft);
+
+  color: var(--gallery-accent);
+
+  transition:
+    background-color var(--gallery-transition),
+    border-color var(--gallery-transition),
+    transform var(--gallery-transition);
+}
+
+.gallery-app
+.gallery-home-action-icon svg {
+  width: 24px;
+
+  height: 24px;
+}
+
+.gallery-app .gallery-home-action-label {
+  color: var(--gallery-heading);
+
+  font-family: var(--gallery-font-body);
+
+  font-size: 11px;
+
+  font-weight: 400;
+
+  line-height: 1.4;
+
+  white-space: nowrap;
+}
+
+.gallery-app
+.gallery-home-action:active
+.gallery-home-action-icon {
+  transform: scale(0.96);
+}
+
+
+/* ==================================================
+   12. HOME FOLDERS SECTION
+   ================================================== */
+
+.gallery-app .gallery-home-folders {
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 17px;
+
+  width: 100%;
+
+  max-width: 1100px;
+
+  min-width: 0;
+
+  margin-inline: auto;
+}
+
+.gallery-app
+.gallery-home-folders > .gallery-section-title {
+  font-size: clamp(26px, 3vw, 33px);
+}
+
+.gallery-app
+.gallery-home-folders > .gallery-empty-description {
+  padding: 24px 12px 34px;
+
+  text-align: center;
+
+  align-self: center;
+}
+
+.gallery-app .gallery-root-folder-grid {
+  display: grid;
+
+  grid-template-columns:
+    repeat(
+      var(--gallery-folder-columns),
+      minmax(0, 1fr)
+    );
+
+  align-items: start;
+
+  gap: 18px;
+
+  width: 100%;
+
+  min-width: 0;
+}
+
+.gallery-app
+.gallery-root-folder-grid:empty {
+  display: none;
+}
+
+
+/* ==================================================
+   13. ROOT FOLDER POLAROIDS
+   ================================================== */
+
+.gallery-app .gallery-root-folder {
+  --gallery-folder-color: #799B99;
+
+  position: relative;
+
+  display: flex;
+
+  flex-direction: column;
+
+  width: 100%;
+
+  min-width: 0;
+
+  padding: 6px 6px 12px;
+
+  overflow: hidden;
+
+  border: 1px solid rgba(0, 0, 0, 0.035);
+
+  border-radius: 1px;
+
+  background: #FFFEFA;
+
+  color: #FFFFFF;
+
+  box-shadow:
+    0 3px 10px rgba(40, 40, 32, 0.055);
+
+  cursor: pointer;
+
+  text-align: left;
+
+  transition:
+    box-shadow var(--gallery-transition),
+    transform var(--gallery-transition);
+}
+
+.gallery-app .gallery-root-folder-cover {
+  position: relative;
+
+  display: flex;
+
+  align-items: flex-end;
+
+  width: 100%;
+
+  min-width: 0;
+
+  aspect-ratio: 1.65 / 1;
+
+  padding:
+    clamp(10px, 1.5vw, 17px);
+
+  overflow: hidden;
+
+  isolation: isolate;
+
+  background: var(--gallery-folder-color);
+
+  color: var(--gallery-folder-text, #FFFFFF);
+}
+
+.gallery-app .gallery-root-folder-name {
+  position: relative;
+
+  z-index: 2;
+
+  display: -webkit-box;
+
+  width: 100%;
+
+  min-width: 0;
+
+  overflow: hidden;
+
+  color: inherit;
+
+  font-family: var(--gallery-font-editorial);
+
+  font-size: clamp(16px, 2.1vw, 27px);
+
+  font-weight: 400;
+
+  line-height: 1.12;
+
+  letter-spacing: -0.025em;
+
+  overflow-wrap: anywhere;
+
+  -webkit-box-orient: vertical;
+
+  -webkit-line-clamp: 2;
+}
+
+
+/* --------------------------------------------------
+   Future procedural cover layers
+
+   Pattern geometry is provided by the dedicated
+   Gallery cover module.
+   -------------------------------------------------- */
+
+.gallery-app .gallery-cover-contours,
+
+.gallery-app .gallery-cover-light {
+  position: absolute;
+
+  inset: 0;
+
+  width: 100%;
+
+  height: 100%;
+
+  pointer-events: none;
+}
+
+.gallery-app .gallery-cover-contours {
+  z-index: 0;
+
+  opacity: var(
+    --gallery-folder-contour-opacity
+  );
+}
+
+.gallery-app .gallery-cover-light {
+  z-index: 1;
+
+  opacity: var(
+    --gallery-folder-light-opacity
+  );
+}
+
+.gallery-app
+.gallery-cover-contours svg,
+
+.gallery-app
+.gallery-cover-light svg {
+  display: block;
+
+  width: 100%;
+
+  height: 100%;
+}
+/* ==================================================
+   14. SHARED ACTION BUTTONS
+   ================================================== */
+
+.gallery-app .gallery-primary-button,
+
+.gallery-app .gallery-secondary-button,
+
+.gallery-app .gallery-signature-button,
+
+.gallery-app .gallery-text-button {
+  display: inline-flex;
+
+  flex: 0 0 auto;
+
+  align-items: center;
+
+  justify-content: center;
+
+  gap: 8px;
+
+  min-width: 0;
+
+  min-height: 36px;
+
+  padding: 9px 15px;
+
+  border: 1px solid transparent;
+
+  border-radius: var(--gallery-radius);
+
+  font-family: var(--gallery-font-body);
+
+  font-size: 12px;
+
+  font-weight: 400;
+
+  line-height: 1.4;
+
+  text-align: center;
+
+  cursor: pointer;
+
+  transition:
+    background-color var(--gallery-transition),
+    border-color var(--gallery-transition),
+    color var(--gallery-transition);
+}
+
+.gallery-app .gallery-primary-button {
+  background: var(--gallery-accent);
+
+  color: var(--gallery-on-accent);
+}
+
+.gallery-app .gallery-secondary-button {
+  border-color: var(--gallery-border);
+
+  background: var(--gallery-sidebar-surface);
+
+  color: var(--gallery-heading);
+}
+
+.gallery-app .gallery-signature-button {
+  min-height: 40px;
+
+  padding: 9px 19px;
+
+  border-radius: 999px;
+
+  background: var(--gallery-soft);
+
+  color: var(--gallery-heading);
+
+  font-family: var(--gallery-font-editorial);
+
+  font-size: 17px;
+
+  letter-spacing: -0.02em;
+}
+
+.gallery-app .gallery-text-button {
+  min-height: 30px;
+
+  padding: 5px 2px;
+
+  background: transparent;
+
+  color: var(--gallery-heading);
+}
+
+.gallery-app .gallery-primary-button svg,
+
+.gallery-app .gallery-secondary-button svg,
+
+.gallery-app .gallery-signature-button svg,
+
+.gallery-app .gallery-text-button svg {
+  width: 16px;
+
+  height: 16px;
+}
+
+.gallery-app .gallery-button-label {
+  min-width: 0;
+
+  overflow-wrap: anywhere;
+}
+
+
+/* ==================================================
+   15. ICON BUTTONS AND BACK NAVIGATION
+   ================================================== */
+
+.gallery-app .gallery-icon-button,
+
+.gallery-app .gallery-back-button {
+  display: grid;
+
+  flex: 0 0 auto;
+
+  place-items: center;
+
+  width: 34px;
+
+  height: 34px;
+
+  min-width: 0;
+
+  padding: 0;
+
+  border: 1px solid transparent;
+
+  border-radius: var(--gallery-radius-small);
+
+  background: transparent;
+
+  color: var(--gallery-accent);
+
+  cursor: pointer;
+
+  transition:
+    background-color var(--gallery-transition),
+    border-color var(--gallery-transition);
+}
+
+.gallery-app .gallery-icon-button svg {
+  width: 17px;
+
+  height: 17px;
+}
+
+.gallery-app .gallery-back-button {
+  width: 42px;
+
+  height: 42px;
+
+  border-radius: 50%;
+
+  background: var(--gallery-soft);
+}
+
+.gallery-app .gallery-back-button svg {
+  width: 21px;
+
+  height: 21px;
+}
+
+.gallery-app
+.gallery-icon-button
+.gallery-button-label,
+
+.gallery-app
+.gallery-back-button
+.gallery-button-label {
+  display: none;
+}
+
+.gallery-app
+.gallery-icon-button[aria-pressed="true"] {
+  background: var(--gallery-soft);
+
+  color: var(--gallery-heading);
+}
+
+
+/* ==================================================
+   16. SHARED FORM CONTROLS
+   ================================================== */
+
+.gallery-app .gallery-input,
+
+.gallery-app .gallery-select,
+
+.gallery-app .gallery-textarea {
+  display: block;
+
+  width: 100%;
+
+  min-width: 0;
+
+  min-height: 38px;
+
+  margin: 0;
+
+  padding: 9px 12px;
+
+  border: 1px solid var(--gallery-border);
+
+  border-radius: var(--gallery-radius-small);
+
+  background: var(--gallery-sidebar-surface);
+
+  color: var(--gallery-text);
+
+  font-family: var(--gallery-font-body);
+
+  font-size: 12px;
+
+  line-height: 1.5;
+
+  transition:
+    border-color var(--gallery-transition);
+}
+
+.gallery-app .gallery-input:focus,
+
+.gallery-app .gallery-select:focus,
+
+.gallery-app .gallery-textarea:focus {
+  border-color: var(--gallery-accent);
+
+  outline: 1px solid var(--gallery-accent);
+
+  outline-offset: 1px;
+}
+
+.gallery-app .gallery-input::placeholder,
+
+.gallery-app .gallery-textarea::placeholder {
+  color: var(--gallery-muted);
+
+  opacity: 0.75;
+}
+
+.gallery-app .gallery-textarea {
+  min-height: 80px;
+
+  resize: vertical;
+}
+
+.gallery-app .gallery-input:invalid,
+
+.gallery-app .gallery-textarea:invalid {
+  border-color: var(--gallery-danger);
+}
+
+.gallery-app .gallery-field {
+  display: flex;
+
+  flex-direction: column;
+
+  align-items: stretch;
+
+  gap: 7px;
+
+  width: 100%;
+
+  min-width: 0;
+}
+
+.gallery-app .gallery-field-label {
+  color: var(--gallery-muted);
+
+  font-size: 11px;
+
+  font-weight: 500;
+}
+
+.gallery-app .gallery-field-description {
+  color: var(--gallery-muted);
+
+  font-size: 11px;
+
+  line-height: 1.5;
+}
+
+.gallery-app .gallery-checkbox {
+  display: flex;
+
+  align-items: flex-start;
+
+  gap: 8px;
+
+  min-width: 0;
+
+  color: var(--gallery-text);
+
+  font-size: 12px;
+
+  cursor: pointer;
+}
+
+.gallery-app .gallery-checkbox input {
+  flex: 0 0 15px;
+
+  width: 15px;
+
+  height: 15px;
+
+  margin: 2px 0 0;
+
+  accent-color: var(--gallery-accent);
+
+  cursor: pointer;
+}
+
+.gallery-app input[type="range"] {
+  width: 100%;
+
+  min-width: 0;
+
+  accent-color: var(--gallery-accent);
+}
+
+
+/* ==================================================
+   17. BREADCRUMBS
+   ================================================== */
+
+.gallery-app .gallery-breadcrumbs {
+  display: flex;
+
+  flex-wrap: wrap;
+
+  align-items: center;
+
+  gap: 6px;
+
+  min-width: 0;
+
+  margin-bottom: 20px;
+
+  color: var(--gallery-muted);
+
+  font-size: 11px;
+}
+
+.gallery-app .gallery-breadcrumb-item {
+  display: inline-flex;
+
+  align-items: center;
+
+  gap: 5px;
+
+  min-width: 0;
+
+  padding: 3px 0;
+
+  border: 0;
+
+  background: transparent;
+
+  color: var(--gallery-muted);
+
+  font-size: inherit;
+
+  cursor: pointer;
+}
+
+.gallery-app
+.gallery-breadcrumb-item[aria-current="page"] {
+  color: var(--gallery-heading);
+
+  font-weight: 500;
+}
+
+.gallery-app .gallery-breadcrumb-separator {
+  flex-shrink: 0;
+
+  color: var(--gallery-border-strong);
+}
+
+.gallery-app .gallery-breadcrumb-separator svg {
+  width: 11px;
+
+  height: 11px;
+}
+
+
+/* ==================================================
+   18. TOOLBARS
+   ================================================== */
+
+.gallery-app .gallery-toolbar {
+  display: flex;
+
+  flex-wrap: wrap;
+
+  align-items: center;
+
+  justify-content: space-between;
+
+  gap: 12px;
+
+  width: 100%;
+
+  min-width: 0;
+
+  margin-bottom: 20px;
+}
+
+.gallery-app .gallery-toolbar-group {
+  display: flex;
+
+  flex-wrap: wrap;
+
+  align-items: center;
+
+  gap: 7px;
+
+  min-width: 0;
+}
+
+.gallery-app .gallery-toolbar-count {
+  color: var(--gallery-muted);
+
+  font-size: 11px;
+
+  font-variant-numeric: tabular-nums;
+}
+
+.gallery-app .gallery-toolbar-divider {
+  flex: 0 0 1px;
+
+  width: 1px;
+
+  height: 22px;
+
+  margin-inline: 3px;
+
+  background: var(--gallery-border);
+}
+
+
+/* ==================================================
+   19. SUBFOLDER CARDS
+   ================================================== */
+
+.gallery-app .gallery-subfolder-grid {
+  display: grid;
+
+  grid-template-columns:
+    repeat(
+      auto-fill,
+      minmax(min(150px, 100%), 1fr)
+    );
+
+  gap: 12px;
+
+  width: 100%;
+
+  min-width: 0;
+
+  margin-bottom: 24px;
+}
+
+.gallery-app .gallery-subfolder {
+  --gallery-folder-color: #799B99;
+
+  position: relative;
+
+  display: flex;
+
+  flex-direction: column;
+
+  justify-content: flex-end;
+
+  align-items: flex-start;
+
+  width: 100%;
+
+  min-width: 0;
+
+  min-height: 90px;
+
+  padding: 14px;
+
+  overflow: hidden;
+
+  border: 0;
+
+  border-radius: var(--gallery-radius-small);
+
+  background: var(--gallery-folder-color);
+
+  color: var(--gallery-folder-text, #FFFFFF);
+
+  text-align: left;
+
+  cursor: pointer;
+
+  transition:
+    box-shadow var(--gallery-transition),
+    transform var(--gallery-transition);
+}
+
+.gallery-app .gallery-subfolder-icon {
+  position: absolute;
+
+  top: 11px;
+
+  right: 12px;
+
+  opacity: 0.85;
+}
+
+.gallery-app .gallery-subfolder-icon svg {
+  width: 21px;
+
+  height: 21px;
+}
+
+.gallery-app .gallery-subfolder-name {
+  display: -webkit-box;
+
+  width: 100%;
+
+  min-width: 0;
+
+  overflow: hidden;
+
+  padding-top: 24px;
+
+  color: inherit;
+
+  font-family: var(--gallery-font-editorial);
+
+  font-size: 20px;
+
+  font-weight: 400;
+
+  line-height: 1.15;
+
+  overflow-wrap: anywhere;
+
+  -webkit-box-orient: vertical;
+
+  -webkit-line-clamp: 2;
+}
+
+
+/* ==================================================
+   20. EMPTY AND PENDING SCREENS
+   ================================================== */
+
+.gallery-app .gallery-empty-state {
+  display: flex;
+
+  flex-direction: column;
+
+  align-items: center;
+
+  justify-content: center;
+
+  gap: 13px;
+
+  min-height: 220px;
+
+  padding: 30px 20px;
+
+  text-align: center;
+}
+
+.gallery-app .gallery-empty-icon {
+  display: grid;
+
+  place-items: center;
+
+  width: 58px;
+
+  height: 58px;
+
+  border-radius: 50%;
+
+  background: var(--gallery-soft);
+
+  color: var(--gallery-accent);
+}
+
+.gallery-app .gallery-empty-icon svg {
+  width: 27px;
+
+  height: 27px;
+}
+
+.gallery-app .gallery-empty-title {
+  color: var(--gallery-heading);
+
+  font-family: var(--gallery-font-editorial);
+
+  font-size: 25px;
+
+  font-weight: 400;
+
+  line-height: 1.2;
+}
+
+.gallery-app .gallery-pending-screen,
+
+.gallery-app .gallery-error-screen {
+  display: flex;
+
+  flex-direction: column;
+
+  align-items: flex-start;
+
+  gap: 18px;
+}
+
+.gallery-app
+.gallery-pending-screen
+.gallery-screen-heading-row {
+  margin-bottom: 0;
+}
+
+.gallery-app .gallery-error-screen {
+  padding-top: 36px;
+}
+
+
+/* ==================================================
+   21. LOCAL FEEDBACK
+   ================================================== */
+
+.gallery-app .gallery-feedback {
+  position: absolute;
+
+  right: 18px;
+
+  bottom: 18px;
+
+  z-index: 30;
+
+  display: flex;
+
+  flex-wrap: wrap;
+
+  align-items: center;
+
+  gap: 10px;
+
+  width: max-content;
+
+  max-width: calc(100% - 36px);
+
+  min-width: 0;
+
+  min-height: 42px;
+
+  padding: 10px 12px;
+
+  border: 1px solid var(--gallery-border);
+
+  border-radius: var(--gallery-radius);
+
+  background: var(--gallery-sidebar-surface);
+
+  color: var(--gallery-text);
+
+  box-shadow:
+    0 6px 25px rgba(30, 45, 42, 0.09);
+}
+
+.gallery-app .gallery-feedback[data-type="success"] {
+  border-inline-start:
+    3px solid var(--gallery-success);
+}
+
+.gallery-app .gallery-feedback[data-type="error"] {
+  border-inline-start:
+    3px solid var(--gallery-danger);
+}
+
+.gallery-app .gallery-feedback[data-type="warning"] {
+  border-inline-start:
+    3px solid var(--gallery-warning);
+}
+
+.gallery-app .gallery-feedback-text {
+  flex: 1 1 auto;
+
+  min-width: 0;
+
+  max-width: 360px;
+
+  font-size: 12px;
+
+  line-height: 1.5;
+
+  overflow-wrap: anywhere;
+}
+
+.gallery-app .gallery-feedback-action {
+  min-height: 28px;
+
+  padding: 4px 8px;
+
+  border: 0;
+
+  border-radius: var(--gallery-radius-small);
+
+  background: var(--gallery-soft);
+
+  color: var(--gallery-heading);
+
+  font-size: 11px;
+
+  cursor: pointer;
+}
+
+.gallery-app .gallery-feedback-close {
+  display: grid;
+
+  flex: 0 0 24px;
+
+  place-items: center;
+
+  width: 24px;
+
+  height: 24px;
+
+  padding: 0;
+
+  border: 0;
+
+  border-radius: 4px;
+
+  background: transparent;
+
+  color: var(--gallery-muted);
+
+  cursor: pointer;
+}
+
+.gallery-app .gallery-feedback-close svg {
+  width: 13px;
+
+  height: 13px;
+}
+
+.gallery-app
+.gallery-feedback-close
+.gallery-button-label {
+  display: none;
+}
+
+
+/* ==================================================
+   22. HOVER INTERACTIONS
+   ================================================== */
+
+@media (hover: hover) and (pointer: fine) {
+
+  .gallery-app
+  .gallery-nav-item:hover:not(:disabled),
+
+  .gallery-app
+  .gallery-folder-add:hover:not(:disabled),
+
+  .gallery-app
+  .gallery-folder-expand:hover:not(:disabled),
+
+  .gallery-app
+  .gallery-folder-section-toggle:hover:not(:disabled) {
+    background: var(--gallery-soft);
+  }
+
+  .gallery-app
+  .gallery-home-action:hover:not(:disabled)
+  .gallery-home-action-icon {
+    border-color: var(--gallery-border-strong);
+
+    transform: translateY(-2px);
+  }
+
+  .gallery-app
+  .gallery-root-folder:hover:not(:disabled) {
+    transform: translateY(-2px);
+
+    box-shadow:
+      0 6px 18px rgba(30, 45, 42, 0.12);
+  }
+
+  .gallery-app
+  .gallery-subfolder:hover:not(:disabled) {
+    transform: translateY(-1px);
+
+    box-shadow:
+      0 4px 12px rgba(30, 45, 42, 0.1);
+  }
+
+  .gallery-app
+  .gallery-primary-button:hover:not(:disabled) {
+    background: var(
+      --app-color-hover,
+      var(--gallery-accent)
+    );
+  }
+
+  .gallery-app
+  .gallery-secondary-button:hover:not(:disabled),
+
+  .gallery-app
+  .gallery-icon-button:hover:not(:disabled),
+
+  .gallery-app
+  .gallery-feedback-close:hover:not(:disabled) {
+    background: var(--gallery-soft);
+  }
+
+  .gallery-app
+  .gallery-signature-button:hover:not(:disabled),
+
+  .gallery-app
+  .gallery-back-button:hover:not(:disabled) {
+    background: color-mix(
+      in srgb,
+      var(--gallery-accent) 16%,
+      var(--gallery-surface)
+    );
+  }
+
+  .gallery-app
+  .gallery-text-button:hover:not(:disabled),
+
+  .gallery-app
+  .gallery-breadcrumb-item:hover:not(:disabled) {
+    text-decoration: underline;
+
+    text-underline-offset: 3px;
+  }
+
+  .gallery-app .gallery-sidebar-resize:hover {
+    background: var(--gallery-border-strong);
+  }
+
+}
+
+
+/* ==================================================
+   23. WINDOW-LEVEL RESPONSIVENESS
+   ================================================== */
+
+.gallery-app .gallery-content {
+  container-type: inline-size;
+}
+
+
+/* --------------------------------------------------
+   Narrow application windows
+   -------------------------------------------------- */
+
+@container (max-width: 720px) {
+
+  .gallery-app .gallery-screen {
+    padding-inline: 24px;
+  }
+
+  .gallery-app .gallery-home {
+    gap: 30px;
+  }
+
+  .gallery-app .gallery-home-title {
+    font-size: 62px;
+  }
+
+  .gallery-app .gallery-root-folder-grid {
+    gap: 12px;
+  }
+
+  .gallery-app .gallery-root-folder {
+    padding: 5px 5px 10px;
+  }
+
+  .gallery-app .gallery-root-folder-name {
+    font-size: 20px;
+  }
+
+}
+
+@container (max-width: 480px) {
+
+  .gallery-app .gallery-screen {
+    padding-inline: 16px;
+  }
+
+  .gallery-app .gallery-home {
+    gap: 27px;
+
+    padding-top: 30px;
+  }
+
+  .gallery-app .gallery-home-title {
+    font-size: 54px;
+  }
+
+  .gallery-app .gallery-root-folder-grid {
+    grid-template-columns:
+      repeat(
+        2,
+        minmax(0, 1fr)
+      );
+
+    gap: 11px;
+  }
+
+  .gallery-app .gallery-root-folder-cover {
+    padding: 11px;
+  }
+
+  .gallery-app .gallery-root-folder-name {
+    font-size: 19px;
+  }
+
+  .gallery-app .gallery-screen-heading-row {
+    flex-wrap: wrap;
+
+    gap: 10px;
+  }
+
+  .gallery-app .gallery-screen-title {
+    font-size: 30px;
+  }
+
+  .gallery-app .gallery-subfolder-grid {
+    grid-template-columns:
+      repeat(
+        2,
+        minmax(0, 1fr)
+      );
+  }
+
+}
+
+
+/* ==================================================
+   24. COMPACT NAVIGATION
+   ================================================== */
+
+.dual-window[data-app-id="gallery"].is-compact-navigation
+.gallery-app .gallery-sidebar {
+  min-width: 0;
+
+  max-width: 82%;
+
+  background: var(--gallery-sidebar-surface);
+}
+
+.dual-window[data-app-id="gallery"].is-compact-navigation.is-navigation-open
+.gallery-app .gallery-sidebar {
+  width: min(280px, 82%);
+
+  box-shadow:
+    7px 0 24px rgba(30, 45, 42, 0.09);
+}
+
+.dual-window.is-compact-navigation
+.gallery-app .gallery-sidebar-resize {
+  display: none !important;
+}
+
+.dual-window.is-compact-navigation
+.gallery-app .gallery-sidebar-header {
+  padding: 20px 18px;
+}
+
+.dual-window.is-compact-navigation
+.gallery-app .gallery-nav-item {
+  min-height: 39px;
+}
+
+.dual-window.is-compact-navigation
+.gallery-app .gallery-sidebar-scroll {
+  gap: 20px;
+}
+
+
+/* ==================================================
+   25. TABLET
+   ================================================== */
+
+@media (min-width: 601px) and (max-width: 1024px) {
+
+  .gallery-app {
+    --gallery-padding: 26px;
+  }
+
+  .gallery-app .gallery-home {
+    padding-top: 35px;
+
+    gap: 30px;
+  }
+
+  .gallery-app .gallery-home-title {
+    font-size: clamp(52px, 7vw, 70px);
+  }
+
+  .gallery-app .gallery-root-folder-grid {
+    gap: 14px;
+  }
+
+}
+
+
+/* ==================================================
+   26. MOBILE
+   ================================================== */
+
+@media (max-width: 600px) {
+
+  .gallery-app {
+    --gallery-padding: 17px;
+  }
+
+  .gallery-app .gallery-home {
+    gap: 28px;
+
+    padding-top: 32px;
+
+    padding-bottom: 25px;
+  }
+
+  .gallery-app .gallery-home-title {
+    font-size: 57px;
+  }
+
+  .gallery-app .gallery-home-subtitle {
+    font-size: 12px;
+  }
+
+  .gallery-app .gallery-home-search {
+    min-height: 46px;
+
+    margin-top: 15px;
+  }
+
+  .gallery-app .gallery-home-search-input {
+    min-height: 44px;
+
+    font-size: 16px;
+  }
+
+  .gallery-app .gallery-home-actions {
+    gap: 20px;
+
+    margin-top: 17px;
+  }
+
+  .gallery-app .gallery-home-action {
+    min-width: 65px;
+  }
+
+  .gallery-app .gallery-home-action-icon {
+    width: 52px;
+
+    height: 52px;
+  }
+
+  .gallery-app .gallery-home-action-label {
+    font-size: 11px;
+  }
+
+  .gallery-app .gallery-home-folders {
+    gap: 14px;
+  }
+
+  .gallery-app
+  .gallery-home-folders > .gallery-section-title {
+    font-size: 28px;
+  }
+
+  .gallery-app .gallery-root-folder-grid {
+    grid-template-columns:
+      repeat(
+        2,
+        minmax(0, 1fr)
+      );
+
+    gap: 12px;
+  }
+
+  .gallery-app .gallery-root-folder {
+    padding: 5px 5px 10px;
+  }
+
+  .gallery-app .gallery-root-folder-cover {
+    padding: 10px;
+  }
+
+  .gallery-app .gallery-root-folder-name {
+    font-size: 19px;
+  }
+
+  .gallery-app .gallery-section-title {
+    font-size: 26px;
+  }
+
+  .gallery-app .gallery-screen-title {
+    font-size: 31px;
+  }
+
+  .gallery-app .gallery-nav-item {
+    min-height: 44px;
+
+    font-size: 12px;
+  }
+
+  .gallery-app .gallery-folder-section-toggle {
+    min-height: 36px;
+
+    font-size: 10px;
+  }
+
+  .gallery-app .gallery-folder-add {
+    flex-basis: 36px;
+
+    width: 36px;
+
+    height: 36px;
+  }
+
+  .gallery-app .gallery-folder-expand {
+    flex-basis: 22px;
+
+    width: 22px;
+
+    height: 36px;
+  }
+
+  .gallery-app .gallery-folder-expand-placeholder {
+    flex-basis: 22px;
+
+    width: 22px;
+  }
+
+  .gallery-app
+  .gallery-folder-tree-row
+  .gallery-nav-item {
+    min-height: 40px;
+
+    font-size: 12px;
+  }
+
+  .gallery-app .gallery-folder-tree-row {
+    padding-inline-start:
+      calc(var(--gallery-folder-depth) * 8px);
+  }
+
+  .gallery-app
+  .gallery-folder-tree-row::before {
+    width:
+      calc(var(--gallery-folder-depth) * 8px);
+
+    background-image:
+      repeating-linear-gradient(
+        to right,
+        transparent 0 7px,
+        var(--gallery-border) 7px 8px
+      );
+  }
+
+  .gallery-app .gallery-primary-button,
+
+  .gallery-app .gallery-secondary-button,
+
+  .gallery-app .gallery-signature-button {
+    min-height: 44px;
+  }
+
+  .gallery-app .gallery-icon-button {
+    width: 40px;
+
+    height: 40px;
+  }
+
+  .gallery-app .gallery-input,
+
+  .gallery-app .gallery-select,
+
+  .gallery-app .gallery-textarea {
+    min-height: 44px;
+
+    font-size: 16px;
+  }
+
+  .gallery-app .gallery-toolbar {
+    gap: 9px;
+  }
+
+  .gallery-app .gallery-toolbar-group {
+    gap: 5px;
+  }
+
+  .gallery-app .gallery-feedback {
+    right: 12px;
+
+    bottom: 12px;
+
+    max-width: calc(100% - 24px);
+  }
+
+}
+
+
+/* ==================================================
+   27. NARROW MOBILE
+   ================================================== */
+
+@media (max-width: 360px) {
+
+  .gallery-app {
+    --gallery-padding: 13px;
+  }
+
+  .gallery-app .gallery-home-title {
+    font-size: 49px;
+  }
+
+  .gallery-app .gallery-home-actions {
+    gap: 13px;
+  }
+
+  .gallery-app .gallery-home-action-icon {
+    width: 47px;
+
+    height: 47px;
+  }
+
+  .gallery-app .gallery-root-folder-grid {
+    gap: 8px;
+  }
+
+  .gallery-app .gallery-root-folder-name {
+    font-size: 17px;
+  }
+
+  .gallery-app .gallery-subfolder-name {
+    font-size: 17px;
+  }
+
+}
+
+
+/* ==================================================
+   28. SHORT VIEWPORTS
+   ================================================== */
+
+@media (max-height: 550px) {
+
+  .gallery-app .gallery-home {
+    gap: 24px;
+
+    padding-top: 23px;
+  }
+
+  .gallery-app .gallery-home-title {
+    font-size: 49px;
+  }
+
+  .gallery-app .gallery-home-search {
+    margin-top: 10px;
+  }
+
+  .gallery-app .gallery-home-actions {
+    margin-top: 10px;
+  }
+
+  .gallery-app .gallery-sidebar-header {
+    padding-block: 14px;
+  }
+
+  .gallery-app .gallery-sidebar-scroll {
+    gap: 15px;
+  }
+
+}
+/* ==================================================
+   29. TOUCH INTERACTIONS
+   ================================================== */
+
+@media (pointer: coarse) {
+
+  .gallery-app .gallery-nav-item {
+    min-height: 44px;
+  }
+
+  .gallery-app .gallery-icon-button {
+    min-width: 40px;
+
+    min-height: 40px;
+  }
+
+  .gallery-app .gallery-folder-add {
+    min-width: 36px;
+
+    min-height: 36px;
+  }
+
+  .gallery-app .gallery-folder-expand {
+    min-height: 36px;
+  }
+
+  .gallery-app .gallery-sidebar-resize {
+    width: 8px;
+
+    min-width: 8px;
+  }
+
+  .gallery-app .gallery-checkbox {
+    min-height: 28px;
+
+    padding-block: 4px;
+  }
+
+  .gallery-app .gallery-checkbox input {
+    flex-basis: 18px;
+
+    width: 18px;
+
+    height: 18px;
+  }
+
+  .gallery-app .gallery-home-action,
+
+  .gallery-app .gallery-root-folder,
+
+  .gallery-app .gallery-subfolder,
+
+  .gallery-app .gallery-nav-item {
+    touch-action: manipulation;
+  }
+
+}
+
+
+/* ==================================================
+   30. ACCESSIBILITY — REDUCED MOTION
+   ================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .gallery-app,
+
+  .gallery-app *,
+
+  .gallery-app *::before,
+
+  .gallery-app *::after {
+    animation-duration: 0.01ms !important;
+
+    animation-iteration-count: 1 !important;
+
+    transition-duration: 0.01ms !important;
+
+    scroll-behavior: auto !important;
+  }
+
+  .gallery-app .gallery-root-folder:hover,
+
+  .gallery-app .gallery-subfolder:hover,
+
+  .gallery-app
+  .gallery-home-action:hover
+  .gallery-home-action-icon {
+    transform: none;
+  }
+
+}
+
+
+/* ==================================================
+   31. ACCESSIBILITY — INCREASED CONTRAST
+   ================================================== */
+
+@media (prefers-contrast: more) {
+
+  .gallery-app {
+    --gallery-border:
+      var(--gallery-text);
+
+    --gallery-border-strong:
+      var(--gallery-text);
+  }
+
+  .gallery-app .gallery-nav-item.is-active,
+
+  .gallery-app
+  .gallery-nav-item[aria-current="page"] {
+    outline: 1px solid var(--gallery-accent);
+
+    outline-offset: -1px;
+  }
+
+  .gallery-app .gallery-home-search,
+
+  .gallery-app .gallery-home-action-icon,
+
+  .gallery-app .gallery-root-folder,
+
+  .gallery-app .gallery-subfolder {
+    border: 1px solid var(--gallery-border);
+  }
+
+}
+
+
+/* ==================================================
+   32. ACCESSIBILITY — FORCED COLORS
+   ================================================== */
+
+@media (forced-colors: active) {
+
+  .gallery-app,
+
+  .gallery-app .gallery-content,
+
+  .gallery-app .gallery-sidebar,
+
+  .gallery-app .gallery-sidebar-footer {
+    background: Canvas;
+
+    color: CanvasText;
+  }
+
+  .gallery-app .gallery-sidebar {
+    border-color: CanvasText;
+  }
+
+  .gallery-app .gallery-nav-item,
+
+  .gallery-app .gallery-primary-button,
+
+  .gallery-app .gallery-secondary-button,
+
+  .gallery-app .gallery-signature-button,
+
+  .gallery-app .gallery-icon-button,
+
+  .gallery-app .gallery-back-button,
+
+  .gallery-app .gallery-home-action-icon {
+    border-color: ButtonText;
+
+    background: ButtonFace;
+
+    color: ButtonText;
+  }
+
+  .gallery-app .gallery-nav-item.is-active,
+
+  .gallery-app
+  .gallery-nav-item[aria-current="page"] {
+    border-color: Highlight;
+
+    background: Highlight;
+
+    color: HighlightText;
+  }
+
+  .gallery-app .gallery-nav-item svg {
+    color: inherit;
+  }
+
+  .gallery-app :focus-visible {
+    outline-color: Highlight;
+  }
+
+  .gallery-app .gallery-root-folder-cover,
+
+  .gallery-app .gallery-subfolder,
+
+  .gallery-app .gallery-cover-contours,
+
+  .gallery-app .gallery-cover-light {
+    forced-color-adjust: none;
+  }
+
+}
+
+
+/* ==================================================
+   33. WINDOW INTEGRATION PROTECTION
+   ================================================== */
+
+/* Desktop sidebar remains closed by default. */
+
+.dual-window[data-app-id="gallery"]
+.has-toggleable-navigation {
+  min-width: 0;
+}
+
+.dual-window[data-app-id="gallery"].has-toggleable-navigation:not(.is-navigation-open)
+.gallery-app .gallery-sidebar {
+  display: none !important;
+}
+
+.dual-window[data-app-id="gallery"].has-toggleable-navigation:not(.is-compact-navigation).is-navigation-open
+.gallery-app .gallery-sidebar {
+  display: flex;
+
+  flex: 0 0 auto;
+
+  width: clamp(
+    var(--gallery-sidebar-min-width),
+    var(--gallery-sidebar-width),
+    var(--gallery-sidebar-max-width)
+  );
+
+  overflow: hidden;
+}
+
+/* The sidebar must not reserve space when closed. */
+
+.dual-window[data-app-id="gallery"]:not(.is-navigation-open)
+.gallery-app .gallery-content {
+  flex: 1 1 0;
+
+  width: 100%;
+
+  min-width: 0;
+}
+
+/* Compact navigation is managed by ui/windows.js. */
+
+.dual-window[data-app-id="gallery"].is-compact-navigation:not(.is-navigation-open)
+.gallery-app .gallery-sidebar {
+  display: none !important;
+}
+
+.dual-window[data-app-id="gallery"].is-compact-navigation.is-navigation-open
+.gallery-app .gallery-sidebar {
+  position: absolute;
+
+  top: 0;
+
+  bottom: 0;
+
+  left: 0;
+
+  z-index: 12;
+
+  display: flex;
+
+  width: min(280px, 82%);
+
+  min-width: 0;
+
+  max-width: 82%;
+
+  overflow: hidden;
+}
+
+/* Keep the compact backdrop above the content. */
+
+.dual-window[data-app-id="gallery"].is-compact-navigation
+.gallery-app > .window-navigation-backdrop {
+  z-index: 11;
+}
+
+/* Prevent hidden navigation from receiving input. */
+
+.gallery-app .gallery-sidebar[inert] {
+  pointer-events: none;
+}
+
+
+/* ==================================================
+   34. GALLERY WINDOW TYPOGRAPHY
+   ================================================== */
+
+.dual-window[data-app-id="gallery"]
+.window-header-centered > .window-title {
+  font-family: var(
+    --font-editorial,
+    var(--font-heading, Georgia, serif)
+  );
+
+  font-weight: 400;
+
+  letter-spacing: -0.025em;
+}
+
+
+/* ==================================================
+   35. FINAL VISIBILITY PROTECTION
+   ================================================== */
+
+.gallery-app[hidden],
+
+.gallery-app [hidden] {
+  display: none !important;
+}
+
+.gallery-app .gallery-screen-host:empty {
+  min-height: 0;
+}
+
+.gallery-app .gallery-feedback:empty {
+  display: none;
+}
+
+
+/* ==================================================
+   END — DUAL. GALLERY
+   Version 1.0.0
+   ================================================== */
