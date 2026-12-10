@@ -4,7 +4,13 @@
 // ==================================================
 
 import galleryData from "./data.js";
+import {
 
+  createFolderCard,
+
+  openFolderEditor
+
+} from "./folders.js";
 import gallerySettings, {
   GALLERY_POLICIES
 } from "./settings.js";
@@ -2589,9 +2595,6 @@ export async function mount(context) {
 
     header.append(toggle);
 
-    // Folder creation is enabled when
-    // the dedicated folder editor is connected.
-
     const addFolder = makeButton({
 
       label: "Создать папку",
@@ -2600,7 +2603,11 @@ export async function mount(context) {
 
       className: "gallery-folder-add",
 
-      disabled: true
+      onClick: () => editFolder({
+
+        parentId: null
+
+      })
 
     });
 
@@ -3354,65 +3361,25 @@ export async function mount(context) {
 
     for (const folder of items) {
 
-      const control = createElement("button", {
+      grid.append(
 
-        className: "gallery-root-folder",
+        createFolderCard(folder, {
 
-        attributes: {
+          settings: preferences,
 
-          type: "button",
+          onOpen: id => navigate(
 
-          "aria-label": folder.name
+            "folder",
 
-        }
+            { folderId: id }
 
-      });
+          ),
 
-      control.style.setProperty(
+          onContextMenu: openFolderContextMenu
 
-        "--gallery-folder-color",
-
-        folder.color
+        })
 
       );
-
-      const cover = createElement("span", {
-
-        className: "gallery-root-folder-cover"
-
-      });
-
-      cover.append(
-
-        text(
-
-          "span",
-
-          "gallery-root-folder-name",
-
-          folder.name
-
-        )
-
-      );
-
-      control.append(cover);
-
-      control.addEventListener(
-
-        "click",
-
-        () => navigate(
-
-          "folder",
-
-          { folderId: folder.id }
-
-        )
-
-      );
-
-      grid.append(control);
 
     }
 
@@ -3441,7 +3408,946 @@ export async function mount(context) {
     return root;
 
   }
+  // =================================================
+  // Folder management
+  // ==================================================
 
+  let folderEditor = null;
+
+  let folderContextMenu = null;
+
+
+  // ------------------------------------------------
+  // Folder editor integration
+  // ------------------------------------------------
+
+  function showFolderEditor({
+
+    folderId = null,
+
+    parentId = null
+
+  } = {}) {
+
+    if (!canInteract()) return null;
+
+    closeFolderContextMenu();
+
+    return openFolderEditor({
+
+      root: element,
+
+      data: galleryData,
+
+      settings: gallerySettings,
+
+      profileId,
+
+      folderId,
+
+      parentId,
+
+      signal: context.signal,
+
+      onSaved: async folder => {
+
+        if (!isAlive()) return;
+
+        if (folderId === null) {
+
+          try {
+
+            await gallerySettings
+              .setFoldersSectionExpanded(
+
+                true,
+
+                profileId
+
+              );
+
+            const parents = galleryData.getBreadcrumbs(
+
+              folder.parentId,
+
+              profileId
+
+            );
+
+            for (const parent of parents) {
+
+              await gallerySettings.setFolderExpanded(
+
+                parent.id,
+
+                true,
+
+                profileId
+
+              );
+
+            }
+
+          } catch (error) {
+
+            reportError(error);
+
+          }
+
+        }
+
+        if (!isAlive()) return;
+
+        scheduleRender();
+
+        showFeedback(
+
+          folderId === null
+
+            ? "Папка создана."
+
+            : "Изменения сохранены."
+
+        );
+
+      },
+
+      onClose: () => {
+
+        folderEditor = null;
+
+      }
+
+    });
+
+  }
+
+  function editFolder(options = {}) {
+
+    return perform(() => {
+
+      folderEditor = showFolderEditor(options);
+
+      return folderEditor;
+
+    });
+
+  }
+
+
+  // ------------------------------------------------
+  // Folder context menu
+  // ------------------------------------------------
+
+  function closeFolderContextMenu() {
+
+    if (!folderContextMenu) return;
+
+    const previous = folderContextMenu;
+
+    folderContextMenu = null;
+
+    previous.destroy();
+
+  }
+
+  function openFolderContextMenu(event, folder) {
+
+    if (!canInteract() || folderEditor) return;
+
+    event.preventDefault();
+
+    event.stopPropagation();
+
+    closeFolderContextMenu();
+
+    const menu = createElement("div", {
+
+      className: "gallery-context-menu",
+
+      attributes: {
+
+        role: "menu",
+
+        "aria-label": folder.name
+
+      }
+
+    });
+
+    menu.tabIndex = -1;
+
+    const previousFocus = document.activeElement;
+
+    let disposed = false;
+
+    const actions = [
+
+      {
+
+        label: "Открыть",
+
+        icon: "folder-open",
+
+        execute: () => navigate(
+
+          "folder",
+
+          { folderId: folder.id }
+
+        )
+
+      },
+
+      {
+
+        label: "Создать вложенную папку",
+
+        icon: "folder-plus",
+
+        execute: () => editFolder({
+
+          parentId: folder.id
+
+        })
+
+      },
+
+      {
+
+        label: "Добавить фотографии",
+
+        icon: "image-plus",
+
+        execute: () => navigate(
+
+          "import",
+
+          { folderId: folder.id }
+
+        )
+
+      },
+
+      {
+
+        label: "Название и оформление",
+
+        icon: "palette",
+
+        execute: () => editFolder({
+
+          folderId: folder.id
+
+        })
+
+      }
+
+    ];
+
+    function destroy({
+
+      restoreFocus = false
+
+    } = {}) {
+
+      if (disposed) return;
+
+      disposed = true;
+
+      document.removeEventListener(
+
+        "pointerdown",
+
+        handleOutside,
+
+        true
+
+      );
+
+      document.removeEventListener(
+
+        "keydown",
+
+        handleEscape,
+
+        true
+
+      );
+
+      menu.remove();
+
+      if (
+
+        folderContextMenu?.element === menu
+
+      ) {
+
+        folderContextMenu = null;
+
+      }
+
+      if (
+
+        restoreFocus &&
+
+        previousFocus instanceof HTMLElement &&
+
+        previousFocus.isConnected
+
+      ) {
+
+        previousFocus.focus({
+
+          preventScroll: true
+
+        });
+
+      }
+
+    }
+
+    function handleOutside(event) {
+
+      if (!menu.contains(event.target)) {
+
+        destroy();
+
+      }
+
+    }
+
+    function handleEscape(event) {
+
+      if (event.key !== "Escape") return;
+
+      event.preventDefault();
+
+      event.stopPropagation();
+
+      destroy({ restoreFocus: true });
+
+    }
+
+    for (const action of actions) {
+
+      const control = makeButton({
+
+        label: action.label,
+
+        icon: action.icon,
+
+        className: "gallery-context-item",
+
+        onClick: () => {
+
+          destroy();
+
+          void perform(action.execute);
+
+        }
+
+      });
+
+      control.setAttribute("role", "menuitem");
+
+      menu.append(control);
+
+    }
+
+    menu.addEventListener("keydown", event => {
+
+      const buttons = [
+
+        ...menu.querySelectorAll("button")
+
+      ];
+
+      const index = buttons.indexOf(
+
+        document.activeElement
+
+      );
+
+      let next;
+
+      switch (event.key) {
+
+        case "ArrowDown":
+
+          next = (index + 1) % buttons.length;
+
+          break;
+
+        case "ArrowUp":
+
+          next =
+
+            (index - 1 + buttons.length) %
+
+            buttons.length;
+
+          break;
+
+        case "Home":
+
+          next = 0;
+
+          break;
+
+        case "End":
+
+          next = buttons.length - 1;
+
+          break;
+
+        default:
+
+          return;
+
+      }
+
+      event.preventDefault();
+
+      buttons[next]?.focus();
+
+    });
+
+    element.append(menu);
+
+    const bounds = element.getBoundingClientRect();
+
+    const menuBounds = menu.getBoundingClientRect();
+
+    const left = Math.max(
+
+      4,
+
+      Math.min(
+
+        event.clientX - bounds.left,
+
+        bounds.width - menuBounds.width - 4
+
+      )
+
+    );
+
+    const top = Math.max(
+
+      4,
+
+      Math.min(
+
+        event.clientY - bounds.top,
+
+        bounds.height - menuBounds.height - 4
+
+      )
+
+    );
+
+    menu.style.left = `${left}px`;
+
+    menu.style.top = `${top}px`;
+
+    folderContextMenu = {
+
+      element: menu,
+
+      destroy
+
+    };
+
+    document.addEventListener(
+
+      "pointerdown",
+
+      handleOutside,
+
+      true
+
+    );
+
+    document.addEventListener(
+
+      "keydown",
+
+      handleEscape,
+
+      true
+
+    );
+
+    menu.querySelector("button")?.focus({
+
+      preventScroll: true
+
+    });
+
+  }
+
+  cleanup.add(closeFolderContextMenu);
+
+
+  // =================================================
+  // Folder screen
+  // ==================================================
+
+  function renderFolderScreen(navigation) {
+
+    const folderId =
+
+      navigation.parameters.folderId;
+
+    const folder = galleryData.getFolder(
+
+      folderId,
+
+      profileId
+
+    );
+
+    if (!folder || folder.state !== "active") {
+
+      fail(
+
+        "Папка недоступна.",
+
+        "FOLDER_NOT_FOUND"
+
+      );
+
+    }
+
+    const root = createElement("section", {
+
+      className: "gallery-screen gallery-folder-screen"
+
+    });
+
+
+    // ----------------------------------------------
+    // Heading and primary actions
+    // ----------------------------------------------
+
+    const heading = createElement("div", {
+
+      className: "gallery-screen-heading-row gallery-folder-heading"
+
+    });
+
+    heading.append(
+
+      makeButton({
+
+        label: "Назад",
+
+        icon: "arrow-left",
+
+        className: "gallery-back-button",
+
+        onClick: goBack
+
+      }),
+
+      text(
+
+        "h1",
+
+        "gallery-screen-title",
+
+        folder.name
+
+      )
+
+    );
+
+    const headingActions = createElement("div", {
+
+      className: "gallery-folder-heading-actions"
+
+    });
+
+    headingActions.append(
+
+      makeButton({
+
+        label: "Добавить фото",
+
+        icon: "plus",
+
+        className: "gallery-signature-button",
+
+        onClick: () => navigate(
+
+          "import",
+
+          { folderId }
+
+        )
+
+      }),
+
+      makeButton({
+
+        label: "Оформление папки",
+
+        icon: "palette",
+
+        className: "gallery-icon-button",
+
+        onClick: () => editFolder({
+
+          folderId
+
+        })
+
+      })
+
+    );
+
+    heading.append(headingActions);
+
+    root.append(heading);
+
+
+    // ----------------------------------------------
+    // Breadcrumb navigation
+    // ----------------------------------------------
+
+    const breadcrumbs = createElement("nav", {
+
+      className: "gallery-breadcrumbs",
+
+      attributes: {
+
+        "aria-label": "Расположение папки"
+
+      }
+
+    });
+
+    const path = galleryData.getBreadcrumbs(
+
+      folderId,
+
+      profileId
+
+    );
+
+    breadcrumbs.append(
+
+      makeButton({
+
+        label: "Gallery",
+
+        className: "gallery-breadcrumb-item",
+
+        onClick: () => navigate("home")
+
+      })
+
+    );
+
+    for (const item of path) {
+
+      const separator = createElement("span", {
+
+        className: "gallery-breadcrumb-separator",
+
+        attributes: {
+
+          "aria-hidden": "true"
+
+        }
+
+      });
+
+      separator.append(
+
+        createIcon("chevron-right", { size: 11 })
+
+      );
+
+      breadcrumbs.append(separator);
+
+      const current = item.id === folderId;
+
+      const crumb = current
+
+        ? text(
+
+            "span",
+
+            "gallery-breadcrumb-item",
+
+            item.name
+
+          )
+
+        : makeButton({
+
+            label: item.name,
+
+            className: "gallery-breadcrumb-item",
+
+            onClick: () => navigate(
+
+              "folder",
+
+              { folderId: item.id }
+
+            )
+
+          });
+
+      if (current) {
+
+        crumb.setAttribute("aria-current", "page");
+
+      }
+
+      breadcrumbs.append(crumb);
+
+    }
+
+    root.append(breadcrumbs);
+
+
+    // ----------------------------------------------
+    // Subfolders
+    // ----------------------------------------------
+
+    const children = galleryData.getFolderChildren(
+
+      folderId,
+
+      profileId
+
+    );
+
+    const section = createElement("section", {
+
+      className: "gallery-subfolders-section"
+
+    });
+
+    const sectionHeader = createElement("div", {
+
+      className: "gallery-folder-section-heading"
+
+    });
+
+    sectionHeader.append(
+
+      text(
+
+        "h2",
+
+        "gallery-section-title",
+
+        "Папки"
+
+      ),
+
+      makeButton({
+
+        label: "Создать папку",
+
+        icon: "plus",
+
+        className: "gallery-icon-button",
+
+        onClick: () => editFolder({
+
+          parentId: folderId
+
+        })
+
+      })
+
+    );
+
+    section.append(sectionHeader);
+
+    const grid = createElement("div", {
+
+      className: "gallery-subfolder-grid"
+
+    });
+
+    for (const child of children) {
+
+      grid.append(
+
+        createFolderCard(child, {
+
+          onOpen: id => navigate(
+
+            "folder",
+
+            { folderId: id }
+
+          ),
+
+          onContextMenu: openFolderContextMenu
+
+        })
+
+      );
+
+    }
+
+    if (children.length) {
+
+      section.append(grid);
+
+    } else {
+
+      section.append(
+
+        text(
+
+          "p",
+
+          "gallery-empty-description",
+
+          "Вложенных папок пока нет."
+
+        )
+
+      );
+
+    }
+
+    root.append(section);
+
+
+    // ----------------------------------------------
+    // Images
+    //
+    // Actual photo rendering will be connected
+    // through the shared media collection screen.
+    // ----------------------------------------------
+
+    const images = galleryData.getFolderImages(
+
+      folderId,
+
+      { profileId }
+
+    );
+
+    const mediaSection = createElement("section", {
+
+      className: "gallery-folder-media-section"
+
+    });
+
+    mediaSection.append(
+
+      text(
+
+        "h2",
+
+        "gallery-section-title",
+
+        "Изображения"
+
+      )
+
+    );
+
+    if (!images.length) {
+
+      const empty = createElement("div", {
+
+        className: "gallery-empty-state"
+
+      });
+
+      const icon = createElement("span", {
+
+        className: "gallery-empty-icon"
+
+      });
+
+      icon.append(
+
+        createIcon("gallery", { size: 27 })
+
+      );
+
+      empty.append(
+
+        icon,
+
+        text(
+
+          "h3",
+
+          "gallery-empty-title",
+
+          "Пока нет изображений"
+
+        ),
+
+        text(
+
+          "p",
+
+          "gallery-empty-description",
+
+          "Добавьте фотографии в эту папку."
+
+        ),
+
+        makeButton({
+
+          label: "Добавить фото",
+
+          icon: "plus",
+
+          className: "gallery-secondary-button",
+
+          onClick: () => navigate(
+
+            "import",
+
+            { folderId }
+
+          )
+
+        })
+
+      );
+
+      mediaSection.append(empty);
+
+    } else {
+
+      mediaSection.append(
+
+        text(
+
+          "p",
+
+          "gallery-empty-description",
+
+          `Изображений: ${images.length}. Интерфейс просмотра находится в разработке.`
+
+        )
+
+      );
+
+    }
+
+    root.append(mediaSection);
+
+    return root;
+
+  }
 
   // =================================================
   // Screen placeholders
@@ -3687,7 +4593,11 @@ export async function mount(context) {
 
           ? renderHomeScreen()
 
-          : renderPendingScreen(navigation);
+          : navigation.route === "folder"
+
+            ? renderFolderScreen(navigation)
+
+            : renderPendingScreen(navigation);
 
       const current =
 
@@ -3962,6 +4872,22 @@ export async function mount(context) {
 
     }
 
+    if (folderEditor) {
+
+      if (folderEditor.isSaving()) {
+
+        folderEditor.close("aborted");
+
+      } else {
+
+        folderEditor.close();
+
+      }
+
+      folderEditor = null;
+
+    }
+    
     navigationBusy = true;
 
     try {
@@ -4037,6 +4963,10 @@ export async function mount(context) {
 
     if (!visible) {
 
+      folderEditor?.close("aborted");
+
+      folderEditor = null;
+      
       finishResize({
 
         cancelled: true
@@ -4307,6 +5237,10 @@ export async function mount(context) {
 
     renderGeneration++;
 
+    folderEditor?.close("aborted");
+
+    folderEditor = null;
+    
     clearFeedback();
 
     finishResize({ cancelled: true });
