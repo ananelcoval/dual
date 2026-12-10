@@ -1,6 +1,6 @@
 // ==================================================
 // DUAL. — Gallery Application
-// Version 1.0.0
+// Version 1.1.0
 // ==================================================
 
 import galleryData from "./data.js";
@@ -14,7 +14,7 @@ import {
 import gallerySettings, {
   GALLERY_POLICIES
 } from "./settings.js";
-
+import { createGalleryMedia } from "./media.js";
 import {
   getActiveProfileId,
   isValidProfile
@@ -31,7 +31,7 @@ import {
 // Configuration
 // ==================================================
 
-export const GALLERY_VERSION = "1.0.0";
+export const GALLERY_VERSION = "1.1.0";
 
 export const GALLERY_APP_ID = "gallery";
 
@@ -1127,13 +1127,17 @@ export async function mount(context) {
 
   checkAbort(context.signal);
 
+  const media = createGalleryMedia({
+
+    activeProfile: () => profileId
+
+  });
+
   await Promise.all([
 
     loadStylesheet(),
 
-    galleryData.initialize(),
-
-    gallerySettings.initialize(profileId)
+    media.initialize(profileId)
 
   ]);
 
@@ -4431,6 +4435,8 @@ export async function mount(context) {
 
     screenAbortController = null;
 
+    media.releaseAllImages();
+
     const previous = screenController;
 
     screenController = null;
@@ -4492,6 +4498,8 @@ export async function mount(context) {
       data: galleryData,
 
       settings: gallerySettings,
+
+      media,
 
       navigate,
 
@@ -5215,6 +5223,8 @@ export async function mount(context) {
       settings:
 
         gallerySettings.getDiagnostics(profileId),
+
+      media: media.getDiagnostics(),
 
       browserTestsCompleted: false
 
