@@ -3022,6 +3022,193 @@
   display: none;
 }
 
+/* ==================================================
+   36. GALLERY — VISUAL REFINEMENT
+   ================================================== */
+
+.gallery-app {
+  --gallery-heading: var(--gallery-accent);
+}
+
+
+/* Home composition */
+
+.gallery-app .gallery-home {
+  gap: 27px;
+
+  padding-top: 30px;
+
+  padding-bottom: 26px;
+}
+
+.gallery-app .gallery-home-hero {
+  gap: 5px;
+}
+
+.gallery-app .gallery-home-title {
+  color: var(--gallery-accent);
+
+  font-size: clamp(46px, 6vw, 58px);
+
+  line-height: 1.05;
+}
+
+.gallery-app .gallery-home-subtitle {
+  margin-top: 4px;
+}
+
+.gallery-app .gallery-home-search {
+  width: min(100%, 400px);
+
+  margin-top: 13px;
+
+  min-height: 40px;
+}
+
+.gallery-app .gallery-home-search-input {
+  min-height: 38px;
+}
+
+.gallery-app .gallery-home-actions {
+  gap: 25px;
+
+  margin-top: 14px;
+}
+
+.gallery-app .gallery-home-action-icon {
+  width: 46px;
+
+  height: 46px;
+}
+
+.gallery-app .gallery-home-action-icon svg {
+  width: 21px;
+
+  height: 21px;
+}
+
+.gallery-app .gallery-home-action-label {
+  color: var(--gallery-accent);
+}
+
+.gallery-app .gallery-home-folders {
+  gap: 14px;
+}
+
+.gallery-app
+.gallery-home-folders > .gallery-section-title {
+  color: var(--gallery-accent);
+
+  font-size: 27px;
+}
+
+.gallery-app
+.gallery-home-folders > .gallery-empty-description {
+  padding: 14px 12px 20px;
+}
+
+
+/* Sidebar composition */
+
+.gallery-app .gallery-sidebar-header {
+  padding: 17px 17px 13px;
+}
+
+.gallery-app .gallery-sidebar-title {
+  color: var(--gallery-accent);
+
+  font-size: 24px;
+}
+
+.gallery-app .gallery-sidebar-scroll {
+  gap: 15px;
+
+  padding-bottom: 12px;
+}
+
+.gallery-app .gallery-nav-section {
+  gap: 2px;
+}
+
+.gallery-app .gallery-nav-section-heading {
+  padding-bottom: 4px;
+}
+
+.gallery-app .gallery-nav-item {
+  min-height: 29px;
+
+  padding-block: 5px;
+}
+
+.gallery-app .gallery-folder-section-header {
+  margin-bottom: 0;
+}
+
+.gallery-app .gallery-folder-section-toggle {
+  min-height: 26px;
+}
+
+.gallery-app .gallery-sidebar-footer {
+  padding-block: 8px;
+}
+
+.gallery-app .gallery-nav-item.is-active,
+.gallery-app .gallery-nav-item[aria-current="page"] {
+  color: var(--gallery-accent);
+}
+
+
+/* Responsive refinement */
+
+@media (max-width: 600px) {
+
+  .gallery-app .gallery-home {
+    gap: 25px;
+
+    padding-top: 26px;
+  }
+
+  .gallery-app .gallery-home-title {
+    font-size: 49px;
+  }
+
+  .gallery-app .gallery-home-search {
+    min-height: 44px;
+  }
+
+  .gallery-app .gallery-home-search-input {
+    min-height: 42px;
+
+    font-size: 16px;
+  }
+
+  .gallery-app .gallery-home-action-icon {
+    width: 48px;
+
+    height: 48px;
+  }
+
+  .gallery-app .gallery-home-actions {
+    gap: 18px;
+  }
+
+  .gallery-app .gallery-nav-item {
+    min-height: 44px;
+  }
+
+  .gallery-app .gallery-sidebar-scroll {
+    gap: 17px;
+  }
+
+}
+
+@media (pointer: coarse) {
+
+  .gallery-app .gallery-nav-item {
+    min-height: 44px;
+  }
+
+}
 
 /* ==================================================
    END — DUAL. GALLERY
