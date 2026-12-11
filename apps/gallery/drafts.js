@@ -1,7 +1,7 @@
 
 // ==================================================
 // DUAL. — Gallery Import Drafts
-// Version 1.1.0
+// Version 1.2.0
 // ==================================================
 
 import {
@@ -9,7 +9,7 @@ import {
   isValidProfile
 } from "../../core/profiles.js";
 
-export const GALLERY_DRAFTS_VERSION = "1.1.0";
+export const GALLERY_DRAFTS_VERSION = "1.2.0";
 
 const SCHEMA_VERSION = 1;
 
@@ -1701,7 +1701,9 @@ export function createGalleryDraftStore({
               expectedRevision
 
             );
-
+            
+            requireEditableDraft(current);
+            
             const options = normalizeOptions({
 
               folderId:
@@ -1866,7 +1868,9 @@ export function createGalleryDraftStore({
               expectedRevision
 
             );
-
+            
+            requireEditableDraft(current);
+            
             const existing = new Set(
 
               current.items.map(item => item.id)
@@ -2041,7 +2045,9 @@ export function createGalleryDraftStore({
               expectedRevision
 
             );
-
+            
+            requireEditableDraft(current);
+            
             const existing = new Set(
 
               current.items.map(item => item.id)
@@ -2200,7 +2206,9 @@ export function createGalleryDraftStore({
               expectedRevision
 
             );
-
+            
+            requireEditableDraft(current);
+            
             const keys = files
 
               .index("draftId")
@@ -2259,6 +2267,679 @@ export function createGalleryDraftStore({
 
   }
 
+
+  // ================================================
+  // Persistent import operation
+  // ================================================
+
+  function requireEditableDraft(record) {
+
+    if (record.batch) {
+
+      fail(
+
+        "Черновик передан в очередь обработки.",
+
+        "DRAFT_BATCH_LOCKED"
+
+      );
+
+    }
+
+  }
+
+  function mutateBatch(
+
+    id,
+
+    {
+
+      profileId,
+
+      expectedRevision
+
+    },
+
+    operation
+
+  ) {
+
+    validateDraftId(id);
+
+    validateProfile(profileId);
+
+    validateRevision(expectedRevision);
+
+    return transaction(
+
+      "readwrite",
+
+      ({ drafts, files, setResult, abort }) => {
+
+        const request = drafts.get(id);
+
+        request.onsuccess = () => {
+
+          try {
+
+            const current = requireDraft(
+
+              request.result,
+
+              profileId,
+
+              expectedRevision
+
+            );
+
+            const changes = operation(current, files);
+
+            if (!changes) {
+
+              setResult(draftDescriptor(current));
+
+              return;
+
+            }
+
+            const updated = {
+
+              ...current,
+
+              ...changes,
+
+              revision: current.revision + 1,
+
+              updatedAt: new Date().toISOString()
+
+            };
+
+            drafts.put(updated);
+
+            setResult(draftDescriptor(updated));
+
+          } catch (error) {
+
+            abort(error);
+
+          }
+
+        };
+
+      }
+
+    );
+
+  }
+
+  function requireBatch(record) {
+
+    if (!record.batch || record.batch.version !== 1) {
+
+      fail(
+
+        "Операция импорта недоступна.",
+
+        "IMPORT_BATCH_NOT_FOUND"
+
+      );
+
+    }
+
+    return structuredClone(record.batch);
+
+  }
+
+  function isBatchComplete(batch) {
+
+    return batch.items.every(item =>
+
+      ["ready", "skipped"].includes(item.state)
+
+    );
+
+  }
+
+  async function beginBatch(
+
+    id,
+
+    {
+
+      profileId = activeProfile(),
+
+      expectedRevision,
+
+      folderId = null,
+
+      visibility,
+
+      ownerScope,
+
+      itemIds,
+
+      names,
+
+      settings,
+
+      confirmedDuplicate = false
+
+    } = {}
+
+  ) {
+
+    if (
+
+      ![profileId, "shared"].includes(ownerScope) ||
+
+      !["public", "private"].includes(visibility)
+
+    ) {
+
+      fail(
+
+        "Некорректное назначение импорта.",
+
+        "INVALID_BATCH_DESTINATION"
+
+      );
+
+    }
+
+    const overrides = normalizeOverrides({
+
+      import: {
+
+        namingMode: settings?.namingMode,
+
+        duplicatePolicy: settings?.duplicatePolicy,
+
+        autoCopyAfterUpload:
+
+          settings?.autoCopyAfterUpload
+
+      },
+
+      processing: {
+
+        mode: settings?.mode,
+
+        preserveTransparency:
+
+          settings?.preserveTransparency
+
+      }
+
+    });
+
+    if (
+
+      overrides.import.duplicatePolicy === "allow" &&
+
+      confirmedDuplicate !== true
+
+    ) {
+
+      fail(
+
+        "Подтвердите импорт дубликатов.",
+
+        "CONFIRMATION_REQUIRED"
+
+      );
+
+    }
+
+    return mutateBatch(
+
+      id,
+
+      { profileId, expectedRevision },
+
+      current => {
+
+        requireEditableDraft(current);
+
+        if (
+
+          !current.items.length ||
+
+          folderId !== current.folderId ||
+
+          !Array.isArray(itemIds) ||
+
+          !Array.isArray(names) ||
+
+          itemIds.length !== current.items.length ||
+
+          names.length !== current.items.length ||
+
+          !current.items.every((item, index) =>
+
+            item.id === itemIds[index]
+
+          )
+
+        ) {
+
+          fail(
+
+            "Состав черновика изменился.",
+
+            "IMPORT_DRAFT_MISMATCH"
+
+          );
+
+        }
+
+        const now = new Date().toISOString();
+
+        return {
+
+          batch: {
+
+            version: 1,
+
+            id: current.id,
+
+            profileId,
+
+            folderId,
+
+            visibility,
+
+            ownerScope,
+
+            overrides,
+
+            confirmedDuplicate:
+
+              confirmedDuplicate === true,
+
+            createdAt: now,
+
+            sourcesReleasedAt: null,
+
+            autoCopyAttemptedAt: null,
+
+            items: current.items.map((item, index) => ({
+
+              itemId: item.id,
+
+              mediaId:
+
+                "media-" + item.id.slice(7),
+
+              name: validateName(names[index]),
+
+              originalName: item.originalName,
+
+              originalBytes: item.size,
+
+              state: "pending",
+
+              choice: null,
+
+              resultMediaId: null,
+
+              code: null
+
+            }))
+
+          }
+
+        };
+
+      }
+
+    );
+
+  }
+
+  async function updateBatchItem(
+
+    id,
+
+    itemId,
+
+    changes,
+
+    {
+
+      profileId = activeProfile(),
+
+      expectedRevision
+
+    } = {}
+
+  ) {
+
+    validateFileId(itemId);
+
+    const allowed = [
+
+      "state",
+
+      "choice",
+
+      "resultMediaId",
+
+      "code"
+
+    ];
+
+    if (
+
+      !changes ||
+
+      typeof changes !== "object" ||
+
+      Array.isArray(changes) ||
+
+      Object.keys(changes).some(
+
+        key => !allowed.includes(key)
+
+      )
+
+    ) {
+
+      fail(
+
+        "Некорректный результат обработки.",
+
+        "INVALID_BATCH_RESULT"
+
+      );
+
+    }
+
+    return mutateBatch(
+
+      id,
+
+      { profileId, expectedRevision },
+
+      current => {
+
+        const batch = requireBatch(current);
+
+        const item = batch.items.find(
+
+          entry => entry.itemId === itemId
+
+        );
+
+        if (!item) {
+
+          fail(
+
+            "Фотография не входит в операцию.",
+
+            "BATCH_ITEM_NOT_FOUND"
+
+          );
+
+        }
+
+        if (
+
+          ["ready", "skipped"].includes(item.state)
+
+        ) {
+
+          fail(
+
+            "Обработка фотографии уже завершена.",
+
+            "BATCH_ITEM_COMPLETED"
+
+          );
+
+        }
+
+        const updated = {
+
+          ...item,
+
+          ...changes
+
+        };
+
+        if (
+
+          ![
+
+            "pending",
+
+            "ready",
+
+            "duplicate",
+
+            "skipped",
+
+            "error"
+
+          ].includes(updated.state) ||
+
+          ![null, "reuse", "allow"].includes(updated.choice) ||
+
+          (
+
+            updated.resultMediaId !== null &&
+
+            (
+
+              typeof updated.resultMediaId !== "string" ||
+
+              !/^media-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i
+
+                .test(updated.resultMediaId)
+
+            )
+
+          ) ||
+
+          (
+
+            ["ready", "duplicate"].includes(updated.state) &&
+
+            !updated.resultMediaId
+
+          ) ||
+
+          (
+
+            updated.code !== null &&
+
+            (
+
+              typeof updated.code !== "string" ||
+
+              updated.code.length > 120
+
+            )
+
+          )
+
+        ) {
+
+          fail(
+
+            "Некорректное состояние фотографии.",
+
+            "INVALID_BATCH_RESULT"
+
+          );
+
+        }
+
+        batch.items = batch.items.map(entry =>
+
+          entry.itemId === itemId
+
+            ? updated
+
+            : entry
+
+        );
+
+        return { batch };
+
+      }
+
+    );
+
+  }
+
+  // Release the temporary sources only after
+  // explicit confirmation and completed processing.
+
+  async function releaseBatchSources(
+
+    id,
+
+    {
+
+      profileId = activeProfile(),
+
+      expectedRevision,
+
+      confirmed = false
+
+    } = {}
+
+  ) {
+
+    if (confirmed !== true) {
+
+      fail(
+
+        "Необходимо подтверждение.",
+
+        "CONFIRMATION_REQUIRED"
+
+      );
+
+    }
+
+    return mutateBatch(
+
+      id,
+
+      { profileId, expectedRevision },
+
+      (current, files) => {
+
+        const batch = requireBatch(current);
+
+        if (!isBatchComplete(batch)) {
+
+          fail(
+
+            "Обработка ещё не завершена.",
+
+            "IMPORT_BATCH_INCOMPLETE"
+
+          );
+
+        }
+
+        if (batch.sourcesReleasedAt) {
+
+          return null;
+
+        }
+
+        for (const item of current.items) {
+
+          files.delete(
+
+            fileKey(current.id, item.id)
+
+          );
+
+        }
+
+        batch.sourcesReleasedAt =
+
+          new Date().toISOString();
+
+        return {
+
+          batch,
+
+          items: [],
+
+          fileCount: 0,
+
+          totalBytes: 0
+
+        };
+
+      }
+
+    );
+
+  }
+
+  async function claimBatchAutoCopy(
+
+    id,
+
+    {
+
+      profileId = activeProfile(),
+
+      expectedRevision
+
+    } = {}
+
+  ) {
+
+    return mutateBatch(
+
+      id,
+
+      { profileId, expectedRevision },
+
+      current => {
+
+        const batch = requireBatch(current);
+
+        if (
+
+          batch.visibility !== "public" ||
+
+          !batch.overrides.import.autoCopyAfterUpload ||
+
+          !isBatchComplete(batch) ||
+
+          batch.autoCopyAttemptedAt
+
+        ) {
+
+          fail(
+
+            "Автоматическое копирование недоступно.",
+
+            "AUTO_COPY_UNAVAILABLE"
+
+          );
+
+        }
+
+        batch.autoCopyAttemptedAt =
+
+          new Date().toISOString();
+
+        return { batch };
+
+      }
+
+    );
+
+  }
 
   // ================================================
   // Local space information
@@ -2409,7 +3090,15 @@ export function createGalleryDraftStore({
     removeFiles,
 
     removeDraft,
+    
+    beginBatch,
 
+    updateBatchItem,
+
+    releaseBatchSources,
+
+    claimBatchAutoCopy,
+    
     getLocalUsage,
 
     getDiagnostics,
