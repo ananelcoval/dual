@@ -1,6 +1,6 @@
 // ==================================================
 // DUAL. — Gallery Data
-// Version 1.0.0
+// Version 1.1.0
 // ==================================================
 
 import { storage } from "../../core/storage.js";
@@ -15,7 +15,7 @@ import {
 // Configuration
 // ==================================================
 
-export const GALLERY_DATA_VERSION = "1.0.0";
+export const GALLERY_DATA_VERSION = "1.1.0";
 
 export const GALLERY_SCHEMA_VERSION = 1;
 
@@ -2663,6 +2663,151 @@ export function createGalleryData({
 
   }
 
+  // ================================================
+  // Rollback of unpublished import organization
+  // ================================================
+
+  function detachUnpublishedImport(
+
+    entries,
+
+    {
+
+      profileId = getActiveProfileId(),
+
+      confirmed = false
+
+    } = {}
+
+  ) {
+
+    if (confirmed !== true) {
+
+      fail(
+
+        "Возврат импорта требует подтверждения.",
+
+        "CONFIRMATION_REQUIRED"
+
+      );
+
+    }
+
+    if (!Array.isArray(entries)) {
+
+      fail(
+
+        "Некорректный состав операции.",
+
+        "INVALID_IMPORT_ROLLBACK"
+
+      );
+
+    }
+
+    const selected = entries.map(entry => ({
+
+      id: validateId(entry.id),
+
+      ownerScope: validateOwnerScope(entry.ownerScope),
+
+      folderId: normalizeOptionalId(entry.folderId),
+
+      name: normalizeName(entry.name),
+
+      createdAfter: normalizeTimestamp(entry.createdAfter)
+
+    }));
+
+    return mutate(
+
+      "unpublished-import-detached",
+
+      profileId,
+
+      document => {
+
+        const removable = new Set();
+
+        for (const entry of selected) {
+
+          requireAccess(entry, profileId);
+
+          const image = document.images.find(
+
+            item => item.id === entry.id
+
+          );
+
+          if (!image) continue;
+
+          requireAccess(image, profileId);
+
+          if (
+
+            image.ownerScope !== entry.ownerScope ||
+
+            image.folderId !== entry.folderId ||
+
+            image.name !== entry.name ||
+
+            image.createdAt < entry.createdAfter ||
+
+            image.updatedAt !== image.createdAt ||
+
+            image.state !== "active" ||
+
+            image.favorite ||
+
+            image.stackId !== null ||
+
+            image.tags.length ||
+
+            image.publications.length ||
+
+            image.bindings.length ||
+
+            document.stacks.some(stack =>
+
+              stack.mediaIds.includes(image.id)
+
+            )
+
+          ) {
+
+            fail(
+
+              "Изображение уже изменено или используется. Возврат невозможен.",
+
+              "IMPORT_ROLLBACK_DEPENDENCIES",
+
+              { id: image.id }
+
+            );
+
+          }
+
+          removable.add(image.id);
+
+        }
+
+        document.images = document.images.filter(
+
+          image => !removable.has(image.id)
+
+        );
+
+        return {
+
+          detached: [...removable]
+
+        };
+
+      }
+
+    );
+
+  }
 
   // ------------------------------------------------
   // Edit image metadata
@@ -3500,7 +3645,9 @@ export function createGalleryData({
     rerollFolderCover,
 
     attachImage,
-
+    
+    detachUnpublishedImport,
+    
     updateImage,
 
     setFavorite,
