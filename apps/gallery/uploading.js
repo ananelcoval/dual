@@ -1,10 +1,11 @@
 
 // ==================================================
 // DUAL. — Gallery Uploading / Orbit
-// Version 1.0.0
+// Version 1.1.0
 // ==================================================
 
 import galleryDrafts from "./drafts.js";
+import galleryData from "./data.js";
 
 import {
   getBatchSummary,
@@ -12,7 +13,9 @@ import {
   runImportBatch,
   pauseImportBatch,
   decideBatchDuplicate,
-  releaseImportSources
+  releaseImportSources,
+  returnImportToDraft,
+  publishImportBatch
 } from "./import-batch.js";
 
 import {
@@ -24,7 +27,12 @@ import {
   createIcon
 } from "../../ui/dom.js";
 
-export const GALLERY_UPLOADING_VERSION = "1.0.0";
+export const GALLERY_UPLOADING_VERSION = "1.1.0";
+
+
+// ==================================================
+// Shared utilities
+// ==================================================
 
 function text(tag, className, value) {
   return createElement(tag, {
@@ -77,32 +85,64 @@ function errorLabel(code) {
   return {
     IMAGE_UPLOAD_LIMIT:
       "Превышен допустимый размер результата",
+
     INVALID_IMAGE_SIZE:
       "Недопустимый размер исходника",
+
     ORIGINAL_FILE_MISSING:
       "Исходник недоступен",
+
     ORIGINAL_HASH_MISMATCH:
       "Исходник не прошёл проверку",
+
     IMPORT_OWNER_CHANGED:
       "Принадлежность папки изменилась",
+
     INVALID_IMPORT_FOLDER:
       "Папка недоступна",
+
     GALLERY_IMAGE_ARCHIVED:
       "Изображение находится в архиве",
+
     UPLOAD_LOCK_BUSY:
       "Движок занят другой операцией",
+
+    BATCH_LOCK_BUSY:
+      "Операция выполняется в другой вкладке",
+
     NO_UPLOAD_STORAGE:
       "Нет подходящего хранилища",
+
     REMOTE_DEFERRED:
       "Ожидание подключения",
+
     STORAGE_NOT_CONNECTED:
       "Хранилище не подключено",
+
     TRANSPARENCY_CONFIRMATION_REQUIRED:
       "Требуется подтверждение прозрачности",
+
     IMPORT_IDENTITY_CONFLICT:
       "Конфликт идентификатора",
+
     BATCH_SOURCE_MISSING:
-      "Исходник черновика недоступен"
+      "Исходник черновика недоступен",
+
+    IMPORT_ROLLBACK_PENDING:
+      "Необходимо завершить возврат",
+
+    IMPORT_ROLLBACK_DEPENDENCIES:
+      "Изображение используется другой операцией",
+
+    IMPORT_ROLLBACK_REUSED_MEDIA:
+      "Операция использует существующие изображения",
+
+    PUBLICATION_ALREADY_REQUESTED:
+      "Публикация уже была разрешена",
+
+    BATCH_PUBLICATION_INCOMPLETE:
+      "Публикация ещё не завершена"
+
   }[code] || code || "Неизвестная ошибка";
 }
 
@@ -142,11 +182,82 @@ function publicationLabel(image, intent, online) {
     verifying: "Проверка результата",
     uncertain: "Проверка сохранения",
     failed: "Ошибка публикации",
+
     queued: intent?.status === "active"
       ? "В очереди публикации"
       : "Готово к публикации",
+
     local: "Сохранено локально"
+
   }[image.status] || "Подготовлено";
+}
+
+function processingExplanation(image) {
+  const reason = image?.warnings?.find(
+    warning =>
+      warning.startsWith("PROCESSING_RESULT_")
+  );
+
+  const explanation = {
+    PROCESSING_RESULT_ORIGINAL_REQUESTED:
+      "Выбран режим оригинала.",
+
+    PROCESSING_RESULT_FORMAT_PROTECTED:
+      "Исходный формат защищён.",
+
+    PROCESSING_RESULT_ALPHA_PROTECTED:
+      "Оригинал сохранён для защиты прозрачности.",
+
+    PROCESSING_RESULT_ALREADY_OPTIMIZED:
+      "Изображение уже оптимизировано.",
+
+    PROCESSING_RESULT_QUALITY_PROTECTED:
+      "Оригинал сохранён для защиты качества.",
+
+    PROCESSING_RESULT_INSUFFICIENT_SAVING:
+      "Не достигнут минимальный порог экономии 10%.",
+
+    PROCESSING_RESULT_OPTIMIZED:
+      null
+
+  }[reason];
+
+  if (explanation) return explanation;
+
+  if (
+    !reason &&
+    image?.optimization?.savedBytes === 0
+  ) {
+    return "Причина сохранения оригинала не записана.";
+  }
+
+  return null;
+}
+
+function describeMetadata(metadata) {
+  if (!metadata) {
+    return "Метаданные недоступны";
+  }
+
+  return [
+    metadata.mimeType
+      ?.replace("image/", "")
+      .toUpperCase(),
+
+    Number.isFinite(metadata.width) &&
+    Number.isFinite(metadata.height)
+      ? `${metadata.width} × ${metadata.height} px`
+      : null,
+
+    formatBytes(metadata.size),
+
+    metadata.hasAlpha === true
+      ? "Прозрачность"
+      : metadata.hasAlpha === false
+        ? "Без прозрачности"
+        : null
+
+  ].filter(Boolean).join(" · ");
 }
 
 
@@ -161,7 +272,13 @@ function createOrbit({
   active
 }) {
   const percent = total
-    ? Math.round(completed / total * 100)
+    ? Math.max(
+        0,
+        Math.min(
+          100,
+          Math.round(completed / total * 100)
+        )
+      )
     : 0;
 
   const root = createElement("div", {
@@ -185,8 +302,15 @@ function createOrbit({
     "svg"
   );
 
-  svg.setAttribute("viewBox", "0 0 128 128");
-  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute(
+    "viewBox",
+    "0 0 128 128"
+  );
+
+  svg.setAttribute(
+    "aria-hidden",
+    "true"
+  );
 
   const circumference = 2 * Math.PI * 52;
 
@@ -204,7 +328,9 @@ function createOrbit({
     return element;
   }
 
-  const track = circle("gallery-orbit-track");
+  const track = circle(
+    "gallery-orbit-track"
+  );
 
   const progress = circle(
     "gallery-orbit-progress"
@@ -234,6 +360,7 @@ function createOrbit({
       "gallery-orbit-number",
       `${percent}%`
     ),
+
     text(
       "span",
       "gallery-orbit-count",
@@ -269,14 +396,29 @@ export async function renderUploadingScreen(
   let loading = false;
   let busy = false;
   let timer = null;
+
   let records = [];
   let selected = null;
+
   let images = new Map();
   let intents = new Map();
+
   let online = false;
   let lastSignature = null;
   let copyFallback = "";
   let autoCopyRunning = false;
+
+  let reviewGeneration = 0;
+  let comparisonDialog = null;
+
+  const reviewResources = new Set();
+
+  let previewObserver = null;
+
+
+  // ================================================
+  // Lifecycle guards
+  // ================================================
 
   function isCurrent() {
     return (
@@ -295,6 +437,11 @@ export async function renderUploadingScreen(
     );
   }
 
+
+  // ================================================
+  // Screen composition
+  // ================================================
+
   const root = createElement("section", {
     className:
       "gallery-screen gallery-uploading-screen"
@@ -306,6 +453,7 @@ export async function renderUploadingScreen(
 
   const back = createElement("button", {
     className: "gallery-back-button",
+
     attributes: {
       type: "button",
       title: "Назад",
@@ -314,7 +462,10 @@ export async function renderUploadingScreen(
   });
 
   back.append(
-    createIcon("arrow-left", { size: 21 })
+    createIcon(
+      "arrow-left",
+      { size: 21 }
+    )
   );
 
   back.addEventListener("click", () => {
@@ -329,6 +480,7 @@ export async function renderUploadingScreen(
 
   heading.append(
     back,
+
     text(
       "h1",
       "gallery-screen-title",
@@ -350,7 +502,11 @@ export async function renderUploadingScreen(
     className: "gallery-uploading-body"
   });
 
-  root.append(heading, status, body);
+  root.append(
+    heading,
+    status,
+    body
+  );
 
   function setStatus(message = "") {
     if (!isCurrent()) return;
@@ -380,6 +536,7 @@ export async function renderUploadingScreen(
     if (!canInteract()) return;
 
     busy = true;
+
     synchronizeControls();
 
     try {
@@ -400,6 +557,7 @@ export async function renderUploadingScreen(
 
       if (isCurrent()) {
         synchronizeControls();
+
         void refreshBatch();
       }
     }
@@ -412,6 +570,7 @@ export async function renderUploadingScreen(
 
   function getBatchState(record) {
     const batch = record.batch;
+
     const summary = getBatchSummary(batch);
 
     const runtime = getBatchRuntime(
@@ -433,8 +592,18 @@ export async function renderUploadingScreen(
 
     const publicationStarted =
       published.length > 0 ||
+
       summary.mediaIds.some(
         id => intents.has(id)
+      ) ||
+
+      readyImages.some(image =>
+        [
+          "uploading",
+          "verifying",
+          "uncertain",
+          "failed"
+        ].includes(image.status)
       );
 
     const completeRemote =
@@ -442,10 +611,17 @@ export async function renderUploadingScreen(
       published.length === summary.mediaIds.length;
 
     let title = "Ожидает обработки";
+
     let description =
       "Исходники сохранены на этом устройстве.";
 
-    if (runtime.running) {
+    if (batch.rollbackStartedAt) {
+      title = "Возврат в черновик";
+
+      description =
+        "Завершите отмену предыдущей обработки.";
+
+    } else if (runtime.running) {
       title = runtime.stopping
         ? "Приостановка"
         : "Обработка фотографий";
@@ -457,22 +633,26 @@ export async function renderUploadingScreen(
 
     } else if (summary.duplicates) {
       title = "Требуется решение";
+
       description =
         "Выберите действие для дубликатов.";
 
     } else if (summary.failed) {
       title = "Обработка требует внимания";
+
       description =
         "Необработанные исходники сохранены.";
 
     } else if (summary.complete) {
       if (!summary.mediaIds.length) {
         title = "Обработка завершена";
+
         description =
           "Нет новых изображений для публикации.";
 
       } else if (completeRemote) {
         title = "Завершено";
+
         description =
           batch.visibility === "public"
             ? "Изображения опубликованы."
@@ -480,27 +660,32 @@ export async function renderUploadingScreen(
 
       } else if (active.length && !online) {
         title = "Ожидание сети";
+
         description =
           "Разрешение на публикацию сохранено.";
 
       } else if (active.length) {
         title = "Публикация";
+
         description =
           "Загрузка и проверка через Hosting Engine.";
 
       } else if (publicationStarted) {
         title = "Публикация требует внимания";
+
         description =
           "Проверьте состояния фотографий.";
 
       } else {
         title = "Готово к публикации";
+
         description =
-          "Подтвердите передачу в хранилище.";
+          "Проверьте результат оптимизации.";
       }
     }
 
     const remoteProgress =
+      !batch.rollbackStartedAt &&
       summary.complete &&
       publicationStarted &&
       summary.mediaIds.length > 0;
@@ -514,6 +699,7 @@ export async function renderUploadingScreen(
       readyImages,
       published,
       active,
+      publicationStarted,
       remoteProgress
     };
   }
@@ -543,11 +729,13 @@ export async function renderUploadingScreen(
           "gallery-empty-title",
           "Очередь пока пуста"
         ),
+
         text(
           "p",
           "gallery-empty-description",
           "Добавьте фотографии, чтобы начать обработку."
         ),
+
         button(
           "Добавить фотографии",
           () => {
@@ -560,6 +748,7 @@ export async function renderUploadingScreen(
       );
 
       fragment.append(empty);
+
       return;
     }
 
@@ -579,6 +768,7 @@ export async function renderUploadingScreen(
 
       const card = createElement("button", {
         className: "gallery-upload-batch-card",
+
         attributes: {
           type: "button"
         }
@@ -592,6 +782,7 @@ export async function renderUploadingScreen(
           "gallery-draft-name",
           record.name
         ),
+
         text(
           "p",
           "gallery-field-description",
@@ -600,24 +791,37 @@ export async function renderUploadingScreen(
         )
       );
 
-      const state = runtime.running
-        ? "Обработка"
-        : summary.duplicates || summary.failed
-          ? "Требуется внимание"
-          : summary.complete
-            ? "Подготовлено"
-            : "Ожидает";
+      const state =
+        record.batch.rollbackStartedAt
+          ? "Возврат в черновик"
+
+          : record.batch.sourcesReleasedAt
+            ? "Завершено"
+
+            : runtime.running
+              ? "Обработка"
+
+              : summary.duplicates || summary.failed
+                ? "Требуется внимание"
+
+                : summary.complete
+                  ? "Подготовлено"
+
+                  : "Ожидает";
 
       card.append(
         info,
+
         text(
           "span",
           "gallery-upload-status",
           state
         ),
-        createIcon("chevron-right", {
-          size: 17
-        })
+
+        createIcon(
+          "chevron-right",
+          { size: 17 }
+        )
       );
 
       card.addEventListener("click", () => {
@@ -637,6 +841,510 @@ export async function renderUploadingScreen(
 
 
   // ================================================
+  // Import settings summary
+  // ================================================
+
+  function createSettingsSummary(batch) {
+    const options = batch.overrides;
+
+    const mode = {
+      smart: "Оптимальный",
+      detail: "Максимальная детализация",
+      compact: "Компактный",
+      original: "Оригинал"
+
+    }[options.processing.mode] ||
+      options.processing.mode;
+
+    const duplicatePolicy = {
+      ask: "Спрашивать",
+      reuse: "Использовать существующее",
+      skip: "Пропускать",
+      allow: "Создавать копии"
+
+    }[options.import.duplicatePolicy];
+
+    let folderPath = "Без папки";
+
+    if (batch.folderId) {
+      try {
+        folderPath = galleryData.getBreadcrumbs(
+          batch.folderId,
+          profileId
+        ).map(
+          folder => folder.name
+        ).join(" / ");
+
+      } catch {
+        folderPath = "Папка недоступна";
+      }
+    }
+
+    const settings = createElement("div", {
+      className: "gallery-upload-settings"
+    });
+
+    settings.append(
+      text(
+        "span",
+        "gallery-upload-settings-label",
+        "Параметры импорта"
+      ),
+
+      text(
+        "p",
+        "gallery-upload-settings-value",
+        [
+          mode,
+
+          batch.visibility === "public"
+            ? "Публичное"
+            : "Приватное",
+
+          options.processing.preserveTransparency
+            ? "Сохранение прозрачности"
+            : "Прозрачность необязательна"
+
+        ].join(" · ")
+      ),
+
+      text(
+        "p",
+        "gallery-field-description",
+        folderPath
+      ),
+
+      text(
+        "p",
+        "gallery-field-description",
+        `Дубликаты: ${duplicatePolicy || "—"}`
+      )
+    );
+
+    return settings;
+  }
+
+
+  // ================================================
+  // Review image resources
+  // ================================================
+
+  function releaseResource(resource) {
+    if (!resource) return;
+
+    reviewResources.delete(resource);
+
+    resource.release();
+  }
+
+  function closeComparison({
+    restoreFocus = true
+  } = {}) {
+    if (!comparisonDialog) return;
+
+    const current = comparisonDialog;
+
+    comparisonDialog = null;
+
+    current.controller.abort();
+
+    for (const resource of current.resources) {
+      releaseResource(resource);
+    }
+
+    current.resources.clear();
+
+    if (current.element.open) {
+      current.element.close();
+    }
+
+    current.element.remove();
+
+    if (
+      restoreFocus &&
+      isCurrent() &&
+      current.previousFocus?.isConnected
+    ) {
+      current.previousFocus.focus({
+        preventScroll: true
+      });
+    }
+  }
+
+  function releaseReviewResources() {
+    reviewGeneration++;
+
+    previewObserver?.disconnect();
+
+    previewObserver = null;
+
+    closeComparison({
+      restoreFocus: false
+    });
+
+    for (const resource of reviewResources) {
+      resource.release();
+    }
+
+    reviewResources.clear();
+  }
+
+  async function mountReviewImage(
+    target,
+    id,
+    variant,
+    name,
+    {
+      localSignal = signal,
+      comparison = null
+    } = {}
+  ) {
+    const generation = reviewGeneration;
+
+    let resource = null;
+
+    function valid() {
+      return (
+        isCurrent() &&
+        !localSignal.aborted &&
+        generation === reviewGeneration &&
+
+        (
+          !comparison ||
+          comparisonDialog === comparison
+        )
+      );
+    }
+
+    function unavailable() {
+      if (!valid()) return;
+
+      target.replaceChildren(
+        text(
+          "span",
+          "gallery-field-description",
+          "Локальная копия недоступна"
+        )
+      );
+    }
+
+    try {
+      if (!valid()) return;
+
+      resource = await media.acquireImage(
+        id,
+
+        {
+          profileId,
+
+          variant,
+
+          preferLocal: true,
+
+          allowRemote: false,
+
+          signal: localSignal
+        }
+      );
+
+      if (!valid()) {
+        resource?.release();
+
+        return;
+      }
+
+      if (
+        !resource ||
+        resource.variant !== variant
+      ) {
+        resource?.release();
+
+        unavailable();
+
+        return;
+      }
+
+      reviewResources.add(resource);
+
+      comparison?.resources.add(resource);
+
+      const image = createElement("img", {
+        attributes: {
+          alt: name,
+
+          loading: comparison
+            ? "eager"
+            : "lazy",
+
+          decoding: "async",
+
+          draggable: "false"
+        }
+      });
+
+      image.addEventListener(
+        "error",
+        () => {
+          comparison?.resources.delete(
+            resource
+          );
+
+          releaseResource(resource);
+
+          unavailable();
+        },
+        { once: true }
+      );
+
+      image.src = resource.url;
+
+      target.replaceChildren(image);
+
+    } catch {
+      comparison?.resources.delete(
+        resource
+      );
+
+      releaseResource(resource);
+
+      unavailable();
+    }
+  }
+
+  function observeThumbnail(
+    target,
+    image,
+    name
+  ) {
+    const generation = reviewGeneration;
+
+    function load() {
+      if (
+        !isCurrent() ||
+        generation !== reviewGeneration
+      ) return;
+
+      void mountReviewImage(
+        target,
+        image.id,
+        "processed",
+        name
+      );
+    }
+
+    if (
+      typeof IntersectionObserver === "undefined"
+    ) {
+      load();
+
+      return;
+    }
+
+    if (!previewObserver) {
+      previewObserver = new IntersectionObserver(
+        entries => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+
+            const element = entry.target;
+
+            previewObserver?.unobserve(element);
+
+            const handler =
+              element.galleryLoadPreview;
+
+            delete element.galleryLoadPreview;
+
+            handler?.();
+          }
+        },
+
+        {
+          root: null,
+
+          rootMargin: "120px"
+        }
+      );
+    }
+
+    target.galleryLoadPreview = load;
+
+    previewObserver.observe(target);
+  }
+
+
+  // ================================================
+  // Original / processed comparison
+  // ================================================
+
+  function openComparison(image, entry) {
+    if (!canInteract()) return;
+
+    closeComparison({
+      restoreFocus: false
+    });
+
+    const controller = new AbortController();
+
+    const overlay = createElement("dialog", {
+      className: "gallery-comparison-dialog",
+
+      attributes: {
+        "aria-label": "Сравнение изображений"
+      }
+    });
+
+    const current = {
+      element: overlay,
+
+      controller,
+
+      resources: new Set(),
+
+      previousFocus: document.activeElement
+    };
+
+    comparisonDialog = current;
+
+    const header = createElement("div", {
+      className: "gallery-dialog-header"
+    });
+
+    header.append(
+      text(
+        "h2",
+        "gallery-dialog-title",
+        entry.name
+      ),
+
+      button(
+        "Закрыть",
+        () => closeComparison(),
+        "gallery-secondary-button"
+      )
+    );
+
+    const content = createElement("div", {
+      className: "gallery-comparison-content"
+    });
+
+    const pending = [];
+
+    for (const [label, variant, metadata] of [
+      [
+        "Оригинал",
+        "original",
+        image.original
+      ],
+
+      [
+        "Результат",
+        "processed",
+        image.processed
+      ]
+    ]) {
+      const panel = createElement("figure", {
+        className: "gallery-comparison-panel"
+      });
+
+      const preview = createElement("div", {
+        className: "gallery-comparison-image"
+      });
+
+      preview.append(
+        text(
+          "span",
+          "gallery-field-description",
+          "Загрузка предпросмотра…"
+        )
+      );
+
+      panel.append(
+        text(
+          "figcaption",
+          "gallery-comparison-label",
+          label
+        ),
+
+        preview,
+
+        text(
+          "p",
+          "gallery-field-description",
+          describeMetadata(metadata)
+        )
+      );
+
+      content.append(panel);
+
+      pending.push({
+        preview,
+        variant,
+        label
+      });
+    }
+
+    overlay.append(
+      header,
+      content
+    );
+
+    overlay.addEventListener(
+      "cancel",
+      event => {
+        event.preventDefault();
+
+        closeComparison();
+      }
+    );
+
+    overlay.addEventListener(
+      "close",
+      () => {
+        if (
+          comparisonDialog === current
+        ) {
+          closeComparison();
+        }
+      }
+    );
+
+    root.append(overlay);
+
+    try {
+      overlay.showModal();
+
+      for (const item of pending) {
+        void mountReviewImage(
+          item.preview,
+
+          image.id,
+
+          item.variant,
+
+          `${entry.name} — ${item.label}`,
+
+          {
+            localSignal: controller.signal,
+
+            comparison: current
+          }
+        );
+      }
+
+    } catch (error) {
+      closeComparison();
+
+      setStatus(
+        "Не удалось открыть сравнение."
+      );
+
+      context.reportError(error);
+    }
+  }
+
+
+  // ================================================
   // Duplicate actions
   // ================================================
 
@@ -647,27 +1355,37 @@ export async function renderUploadingScreen(
       allow: "Создать отдельную копию"
     };
 
-    return button(labels[decision], () => {
-      if (!canInteract()) return;
+    return button(
+      labels[decision],
 
-      if (
-        !window.confirm(
-          `${labels[decision]}: «${entry.name}»?`
-        )
-      ) return;
+      () => {
+        if (!canInteract() || !selected) return;
 
-      void perform(() =>
-        decideBatchDuplicate(
-          selected.id,
-          entry.itemId,
-          decision,
-          {
-            profileId,
-            confirmed: true
-          }
-        )
-      );
-    });
+        const batchId = selected.id;
+
+        if (
+          !window.confirm(
+            `${labels[decision]}: «${entry.name}»?`
+          )
+        ) return;
+
+        void perform(() =>
+          decideBatchDuplicate(
+            batchId,
+
+            entry.itemId,
+
+            decision,
+
+            {
+              profileId,
+
+              confirmed: true
+            }
+          )
+        );
+      }
+    );
   }
 
 
@@ -686,6 +1404,16 @@ export async function renderUploadingScreen(
       className: "gallery-upload-result-info"
     });
 
+    const image =
+      entry.state === "ready"
+        ? images.get(entry.resultMediaId)
+        : null;
+
+    const intent =
+      entry.state === "ready"
+        ? intents.get(entry.resultMediaId)
+        : null;
+
     information.append(
       text(
         "h3",
@@ -694,31 +1422,32 @@ export async function renderUploadingScreen(
       )
     );
 
-    const image = entry.state === "ready"
-      ? images.get(entry.resultMediaId)
-      : null;
-
-    const intent = entry.state === "ready"
-      ? intents.get(entry.resultMediaId)
-      : null;
-
     let label = {
       pending:
         state.runtime.currentItemId === entry.itemId
           ? "Обработка"
           : "Ожидает обработки",
+
       duplicate: "Обнаружен дубликат",
+
       skipped: "Пропущено",
+
       error: errorLabel(entry.code),
+
       ready: publicationLabel(
         image,
         intent,
         online
       )
+
     }[entry.state];
 
-    if (
+    if (state.batch.rollbackStartedAt) {
+      label = "Возврат в черновик";
+
+    } else if (
       entry.state === "ready" &&
+
       [
         "DUPLICATE_REUSED",
         "ALREADY_ATTACHED"
@@ -753,9 +1482,22 @@ export async function renderUploadingScreen(
       const saved =
         image.optimization.savedPercent;
 
-      size += saved >= 0
-        ? ` · −${saved}%`
-        : ` · +${Math.abs(saved)}%`;
+      const savedBytes =
+        image.optimization.savedBytes;
+
+      size += savedBytes === 0
+
+        ? " · Без изменений"
+
+        : saved === 0
+
+          ? " · Менее 0,01%"
+
+          : saved > 0
+
+            ? ` · −${saved}%`
+
+            : ` · +${Math.abs(saved)}%`;
     }
 
     information.append(
@@ -766,14 +1508,54 @@ export async function renderUploadingScreen(
       )
     );
 
+    if (image?.processed) {
+      information.append(
+        text(
+          "p",
+          "gallery-field-description",
+          [
+            image.format,
+
+            `${image.processed.width} × ` +
+              `${image.processed.height} px`,
+
+            image.processed.hasAlpha === true
+              ? "Прозрачность"
+
+              : image.processed.hasAlpha === false
+                ? "Без прозрачности"
+                : "Прозрачность не определена"
+
+          ].filter(Boolean).join(" · ")
+        )
+      );
+
+      const explanation =
+        processingExplanation(image);
+
+      if (explanation) {
+        information.append(
+          text(
+            "p",
+            "gallery-field-description",
+            explanation
+          )
+        );
+      }
+    }
+
     const actions = createElement("div", {
-      className: "gallery-upload-result-actions"
+      className:
+        "gallery-upload-result-actions"
     });
 
     if (
       !state.runtime.running &&
+      !state.batch.rollbackStartedAt &&
+
       (
         entry.state === "duplicate" ||
+
         (
           entry.state === "error" &&
           entry.choice === "reuse"
@@ -790,11 +1572,13 @@ export async function renderUploadingScreen(
 
       actions.append(
         duplicateAction(entry, "skip"),
+
         duplicateAction(entry, "allow")
       );
     }
 
     if (
+      !state.batch.rollbackStartedAt &&
       image &&
       image.state === "active" &&
       image.requiresTransparencyApproval
@@ -802,6 +1586,7 @@ export async function renderUploadingScreen(
       actions.append(
         button(
           "Подтвердить непрозрачность",
+
           () => {
             if (!canInteract()) return;
 
@@ -815,13 +1600,58 @@ export async function renderUploadingScreen(
             void perform(() =>
               media.approveOpaque(
                 image.id,
+
                 {
                   profileId,
+
                   confirmed: true
                 }
               )
             );
           }
+        )
+      );
+    }
+
+    if (
+      !state.batch.rollbackStartedAt &&
+      image &&
+      !image.missing &&
+      image.processed
+    ) {
+      const thumbnail = createElement("div", {
+        className: "gallery-upload-thumbnail"
+      });
+
+      thumbnail.append(
+        createIcon(
+          "file",
+          { size: 19 }
+        )
+      );
+
+      row.append(thumbnail);
+
+      observeThumbnail(
+        thumbnail,
+        image,
+        entry.name
+      );
+
+      actions.append(
+        button(
+          "Сравнить",
+
+          () => {
+            if (!canInteract()) return;
+
+            openComparison(
+              image,
+              entry
+            );
+          },
+
+          "gallery-text-button"
         )
       );
     }
@@ -841,18 +1671,26 @@ export async function renderUploadingScreen(
   // ================================================
 
   function copyLinks(ids) {
-    if (!canInteract() || !ids.length) return;
+    if (
+      !canInteract() ||
+      !ids.length ||
+      selected?.batch.rollbackStartedAt
+    ) return;
 
     const contentPromise =
       media.buildCopyContent(
         ids,
-        { profileId, signal }
+
+        {
+          profileId,
+          signal
+        }
       );
 
     let gestureWrite = null;
 
-    // Safari may require the clipboard operation
-    // to begin directly inside the click handler.
+    // Start the clipboard request during the
+    // actual user gesture, including Safari.
 
     try {
       if (
@@ -867,9 +1705,21 @@ export async function renderUploadingScreen(
               );
             }
 
+            if (
+              !isCurrent() ||
+              !context.isVisible()
+            ) {
+              throw new Error(
+                "Копирование отменено."
+              );
+            }
+
             return new Blob(
               [result.text],
-              { type: "text/plain" }
+
+              {
+                type: "text/plain"
+              }
             );
           });
 
@@ -881,6 +1731,7 @@ export async function renderUploadingScreen(
 
         gestureWrite.catch(() => {});
       }
+
     } catch {
       gestureWrite = null;
     }
@@ -897,13 +1748,15 @@ export async function renderUploadingScreen(
         );
       }
 
-      if (!isCurrent() || !context.isVisible()) {
-        return;
-      }
+      if (
+        !isCurrent() ||
+        !context.isVisible()
+      ) return;
 
       try {
         if (gestureWrite) {
           await gestureWrite;
+
         } else {
           await navigator.clipboard.writeText(
             result.text
@@ -931,6 +1784,124 @@ export async function renderUploadingScreen(
 
 
   // ================================================
+  // Rollback eligibility
+  // ================================================
+
+  function canReturnToDraft(state) {
+    const {
+      batch,
+      runtime,
+      readyImages,
+      summary
+    } = state;
+
+    if (
+      runtime.running ||
+      batch.sourcesReleasedAt ||
+      batch.autoCopyAttemptedAt
+    ) return false;
+
+    if (batch.rollbackStartedAt) {
+      return true;
+    }
+
+    if (state.publicationStarted) {
+      return false;
+    }
+
+    if (
+      summary.mediaIds.length !==
+      readyImages.length
+    ) return false;
+
+    if (
+      readyImages.some(image =>
+        image.missing ||
+        !["local", "queued"].includes(
+          image.status
+        )
+      )
+    ) return false;
+
+    const ownedIds = new Set(
+      batch.items.map(item => item.mediaId)
+    );
+
+    const reusedExternalImage =
+      batch.items.some(item =>
+        item.resultMediaId &&
+
+        !ownedIds.has(item.resultMediaId) &&
+
+        (
+          item.state === "ready" ||
+
+          item.choice === "reuse" ||
+
+          item.code === "DUPLICATE_REUSED"
+        )
+      );
+
+    return !reusedExternalImage;
+  }
+
+  function createRollbackButton(state) {
+    return button(
+      state.batch.rollbackStartedAt
+
+        ? "Завершить возврат"
+
+        : "Вернуть в черновик",
+
+      () => {
+        if (!canInteract() || !selected) return;
+
+        const id = selected.id;
+
+        const message =
+          state.batch.rollbackStartedAt
+
+            ? "Завершить возврат коллекции в черновик?"
+
+            : "Вернуть коллекцию в черновик? " +
+              "Исходные фотографии, названия " +
+              "и параметры сохранятся. " +
+              "Результаты неопубликованной " +
+              "обработки будут отменены.";
+
+        if (!window.confirm(message)) return;
+
+        void perform(async () => {
+          releaseReviewResources();
+
+          await returnImportToDraft(
+            id,
+
+            {
+              profileId,
+
+              confirmed: true
+            }
+          );
+
+          if (
+            isCurrent() &&
+            context.isVisible()
+          ) {
+            context.navigate(
+              "import",
+              { draftId: id }
+            );
+          }
+        });
+      },
+
+      "gallery-secondary-button gallery-upload-return"
+    );
+  }
+
+
+  // ================================================
   // Operation controls
   // ================================================
 
@@ -946,13 +1917,32 @@ export async function renderUploadingScreen(
       readyImages
     } = state;
 
+    if (batch.rollbackStartedAt) {
+      if (canReturnToDraft(state)) {
+        controls.append(
+          createRollbackButton(state)
+        );
+      }
+
+      return controls;
+    }
+
+    if (canReturnToDraft(state)) {
+      controls.append(
+        createRollbackButton(state)
+      );
+    }
+
     if (runtime.running) {
       const pause = button(
         runtime.stopping
+
           ? "Приостановка…"
+
           : "Приостановить обработку",
+
         () => {
-          if (!canInteract()) return;
+          if (!canInteract() || !selected) return;
 
           pauseImportBatch(
             selected.id,
@@ -969,27 +1959,38 @@ export async function renderUploadingScreen(
       controls.append(pause);
 
     } else if (
-      summary.pending ||
-      summary.failed
+      !batch.sourcesReleasedAt &&
+
+      (
+        summary.pending ||
+        summary.failed
+      )
     ) {
       controls.append(
         button(
           summary.failed
+
             ? "Продолжить и повторить ошибки"
+
             : "Продолжить обработку",
+
           () => {
-            if (!canInteract()) return;
+            if (!canInteract() || !selected) return;
 
             void runImportBatch(
               selected.id,
+
               {
                 profileId,
-                retryErrors: summary.failed > 0
+
+                retryErrors:
+                  summary.failed > 0
               }
             );
 
             render(true);
           },
+
           "gallery-primary-button"
         )
       );
@@ -998,29 +1999,50 @@ export async function renderUploadingScreen(
     const eligible = readyImages.filter(
       image =>
         image.state === "active" &&
+
         !image.missing &&
+
         !image.requiresTransparencyApproval &&
-        ["queued", "failed", "uncertain",
-          "uploading", "verifying"]
-          .includes(image.status) &&
+
+        [
+          "queued",
+          "failed",
+          "uncertain",
+          "uploading",
+          "verifying"
+        ].includes(image.status) &&
+
         intents.get(image.id)?.status !== "active"
+
     ).map(image => image.id);
 
-    if (!runtime.running && eligible.length) {
+    if (
+      !runtime.running &&
+      !batch.sourcesReleasedAt &&
+      summary.complete &&
+      eligible.length
+    ) {
       const publicMode =
         batch.visibility === "public";
 
       controls.append(
         button(
           publicMode
+
             ? `Опубликовать (${eligible.length})`
+
             : `Загрузить приватно (${eligible.length})`,
+
           () => {
-            if (!canInteract()) return;
+            if (!canInteract() || !selected) return;
+
+            const id = selected.id;
 
             const message = publicMode
+
               ? `Разрешить публичную загрузку ` +
                 `${eligible.length} изображений?`
+
               : `Разрешить загрузку ` +
                 `${eligible.length} изображений ` +
                 "в приватное хранилище?";
@@ -1028,16 +2050,20 @@ export async function renderUploadingScreen(
             if (!window.confirm(message)) return;
 
             void perform(() =>
-              media.requestPublication(
+              publishImportBatch(
+                id,
+
                 eligible,
+
                 {
                   profileId,
-                  confirmed: true,
-                  retryFailed: true
+
+                  confirmed: true
                 }
               )
             );
           },
+
           "gallery-primary-button"
         )
       );
@@ -1047,6 +2073,7 @@ export async function renderUploadingScreen(
       controls.append(
         button(
           "Приостановить публикацию",
+
           () => {
             if (!canInteract()) return;
 
@@ -1065,52 +2092,80 @@ export async function renderUploadingScreen(
       image =>
         image.publicLinkAvailable &&
         image.visibility === "public"
+
     ).map(image => image.id);
 
     if (available.length) {
       controls.append(
         button(
           `Копировать ссылки (${available.length})`,
+
           () => copyLinks(available)
         )
       );
     }
 
-    if (
+    const canReleaseSources =
       summary.complete &&
+
       !runtime.running &&
-      !batch.sourcesReleasedAt
-    ) {
+
+      !batch.sourcesReleasedAt &&
+
+      summary.mediaIds.length ===
+        state.published.length &&
+
+      readyImages.every(image =>
+        image.status === "published" &&
+
+        (
+          image.visibility !== "public" ||
+          image.publicLinkAvailable
+        )
+      );
+
+    if (canReleaseSources) {
       controls.append(
         button(
           "Освободить черновик",
+
           () => {
-            if (!canInteract()) return;
+            if (!canInteract() || !selected) return;
+
+            const id = selected.id;
 
             const warning = summary.skipped
+
               ? `\nПропущено фотографий: ` +
                 `${summary.skipped}. ` +
                 "Они не были перенесены в медиатеку."
+
               : "";
 
             if (
               !window.confirm(
-                "Удалить временные файлы этого черновика? " +
-                "Готовые изображения останутся в Hosting." +
+                "Удалить временные файлы " +
+                "этого черновика? " +
+                "Готовые изображения останутся " +
+                "в Hosting." +
+
                 warning
               )
             ) return;
 
             void perform(() =>
               releaseImportSources(
-                selected.id,
+                id,
+
                 {
                   profileId,
+
                   confirmed: true
                 }
               )
             );
           },
+
           "gallery-text-button"
         )
       );
@@ -1151,20 +2206,35 @@ export async function renderUploadingScreen(
 
     const orbit = createOrbit({
       completed: remoteProgress
+
         ? state.published.length
+
         : summary.ready + summary.skipped,
 
       total: remoteProgress
+
         ? summary.mediaIds.length
+
         : summary.total,
 
       label: remoteProgress
+
         ? "Публикация"
+
         : "Подготовка фотографий",
 
       active:
-        runtime.running ||
-        (state.active.length > 0 && online)
+
+        !state.batch.rollbackStartedAt &&
+
+        (
+          runtime.running ||
+
+          (
+            state.active.length > 0 &&
+            online
+          )
+        )
     });
 
     const info = createElement("div", {
@@ -1177,19 +2247,28 @@ export async function renderUploadingScreen(
         "gallery-upload-operation-name",
         selected.name
       ),
+
       text(
         "h2",
         "gallery-section-title",
         state.title
       ),
+
       text(
         "p",
         "gallery-empty-description",
         state.description
+      ),
+
+      createSettingsSummary(
+        state.batch
       )
     );
 
-    hero.append(orbit, info);
+    hero.append(
+      orbit,
+      info
+    );
 
     fragment.append(hero);
 
@@ -1214,6 +2293,7 @@ export async function renderUploadingScreen(
           "gallery-upload-statistic-value",
           String(value)
         ),
+
         text(
           "span",
           "gallery-field-description",
@@ -1226,8 +2306,26 @@ export async function renderUploadingScreen(
 
     fragment.append(
       statistics,
+
       createBatchActions(state)
     );
+
+    if (
+      !state.batch.rollbackStartedAt &&
+      !state.batch.sourcesReleasedAt &&
+      !runtime.running &&
+      !state.publicationStarted &&
+      !canReturnToDraft(state)
+    ) {
+      fragment.append(
+        text(
+          "p",
+          "gallery-field-description",
+          "Автоматический возврат недоступен: " +
+          "проверьте зависимости и состояние изображений."
+        )
+      );
+    }
 
     if (runtime.lastError) {
       fragment.append(
@@ -1239,11 +2337,16 @@ export async function renderUploadingScreen(
       );
     }
 
-    if (copyFallback) {
+    if (
+      copyFallback &&
+      !state.batch.rollbackStartedAt
+    ) {
       const output = createElement("textarea", {
         className: "gallery-textarea",
+
         attributes: {
           readonly: "",
+
           "aria-label":
             "Подтверждённые ссылки для копирования"
         }
@@ -1260,7 +2363,10 @@ export async function renderUploadingScreen(
 
     for (const item of state.batch.items) {
       list.append(
-        createResultRow(item, state)
+        createResultRow(
+          item,
+          state
+        )
       );
     }
 
@@ -1270,6 +2376,7 @@ export async function renderUploadingScreen(
         "gallery-section-title",
         "Фотографии"
       ),
+
       list
     );
 
@@ -1287,20 +2394,33 @@ export async function renderUploadingScreen(
 
 
   // ================================================
-  // Rendering and metadata refresh
+  // Rendering
   // ================================================
 
   function render(force = false) {
     if (!isCurrent()) return;
 
+    // Never interrupt active visual inspection
+    // during ordinary metadata refresh.
+
+    if (comparisonDialog && !force) return;
+
     const signature = JSON.stringify({
       records,
+
       online,
+
       images: [...images.values()],
+
       intents: [...intents.values()],
+
       runtimes: records.map(record =>
-        getBatchRuntime(record.id, profileId)
+        getBatchRuntime(
+          record.id,
+          profileId
+        )
       ),
+
       copyFallback
     });
 
@@ -1310,14 +2430,15 @@ export async function renderUploadingScreen(
     ) return;
 
     lastSignature = signature;
-    
+
     releaseReviewResources();
-    
+
     const fragment =
       document.createDocumentFragment();
 
     if (selectedId) {
       renderDetails(fragment);
+
     } else {
       renderOverview(fragment);
     }
@@ -1344,6 +2465,11 @@ export async function renderUploadingScreen(
     );
   }
 
+
+  // ================================================
+  // Automatic verified link copying
+  // ================================================
+
   async function attemptAutoCopy() {
     if (
       autoCopyRunning ||
@@ -1352,20 +2478,29 @@ export async function renderUploadingScreen(
     ) return;
 
     const record = selected;
+
     const batch = record.batch;
+
     const summary = getBatchSummary(batch);
 
     if (
       batch.rollbackStartedAt ||
+
       batch.visibility !== "public" ||
+
       !batch.overrides.import.autoCopyAfterUpload ||
+
       batch.autoCopyAttemptedAt ||
+
       !summary.complete ||
+
       !summary.mediaIds.length ||
+
       getBatchRuntime(
         record.id,
         profileId
       ).running ||
+
       !summary.mediaIds.every(
         id => images.get(id)?.publicLinkAvailable
       )
@@ -1377,7 +2512,12 @@ export async function renderUploadingScreen(
       const result =
         await media.buildCopyContent(
           summary.mediaIds,
-          { profileId, signal }
+
+          {
+            profileId,
+
+            signal
+          }
         );
 
       if (
@@ -1386,13 +2526,12 @@ export async function renderUploadingScreen(
         !canInteract()
       ) return;
 
-      // Claim one attempt persistently before
-      // writing to the clipboard.
-
       await galleryDrafts.claimBatchAutoCopy(
         record.id,
+
         {
           profileId,
+
           expectedRevision: record.revision
         }
       );
@@ -1420,20 +2559,29 @@ export async function renderUploadingScreen(
       }
 
     } catch {
-      // A revision conflict or denied clipboard
-      // operation must not affect imported media.
+      // Clipboard and revision errors must not
+      // affect previously imported media.
 
     } finally {
       autoCopyRunning = false;
     }
   }
 
+
+  // ================================================
+  // Metadata refresh
+  // ================================================
+
   async function refreshBatch() {
-    if (!isCurrent() || loading) return;
+    if (
+      !isCurrent() ||
+      loading
+    ) return;
 
     loading = true;
 
     clearTimeout(timer);
+
     timer = null;
 
     try {
@@ -1452,12 +2600,15 @@ export async function renderUploadingScreen(
       );
 
       const nextSelected = selectedId
+
         ? nextRecords.find(
             record => record.id === selectedId
           ) ?? null
+
         : null;
 
       const nextImages = new Map();
+
       const nextIntents = new Map();
 
       if (nextSelected) {
@@ -1465,35 +2616,61 @@ export async function renderUploadingScreen(
           nextSelected.batch
         );
 
-        for (const id of summary.mediaIds) {
-          const image = await media.getImage(
-            id,
-            { profileId, signal }
-          );
+        // A rollback may have already removed
+        // some technical media records.
 
-          if (!isCurrent()) return;
+        if (!nextSelected.batch.rollbackStartedAt) {
+          for (const id of summary.mediaIds) {
+            const image = await media.getImage(
+              id,
 
-          if (image) {
-            nextImages.set(id, image);
+              {
+                profileId,
+
+                signal
+              }
+            );
+
+            if (!isCurrent()) return;
+
+            if (image) {
+              nextImages.set(
+                id,
+                image
+              );
+            }
           }
-        }
 
-        const publications =
-          await media.getPublicationStates(
-            summary.mediaIds,
-            { profileId, signal }
-          );
+          if (summary.mediaIds.length) {
+            const publications =
+              await media.getPublicationStates(
+                summary.mediaIds,
 
-        for (const intent of publications) {
-          nextIntents.set(intent.id, intent);
+                {
+                  profileId,
+
+                  signal
+                }
+              );
+
+            for (const intent of publications) {
+              nextIntents.set(
+                intent.id,
+                intent
+              );
+            }
+          }
         }
       }
 
       if (!isCurrent()) return;
 
       records = nextRecords;
+
       selected = nextSelected;
+
       images = nextImages;
+
       intents = nextIntents;
 
       online =
@@ -1531,9 +2708,18 @@ export async function renderUploadingScreen(
     visible = nextVisible === true;
 
     clearTimeout(timer);
+
     timer = null;
 
-    if (visible && isCurrent()) {
+    if (!visible) {
+      releaseReviewResources();
+
+      lastSignature = null;
+
+      return;
+    }
+
+    if (isCurrent()) {
       void refreshBatch();
     }
   }
@@ -1542,11 +2728,12 @@ export async function renderUploadingScreen(
     if (disposed) return;
 
     disposed = true;
-    
-    releaseReviewResources();
-    
+
     clearTimeout(timer);
+
     timer = null;
+
+    releaseReviewResources();
 
     signal.removeEventListener(
       "abort",
@@ -1554,15 +2741,17 @@ export async function renderUploadingScreen(
     );
 
     images.clear();
+
     intents.clear();
 
     records = [];
+
     selected = null;
 
     copyFallback = "";
 
-    // The batch and Hosting runtime belong
-    // to the operation, not the screen.
+    // Persistent batch processing and Hosting
+    // publication are independent of this screen.
   }
 
   signal.addEventListener(
@@ -1572,6 +2761,8 @@ export async function renderUploadingScreen(
   );
 
   try {
+    await galleryData.initialize();
+
     await refreshBatch();
 
     if (!isCurrent()) {
@@ -1583,28 +2774,62 @@ export async function renderUploadingScreen(
 
   } catch (error) {
     destroy();
+
     throw error;
   }
 
   return Object.freeze({
     element: root,
+
     destroy,
+
     onVisibilityChange,
+
     refreshBatch,
+
     getDiagnostics: () => ({
       version: GALLERY_UPLOADING_VERSION,
+
       profileId,
+
       selectedId,
+
       count: records.length,
+
       loading,
+
       busy,
+
       disposed,
+
+      reviewResources:
+        reviewResources.size,
+
+      comparisonOpen:
+        Boolean(comparisonDialog),
+
       runtime: selected
+
         ? getBatchRuntime(
             selected.id,
             profileId
           )
-        : null
+
+        : null,
+
+      capabilities: {
+        rollback: true,
+
+        optimizationReview: true,
+
+        lazyThumbnailLoading: true,
+
+        originalComparison: true,
+
+        guardedPublication: true,
+
+        verifiedLinkCopying: true
+      }
     })
   });
 }
