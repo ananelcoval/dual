@@ -1,6 +1,6 @@
 /* ==================================================
    DUAL. — Gallery
-   Version 1.4.0
+   Version 1.5.0
    Vintage Petrol
    ================================================== */
 
@@ -6314,4 +6314,350 @@ button:disabled {
 
 /* ==================================================
    END — UPLOADING / ORBIT
+   ================================================== */
+
+
+/* ==================================================
+   79. UPLOADING — REVIEW REFINEMENT
+   ================================================== */
+
+.gallery-app .gallery-uploading-screen,
+.gallery-app .gallery-uploading-body {
+  gap: 14px;
+}
+
+.gallery-app .gallery-upload-hero {
+  gap: 25px;
+
+  padding: 18px 23px;
+}
+
+.gallery-app .gallery-upload-hero-info {
+  gap: 5px;
+}
+
+.gallery-app .gallery-upload-hero-info
+.gallery-section-title {
+  font-size: clamp(24px, 3vw, 30px);
+}
+
+.gallery-app .gallery-upload-hero
+.gallery-orbit {
+  width: 104px;
+  height: 104px;
+}
+
+.gallery-app .gallery-upload-hero
+.gallery-orbit-number {
+  font-size: 29px;
+}
+
+.gallery-app .gallery-upload-statistic {
+  gap: 2px;
+
+  padding: 9px 5px;
+}
+
+.gallery-app .gallery-upload-statistic-value {
+  font-size: 22px;
+}
+
+.gallery-app .gallery-upload-return {
+  margin-inline-end: auto;
+}
+
+
+/* ==================================================
+   80. IMPORT SETTINGS SUMMARY
+   ================================================== */
+
+.gallery-app .gallery-upload-settings {
+  display: flex;
+  flex-direction: column;
+
+  gap: 4px;
+
+  width: 100%;
+  min-width: 0;
+
+  margin-top: 8px;
+  padding-top: 10px;
+
+  border-top: 1px solid var(--gallery-border);
+}
+
+.gallery-app .gallery-upload-settings-label {
+  color: var(--gallery-muted);
+
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.gallery-app .gallery-upload-settings-value {
+  color: var(--gallery-heading);
+
+  font-size: 12px;
+
+  line-height: 1.5;
+
+  overflow-wrap: anywhere;
+}
+
+
+/* ==================================================
+   81. COMPACT PHOTO RESULTS
+   ================================================== */
+
+.gallery-app .gallery-upload-result-list {
+  gap: 7px;
+}
+
+.gallery-app .gallery-upload-result {
+  align-items: center;
+
+  gap: 11px;
+
+  padding: 8px 12px;
+}
+
+.gallery-app .gallery-upload-result-info {
+  gap: 2px;
+}
+
+.gallery-app .gallery-upload-result-name {
+  font-size: 12px;
+}
+
+.gallery-app .gallery-upload-result-info
+.gallery-field-description {
+  font-size: 10px;
+}
+
+.gallery-app .gallery-upload-thumbnail {
+  display: flex;
+  flex: 0 0 58px;
+  align-items: center;
+  justify-content: center;
+
+  width: 58px;
+  height: 58px;
+
+  overflow: hidden;
+
+  border: 1px solid var(--gallery-border);
+  border-radius: 5px;
+
+  background: var(--gallery-background);
+  color: var(--gallery-accent);
+}
+
+.gallery-app .gallery-upload-thumbnail img {
+  display: block;
+
+  width: 100%;
+  height: 100%;
+
+  padding: 3px;
+
+  object-fit: contain;
+  object-position: center;
+}
+
+.gallery-app .gallery-upload-thumbnail
+.gallery-field-description {
+  padding: 4px;
+
+  font-size: 8px;
+  text-align: center;
+}
+
+.gallery-app .gallery-upload-result-actions
+.gallery-text-button {
+  min-height: 29px;
+
+  font-size: 11px;
+}
+
+
+/* ==================================================
+   82. ORIGINAL / PROCESSED COMPARISON
+   ================================================== */
+
+.gallery-app .gallery-comparison-dialog {
+  width: min(860px, calc(100% - 30px));
+  max-height: calc(100% - 36px);
+
+  margin: auto;
+  padding: 0;
+
+  overflow: auto;
+
+  border: 1px solid var(--gallery-border);
+  border-radius: 13px;
+
+  background: var(--gallery-sidebar-surface);
+  color: var(--gallery-text);
+
+  box-shadow:
+    0 18px 55px rgba(24, 36, 35, 0.16);
+}
+
+.gallery-app .gallery-comparison-dialog::backdrop {
+  background: rgba(24, 36, 35, 0.35);
+}
+
+.gallery-app .gallery-comparison-content {
+  display: grid;
+
+  grid-template-columns:
+    repeat(2, minmax(0, 1fr));
+
+  align-items: start;
+
+  gap: 15px;
+
+  padding: 18px;
+}
+
+.gallery-app .gallery-comparison-panel {
+  display: flex;
+  flex-direction: column;
+
+  gap: 9px;
+
+  min-width: 0;
+}
+
+.gallery-app .gallery-comparison-label {
+  color: var(--gallery-heading);
+
+  font-family: var(--gallery-font-editorial);
+
+  font-size: 24px;
+}
+
+.gallery-app .gallery-comparison-image {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 100%;
+
+  aspect-ratio: 1 / 1;
+
+  overflow: hidden;
+
+  border: 1px solid var(--gallery-border);
+  border-radius: 6px;
+
+  background-color: var(--gallery-checker-light);
+
+  background-image:
+    conic-gradient(
+      var(--gallery-checker-dark) 25%,
+      transparent 0 50%,
+      var(--gallery-checker-dark) 0 75%,
+      transparent 0
+    );
+
+  background-size: 16px 16px;
+}
+
+.gallery-app .gallery-comparison-image img {
+  display: block;
+
+  width: 100%;
+  height: 100%;
+
+  object-fit: contain;
+  object-position: center;
+}
+
+.gallery-app .gallery-comparison-panel
+.gallery-field-description {
+  text-align: center;
+
+  font-variant-numeric: tabular-nums;
+}
+
+
+/* ==================================================
+   83. REVIEW RESPONSIVENESS
+   ================================================== */
+
+@container (max-width: 600px) {
+
+  .gallery-app .gallery-upload-hero {
+    gap: 17px;
+
+    padding: 15px;
+  }
+
+  .gallery-app .gallery-upload-thumbnail {
+    flex-basis: 48px;
+
+    width: 48px;
+    height: 48px;
+  }
+
+  .gallery-app .gallery-upload-result-info {
+    flex-basis: 140px;
+  }
+
+}
+
+@container (max-width: 430px) {
+
+  .gallery-app .gallery-upload-return {
+    margin-inline-end: 0;
+  }
+
+  .gallery-app .gallery-upload-result {
+    gap: 8px;
+
+    padding: 8px;
+  }
+
+  .gallery-app .gallery-upload-settings {
+    text-align: center;
+  }
+
+  .gallery-app .gallery-upload-result-actions {
+    justify-content: flex-end;
+
+    flex-basis: 100%;
+  }
+
+}
+
+@media (max-width: 600px) {
+
+  .gallery-app .gallery-comparison-content {
+    grid-template-columns:
+      minmax(0, 1fr);
+
+    padding: 13px;
+  }
+
+  .gallery-app .gallery-comparison-label {
+    font-size: 20px;
+  }
+
+}
+
+@media (prefers-contrast: more) {
+
+  .gallery-app .gallery-upload-thumbnail,
+
+  .gallery-app .gallery-comparison-image,
+
+  .gallery-app .gallery-comparison-dialog {
+    border-color: var(--gallery-text);
+  }
+
+}
+
+
+/* ==================================================
+   END — OPTIMIZATION REVIEW
    ================================================== */
