@@ -1,7 +1,7 @@
 
 // ==================================================
 // DUAL. — Gallery Import Drafts
-// Version 1.2.0
+// Version 1.3.0
 // ==================================================
 
 import {
@@ -9,7 +9,7 @@ import {
   isValidProfile
 } from "../../core/profiles.js";
 
-export const GALLERY_DRAFTS_VERSION = "1.2.0";
+export const GALLERY_DRAFTS_VERSION = "1.3.0";
 
 const SCHEMA_VERSION = 1;
 
@@ -2663,7 +2663,19 @@ export function createGalleryDraftStore({
       current => {
 
         const batch = requireBatch(current);
+        
+        if (batch.rollbackStartedAt) {
 
+          fail(
+
+            "Выполняется возврат в черновик.",
+
+            "IMPORT_ROLLBACK_PENDING"
+
+          );
+
+        }
+        
         const item = batch.items.find(
 
           entry => entry.itemId === itemId
@@ -2832,7 +2844,19 @@ export function createGalleryDraftStore({
       (current, files) => {
 
         const batch = requireBatch(current);
+        
+        if (batch.rollbackStartedAt) {
 
+          fail(
+
+            "Выполняется возврат в черновик.",
+
+            "IMPORT_ROLLBACK_PENDING"
+
+          );
+
+        }
+        
         if (!isBatchComplete(batch)) {
 
           fail(
@@ -2934,6 +2958,156 @@ export function createGalleryDraftStore({
           new Date().toISOString();
 
         return { batch };
+
+      }
+
+    );
+
+  }
+
+  // ================================================
+  // Persistent rollback transaction
+  // ================================================
+
+  async function beginBatchRollback(
+
+    id,
+
+    {
+
+      profileId = activeProfile(),
+
+      expectedRevision,
+
+      confirmed = false
+
+    } = {}
+
+  ) {
+
+    if (confirmed !== true) {
+
+      fail(
+
+        "Возврат требует подтверждения.",
+
+        "CONFIRMATION_REQUIRED"
+
+      );
+
+    }
+
+    return mutateBatch(
+
+      id,
+
+      { profileId, expectedRevision },
+
+      current => {
+
+        const batch = requireBatch(current);
+
+        if (
+
+          batch.sourcesReleasedAt ||
+
+          batch.autoCopyAttemptedAt ||
+
+          !current.items.length
+
+        ) {
+
+          fail(
+
+            "Возврат в черновик недоступен.",
+
+            "IMPORT_ROLLBACK_UNAVAILABLE"
+
+          );
+
+        }
+
+        if (batch.rollbackStartedAt) {
+
+          return null;
+
+        }
+
+        batch.rollbackStartedAt =
+
+          new Date().toISOString();
+
+        return { batch };
+
+      }
+
+    );
+
+  }
+
+  async function finishBatchRollback(
+
+    id,
+
+    {
+
+      profileId = activeProfile(),
+
+      expectedRevision,
+
+      confirmed = false
+
+    } = {}
+
+  ) {
+
+    if (confirmed !== true) {
+
+      fail(
+
+        "Возврат требует подтверждения.",
+
+        "CONFIRMATION_REQUIRED"
+
+      );
+
+    }
+
+    return mutateBatch(
+
+      id,
+
+      { profileId, expectedRevision },
+
+      current => {
+
+        const batch = requireBatch(current);
+
+        if (
+
+          !batch.rollbackStartedAt ||
+
+          batch.sourcesReleasedAt ||
+
+          !current.items.length
+
+        ) {
+
+          fail(
+
+            "Возврат не был подготовлен.",
+
+            "IMPORT_ROLLBACK_UNAVAILABLE"
+
+          );
+
+        }
+
+        return {
+
+          batch: null
+
+        };
 
       }
 
@@ -3098,6 +3272,10 @@ export function createGalleryDraftStore({
     releaseBatchSources,
 
     claimBatchAutoCopy,
+    
+    beginBatchRollback,
+
+    finishBatchRollback,
     
     getLocalUsage,
 
