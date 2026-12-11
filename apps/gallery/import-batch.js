@@ -1,16 +1,26 @@
 
 // ==================================================
 // DUAL. — Gallery Import Batch
-// Version 1.0.0
+// Version 1.1.0
 // ==================================================
 
 import galleryDrafts from "./drafts.js";
 import galleryMedia from "./media.js";
+import galleryData from "./data.js";
 
-export const GALLERY_IMPORT_BATCH_VERSION = "1.0.0";
+import {
+  rollbackUnpublishedImport
+} from "../../engines/hosting/import-rollback.js";
+
+export const GALLERY_IMPORT_BATCH_VERSION = "1.1.0";
 
 const activeRuns = new Map();
 const recentErrors = new Map();
+
+
+// ==================================================
+// Validation
+// ==================================================
 
 function fail(message, code) {
   const error = new Error(message);
@@ -40,6 +50,8 @@ function validateProfile(profileId) {
       "INVALID_PROFILE"
     );
   }
+
+  return profileId;
 }
 
 function validateBatchId(id) {
@@ -52,15 +64,34 @@ function validateBatchId(id) {
       "INVALID_BATCH_ID"
     );
   }
+
+  return id;
 }
 
 function key(id, profileId) {
   validateProfile(profileId);
   validateBatchId(id);
+
   return `${profileId}/${id}`;
 }
 
+function requireConfirmation(confirmed) {
+  if (confirmed !== true) {
+    fail(
+      "Необходимо подтверждение.",
+      "CONFIRMATION_REQUIRED"
+    );
+  }
+}
+
+
+// ==================================================
+// Cross-tab coordination
+// ==================================================
+
 async function withBatchLock(id, operation) {
+  validateBatchId(id);
+
   if (!navigator.locks?.request) {
     fail(
       "Безопасная обработка недоступна.",
@@ -87,6 +118,11 @@ async function withBatchLock(id, operation) {
   );
 }
 
+
+// ==================================================
+// Persistent state
+// ==================================================
+
 async function requireBatch(id, profileId) {
   const record = await galleryDrafts.getDraft(
     id,
@@ -101,6 +137,22 @@ async function requireBatch(id, profileId) {
   }
 
   return record;
+}
+
+function requireProcessingAvailable(record) {
+  if (record.batch.rollbackStartedAt) {
+    fail(
+      "Сначала завершите возврат в черновик.",
+      "IMPORT_ROLLBACK_PENDING"
+    );
+  }
+
+  if (record.batch.sourcesReleasedAt) {
+    fail(
+      "Исходники операции уже освобождены.",
+      "BATCH_SOURCES_RELEASED"
+    );
+  }
 }
 
 function completed(item) {
@@ -122,21 +174,36 @@ export function getBatchSummary(batch) {
 
   return {
     total: items.length,
+
     ready: ready.length,
+
     skipped,
+
     pending: items.filter(
       item => item.state === "pending"
     ).length,
+
     duplicates: items.filter(
       item => item.state === "duplicate"
     ).length,
+
     failed: items.filter(
       item => item.state === "error"
     ).length,
+
     complete: items.every(completed),
+
+    rollbackPending:
+      Boolean(batch.rollbackStartedAt),
+
+    sourcesReleased:
+      Boolean(batch.sourcesReleasedAt),
+
     mediaIds: [...new Set(
       ready.map(item => item.resultMediaId)
+        .filter(Boolean)
     )],
+
     originalBytes: items.reduce(
       (sum, item) => sum + item.originalBytes,
       0
@@ -168,50 +235,66 @@ export async function beginImportBatch(
   validateProfile(profileId);
   validateBatchId(draftId);
 
-  const effective =
-    await galleryMedia.resolveImportContext({
-      profileId,
-      folderId,
-      visibility,
-      overrides: {
-        import: {
-          namingMode: settings.namingMode,
-          duplicatePolicy: settings.duplicatePolicy,
-          autoCopyAfterUpload:
-            settings.autoCopyAfterUpload
-        },
-        processing: {
-          mode: settings.mode,
-          preserveTransparency:
-            settings.preserveTransparency
+  return withBatchLock(draftId, async () => {
+    const effective =
+      await galleryMedia.resolveImportContext({
+        profileId,
+        folderId,
+        visibility,
+
+        overrides: {
+          import: {
+            namingMode: settings.namingMode,
+
+            duplicatePolicy:
+              settings.duplicatePolicy,
+
+            autoCopyAfterUpload:
+              settings.autoCopyAfterUpload
+          },
+
+          processing: {
+            mode: settings.mode,
+
+            preserveTransparency:
+              settings.preserveTransparency
+          }
         }
-      }
-    });
+      });
 
-  if (
-    effective.ownerScope !== ownerScope ||
-    effective.visibility !== visibility
-  ) {
-    fail(
-      "Назначение импорта изменилось.",
-      "IMPORT_DESTINATION_CHANGED"
-    );
-  }
-
-  return galleryDrafts.beginBatch(
-    draftId,
-    {
-      profileId,
-      expectedRevision: draftRevision,
-      folderId,
-      visibility,
-      ownerScope,
-      itemIds,
-      names,
-      settings: effective.settings,
-      confirmedDuplicate
+    if (
+      effective.ownerScope !== ownerScope ||
+      effective.visibility !== visibility
+    ) {
+      fail(
+        "Назначение импорта изменилось.",
+        "IMPORT_DESTINATION_CHANGED"
+      );
     }
-  );
+
+    return galleryDrafts.beginBatch(
+      draftId,
+      {
+        profileId,
+
+        expectedRevision: draftRevision,
+
+        folderId,
+
+        visibility,
+
+        ownerScope,
+
+        itemIds,
+
+        names,
+
+        settings: effective.settings,
+
+        confirmedDuplicate
+      }
+    );
+  });
 }
 
 
@@ -221,22 +304,31 @@ export async function beginImportBatch(
 
 export function getBatchRuntime(id, profileId) {
   const runtimeKey = key(id, profileId);
+
   const run = activeRuns.get(runtimeKey);
 
   return {
     running: Boolean(run),
-    stopping: run?.controller.signal.aborted === true,
-    currentItemId: run?.currentItemId ?? null,
+
+    stopping:
+      run?.controller.signal.aborted === true,
+
+    currentItemId:
+      run?.currentItemId ?? null,
+
     progress: run?.progress
       ? { ...run.progress }
       : null,
-    lastError: recentErrors.get(runtimeKey) ?? null
+
+    lastError:
+      recentErrors.get(runtimeKey) ?? null
   };
 }
 
 function rememberError(runtimeKey, error) {
   recentErrors.set(runtimeKey, {
     code: errorCode(error),
+
     message:
       error?.message ||
       "Не удалось обработать коллекцию."
@@ -272,8 +364,7 @@ async function processItem(
     );
   }
 
-  // A previously selected duplicate must retain
-  // its exact identity during recovery.
+  // Reuse an explicitly selected existing image.
 
   if (entry.choice === "reuse") {
     if (!entry.resultMediaId) {
@@ -288,9 +379,13 @@ async function processItem(
         entry.resultMediaId,
         {
           profileId: batch.profileId,
+
           folderId: batch.folderId,
+
           visibility: batch.visibility,
+
           name: entry.name,
+
           signal
         }
       );
@@ -298,13 +393,16 @@ async function processItem(
     if (attachment.archived) {
       return {
         state: "duplicate",
+
         code: "GALLERY_IMAGE_ARCHIVED"
       };
     }
 
     return {
       state: "ready",
+
       resultMediaId: entry.resultMediaId,
+
       code: attachment.alreadyAttached
         ? "ALREADY_ATTACHED"
         : "DUPLICATE_REUSED"
@@ -323,21 +421,34 @@ async function processItem(
       [source.file],
       {
         profileId: batch.profileId,
+
         folderId: batch.folderId,
+
         visibility: batch.visibility,
+
         expectedOwnerScope: batch.ownerScope,
+
         overrides,
+
         names: [entry.name],
+
         mediaIds: [entry.mediaId],
+
         confirmedDuplicate:
           entry.choice === "allow" ||
           batch.confirmedDuplicate,
+
         signal,
+
         onProgress: progress => {
           run.progress = {
             phase: progress.phase,
-            completed: progress.completed ?? 0,
-            total: progress.total ?? 1
+
+            completed:
+              progress.completed ?? 0,
+
+            total:
+              progress.total ?? 1
           };
         }
       }
@@ -355,7 +466,9 @@ async function processItem(
   if (result.skipped) {
     return {
       state: "skipped",
+
       resultMediaId: result.id ?? null,
+
       code: "DUPLICATE_SKIPPED"
     };
   }
@@ -368,7 +481,9 @@ async function processItem(
   ) {
     return {
       state: "ready",
+
       resultMediaId: result.id,
+
       code: result.reused
         ? "DUPLICATE_REUSED"
         : result.alreadyAttached
@@ -380,7 +495,9 @@ async function processItem(
   if (result.duplicate && result.id) {
     return {
       state: "duplicate",
+
       resultMediaId: result.id,
+
       code:
         result.attachmentError?.code ||
         result.code ||
@@ -390,12 +507,17 @@ async function processItem(
 
   return {
     state: "error",
-    resultMediaId: result.id ?? entry.resultMediaId,
+
+    resultMediaId:
+      result.id ?? entry.resultMediaId,
+
     code:
       result.attachmentError?.code ||
-      (result.archived
-        ? "GALLERY_IMAGE_ARCHIVED"
-        : result.code || "IMPORT_FAILED")
+      (
+        result.archived
+          ? "GALLERY_IMAGE_ARCHIVED"
+          : result.code || "IMPORT_FAILED"
+      )
   };
 }
 
@@ -412,11 +534,20 @@ async function executeBatch(
 ) {
   const signal = run.controller.signal;
 
-  let record = await requireBatch(id, profileId);
+  let record = await requireBatch(
+    id,
+    profileId
+  );
+
+  if (record.batch.rollbackStartedAt) {
+    requireProcessingAvailable(record);
+  }
 
   if (getBatchSummary(record.batch).complete) {
     return record;
   }
+
+  requireProcessingAvailable(record);
 
   checkAbort(signal);
 
@@ -434,13 +565,19 @@ async function executeBatch(
     );
   }
 
+  requireProcessingAvailable(record);
+
   const sources = new Map(
     restored.items.map(item => [item.id, item])
   );
 
-  const selected = record.batch.items.filter(item =>
-    item.state === "pending" ||
-    (retryErrors && item.state === "error")
+  const selected = record.batch.items.filter(
+    item =>
+      item.state === "pending" ||
+      (
+        retryErrors &&
+        item.state === "error"
+      )
   );
 
   for (const original of selected) {
@@ -453,7 +590,10 @@ async function executeBatch(
     if (!entry || completed(entry)) continue;
 
     run.currentItemId = entry.itemId;
-    run.progress = { phase: "staging" };
+
+    run.progress = {
+      phase: "staging"
+    };
 
     let outcome;
 
@@ -476,19 +616,24 @@ async function executeBatch(
 
       outcome = {
         state: "error",
+
         code: errorCode(error)
       };
     }
 
-    // Persist completed work even if a pause
-    // was requested immediately after processing.
+    // Preserve confirmed results even when
+    // a pause is requested immediately afterwards.
 
     record = await galleryDrafts.updateBatchItem(
       id,
+
       entry.itemId,
+
       outcome,
+
       {
         profileId,
+
         expectedRevision: record.revision
       }
     );
@@ -519,8 +664,11 @@ export function runImportBatch(
 
   const run = {
     controller: new AbortController(),
+
     currentItemId: null,
+
     progress: null,
+
     task: null
   };
 
@@ -528,12 +676,14 @@ export function runImportBatch(
 
   run.task = withBatchLock(
     id,
+
     () => executeBatch(
       id,
       profileId,
       run,
       retryErrors
     )
+
   ).catch(error => {
     if (
       !run.controller.signal.aborted &&
@@ -543,6 +693,7 @@ export function runImportBatch(
     }
 
     return null;
+
   }).finally(() => {
     if (activeRuns.get(runtimeKey) === run) {
       activeRuns.delete(runtimeKey);
@@ -583,21 +734,27 @@ export async function decideBatchDuplicate(
 ) {
   key(id, profileId);
 
+  requireConfirmation(confirmed);
+
   if (
-    confirmed !== true ||
-    !["reuse", "skip", "allow"].includes(decision)
+    !["reuse", "skip", "allow"].includes(
+      decision
+    )
   ) {
     fail(
-      "Подтвердите решение для дубликата.",
-      "CONFIRMATION_REQUIRED"
+      "Некорректное решение для дубликата.",
+      "INVALID_DUPLICATE_DECISION"
     );
   }
 
   const record = await withBatchLock(
     id,
+
     async () => {
       const current =
         await requireBatch(id, profileId);
+
+      requireProcessingAvailable(current);
 
       const entry = current.batch.items.find(
         item => item.itemId === itemId
@@ -623,20 +780,27 @@ export async function decideBatchDuplicate(
       const changes = decision === "skip"
         ? {
             state: "skipped",
+
             code: "DUPLICATE_SKIPPED"
           }
         : {
             state: "pending",
+
             choice: decision,
+
             code: null
           };
 
       return galleryDrafts.updateBatchItem(
         id,
+
         itemId,
+
         changes,
+
         {
           profileId,
+
           expectedRevision: current.revision
         }
       );
@@ -644,10 +808,330 @@ export async function decideBatchDuplicate(
   );
 
   if (decision !== "skip") {
-    void runImportBatch(id, { profileId });
+    void runImportBatch(
+      id,
+      { profileId }
+    );
   }
 
   return record;
+}
+
+
+// ==================================================
+// Publication — operation-level authorization
+// ==================================================
+
+export async function publishImportBatch(
+  id,
+  ids,
+  {
+    profileId,
+    confirmed = false
+  } = {}
+) {
+  key(id, profileId);
+
+  requireConfirmation(confirmed);
+
+  if (!Array.isArray(ids) || !ids.length) {
+    fail(
+      "Выберите фотографии для публикации.",
+      "INVALID_UPLOAD_LIST"
+    );
+  }
+
+  const requested = [...new Set(ids)];
+
+  return withBatchLock(id, async () => {
+    const record =
+      await requireBatch(id, profileId);
+
+    requireProcessingAvailable(record);
+
+    const summary =
+      getBatchSummary(record.batch);
+
+    if (!summary.complete) {
+      fail(
+        "Сначала завершите обработку коллекции.",
+        "IMPORT_BATCH_INCOMPLETE"
+      );
+    }
+
+    if (
+      requested.some(
+        mediaId =>
+          !summary.mediaIds.includes(mediaId)
+      )
+    ) {
+      fail(
+        "Изображение не входит в операцию.",
+        "INVALID_UPLOAD_LIST"
+      );
+    }
+
+    return galleryMedia.requestPublication(
+      requested,
+      {
+        profileId,
+
+        confirmed: true,
+
+        retryFailed: true
+      }
+    );
+  });
+}
+
+
+// ==================================================
+// Rollback eligibility
+// ==================================================
+
+function getOwnedMediaIds(batch) {
+  return new Set(
+    batch.items.map(
+      item => item.mediaId
+    )
+  );
+}
+
+function requireRollbackAvailable(record) {
+  const batch = record.batch;
+
+  if (
+    batch.sourcesReleasedAt ||
+    batch.autoCopyAttemptedAt ||
+    !record.items.length
+  ) {
+    fail(
+      "Возврат в черновик недоступен.",
+      "IMPORT_ROLLBACK_UNAVAILABLE"
+    );
+  }
+
+  const ownedIds = getOwnedMediaIds(batch);
+
+  // Existing images may belong to independent
+  // imports. Do not modify their organization
+  // without an explicit attachment history.
+
+  const reusedExternalImage = batch.items.some(
+    item =>
+      item.resultMediaId &&
+      !ownedIds.has(item.resultMediaId) &&
+      (
+        item.state === "ready" ||
+        item.choice === "reuse" ||
+        item.code === "DUPLICATE_REUSED"
+      )
+  );
+
+  if (reusedExternalImage) {
+    fail(
+      "Операция использует существующие изображения. " +
+      "Безопасный автоматический возврат недоступен.",
+      "IMPORT_ROLLBACK_REUSED_MEDIA"
+    );
+  }
+}
+
+async function verifyOtherBatches(record) {
+  const ownedIds =
+    getOwnedMediaIds(record.batch);
+
+  for (const profileId of [
+    "ananel",
+    "milena"
+  ]) {
+    const records =
+      await galleryDrafts.listDrafts({
+        profileId
+      });
+
+    for (const other of records) {
+      if (
+        other.id === record.id ||
+        !other.batch
+      ) {
+        continue;
+      }
+
+      if (
+        other.batch.items.some(item =>
+          ownedIds.has(item.mediaId) ||
+          ownedIds.has(item.resultMediaId)
+        )
+      ) {
+        fail(
+          "Изображение используется другой операцией импорта.",
+          "IMPORT_ROLLBACK_DEPENDENCIES"
+        );
+      }
+    }
+  }
+}
+
+
+// ==================================================
+// Return to editable draft
+// ==================================================
+
+export async function returnImportToDraft(
+  id,
+  {
+    profileId,
+    confirmed = false
+  } = {}
+) {
+  const runtimeKey = key(id, profileId);
+
+  requireConfirmation(confirmed);
+
+  if (activeRuns.has(runtimeKey)) {
+    fail(
+      "Сначала приостановите обработку.",
+      "IMPORT_BATCH_RUNNING"
+    );
+  }
+
+  return withBatchLock(id, async () => {
+    let record =
+      await requireBatch(id, profileId);
+
+    requireRollbackAvailable(record);
+
+    // Read and validate all originals before
+    // modifying the technical import records.
+
+    const restored =
+      await galleryDrafts.loadDraft(
+        id,
+        { profileId }
+      );
+
+    record = restored.draft;
+
+    requireRollbackAvailable(record);
+
+    const batch = record.batch;
+
+    const sources = new Map(
+      restored.items.map(item => [
+        item.id,
+        item
+      ])
+    );
+
+    const entries = [];
+
+    const organizationEntries = [];
+
+    for (const item of batch.items) {
+      const source = sources.get(
+        item.itemId
+      );
+
+      if (
+        !(source?.file instanceof Blob) ||
+        source.file.size !== item.originalBytes
+      ) {
+        fail(
+          "Исходник недоступен. Возврат отменён.",
+          "BATCH_SOURCE_MISSING"
+        );
+      }
+
+      entries.push({
+        id: item.mediaId,
+
+        original: source.file,
+
+        ownerScope: batch.ownerScope,
+
+        visibility: batch.visibility
+      });
+
+      organizationEntries.push({
+        id: item.mediaId,
+
+        ownerScope: batch.ownerScope,
+
+        folderId: batch.folderId,
+
+        name: item.name,
+
+        createdAfter: batch.createdAt
+      });
+    }
+
+    // The Hosting lock protects the rollback
+    // against concurrent publication requests.
+
+    const result =
+      await rollbackUnpublishedImport(
+        entries,
+        {
+          confirmed: true,
+
+          beforeRemoval: async () => {
+            await verifyOtherBatches(record);
+
+            await galleryData.initialize();
+
+            // Preserve the rollback marker
+            // before changing separate stores.
+
+            record =
+              await galleryDrafts.beginBatchRollback(
+                id,
+                {
+                  profileId,
+
+                  expectedRevision:
+                    record.revision,
+
+                  confirmed: true
+                }
+              );
+
+            // Remove only organization records
+            // belonging to this import.
+
+            await galleryData.detachUnpublishedImport(
+              organizationEntries,
+              {
+                profileId,
+
+                confirmed: true
+              }
+            );
+          },
+
+          afterRemoval: async () => {
+            // Unlock only after Hosting has
+            // verified the complete removal.
+
+            return galleryDrafts.finishBatchRollback(
+              id,
+              {
+                profileId,
+
+                expectedRevision:
+                  record.revision,
+
+                confirmed: true
+              }
+            );
+          }
+        }
+      );
+
+    recentErrors.delete(runtimeKey);
+
+    return result;
+  });
 }
 
 
@@ -664,16 +1148,22 @@ export async function releaseImportSources(
 ) {
   key(id, profileId);
 
-  if (confirmed !== true) {
-    fail(
-      "Необходимо подтверждение.",
-      "CONFIRMATION_REQUIRED"
-    );
-  }
+  requireConfirmation(confirmed);
 
   return withBatchLock(id, async () => {
     const record =
       await requireBatch(id, profileId);
+
+    if (record.batch.rollbackStartedAt) {
+      fail(
+        "Выполняется возврат в черновик.",
+        "IMPORT_ROLLBACK_PENDING"
+      );
+    }
+
+    if (record.batch.sourcesReleasedAt) {
+      return record;
+    }
 
     const summary =
       getBatchSummary(record.batch);
@@ -685,8 +1175,8 @@ export async function releaseImportSources(
       );
     }
 
-    // Do not release temporary originals if the
-    // resulting Gallery records are unavailable.
+    // Do not release draft originals while
+    // results are available only locally.
 
     for (const mediaId of summary.mediaIds) {
       const image = await galleryMedia.getImage(
@@ -697,11 +1187,22 @@ export async function releaseImportSources(
       if (
         !image ||
         image.missing ||
-        !image.processed
+        !image.processed ||
+        image.status !== "published"
       ) {
         fail(
-          "Результат импорта недоступен. Исходники сохранены.",
-          "BATCH_RESULT_MISSING"
+          "Публикация не завершена. Исходники сохранены.",
+          "BATCH_PUBLICATION_INCOMPLETE"
+        );
+      }
+
+      if (
+        image.visibility === "public" &&
+        !image.publicLinkAvailable
+      ) {
+        fail(
+          "Публичная ссылка не подтверждена.",
+          "VERIFIED_PUBLIC_LINK_REQUIRED"
         );
       }
     }
@@ -710,19 +1211,38 @@ export async function releaseImportSources(
       id,
       {
         profileId,
+
         expectedRevision: record.revision,
+
         confirmed: true
       }
     );
   });
 }
 
+
+// ==================================================
+// Public interface
+// ==================================================
+
 export default Object.freeze({
+  version: GALLERY_IMPORT_BATCH_VERSION,
+
   beginImportBatch,
+
   getBatchSummary,
+
   getBatchRuntime,
+
   runImportBatch,
+
   pauseImportBatch,
+
   decideBatchDuplicate,
+
+  publishImportBatch,
+
+  returnImportToDraft,
+
   releaseImportSources
 });
