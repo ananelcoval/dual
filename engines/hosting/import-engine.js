@@ -2,7 +2,7 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Import Engine
-   Version 1.3.0
+   Version 1.4.0
 ================================================== */
 
 import {
@@ -39,7 +39,7 @@ import {
   createDuplicateDetector
 } from "./duplicates.js";
 
-export const IMPORT_ENGINE_VERSION = "1.3.0";
+export const IMPORT_ENGINE_VERSION = "1.4.0";
 
 function fail(message, code) {
 
@@ -121,6 +121,7 @@ export function createImportEngine({
      Save original before processing
   ============================================== */
 
+
   async function stageFile(
 
     file,
@@ -138,6 +139,8 @@ export function createImportEngine({
       allowOpaque = false,
 
       preferredStorageId = null,
+
+      mediaId = undefined,
 
       signal
 
@@ -158,8 +161,11 @@ export function createImportEngine({
     ) {
 
       fail(
+
         "Недопустимый размер файла.",
+
         "INVALID_IMAGE_SIZE"
+
       );
 
     }
@@ -176,35 +182,213 @@ export function createImportEngine({
 
       .trim() || originalName;
 
-    let record = await queue.createUploadJob({
+    const owner = normalizeMediaOwnerScope(ownerScope);
 
-      name,
+    let record = mediaId
 
-      originalName,
+      ? await queue.getUploadJob(mediaId)
 
-      visibility,
+      : null;
 
-      ownerScope: normalizeMediaOwnerScope(ownerScope),
+    let originalSaved = false;
 
-      mode,
+    if (record) {
 
-      requireTransparency,
+      const job = record.job;
 
-      allowOpaque,
+      if (
 
-      preferredStorageId
+        job.visibility !== visibility ||
 
-    });
+        normalizeMediaOwnerScope(job.ownerScope) !== owner ||
+
+        job.mode !== mode ||
+
+        job.requireTransparency !== requireTransparency ||
+
+        job.preferredStorageId !== preferredStorageId ||
+
+        job.originalName !== originalName
+
+      ) {
+
+        fail(
+
+          "Параметры сохранённой операции не совпадают.",
+
+          "IMPORT_IDENTITY_CONFLICT"
+
+        );
+
+      }
+
+      const originalHash =
+
+        await calculateImageHash(file);
+
+      const registered =
+
+        await media.getMediaRecord(mediaId);
+
+      const local =
+
+        await files.getLocalMedia(mediaId);
+
+      if (
+
+        registered &&
+
+        (
+
+          registered.media.original?.sha256 !== originalHash ||
+
+          registered.media.visibility !== visibility ||
+
+          normalizeMediaOwnerScope(
+
+            registered.media.ownerScope
+
+          ) !== owner
+
+        )
+
+      ) {
+
+        fail(
+
+          "Изображение относится к другой операции.",
+
+          "IMPORT_IDENTITY_CONFLICT"
+
+        );
+
+      }
+
+      if (local?.original) {
+
+        if (
+
+          local.originalHash !== originalHash ||
+
+          await calculateImageHash(local.original) !==
+
+            originalHash
+
+        ) {
+
+          fail(
+
+            "Содержимое исходного файла не совпадает.",
+
+            "ORIGINAL_HASH_MISMATCH"
+
+          );
+
+        }
+
+        originalSaved = true;
+
+      }
+
+      if (job.phase === UPLOAD_PHASE.PREPARED) {
+
+        return record;
+
+      }
+
+      if (
+
+        !originalSaved &&
+
+        (
+
+          registered ||
+
+          local ||
+
+          job.phase !== UPLOAD_PHASE.AWAITING_FILE
+
+        )
+
+      ) {
+
+        fail(
+
+          "Сохранённый оригинал недоступен.",
+
+          "ORIGINAL_FILE_MISSING"
+
+        );
+
+      }
+
+    } else {
+
+      if (
+
+        mediaId &&
+
+        (
+
+          await media.getMediaRecord(mediaId) ||
+
+          await files.getLocalMedia(mediaId)
+
+        )
+
+      ) {
+
+        fail(
+
+          "Идентификатор изображения уже используется.",
+
+          "IMPORT_IDENTITY_CONFLICT"
+
+        );
+
+      }
+
+      checkAbort(signal);
+
+      record = await queue.createUploadJob({
+
+        ...(mediaId ? { id: mediaId } : {}),
+
+        name,
+
+        originalName,
+
+        visibility,
+
+        ownerScope: owner,
+
+        mode,
+
+        requireTransparency,
+
+        allowOpaque,
+
+        preferredStorageId
+
+      });
+
+    }
 
     try {
 
-      await files.stageOriginal(
+      checkAbort(signal);
 
-        record.job.id,
+      if (!originalSaved) {
 
-        file
+        await files.stageOriginal(
 
-      );
+          record.job.id,
+
+          file
+
+        );
+
+      }
 
       record = await update(record, {
 
@@ -299,13 +483,62 @@ export function createImportEngine({
 
     try {
 
+
+      let record = await media.getMediaRecord(id);
+
+      // A completed remote publication does not
+      // require the original to remain cached.
+
+      if (
+
+        job.job.phase === UPLOAD_PHASE.PREPARED &&
+
+        record?.media.status === "published" &&
+
+        record.media.processed &&
+
+        record.media.destination?.verifiedAt &&
+
+        record.media.visibility === job.job.visibility &&
+
+        normalizeMediaOwnerScope(
+
+          record.media.ownerScope
+
+        ) === normalizeMediaOwnerScope(
+
+          job.job.ownerScope
+
+        )
+
+      ) {
+
+        return {
+
+          id,
+
+          job,
+
+          media: record,
+
+          ready: true,
+
+          recovered: true
+
+        };
+
+      }
+
       let local = await files.getLocalMedia(id);
 
       if (!local?.original) {
 
         fail(
+
           "Исходный файл не сохранён.",
+
           "ORIGINAL_FILE_MISSING"
+
         );
 
       }
@@ -319,8 +552,6 @@ export function createImportEngine({
         });
 
       }
-
-      let record = await media.getMediaRecord(id);
 
       if (
 
@@ -611,7 +842,9 @@ export function createImportEngine({
       signal,
 
       duplicatePolicy = defaultDuplicatePolicy,
-
+       
+      mediaIds = null,
+       
       onProgress = () => {}
 
     } = {}
@@ -621,7 +854,41 @@ export function createImportEngine({
     return lock(async () => {
 
       const items = Array.from(input || []);
+       
+      if (
 
+        mediaIds !== null &&
+
+        (
+
+          !Array.isArray(mediaIds) ||
+
+          mediaIds.length !== items.length ||
+
+          new Set(mediaIds).size !== mediaIds.length ||
+
+          mediaIds.some(id =>
+
+            typeof id !== "string" ||
+
+            !/^media-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id)
+
+          )
+
+        )
+
+      ) {
+
+        fail(
+
+          "Некорректные идентификаторы импорта.",
+
+          "INVALID_IMPORT_IDENTITIES"
+
+        );
+
+      }
+       
       const staged = [];
 
       const results = [];
@@ -650,7 +917,71 @@ export function createImportEngine({
 
         try {
 
-          if (duplicatePolicy === "report") {
+
+          // A known identity must be recovered before
+          // ordinary duplicate detection.
+
+          if (
+
+            mediaIds &&
+
+            await queue.getUploadJob(mediaIds[index])
+
+          ) {
+
+            const record = await stageFile(
+
+              items[index],
+
+              {
+
+                visibility,
+
+                ownerScope: owner,
+
+                mode,
+
+                requireTransparency,
+
+                allowOpaque,
+
+                preferredStorageId,
+
+                mediaId: mediaIds[index],
+
+                signal
+
+              }
+
+            );
+
+            staged.push({
+
+              index,
+
+              id: record.job.id
+
+            });
+
+            if (
+
+              record.job.phase !==
+
+                UPLOAD_PHASE.AWAITING_FILE
+
+            ) {
+
+              seen.set(
+
+                await calculateImageHash(items[index]),
+
+                { id: record.job.id }
+
+              );
+
+            }
+
+          } else if (duplicatePolicy === "report") {
 
             const inspection = await detector.inspectFile(
 
@@ -738,6 +1069,8 @@ export function createImportEngine({
 
                 preferredStorageId,
 
+                mediaId: mediaIds?.[index],
+
                 signal
 
               }
@@ -781,6 +1114,8 @@ export function createImportEngine({
                 allowOpaque,
 
                 preferredStorageId,
+
+                mediaId: mediaIds?.[index],
 
                 signal
 
