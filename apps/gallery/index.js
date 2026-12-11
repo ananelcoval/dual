@@ -1,6 +1,6 @@
 // ==================================================
 // DUAL. — Gallery Application
-// Version 1.3.1
+// Version 1.4.0
 // ==================================================
 
 import galleryData from "./data.js";
@@ -22,6 +22,12 @@ import renderDraftListScreen from "./draft-list.js";
 
 import renderUploadingScreen from "./uploading.js";
 
+import renderCollectionScreen, {
+
+  createMediaCollection
+
+} from "./collections.js";
+
 import {
   getActiveProfileId,
   isValidProfile
@@ -38,7 +44,7 @@ import {
 // Configuration
 // ==================================================
 
-export const GALLERY_VERSION = "1.3.1";
+export const GALLERY_VERSION = "1.4.0";
 
 export const GALLERY_APP_ID = "gallery";
 
@@ -1013,7 +1019,25 @@ registerGalleryScreen(
   renderUploadingScreen
 
 );
+for (const route of [
 
+  GALLERY_ROUTES.ALL,
+
+  GALLERY_ROUTES.FAVORITES,
+
+  GALLERY_ROUTES.UNFILED
+
+]) {
+
+  registerGalleryScreen(
+
+    route,
+
+    renderCollectionScreen
+
+  );
+
+}
 // ==================================================
 // Application stylesheet
 // ==================================================
@@ -1030,7 +1054,7 @@ function loadStylesheet() {
 
     const url = new URL(
 
-      "./styles.css?v=1.5.0",
+      "./styles.css?v=1.6.0",
 
       import.meta.url
 
@@ -3966,7 +3990,13 @@ export async function mount(context) {
   // Folder screen
   // ==================================================
 
-  function renderFolderScreen(navigation) {
+  async function renderFolderScreen(
+
+    navigation,
+
+    screenContext
+
+  ) {
 
     const folderId =
 
@@ -4296,20 +4326,10 @@ export async function mount(context) {
     root.append(section);
 
 
+
     // ----------------------------------------------
-    // Images
-    //
-    // Actual photo rendering will be connected
-    // through the shared media collection screen.
+    // Shared image collection
     // ----------------------------------------------
-
-    const images = galleryData.getFolderImages(
-
-      folderId,
-
-      { profileId }
-
-    );
 
     const mediaSection = createElement("section", {
 
@@ -4331,93 +4351,45 @@ export async function mount(context) {
 
     );
 
-    if (!images.length) {
+    const collection = createMediaCollection(
 
-      const empty = createElement("div", {
+      screenContext,
 
-        className: "gallery-empty-state"
+      { embedded: true }
 
-      });
+    );
 
-      const icon = createElement("span", {
-
-        className: "gallery-empty-icon"
-
-      });
-
-      icon.append(
-
-        createIcon("gallery", { size: 27 })
-
-      );
-
-      empty.append(
-
-        icon,
-
-        text(
-
-          "h3",
-
-          "gallery-empty-title",
-
-          "Пока нет изображений"
-
-        ),
-
-        text(
-
-          "p",
-
-          "gallery-empty-description",
-
-          "Добавьте фотографии в эту папку."
-
-        ),
-
-        makeButton({
-
-          label: "Добавить фото",
-
-          icon: "plus",
-
-          className: "gallery-secondary-button",
-
-          onClick: () => navigate(
-
-            "import",
-
-            { folderId }
-
-          )
-
-        })
-
-      );
-
-      mediaSection.append(empty);
-
-    } else {
-
-      mediaSection.append(
-
-        text(
-
-          "p",
-
-          "gallery-empty-description",
-
-          `Изображений: ${images.length}. Интерфейс просмотра находится в разработке.`
-
-        )
-
-      );
-
-    }
+    mediaSection.append(collection.element);
 
     root.append(mediaSection);
 
-    return root;
+    try {
+
+      await collection.ready;
+
+    } catch (error) {
+
+      collection.destroy();
+
+      throw error;
+
+    }
+
+    return Object.freeze({
+
+      element: root,
+
+      destroy: collection.destroy,
+
+      onVisibilityChange:
+
+        collection.onVisibilityChange,
+
+      getDiagnostics:
+
+        collection.getDiagnostics
+
+    });
 
   }
 
@@ -4675,7 +4647,13 @@ export async function mount(context) {
 
           : navigation.route === "folder"
 
-            ? renderFolderScreen(navigation)
+            ? await renderFolderScreen(
+
+                navigation,
+
+                screenContext
+
+              )
 
             : renderPendingScreen(navigation);
 
