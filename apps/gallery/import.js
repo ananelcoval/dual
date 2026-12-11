@@ -1,7 +1,7 @@
 
 // ==================================================
 // DUAL. — Gallery Import
-// Version 1.2.0
+// Version 1.2.1
 // ==================================================
 
 import {
@@ -11,7 +11,7 @@ import {
 
 import galleryDrafts from "./drafts.js";
 
-export const GALLERY_IMPORT_VERSION = "1.2.0";
+export const GALLERY_IMPORT_VERSION = "1.2.1";
 
 const MAX_INPUT_BYTES = 30 * 1024 * 1024;
 
@@ -2399,7 +2399,9 @@ export async function renderImportScreen(context) {
 
     if (
 
-      disposed ||
+      !isCurrent() ||
+
+      !visible ||
 
       saving ||
 
@@ -2421,6 +2423,46 @@ export async function renderImportScreen(context) {
 
     const payload = selection.getPayload();
 
+    if (!draft || !payload.total) {
+
+      fail(
+
+        "Нет сохранённых фотографий для обработки.",
+
+        "EMPTY_IMPORT_DRAFT"
+
+      );
+
+    }
+
+    const itemIds = selection.getItems().map(
+
+      item => item.id
+
+    );
+
+    if (
+
+      draft.items.length !== itemIds.length ||
+
+      !draft.items.every(
+
+        (item, index) => item.id === itemIds[index]
+
+      )
+
+    ) {
+
+      fail(
+
+        "Коллекция не соответствует сохранённому черновику.",
+
+        "IMPORT_DRAFT_MISMATCH"
+
+      );
+
+    }
+    
     const useCustomNames =
 
       effectiveContext.settings.namingMode ===
