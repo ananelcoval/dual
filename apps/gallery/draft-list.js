@@ -1,7 +1,7 @@
 
 // ==================================================
 // DUAL. — Gallery Draft List
-// Version 1.1.0
+// Version 1.2.0
 // ==================================================
 
 import galleryDrafts from "./drafts.js";
@@ -11,7 +11,7 @@ import {
   createIcon
 } from "../../ui/dom.js";
 
-export const GALLERY_DRAFT_LIST_VERSION = "1.1.0";
+export const GALLERY_DRAFT_LIST_VERSION = "1.2.0";
 
 
 // ==================================================
@@ -468,18 +468,25 @@ export async function renderDraftListScreen(context) {
 
     if (!canInteract()) return;
 
-    // The import controller restores its destination
-    // from the persisted draft itself.
+    if (draft.batch) {
+
+      context.navigate(
+
+        "uploading",
+
+        { batchId: draft.id }
+
+      );
+
+      return;
+
+    }
 
     context.navigate(
 
       "import",
 
-      {
-
-        draftId: draft.id
-
-      }
+      { draftId: draft.id }
 
     );
 
@@ -964,7 +971,11 @@ export async function renderDraftListScreen(context) {
 
         "aria-label":
 
-          `Переименовать ${draft.name}`
+          draft.batch
+
+            ? `Открыть операцию ${draft.name}`
+
+            : `Переименовать ${draft.name}`
 
       }
 
@@ -973,7 +984,15 @@ export async function renderDraftListScreen(context) {
     title.addEventListener("click", () => {
 
       if (!canInteract()) return;
+      
+      if (draft.batch) {
 
+        openDraft(draft);
+
+        return;
+
+      }
+      
       const input = createElement("input", {
 
         className:
@@ -1102,7 +1121,9 @@ export async function renderDraftListScreen(context) {
 
       `${draft.fileCount} фото · ` +
 
-      formatBytes(draft.totalBytes)
+      formatBytes(draft.totalBytes) +
+
+      (draft.batch ? " · В очереди обработки" : "")
 
     );
 
@@ -1146,37 +1167,50 @@ export async function renderDraftListScreen(context) {
 
     });
 
+
     actions.append(
 
       button({
 
-        label: "Продолжить",
+        label: draft.batch
+
+          ? "Открыть очередь"
+
+          : "Продолжить",
 
         className: "gallery-primary-button",
 
         onClick: () => openDraft(draft)
 
-      }),
-
-      button({
-
-        label: "Удалить черновик",
-
-        icon: "trash",
-
-        className:
-
-          "gallery-icon-button gallery-draft-delete",
-
-        onClick: () => {
-
-          void removeDraft(draft);
-
-        }
-
       })
 
     );
+
+    if (!draft.batch) {
+
+      actions.append(
+
+        button({
+
+          label: "Удалить черновик",
+
+          icon: "trash",
+
+          className:
+
+            "gallery-icon-button gallery-draft-delete",
+
+          onClick: () => {
+
+            void removeDraft(draft);
+
+          }
+
+        })
+
+      );
+
+    }
 
     card.append(
 
@@ -1365,7 +1399,11 @@ export async function renderDraftListScreen(context) {
 
       records = result.filter(
 
-        item => item.profileId === profileId
+        item =>
+
+          item.profileId === profileId &&
+
+          !item.batch?.sourcesReleasedAt
 
       );
 
