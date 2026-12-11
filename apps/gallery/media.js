@@ -1,7 +1,7 @@
 
 // ==================================================
 // DUAL. — Gallery Media Integration
-// Version 1.0.0
+// Version 1.1.0
 // ==================================================
 
 import galleryData from "./data.js";
@@ -15,7 +15,7 @@ import {
   isValidProfile
 } from "../../core/profiles.js";
 
-export const GALLERY_MEDIA_VERSION = "1.0.0";
+export const GALLERY_MEDIA_VERSION = "1.1.0";
 
 const MEDIA_ID_PATTERN =
   /^media-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
@@ -1170,7 +1170,11 @@ export function createGalleryMedia({
       confirmedDuplicate = false,
 
       preferredStorageId = null,
+      
+      mediaIds = null,
 
+      expectedOwnerScope = null,
+      
       signal,
 
       onProgress
@@ -1201,7 +1205,25 @@ export function createGalleryMedia({
       overrides
 
     });
+    
+    if (
 
+      expectedOwnerScope !== null &&
+
+      context.ownerScope !== expectedOwnerScope
+
+    ) {
+
+      fail(
+
+        "Принадлежность папки изменилась.",
+
+        "IMPORT_OWNER_CHANGED"
+
+      );
+
+    }
+    
     const policy = context.settings.duplicatePolicy;
 
     const customNames = files.map((_, index) =>
@@ -1238,7 +1260,9 @@ export function createGalleryMedia({
         allowOpaque: false,
 
         preferredStorageId,
-
+        
+        mediaIds,
+        
         duplicatePolicy:
 
           policy === "allow"
@@ -1942,6 +1966,98 @@ export function createGalleryMedia({
 
 
   // ================================================
+  // Publication state for selected Gallery media
+  // ================================================
+
+  async function getPublicationStates(
+
+    ids,
+
+    {
+
+      profileId = activeProfile(),
+
+      signal
+
+    } = {}
+
+  ) {
+
+    await initialize(profileId);
+
+    const selected = normalizeIds(ids);
+
+    const allowed = new Set();
+
+    for (const id of selected) {
+
+      checkAbort(signal);
+
+      const organization = data.getImage(
+
+        id,
+
+        profileId
+
+      );
+
+      if (!organization) continue;
+
+      const record = await service.getMedia(
+
+        id,
+
+        { scope: profileId }
+
+      );
+
+      if (!record) continue;
+
+      verifyOwnership(
+
+        organization,
+
+        record.media,
+
+        profileId
+
+      );
+
+      allowed.add(id);
+
+    }
+
+    if (!allowed.size) return [];
+
+    const records =
+
+      await service.listPublicationIntents();
+
+    checkAbort(signal);
+
+    return records.filter(record =>
+
+      allowed.has(record.intent.id)
+
+    ).map(({ intent }) => ({
+
+      id: intent.id,
+
+      status: intent.status,
+
+      failures: intent.failures,
+
+      nextAttemptAt: intent.nextAttemptAt,
+
+      lastError: intent.lastError,
+
+      updatedAt: intent.updatedAt
+
+    }));
+
+  }
+
+  // ================================================
   // Verified public links
   // ================================================
 
@@ -2342,7 +2458,9 @@ export function createGalleryMedia({
     requestPublication,
 
     pausePublications,
-
+    
+    getPublicationStates,
+    
     getPublicLink,
 
     buildCopyContent,
