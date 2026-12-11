@@ -1,6 +1,6 @@
 // ==================================================
 // DUAL. — Gallery Application
-// Version 1.3.0
+// Version 1.3.1
 // ==================================================
 
 import galleryData from "./data.js";
@@ -38,7 +38,7 @@ import {
 // Configuration
 // ==================================================
 
-export const GALLERY_VERSION = "1.3.0";
+export const GALLERY_VERSION = "1.3.1";
 
 export const GALLERY_APP_ID = "gallery";
 
@@ -1030,7 +1030,7 @@ function loadStylesheet() {
 
     const url = new URL(
 
-      "./styles.css?v=1.4.0",
+      "./styles.css?v=1.5.0",
 
       import.meta.url
 
