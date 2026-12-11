@@ -1310,7 +1310,9 @@ export async function renderUploadingScreen(
     ) return;
 
     lastSignature = signature;
-
+    
+    releaseReviewResources();
+    
     const fragment =
       document.createDocumentFragment();
 
@@ -1354,6 +1356,7 @@ export async function renderUploadingScreen(
     const summary = getBatchSummary(batch);
 
     if (
+      batch.rollbackStartedAt ||
       batch.visibility !== "public" ||
       !batch.overrides.import.autoCopyAfterUpload ||
       batch.autoCopyAttemptedAt ||
@@ -1539,7 +1542,9 @@ export async function renderUploadingScreen(
     if (disposed) return;
 
     disposed = true;
-
+    
+    releaseReviewResources();
+    
     clearTimeout(timer);
     timer = null;
 
