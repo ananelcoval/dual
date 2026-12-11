@@ -1,6 +1,6 @@
 /* ==================================================
    DUAL. — Gallery
-   Version 1.3.0
+   Version 1.4.0
    Vintage Petrol
    ================================================== */
 
@@ -5746,3 +5746,572 @@ button:disabled {
   }
 
 }
+
+
+/* ==================================================
+   71. IMPORT — PROCESSING ACTION
+   ================================================== */
+
+.gallery-app .gallery-import-start {
+  margin-inline-start: auto;
+}
+
+.gallery-app .gallery-import-screen
+> .gallery-screen-heading-row
+> .gallery-screen-title {
+  flex: 1 1 auto;
+}
+
+
+/* ==================================================
+   72. UPLOADING — SCREEN COMPOSITION
+   ================================================== */
+
+.gallery-app .gallery-uploading-screen,
+.gallery-app .gallery-uploading-body {
+  display: flex;
+  flex-direction: column;
+
+  gap: 18px;
+
+  width: 100%;
+  min-width: 0;
+}
+
+.gallery-app .gallery-uploading-screen
+> .gallery-screen-heading-row {
+  margin-bottom: 0;
+}
+
+.gallery-app .gallery-uploading-screen
+> .gallery-screen-heading-row
+.gallery-screen-title {
+  font-size: clamp(30px, 3.5vw, 38px);
+}
+
+.gallery-app .gallery-upload-hero {
+  display: flex;
+  align-items: center;
+
+  gap: clamp(20px, 4vw, 42px);
+
+  min-width: 0;
+
+  padding: clamp(20px, 3vw, 32px);
+
+  border: 1px solid var(--gallery-border);
+  border-radius: 13px;
+
+  background: var(--gallery-surface);
+}
+
+.gallery-app .gallery-upload-hero-info {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+
+  gap: 8px;
+
+  min-width: 0;
+}
+
+.gallery-app .gallery-upload-hero-info
+.gallery-section-title {
+  font-size: clamp(25px, 3vw, 35px);
+}
+
+.gallery-app .gallery-upload-operation-name {
+  color: var(--gallery-muted);
+
+  font-size: 11px;
+
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+
+/* ==================================================
+   73. ORBIT — PROGRESS
+   ================================================== */
+
+.gallery-app .gallery-orbit {
+  position: relative;
+
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+
+  width: 128px;
+  height: 128px;
+
+  color: var(--gallery-accent);
+}
+
+.gallery-app .gallery-orbit > svg {
+  display: block;
+
+  width: 100%;
+  height: 100%;
+
+  overflow: visible;
+}
+
+.gallery-app .gallery-orbit-track,
+.gallery-app .gallery-orbit-progress {
+  fill: none;
+
+  stroke-width: 3px;
+}
+
+.gallery-app .gallery-orbit-track {
+  stroke: var(--gallery-border);
+}
+
+.gallery-app .gallery-orbit-progress {
+  stroke: var(--gallery-accent);
+  stroke-linecap: round;
+
+  transform: rotate(-90deg);
+  transform-origin: 64px 64px;
+
+  transition:
+    stroke-dashoffset 220ms ease;
+}
+
+.gallery-app .gallery-orbit-center {
+  position: absolute;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  inset: 0;
+
+  gap: 2px;
+
+  pointer-events: none;
+}
+
+.gallery-app .gallery-orbit-number {
+  color: var(--gallery-heading);
+
+  font-family: var(--gallery-font-editorial);
+  font-size: 33px;
+
+  line-height: 1.05;
+  letter-spacing: -0.05em;
+
+  font-variant-numeric: tabular-nums;
+}
+
+.gallery-app .gallery-orbit-count {
+  color: var(--gallery-muted);
+
+  font-size: 10px;
+
+  font-variant-numeric: tabular-nums;
+}
+
+.gallery-app
+.gallery-orbit[data-active="true"]::after {
+  content: "";
+
+  position: absolute;
+  inset: 1px;
+
+  border: 1px solid transparent;
+  border-top-color: var(--gallery-accent);
+  border-radius: 50%;
+
+  opacity: 0.65;
+
+  animation:
+    gallery-orbit-rotation 3s linear infinite;
+
+  pointer-events: none;
+}
+
+@keyframes gallery-orbit-rotation {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+
+/* ==================================================
+   74. IMPORT STATISTICS AND ACTIONS
+   ================================================== */
+
+.gallery-app .gallery-upload-statistics {
+  display: grid;
+
+  grid-template-columns:
+    repeat(5, minmax(0, 1fr));
+
+  gap: 8px;
+
+  min-width: 0;
+}
+
+.gallery-app .gallery-upload-statistic {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  gap: 4px;
+
+  min-width: 0;
+
+  padding: 12px 5px;
+
+  border: 1px solid var(--gallery-border);
+  border-radius: var(--gallery-radius);
+
+  background: var(--gallery-surface);
+
+  text-align: center;
+}
+
+.gallery-app .gallery-upload-statistic-value {
+  color: var(--gallery-heading);
+
+  font-family: var(--gallery-font-editorial);
+  font-size: 24px;
+  font-weight: 400;
+
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.gallery-app .gallery-upload-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+
+  gap: 8px;
+
+  min-width: 0;
+}
+
+
+/* ==================================================
+   75. OPERATION COLLECTION
+   ================================================== */
+
+.gallery-app .gallery-upload-batch-list {
+  display: flex;
+  flex-direction: column;
+
+  gap: 10px;
+
+  min-width: 0;
+}
+
+.gallery-app .gallery-upload-batch-card {
+  display: grid;
+
+  grid-template-columns:
+    minmax(0, 1fr)
+    auto
+    17px;
+
+  align-items: center;
+
+  gap: 12px;
+
+  width: 100%;
+  min-width: 0;
+
+  padding: 16px;
+
+  border: 1px solid var(--gallery-border);
+  border-radius: var(--gallery-radius);
+
+  background: var(--gallery-surface);
+  color: var(--gallery-heading);
+
+  text-align: left;
+
+  cursor: pointer;
+
+  transition:
+    border-color var(--gallery-transition);
+}
+
+.gallery-app .gallery-upload-batch-card > div {
+  display: flex;
+  flex-direction: column;
+
+  gap: 5px;
+
+  min-width: 0;
+}
+
+.gallery-app .gallery-upload-status {
+  color: var(--gallery-muted);
+
+  font-size: 11px;
+
+  overflow-wrap: anywhere;
+}
+
+@media (hover: hover) and (pointer: fine) {
+
+  .gallery-app .gallery-upload-batch-card:hover {
+    border-color: var(--gallery-border-strong);
+  }
+
+}
+
+
+/* ==================================================
+   76. PHOTO RESULTS
+   ================================================== */
+
+.gallery-app .gallery-upload-result-list {
+  display: flex;
+  flex-direction: column;
+
+  gap: 8px;
+
+  min-width: 0;
+}
+
+.gallery-app .gallery-upload-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 12px;
+
+  min-width: 0;
+
+  padding: 13px 15px;
+
+  border: 1px solid var(--gallery-border);
+  border-inline-start:
+    3px solid var(--gallery-border-strong);
+
+  border-radius: var(--gallery-radius);
+
+  background: var(--gallery-surface);
+}
+
+.gallery-app
+.gallery-upload-result[data-state="ready"] {
+  border-inline-start-color:
+    var(--gallery-success);
+}
+
+.gallery-app
+.gallery-upload-result[data-state="duplicate"] {
+  border-inline-start-color:
+    var(--gallery-warning);
+}
+
+.gallery-app
+.gallery-upload-result[data-state="error"] {
+  border-inline-start-color:
+    var(--gallery-danger);
+}
+
+.gallery-app .gallery-upload-result-info {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+
+  gap: 4px;
+
+  min-width: 0;
+}
+
+.gallery-app .gallery-upload-result-name {
+  color: var(--gallery-heading);
+
+  font-family: var(--gallery-font-body);
+  font-size: 13px;
+  font-weight: 500;
+
+  overflow-wrap: anywhere;
+}
+
+.gallery-app .gallery-upload-result-size {
+  color: var(--gallery-muted);
+
+  font-size: 11px;
+
+  font-variant-numeric: tabular-nums;
+
+  overflow-wrap: anywhere;
+}
+
+.gallery-app .gallery-upload-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+
+  gap: 6px;
+
+  min-width: 0;
+}
+
+.gallery-app .gallery-upload-result-actions
+.gallery-secondary-button {
+  min-height: 32px;
+
+  padding: 6px 9px;
+
+  font-size: 11px;
+}
+
+
+/* ==================================================
+   77. UPLOADING RESPONSIVENESS
+   ================================================== */
+
+@container (max-width: 600px) {
+
+  .gallery-app .gallery-upload-hero {
+    gap: 18px;
+
+    padding: 18px;
+  }
+
+  .gallery-app .gallery-upload-statistics {
+    grid-template-columns:
+      repeat(3, minmax(0, 1fr));
+  }
+
+  .gallery-app .gallery-upload-result-actions {
+    justify-content: flex-start;
+  }
+
+}
+
+@container (max-width: 430px) {
+
+  .gallery-app .gallery-import-start {
+    width: 100%;
+
+    margin-inline-start: 0;
+  }
+
+  .gallery-app .gallery-upload-hero {
+    flex-direction: column;
+
+    gap: 15px;
+
+    text-align: center;
+  }
+
+  .gallery-app .gallery-upload-hero-info {
+    align-items: center;
+  }
+
+  .gallery-app .gallery-upload-statistics {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+
+  .gallery-app .gallery-upload-batch-card {
+    grid-template-columns:
+      minmax(0, 1fr)
+      17px;
+  }
+
+  .gallery-app .gallery-upload-batch-card
+  .gallery-upload-status {
+    grid-column: 1;
+
+    grid-row: 2;
+  }
+
+  .gallery-app .gallery-upload-batch-card > svg {
+    grid-column: 2;
+
+    grid-row: 1 / 3;
+  }
+
+  .gallery-app .gallery-upload-actions
+  > button {
+    flex: 1 1 auto;
+  }
+
+  .gallery-app .gallery-upload-result-actions {
+    flex: 1 1 100%;
+  }
+
+}
+
+@media (pointer: coarse) {
+
+  .gallery-app .gallery-upload-result-actions
+  .gallery-secondary-button {
+    min-height: 44px;
+  }
+
+}
+
+
+/* ==================================================
+   78. UPLOADING ACCESSIBILITY
+   ================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .gallery-app .gallery-orbit-progress {
+    transition: none;
+  }
+
+  .gallery-app
+  .gallery-orbit[data-active="true"]::after {
+    animation: none;
+  }
+
+}
+
+@media (prefers-contrast: more) {
+
+  .gallery-app .gallery-upload-hero,
+  .gallery-app .gallery-upload-statistic,
+  .gallery-app .gallery-upload-batch-card,
+  .gallery-app .gallery-upload-result {
+    border-color: var(--gallery-text);
+  }
+
+}
+
+@media (forced-colors: active) {
+
+  .gallery-app .gallery-upload-hero,
+  .gallery-app .gallery-upload-statistic,
+  .gallery-app .gallery-upload-batch-card,
+  .gallery-app .gallery-upload-result {
+    background: Canvas;
+    color: CanvasText;
+
+    border-color: CanvasText;
+  }
+
+  .gallery-app .gallery-orbit-track {
+    stroke: CanvasText;
+  }
+
+  .gallery-app .gallery-orbit-progress {
+    stroke: Highlight;
+  }
+
+}
+
+
+/* ==================================================
+   END — UPLOADING / ORBIT
+   ================================================== */
