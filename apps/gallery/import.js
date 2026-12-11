@@ -1,7 +1,7 @@
 
 // ==================================================
 // DUAL. — Gallery Import
-// Version 1.2.1
+// Version 1.3.0
 // ==================================================
 
 import {
@@ -11,7 +11,15 @@ import {
 
 import galleryDrafts from "./drafts.js";
 
-export const GALLERY_IMPORT_VERSION = "1.2.1";
+import {
+
+  beginImportBatch,
+
+  runImportBatch
+
+} from "./import-batch.js";
+
+export const GALLERY_IMPORT_VERSION = "1.3.0";
 
 const MAX_INPUT_BYTES = 30 * 1024 * 1024;
 
@@ -765,7 +773,11 @@ export async function renderImportScreen(context) {
       visible &&
 
       !saving &&
+      
+      context.isVisible() &&
 
+      !draft?.batch &&
+      
       !resolving
 
     );
@@ -784,33 +796,79 @@ export async function renderImportScreen(context) {
 
   });
 
+
+  const backButton = button({
+
+    label: "Назад",
+
+    icon: "arrow-left",
+
+    className: "gallery-back-button",
+
+    onClick: () => {
+
+      if (
+
+        !isCurrent() ||
+
+        !visible ||
+
+        !context.isVisible() ||
+
+        saving ||
+
+        resolving
+
+      ) return;
+
+      context.goBack();
+
+    }
+
+  });
+
+  const startButton = button({
+
+    label: "Начать обработку",
+
+    icon: "arrow-right",
+
+    className:
+
+      "gallery-primary-button gallery-import-start",
+
+    onClick: () => {
+
+      void startProcessing();
+
+    }
+
+  });
+
+  startButton.hidden = true;
+
+  startButton.disabled = true;
+
   heading.append(
 
-    button({
+    backButton,
 
-      label: "Назад",
+    text(
 
-      icon: "arrow-left",
+      "h1",
 
-      className: "gallery-back-button",
+      "gallery-screen-title",
 
-      onClick: () => {
+      "Import"
 
-        if (!canInteract()) return;
+    ),
 
-        context.goBack();
-
-      }
-
-    }),
-
-    text("h1", "gallery-screen-title", "Import")
+    startButton
 
   );
 
   root.append(heading);
-
-
+  
   // ================================================
   // File picker
   // ================================================
@@ -1205,7 +1263,7 @@ export async function renderImportScreen(context) {
 
   message.hidden = true;
 
-  root.append(message);
+  root.insertBefore(message, previews);
 
   function showMessage(value) {
 
@@ -1239,23 +1297,30 @@ export async function renderImportScreen(context) {
 
     if (!isCurrent()) return;
 
-    draftStatus.textContent = saving
+    draftStatus.textContent = draft?.batch
 
-      ? "Сохранение черновика…"
+      ? "Черновик передан в очередь обработки"
 
-      : draft
+      : saving
 
-        ? "Черновик сохранён на этом устройстве"
+        ? "Сохранение черновика…"
 
-        : "";
+        : draft
+
+          ? "Черновик сохранён на этом устройстве"
+
+          : "";
 
     draftStatus.hidden = !saving && !draft;
 
   }
 
+
   function synchronizeBusyControls() {
 
     if (!isCurrent()) return;
+
+    const locked = Boolean(draft?.batch);
 
     for (const control of root.querySelectorAll(
 
@@ -1263,17 +1328,55 @@ export async function renderImportScreen(context) {
 
     )) {
 
-      control.disabled = saving || resolving;
+      control.disabled =
+
+        saving ||
+
+        resolving ||
+
+        (
+
+          locked &&
+
+          control !== startButton &&
+
+          control !== backButton
+
+        );
 
     }
 
-    if (!saving && !resolving) {
+    startButton.disabled =
 
-      autoCopy.disabled =
+      saving ||
 
-        effectiveContext?.visibility !== "public";
+      resolving ||
 
-    }
+      (
+
+        !locked &&
+
+        (
+
+          !draft ||
+
+          !selection.getState().count ||
+
+          !effectiveContext
+
+        )
+
+      );
+
+    autoCopy.disabled =
+
+      saving ||
+
+      resolving ||
+
+      locked ||
+
+      effectiveContext?.visibility !== "public";
 
     root.setAttribute(
 
@@ -2105,27 +2208,81 @@ export async function renderImportScreen(context) {
 
     const populated = state.count > 0;
 
-    dropzone.hidden = populated;
+    const locked = Boolean(draft?.batch);
 
-    summary.hidden = !populated;
+    dropzone.hidden = populated || locked;
 
-    previews.hidden = !populated;
+    summary.hidden = !populated && !locked;
 
-    settingsDisclosure.hidden = !populated;
+    actions.hidden = locked;
 
-    count.textContent =
+    previews.hidden = !populated || locked;
 
-      `Фотографий: ${state.count} · ` +
+    settingsDisclosure.hidden =
 
-      formatBytes(state.totalBytes);
+      !populated || locked;
+
+    startButton.hidden = !populated && !locked;
+
+    const label = locked
+
+      ? "Открыть очередь"
+
+      : "Начать обработку";
+
+    startButton.querySelector(
+
+      ".gallery-button-label"
+
+    ).textContent = label;
+
+    startButton.title = label;
+
+    startButton.setAttribute(
+
+      "aria-label",
+
+      label
+
+    );
+
+    if (locked) {
+
+      const totalBytes = draft.batch.items.reduce(
+
+        (sum, item) => sum + item.originalBytes,
+
+        0
+
+      );
+
+      count.textContent =
+
+        `Фотографий: ${draft.batch.items.length} · ` +
+
+        formatBytes(totalBytes);
+
+    } else {
+
+      count.textContent =
+
+        `Фотографий: ${state.count} · ` +
+
+        formatBytes(state.totalBytes);
+
+    }
 
     const fragment =
 
       document.createDocumentFragment();
 
-    for (const item of selection.getItems()) {
+    if (!locked) {
 
-      fragment.append(createPreview(item));
+      for (const item of selection.getItems()) {
+
+        fragment.append(createPreview(item));
+
+      }
 
     }
 
@@ -2134,8 +2291,7 @@ export async function renderImportScreen(context) {
     synchronizeBusyControls();
 
   }
-
-
+  
   // ================================================
   // File intake
   // ================================================
@@ -2395,6 +2551,127 @@ export async function renderImportScreen(context) {
   // Prepared selection
   // ================================================
 
+  async function startProcessing() {
+
+    if (
+
+      !isCurrent() ||
+
+      !visible ||
+
+      !context.isVisible() ||
+
+      saving ||
+
+      resolving
+
+    ) return;
+
+    if (draft?.batch) {
+
+      context.navigate(
+
+        "uploading",
+
+        { batchId: draft.id }
+
+      );
+
+      return;
+
+    }
+
+    let payload;
+
+    try {
+
+      payload = getImportPayload();
+
+    } catch (error) {
+
+      showMessage(error.message);
+
+      context.reportError(error);
+
+      return;
+
+    }
+
+    const allowsDuplicates =
+
+      payload.settings.duplicatePolicy === "allow";
+
+    if (
+
+      allowsDuplicates &&
+
+      !window.confirm(
+
+        "Разрешить создание отдельных копий дубликатов?"
+
+      )
+
+    ) return;
+
+    await saveOperation(async () => {
+
+      const started = await beginImportBatch(
+
+        payload,
+
+        {
+
+          confirmedDuplicate: allowsDuplicates
+
+        }
+
+      );
+
+      draft = started;
+
+      if (isCurrent()) {
+
+        renderCollection();
+
+        updateDraftStatus();
+
+      }
+
+      // This operation is not owned by the
+      // temporary import screen.
+
+      void runImportBatch(
+
+        started.id,
+
+        { profileId }
+
+      );
+
+      if (
+
+        isCurrent() &&
+
+        visible &&
+
+        context.isVisible()
+
+      ) {
+
+        context.navigate(
+
+          "uploading",
+
+          { batchId: started.id }
+
+        );
+
+      }
+
+    });
+
+  }
+
   function getImportPayload() {
 
     if (
@@ -2406,7 +2683,11 @@ export async function renderImportScreen(context) {
       saving ||
 
       resolving ||
+      
+      draft?.batch ||
 
+      !context.isVisible() ||
+      
       !effectiveContext
 
     ) {
@@ -2590,9 +2871,10 @@ export async function renderImportScreen(context) {
 
     await galleryDrafts.initialize();
 
+
     if (navigation.parameters.draftId) {
 
-      const restored = await galleryDrafts.loadDraft(
+      const metadata = await galleryDrafts.getDraft(
 
         navigation.parameters.draftId,
 
@@ -2612,7 +2894,58 @@ export async function renderImportScreen(context) {
 
       }
 
-      draft = restored.draft;
+      if (!metadata) {
+
+        fail(
+
+          "Черновик недоступен.",
+
+          "DRAFT_NOT_FOUND"
+
+        );
+
+      }
+
+      if (metadata.batch) {
+
+        // Do not load original binaries of a
+        // collection already transferred to Orbit.
+
+        draft = metadata;
+
+      } else {
+
+        const restored =
+
+          await galleryDrafts.loadDraft(
+
+            navigation.parameters.draftId,
+
+            { profileId, signal }
+
+          );
+
+        if (!isCurrent()) {
+
+          throw new DOMException(
+
+            "Импорт закрыт.",
+
+            "AbortError"
+
+          );
+
+        }
+
+        draft = restored.draft;
+
+        if (!draft.batch) {
+
+          selection.restore(restored.items);
+
+        }
+
+      }
 
       folderId = draft.folderId;
 
@@ -2620,15 +2953,17 @@ export async function renderImportScreen(context) {
 
       overrides = structuredClone(draft.overrides);
 
-      selection.restore(restored.items);
-
       folderSelect.value = folderId ?? "";
 
     }
 
     renderCollection();
 
-    await synchronizeSettings();
+    if (!draft?.batch) {
+
+      await synchronizeSettings();
+
+    }
 
     updateDraftStatus();
 
