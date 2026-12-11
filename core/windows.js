@@ -253,13 +253,7 @@ export function getWorkspaceBounds() {
 
   );
 
-  const bottom = Math.min(
-
-    90,
-
-    Math.floor(viewport.height / 4)
-
-  );
+  const bottom = 0;
 
   return {
 
@@ -635,13 +629,32 @@ function getEffectiveBounds(windowState) {
 
   const mode = getEffectiveMode(windowState);
 
+  // Desktop Editorial mode.
+  // Maximized windows occupy the complete viewport.
+  // The Dock remains an independent overlay.
+
   if (
-
-    mode === WINDOW_MODE.FULLSCREEN ||
-
+    !isMobileMode() &&
     mode === WINDOW_MODE.MAXIMIZED
-
   ) {
+
+    return {
+
+      x: 0,
+
+      y: 0,
+
+      width: viewport.width,
+
+      height: viewport.height
+
+    };
+
+  }
+
+  // Preserve the existing mobile workspace contract.
+
+  if (mode === WINDOW_MODE.FULLSCREEN) {
 
     return getWorkspaceBounds();
 
