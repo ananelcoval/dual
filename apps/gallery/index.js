@@ -1,6 +1,6 @@
 // ==================================================
 // DUAL. — Gallery Application
-// Version 1.2.0
+// Version 1.3.0
 // ==================================================
 
 import galleryData from "./data.js";
@@ -19,6 +19,9 @@ import { createGalleryMedia } from "./media.js";
 import renderImportScreen from "./import.js";
 
 import renderDraftListScreen from "./draft-list.js";
+
+import renderUploadingScreen from "./uploading.js";
+
 import {
   getActiveProfileId,
   isValidProfile
@@ -35,7 +38,7 @@ import {
 // Configuration
 // ==================================================
 
-export const GALLERY_VERSION = "1.2.0";
+export const GALLERY_VERSION = "1.3.0";
 
 export const GALLERY_APP_ID = "gallery";
 
@@ -1003,6 +1006,14 @@ registerGalleryScreen(
 
 );
 
+registerGalleryScreen(
+
+  GALLERY_ROUTES.UPLOADING,
+
+  renderUploadingScreen
+
+);
+
 // ==================================================
 // Application stylesheet
 // ==================================================
@@ -1017,23 +1028,31 @@ function loadStylesheet() {
 
   }
 
-  const url = new URL(
+    const url = new URL(
 
-    "./styles.css",
+      "./styles.css?v=1.4.0",
 
-    import.meta.url
+      import.meta.url
 
-  ).href;
+    ).href;
 
   stylesheetPromise = new Promise(
 
     (resolve, reject) => {
 
-      const existing = document.querySelector(
+      let existing = document.querySelector(
 
         'link[data-dual-gallery-styles]'
 
       );
+
+      if (existing && existing.href !== url) {
+
+        existing.remove();
+
+        existing = null;
+
+      }
 
       if (existing?.sheet) {
 
@@ -4856,7 +4875,22 @@ export async function mount(context) {
           return;
 
         }
+        if (
 
+          activeNavigation?.route === "uploading" &&
+
+          typeof screenController?.refreshBatch ===
+
+            "function"
+
+        ) {
+
+          await screenController.refreshBatch();
+
+          return;
+
+        }
+        
         await renderScreen();
 
       } catch (error) {
