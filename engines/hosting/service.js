@@ -2,7 +2,7 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Media Service
-   Version 1.1.0
+   Version 1.2.0
 ================================================== */
 
 import {
@@ -39,7 +39,7 @@ import {
   calculateImageHash
 } from "./processing.js";
 
-export const MEDIA_SERVICE_VERSION = "1.1.0";
+export const MEDIA_SERVICE_VERSION = "1.2.0";
 
 /* ==================================================
    Validation
@@ -301,7 +301,9 @@ export function createMediaService({
     duplicatePolicy = "report",
 
     confirmedDuplicate = false,
-
+     
+    mediaIds = null,
+     
     signal,
 
     onProgress = () => {}
@@ -385,7 +387,9 @@ export function createMediaService({
         preferredStorageId,
 
         duplicatePolicy,
-
+         
+        mediaIds,
+         
         signal,
 
         onProgress
