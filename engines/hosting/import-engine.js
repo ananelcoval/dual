@@ -2,7 +2,7 @@
 /* ==================================================
    DUAL.
    Hosting Engine — Import Engine
-   Version 1.4.0
+   Version 1.4.1
 ================================================== */
 
 import {
@@ -39,7 +39,7 @@ import {
   createDuplicateDetector
 } from "./duplicates.js";
 
-export const IMPORT_ENGINE_VERSION = "1.4.0";
+export const IMPORT_ENGINE_VERSION = "1.4.1";
 
 function fail(message, code) {
 
@@ -663,7 +663,13 @@ export function createImportEngine({
 
       job = await update(job, {
 
-        warnings: result.warnings,
+        warnings: [
+
+          ...result.warnings,
+
+          `PROCESSING_RESULT_${result.reason}`
+
+        ],
 
         lastError: null
 
