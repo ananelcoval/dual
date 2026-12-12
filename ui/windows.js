@@ -6,7 +6,13 @@
 import profiles from "../core/profiles.js";
 import registry from "../core/registry.js";
 import windows from "../core/windows.js";
+import {
+  getSystemBarDate
+} from "./system-bar.js";
 
+import {
+  TIME_EVENTS
+} from "../core/time.js";
 import {
   EVENTS,
   on
@@ -351,6 +357,200 @@ export function createWindowInterface({
     }
 
     return `${value.replace(/\.+$/, "")}.`;
+
+  }
+
+  // ==================================================
+  // Editorial window presentation
+  // ==================================================
+
+  function updateEditorialDate(view) {
+
+    if (
+
+      view.disposed ||
+
+      !view.editorialDate ||
+
+      view.state?.mode !== "maximized" ||
+
+      view.state?.deviceMode === "mobile"
+
+    ) {
+
+      return;
+
+    }
+
+    const value = getSystemBarDate(
+
+      view.profileId
+
+    );
+
+    const label =
+
+      `${value.day} ${value.monthName} · ` +
+
+      value.weekday;
+
+    if (
+
+      view.editorialDate.textContent !== label
+
+    ) {
+
+      view.editorialDate.textContent = label;
+
+    }
+
+    view.editorialDate.dateTime = value.date;
+
+    view.editorialDate.title = value.label;
+
+  }
+
+  function updateEditorialHeader(view) {
+
+    if (
+
+      destroyed ||
+
+      view.disposed ||
+
+      !view.editorialHeading ||
+
+      !view.editorialDate
+
+    ) {
+
+      return;
+
+    }
+
+    const enabled =
+
+      view.state?.mode === "maximized" &&
+
+      view.state?.deviceMode !== "mobile";
+
+    // Only change the DOM structure when switching
+    // between normal and Editorial presentation.
+
+    if (view.editorialActive !== enabled) {
+
+      const focused = document.activeElement;
+
+      const navigationHadFocus =
+
+        focused === view.navigationButton;
+
+      if (enabled) {
+
+        // The left identity contains only the
+        // application icon and navigation control.
+
+        if (
+
+          view.navigationButton.parentElement !==
+
+          view.identity
+
+        ) {
+
+          view.identity.append(
+
+            view.navigationButton
+
+          );
+
+        }
+
+        // Move the original title. The application
+        // continues updating the same DOM element.
+
+        view.editorialHeading.prepend(
+
+          view.title
+
+        );
+
+        view.editorialHeading.hidden = false;
+
+        view.editorialDate.hidden = false;
+
+      } else {
+
+        // Restore the exact original header
+        // composition for each application type.
+
+        if (view.centeredHeader) {
+
+          view.identity.append(
+
+            view.navigationButton
+
+          );
+
+          view.header.insertBefore(
+
+            view.title,
+
+            view.editorialHeading
+
+          );
+
+        } else {
+
+          view.header.insertBefore(
+
+            view.navigationButton,
+
+            view.identity
+
+          );
+
+          view.identity.append(
+
+            view.title
+
+          );
+
+        }
+
+        view.editorialHeading.hidden = true;
+
+        view.editorialDate.hidden = true;
+
+      }
+
+      view.editorialActive = enabled;
+
+      if (
+
+        navigationHadFocus &&
+
+        !view.navigationButton.hidden &&
+
+        isViewVisible(view)
+
+      ) {
+
+        focusWithoutScrolling(
+
+          view.navigationButton
+
+        );
+
+      }
+
+    }
+
+    if (enabled) {
+
+      updateEditorialDate(view);
+
+    }
 
   }
 
@@ -1769,6 +1969,50 @@ export function createWindowInterface({
 
     );
 
+        // ----------------------------------------------
+    // Editorial heading
+    // ----------------------------------------------
+
+    const editorialDate = createElement(
+
+      "time",
+
+      {
+
+        className:
+          "window-editorial-date",
+
+        hidden: true
+
+      }
+
+    );
+
+    const editorialHeading = createElement(
+
+      "div",
+
+      {
+
+        className:
+          "window-editorial-heading",
+
+        hidden: true
+
+      },
+
+      editorialDate
+
+    );
+
+    header.insertBefore(
+
+      editorialHeading,
+
+      controls
+
+    );
+
     // ----------------------------------------------
     // Application content
     // ----------------------------------------------
@@ -1872,7 +2116,19 @@ export function createWindowInterface({
       element: windowElement,
 
       header,
+      
+      identity,
 
+      controls,
+
+      centeredHeader,
+
+      editorialHeading,
+
+      editorialDate,
+
+      editorialActive: false,
+      
       title,
 
       body,
@@ -2240,7 +2496,12 @@ export function createWindowInterface({
       view.title.textContent = nextTitle;
 
     }
+    
+    // Synchronize the header without remounting
+    // the application or duplicating its title.
 
+    updateEditorialHeader(view);
+    
     view.minimize.disabled =
       !state.minimizable;
 
@@ -3343,7 +3604,64 @@ export function createWindowInterface({
     }
 
   }
+  // Editorial dates follow the existing Time Service.
 
+  function refreshEditorialDates() {
+
+    if (destroyed) return;
+
+    for (const view of views.values()) {
+
+      if (
+
+        !view.disposed &&
+
+        view.state?.mode === "maximized" &&
+
+        view.state?.deviceMode !== "mobile"
+
+      ) {
+
+        updateEditorialDate(view);
+
+      }
+
+    }
+
+  }
+
+  subscribe(
+
+    TIME_EVENTS.CLOCK_REFRESHED,
+
+    refreshEditorialDates
+
+  );
+
+  subscribe(
+
+    TIME_EVENTS.SETTINGS_CHANGED,
+
+    refreshEditorialDates
+
+  );
+
+  subscribe(
+
+    TIME_EVENTS.DATE_CHANGED,
+
+    refreshEditorialDates
+
+  );
+
+  subscribe(
+
+    TIME_EVENTS.TIMEZONE_CHANGED,
+
+    refreshEditorialDates
+
+  );
+  
   subscribe(
 
     EVENTS.WINDOWS_CHANGED,
