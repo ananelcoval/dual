@@ -1,7 +1,7 @@
 
 // ==================================================
 // DUAL. — Floating Dock
-// Version 1.1.0
+// Version 1.1.1
 // ==================================================
 
 import profiles from "../core/profiles.js";
@@ -17,7 +17,6 @@ import {
 
 import {
   createElement,
-  createIcon,
   createIconButton,
   createCleanupGroup
 } from "./dom.js";
@@ -281,7 +280,46 @@ export function createFloatingDock({
     }
 
   );
+  function createDockGripIcon() {
 
+    const namespace =
+      "http://www.w3.org/2000/svg";
+
+    const svg = document.createElementNS(
+      namespace,
+      "svg"
+    );
+
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("width", "20");
+    svg.setAttribute("height", "20");
+    svg.setAttribute("fill", "currentColor");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+
+    for (const x of [9, 15]) {
+
+      for (const y of [6, 12, 18]) {
+
+        const dot = document.createElementNS(
+          namespace,
+          "circle"
+        );
+
+        dot.setAttribute("cx", String(x));
+        dot.setAttribute("cy", String(y));
+        dot.setAttribute("r", "1.7");
+
+        svg.append(dot);
+
+      }
+
+    }
+
+    return svg;
+
+  }
+  
   const toggle = createElement(
 
     "button",
@@ -305,7 +343,7 @@ export function createFloatingDock({
 
     },
 
-    createIcon("grid", { size: 20 }),
+    createDockGripIcon(),
 
     notificationCount
 
@@ -796,26 +834,36 @@ export function createFloatingDock({
 
     if (next !== editorial) {
 
+      const leavingEditorial =
+        editorial && !next && !isMobile();
+
       closeSystemMenus();
 
       systemBar.setDockHost(
-
         next ? systemHost : null
-
       );
 
       editorial = next;
+
+      if (leavingEditorial) {
+
+        position = { ...DEFAULT_POSITION };
+
+        expanded = true;
+
+        manuallyCollapsed = false;
+
+        void savePosition(profileId, position);
+
+      }
 
     }
 
     systemHost.hidden = !editorial;
 
     root.classList.toggle(
-
       "is-editorial-workspace",
-
       editorial
-
     );
 
   }
@@ -2521,7 +2569,7 @@ export function createFloatingDock({
 
     return {
 
-      version: "1.1.0",
+      version: "1.1.1",
 
       profileId,
 
