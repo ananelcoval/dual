@@ -1362,7 +1362,19 @@ export function createSystemBar({
         ".workspace-menu-item"
 
       );
+    
+    if (workspaceMenu.parentElement !== element) {
 
+      positionDockMenu(
+
+        workspaceMenu,
+
+        workspaceButton
+
+      );
+
+    }
+    
     (activeItem || firstItem)?.focus();
 
   }
@@ -2345,7 +2357,21 @@ export function createSystemBar({
       return;
 
     }
+    
+    if (powerMenu.parentElement !== element) {
 
+      positionDockMenu(
+
+        powerMenu,
+
+        powerButton
+
+      );
+
+      return;
+
+    }
+    
     const barRect =
       element.getBoundingClientRect();
 
@@ -3239,6 +3265,298 @@ export function createSystemBar({
   });
 
 
+  // ==================================================
+  // Editorial & Floating Dock integration
+  // ==================================================
+
+  function clearDockMenuPosition(menu) {
+
+    for (const property of [
+
+      "position",
+
+      "left",
+
+      "right",
+
+      "top",
+
+      "bottom"
+
+    ]) {
+
+      menu.style.removeProperty(property);
+
+    }
+
+  }
+
+  function positionDockMenu(menu, button) {
+
+    if (
+
+      destroyed ||
+
+      menu.hidden ||
+
+      menu.parentElement === element ||
+
+      !button.isConnected
+
+    ) {
+
+      return false;
+
+    }
+
+    const margin = 12;
+
+    const gap = 10;
+
+    const viewportWidth = Math.max(
+
+      1,
+
+      window.innerWidth
+
+    );
+
+    const viewportHeight = Math.max(
+
+      1,
+
+      window.innerHeight
+
+    );
+
+    menu.style.position = "fixed";
+
+    menu.style.left = "0px";
+
+    menu.style.top = "0px";
+
+    menu.style.right = "auto";
+
+    menu.style.bottom = "auto";
+
+    const buttonRect =
+
+      button.getBoundingClientRect();
+
+    const menuRect =
+
+      menu.getBoundingClientRect();
+
+    if (
+
+      buttonRect.width <= 0 ||
+
+      menuRect.width <= 0 ||
+
+      menuRect.height <= 0
+
+    ) {
+
+      return false;
+
+    }
+
+    const maximumLeft = Math.max(
+
+      margin,
+
+      viewportWidth -
+
+        menuRect.width -
+
+        margin
+
+    );
+
+    const left = Math.max(
+
+      margin,
+
+      Math.min(
+
+        maximumLeft,
+
+        buttonRect.right - menuRect.width
+
+      )
+
+    );
+
+    const above =
+
+      buttonRect.top -
+
+      menuRect.height -
+
+      gap;
+
+    const below =
+
+      buttonRect.bottom + gap;
+
+    const availableAbove =
+
+      buttonRect.top - margin;
+
+    const availableBelow =
+
+      viewportHeight -
+
+      buttonRect.bottom -
+
+      margin;
+
+    const openAbove =
+
+      above >= margin ||
+
+      (
+
+        below + menuRect.height >
+
+          viewportHeight - margin &&
+
+        availableAbove >= availableBelow
+
+      );
+
+    const preferredTop =
+
+      openAbove
+
+        ? above
+
+        : below;
+
+    const maximumTop = Math.max(
+
+      margin,
+
+      viewportHeight -
+
+        menuRect.height -
+
+        margin
+
+    );
+
+    const top = Math.max(
+
+      margin,
+
+      Math.min(
+
+        maximumTop,
+
+        preferredTop
+
+      )
+
+    );
+
+    menu.style.left =
+
+      `${Math.round(left)}px`;
+
+    menu.style.top =
+
+      `${Math.round(top)}px`;
+
+    return true;
+
+  }
+
+  function setDockHost(host = null) {
+
+    if (destroyed) return false;
+
+    if (
+
+      host !== null &&
+
+      !(host instanceof HTMLElement)
+
+    ) {
+
+      throw new Error(
+
+        "Некорректный контейнер системных функций Dock."
+
+      );
+
+    }
+
+    const destination = host || element;
+
+    if (
+
+      actions.parentElement === destination &&
+
+      workspaceMenu.parentElement === destination &&
+
+      powerMenu.parentElement === destination
+
+    ) {
+
+      return true;
+
+    }
+
+    closeAllMenus({
+
+      restoreFocus: false
+
+    });
+
+    const focused = document.activeElement;
+
+    const hadFocus = actions.contains(focused);
+
+    clearDockMenuPosition(workspaceMenu);
+
+    clearDockMenuPosition(powerMenu);
+
+    destination.append(
+
+      actions,
+
+      workspaceMenu,
+
+      powerMenu
+
+    );
+
+    if (
+
+      hadFocus &&
+
+      focused instanceof HTMLElement &&
+
+      focused.isConnected &&
+
+      !focused.closest("[hidden]") &&
+
+      !focused.closest("[inert]")
+
+    ) {
+
+      focused.focus({
+
+        preventScroll: true
+
+      });
+
+    }
+
+    return true;
+
+  }
+
   // =================================================
   // Diagnostics
   // ==================================================
@@ -3351,7 +3669,9 @@ export function createSystemBar({
   return Object.freeze({
 
     element,
-
+    
+    setDockHost,
+    
     render,
 
     renderDate,
