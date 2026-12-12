@@ -5305,7 +5305,8 @@ export async function mount(context) {
         }
 
         await renderScreen();
-
+        
+      } catch (error) {
         reportError(error);
 
       }
