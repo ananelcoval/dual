@@ -1,21 +1,30 @@
 // ==================================================
 // DUAL. — Gallery Settings
-// Version 1.0.0
+// Version 1.1.0
 // ==================================================
 
 import { storage } from "../../core/storage.js";
-
 import {
   getActiveProfileId,
   isValidProfile
 } from "../../core/profiles.js";
+import {
 
+  COLUMN_OPTIONS,
+
+  DEFAULT_COLUMNS,
+
+  normalizeColumns,
+
+  normalizeColumnWidths
+
+} from "./query.js";
 
 // ==================================================
 // Configuration
 // ==================================================
 
-export const GALLERY_SETTINGS_VERSION = "1.0.0";
+export const GALLERY_SETTINGS_VERSION = "1.1.0";
 
 export const GALLERY_SETTINGS_SCHEMA = 1;
 
@@ -264,6 +273,7 @@ function createDefaultSettings() {
 
     },
 
+
     appearance: {
 
       view: "grid",
@@ -274,7 +284,17 @@ function createDefaultSettings() {
 
       rowSize: "standard",
 
-      checkerboard: false
+      checkerboard: false,
+
+      sortBy: "createdAt",
+
+      sortDirection: "desc",
+
+      groupBy: "none",
+
+      listColumns: [...DEFAULT_COLUMNS],
+
+      columnWidths: normalizeColumnWidths()
 
     },
 
@@ -316,6 +336,7 @@ function createDefaultNavigation() {
 
 }
 
+
 function createDefaultFolderView() {
 
   return {
@@ -332,12 +353,15 @@ function createDefaultFolderView() {
 
     sortDirection: "desc",
 
-    groupBy: "none"
+    groupBy: "none",
+
+    listColumns: [...DEFAULT_COLUMNS],
+
+    columnWidths: normalizeColumnWidths()
 
   };
 
 }
-
 
 // ==================================================
 // Immutable requirements
@@ -673,6 +697,103 @@ function normalizeTemplate(value) {
 
 
 // ==================================================
+// Table presentation validation
+// ==================================================
+
+function validateListColumns(value) {
+
+  if (!Array.isArray(value)) {
+
+    fail(
+
+      "Некорректный список колонок.",
+
+      "INVALID_LIST_COLUMNS"
+
+    );
+
+  }
+
+  const allowed = new Set(
+
+    COLUMN_OPTIONS.map(column => column.id)
+
+  );
+
+  for (const id of value) {
+
+    if (
+
+      typeof id !== "string" ||
+
+      !allowed.has(id)
+
+    ) {
+
+      fail(
+
+        "Неизвестная колонка таблицы.",
+
+        "INVALID_LIST_COLUMN",
+
+        { id }
+
+      );
+
+    }
+
+  }
+
+  return normalizeColumns(value);
+
+}
+
+
+function validateColumnWidths(value) {
+
+  requireRecord(value);
+
+  const allowed = new Set(
+
+    COLUMN_OPTIONS.map(column => column.id)
+
+  );
+
+  for (const [id, width] of Object.entries(value)) {
+
+    if (!allowed.has(id)) {
+
+      fail(
+
+        "Неизвестная колонка таблицы.",
+
+        "INVALID_LIST_COLUMN",
+
+        { id }
+
+      );
+
+    }
+
+    validateNumber(
+
+      width,
+
+      id === "thumbnail" ? 44 : 65,
+
+      700,
+
+      { integer: true }
+
+    );
+
+  }
+
+  return normalizeColumnWidths(value);
+
+}
+
+// ==================================================
 // Field definitions
 // ==================================================
 
@@ -759,6 +880,7 @@ const SETTING_VALIDATORS = Object.freeze({
 
   }),
 
+
   appearance: Object.freeze({
 
     view: value => validateOption(
@@ -787,7 +909,35 @@ const SETTING_VALIDATORS = Object.freeze({
 
     ),
 
-    checkerboard: validateBoolean
+    checkerboard: validateBoolean,
+
+    sortBy: value => validateOption(
+
+      value,
+      GALLERY_OPTIONS.sortBy,
+      "sortBy"
+
+    ),
+
+    sortDirection: value => validateOption(
+
+      value,
+      GALLERY_OPTIONS.sortDirection,
+      "sortDirection"
+
+    ),
+
+    groupBy: value => validateOption(
+
+      value,
+      GALLERY_OPTIONS.groupBy,
+      "groupBy"
+
+    ),
+
+    listColumns: validateListColumns,
+
+    columnWidths: validateColumnWidths
 
   }),
 
@@ -983,6 +1133,7 @@ export function normalizeGallerySettings(value) {
 // Folder view normalization
 // ==================================================
 
+
 const FOLDER_VIEW_VALIDATORS = Object.freeze({
 
   view: value => validateOption(
@@ -1033,7 +1184,11 @@ const FOLDER_VIEW_VALIDATORS = Object.freeze({
     GALLERY_OPTIONS.groupBy,
     "groupBy"
 
-  )
+  ),
+
+  listColumns: validateListColumns,
+
+  columnWidths: validateColumnWidths
 
 });
 
@@ -2514,7 +2669,21 @@ export function createGallerySettings({
 
       showNames: appearance.showNames,
 
-      rowSize: appearance.rowSize
+      rowSize: appearance.rowSize,
+
+      sortBy: appearance.sortBy,
+
+      sortDirection: appearance.sortDirection,
+
+      groupBy: appearance.groupBy,
+
+      listColumns: clone(
+        appearance.listColumns
+      ),
+
+      columnWidths: clone(
+        appearance.columnWidths
+      )
 
     };
 
