@@ -1,0 +1,95 @@
+
+/* ==================================================
+   DUAL. — Editorial & Floating Dock
+   Version 1.0.0
+   ================================================== */
+
+
+/* ==================================================
+   01. EDITORIAL DESIGN TOKENS
+   ================================================== */
+
+:root {
+
+  --editorial-header-height: 44px;
+
+  --editorial-title-size: 19px;
+
+  --editorial-date-size: 10px;
+
+  --floating-dock-size: 48px;
+
+  --floating-dock-radius: 12px;
+
+  --floating-dock-margin: 12px;
+
+}
+
+
+/* ==================================================
+   02. MAXIMIZED WINDOW SURFACE
+   ================================================== */
+
+@media (min-width: 601px) {
+
+  .window-layer
+  .dual-window[data-mode="maximized"] {
+
+    border: 0;
+
+    border-radius: 0;
+
+    box-shadow: none;
+
+  }
+
+  .window-layer
+  .dual-window[data-mode="maximized"].is-active {
+
+    box-shadow: none;
+
+  }
+
+  .dual-window[data-mode="maximized"]
+  .window-header {
+
+    border-radius: 0;
+
+    cursor: default;
+
+    touch-action: auto;
+
+  }
+
+  .dual-window[data-mode="maximized"]
+  .window-resize-handle {
+
+    display: none;
+
+  }
+
+}
+
+
+/* ==================================================
+   03. EDITORIAL HEADER FOUNDATION
+   ================================================== */
+
+.window-editorial-date {
+
+  display: none;
+
+}
+
+.window-editorial-heading {
+
+  min-width: 0;
+
+  max-width: 100%;
+
+}
+
+
+/* ==================================================
+   END — EDITORIAL FOUNDATION
+   ================================================== */
