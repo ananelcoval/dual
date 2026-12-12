@@ -1,12 +1,14 @@
 
 // ==================================================
 // DUAL. — Floating Dock
-// Version 1.0.0
+// Version 1.1.0
 // ==================================================
 
-import CONFIG from "../core/config.js";
 import profiles from "../core/profiles.js";
 import windows from "../core/windows.js";
+import desktop from "../core/desktop.js";
+import notifications from "../core/notifications.js";
+import { storage } from "../core/storage.js";
 
 import {
   EVENTS,
@@ -21,69 +23,159 @@ import {
 } from "./dom.js";
 
 
-// --------------------------------------------------
-// Configuration
-// --------------------------------------------------
+// ==================================================
+// 01. CONFIGURATION
+// ==================================================
 
-const STORAGE_PREFIX =
-  `${CONFIG.storage.local.namespace}:floating-dock/v1`;
+const STORAGE_KEY = "desktop/floating-dock";
+
+const SCHEMA_VERSION = 1;
 
 const DEFAULT_POSITION = Object.freeze({
+
   x: 0.5,
+
   y: 1
+
 });
 
-const CONFIGURATION = Object.freeze({
+const DOCK_CONFIG = Object.freeze({
+
   margin: 12,
+
   dragThreshold: 6,
+
   sideThreshold: 0.30,
+
   bottomThreshold: 0.80,
-  mobileWidth: 600
+
+  mobileWidth: 600,
+
+  keyboardStep: 0.04,
+
+  clickSuppression: 300
+
 });
+
+
+// ==================================================
+// 02. POSITION VALIDATION
+// ==================================================
 
 function clamp(value, min = 0, max = 1) {
-  return Math.min(max, Math.max(min, value));
+
+  return Math.min(
+    max,
+    Math.max(min, value)
+  );
+
 }
 
 function normalizePosition(value) {
+
   if (
+
     !value ||
+
     !Number.isFinite(value.x) ||
+
     !Number.isFinite(value.y)
+
   ) {
+
     return { ...DEFAULT_POSITION };
+
   }
 
   return {
+
     x: clamp(value.x),
+
     y: clamp(value.y)
+
   };
+
 }
 
-function readPosition(profileId) {
-  try {
-    return normalizePosition(
-      JSON.parse(
-        localStorage.getItem(
-          `${STORAGE_PREFIX}:${profileId}`
-        )
-      )
-    );
-  } catch {
-    return { ...DEFAULT_POSITION };
-  }
-}
+function positionsEqual(first, second) {
 
-function writePosition(profileId, position) {
-  localStorage.setItem(
-    `${STORAGE_PREFIX}:${profileId}`,
-    JSON.stringify(normalizePosition(position))
+  return (
+
+    first.x === second.x &&
+
+    first.y === second.y
+
   );
+
 }
 
 
 // ==================================================
-// Controller
+// 03. PERSISTENT STORAGE
+// ==================================================
+
+async function readPosition(profileId) {
+
+  const record = await storage.read(
+
+    STORAGE_KEY,
+
+    {
+
+      provider: "local",
+
+      scope: profileId,
+
+      fallback: null,
+
+      maxSchemaVersion: SCHEMA_VERSION
+
+    }
+
+  );
+
+  return normalizePosition(
+    record?.position
+  );
+
+}
+
+async function writePosition(
+  profileId,
+  position
+) {
+
+  return storage.write(
+
+    STORAGE_KEY,
+
+    {
+
+      position: normalizePosition(position)
+
+    },
+
+    {
+
+      provider: "local",
+
+      scope: profileId,
+
+      schemaVersion: SCHEMA_VERSION,
+
+      visibility: "private",
+
+      source: "floating-dock"
+
+    }
+
+  );
+
+}
+
+
+// ==================================================
+// 04. FLOATING DOCK CONTROLLER
 // ==================================================
 
 export function createFloatingDock({
@@ -96,118 +188,604 @@ export function createFloatingDock({
 
   onShowDesktop = () => {},
 
+  canInteract = () => true,
+
   onError = error => console.error(error)
 
 } = {}) {
 
-  if (!root || !dock?.element || !systemBar) {
+  if (
+
+    !(root instanceof HTMLElement) ||
+
+    !(dock?.element instanceof HTMLElement) ||
+
+    !(systemBar?.element instanceof HTMLElement)
+
+  ) {
+
     throw new Error(
       "Floating Dock requires workspace controllers."
     );
+
+  }
+
+  if (
+
+    typeof systemBar.setDockHost !== "function"
+
+  ) {
+
+    throw new Error(
+      "System Bar does not support Floating Dock."
+    );
+
   }
 
   const cleanup = createCleanupGroup();
 
   const element = dock.element;
 
+  const positions = new Map();
+
+  const revisions = new Map();
+
+  const loadedProfiles = new Set();
+
+  const pendingLoads = new Map();
+
+  const pendingSaves = new Map();
+
   let destroyed = false;
+
   let editorial = false;
+
   let expanded = false;
+
+  let manuallyCollapsed = false;
+
   let interaction = null;
-  let suppressClickUntil = 0;
+
   let frame = null;
+
+  let suppressClickUntil = 0;
+
+  let storageError = null;
 
   let profileId = profiles.getActiveId();
 
-  let position = readPosition(profileId);
+  let position = { ...DEFAULT_POSITION };
 
 
-  // ------------------------------------------------
-  // Controls
-  // ------------------------------------------------
+// ==================================================
+// 05. ROOT CONTROLS
+// ==================================================
 
-  const systemHost = createElement("div", {
-    className: "floating-dock-system",
-    hidden: true
-  });
+  const notificationCount = createElement(
+
+    "span",
+
+    {
+
+      className:
+        "floating-dock-notification-count",
+
+      hidden: true,
+
+      attributes: {
+
+        "aria-hidden": "true"
+
+      }
+
+    }
+
+  );
+
+  const toggle = createElement(
+
+    "button",
+
+    {
+
+      className: "floating-dock-toggle",
+
+      attributes: {
+
+        type: "button",
+
+        "aria-label": "Раскрыть Dock",
+
+        "aria-expanded": "false",
+
+        title:
+          "Dock · перетащите для перемещения"
+
+      }
+
+    },
+
+    createIcon("grid", { size: 20 }),
+
+    notificationCount
+
+  );
+
+  const systemHost = createElement(
+
+    "div",
+
+    {
+
+      className: "floating-dock-system",
+
+      hidden: true,
+
+      attributes: {
+
+        "aria-label": "Системные функции"
+
+      }
+
+    }
+
+  );
 
   const desktopButton = createIconButton(
+
     "home",
+
     "Показать рабочий стол",
+
     () => {
+
+      if (!isInteractive()) return;
+
       collapse();
-      onShowDesktop();
+
+      try {
+
+        Promise.resolve(
+          onShowDesktop()
+        ).catch(reportError);
+
+      } catch (error) {
+
+        reportError(error);
+
+      }
+
     },
+
     {
-      className: "floating-dock-desktop-button"
+
+      className:
+        "floating-dock-desktop-button"
+
     }
+
   );
 
   systemHost.append(desktopButton);
 
-  const toggle = createElement(
-    "button",
-    {
-      className: "floating-dock-toggle",
-      attributes: {
-        type: "button",
-        "aria-label": "Раскрыть Dock",
-        "aria-expanded": "false",
-        title: "Dock · перетащите для перемещения"
-      }
-    },
-    createIcon("grid", { size: 20 })
-  );
-
   element.prepend(toggle);
+
   element.append(systemHost);
 
-  element.classList.add("is-floating-dock");
+  element.classList.add(
+    "is-floating-dock"
+  );
 
 
-  // ------------------------------------------------
-  // Presentation state
-  // ------------------------------------------------
+// ==================================================
+// 06. ERROR HANDLING
+// ==================================================
+
+  function reportError(error) {
+
+    storageError = {
+
+      message:
+
+        error?.message ||
+
+        String(error),
+
+      code:
+
+        error?.code ?? null,
+
+      timestamp:
+
+        new Date().toISOString()
+
+    };
+
+    try {
+
+      onError(error);
+
+    } catch {
+
+      console.error(error);
+
+    }
+
+  }
+
+
+// ==================================================
+// 07. STATE HELPERS
+// ==================================================
 
   function isMobile() {
+
     return (
+
       window.innerWidth <=
-      CONFIGURATION.mobileWidth
+
+      DOCK_CONFIG.mobileWidth
+
     );
+
+  }
+
+  function isInteractive() {
+
+    return (
+
+      !destroyed &&
+
+      !isMobile() &&
+
+      !element.inert &&
+
+      !element.closest("[inert]") &&
+
+      canInteract()
+
+    );
+
+  }
+
+  function isEditing() {
+
+    return desktop.isEditing(profileId);
+
   }
 
   function isBottomPosition() {
 
     return (
-      position.y >= CONFIGURATION.bottomThreshold &&
 
-      position.x >= CONFIGURATION.sideThreshold &&
+      position.y >=
 
-      position.x <= 1 - CONFIGURATION.sideThreshold
+        DOCK_CONFIG.bottomThreshold &&
+
+      position.x >=
+
+        DOCK_CONFIG.sideThreshold &&
+
+      position.x <=
+
+        1 - DOCK_CONFIG.sideThreshold
+
     );
 
   }
 
   function isCompact() {
 
+    if (
+
+      isMobile() ||
+
+      isEditing()
+
+    ) {
+
+      return false;
+
+    }
+
+    if (expanded) {
+
+      return false;
+
+    }
+
     return (
-      !dock.element.classList.contains("is-editing") &&
 
-      !isBottomPosition() &&
+      manuallyCollapsed ||
 
-      !expanded
+      !isBottomPosition()
+
     );
 
   }
+
+  function getPositionName() {
+
+    if (isBottomPosition()) {
+
+      return "bottom";
+
+    }
+
+    if (
+
+      position.x <
+
+      DOCK_CONFIG.sideThreshold
+
+    ) {
+
+      return "left";
+
+    }
+
+    if (
+
+      position.x >
+
+      1 - DOCK_CONFIG.sideThreshold
+
+    ) {
+
+      return "right";
+
+    }
+
+    return "floating";
+
+  }
+
+
+// ==================================================
+// 08. PROFILE POSITION LOADING
+// ==================================================
+
+  function loadProfilePosition(targetProfile) {
+
+    if (loadedProfiles.has(targetProfile)) {
+
+      return Promise.resolve(
+
+        positions.get(targetProfile) ||
+
+        { ...DEFAULT_POSITION }
+
+      );
+
+    }
+
+    if (pendingLoads.has(targetProfile)) {
+
+      return pendingLoads.get(targetProfile);
+
+    }
+
+    const revision =
+
+      revisions.get(targetProfile) ?? 0;
+
+    const task = readPosition(targetProfile)
+
+      .then(value => {
+
+        if (destroyed) return value;
+
+        if (
+
+          (revisions.get(targetProfile) ?? 0)
+
+          === revision
+
+        ) {
+
+          positions.set(
+
+            targetProfile,
+
+            normalizePosition(value)
+
+          );
+
+        }
+
+        loadedProfiles.add(targetProfile);
+
+        if (
+
+          targetProfile === profileId &&
+
+          !interaction
+
+        ) {
+
+          position = {
+
+            ...(positions.get(targetProfile) ||
+
+              DEFAULT_POSITION)
+
+          };
+
+          scheduleRender();
+
+        }
+
+        return positions.get(targetProfile);
+
+      })
+
+      .catch(error => {
+
+        reportError(error);
+
+        return (
+
+          positions.get(targetProfile) ||
+
+          { ...DEFAULT_POSITION }
+
+        );
+
+      })
+
+      .finally(() => {
+
+        if (
+
+          pendingLoads.get(targetProfile) === task
+
+        ) {
+
+          pendingLoads.delete(targetProfile);
+
+        }
+
+      });
+
+    pendingLoads.set(
+      targetProfile,
+      task
+    );
+
+    return task;
+
+  }
+
+
+// ==================================================
+// 09. POSITION PERSISTENCE
+// ==================================================
+
+  function savePosition(
+
+    targetProfile = profileId,
+
+    value = position
+
+  ) {
+
+    const snapshot = normalizePosition(value);
+
+    positions.set(
+      targetProfile,
+      snapshot
+    );
+
+    revisions.set(
+
+      targetProfile,
+
+      (revisions.get(targetProfile) ?? 0) + 1
+
+    );
+
+    const previous =
+
+      pendingSaves.get(targetProfile) ||
+
+      Promise.resolve();
+
+    const task = previous
+
+      .catch(() => {})
+
+      .then(async () => {
+
+        await writePosition(
+          targetProfile,
+          snapshot
+        );
+
+        loadedProfiles.add(targetProfile);
+
+        storageError = null;
+
+        return true;
+
+      })
+
+      .catch(error => {
+
+        reportError(error);
+
+        return false;
+
+      })
+
+      .finally(() => {
+
+        if (
+
+          pendingSaves.get(targetProfile) === task
+
+        ) {
+
+          pendingSaves.delete(targetProfile);
+
+        }
+
+      });
+
+    pendingSaves.set(
+      targetProfile,
+      task
+    );
+
+    return task;
+
+  }
+
+
+// ==================================================
+// 10. SYSTEM MENU COORDINATION
+// ==================================================
+
+  function closeSystemMenus() {
+
+    systemBar.closeWorkspaceMenu({
+
+      restoreFocus: false
+
+    });
+
+  }
+
+  function hasOpenSystemMenu() {
+
+    return Boolean(
+
+      systemHost.querySelector(
+
+        ".workspace-menu:not([hidden])"
+
+      )
+
+    );
+
+  }
+
+
+// ==================================================
+// 11. EDITORIAL WORKSPACE
+// ==================================================
 
   function getEditorialMode() {
 
     if (isMobile()) return false;
 
     return windows.getVisibleWindows(
+
       profiles.getActiveId()
+
     ).some(item =>
+
       item.mode === "maximized"
+
     );
 
   }
@@ -216,135 +794,345 @@ export function createFloatingDock({
 
     const next = getEditorialMode();
 
-    if (next === editorial) return;
+    if (next !== editorial) {
 
-    systemBar.closeAllMenus();
+      closeSystemMenus();
 
-    editorial = next;
+      systemBar.setDockHost(
 
-    systemBar.setDockHost(
-      editorial ? systemHost : null
-    );
+        next ? systemHost : null
+
+      );
+
+      editorial = next;
+
+    }
 
     systemHost.hidden = !editorial;
 
     root.classList.toggle(
+
       "is-editorial-workspace",
+
       editorial
+
     );
 
   }
 
 
-  // ------------------------------------------------
-  // Position
-  // ------------------------------------------------
+// ==================================================
+// 12. NOTIFICATION INDICATOR
+// ==================================================
+
+  function renderNotifications() {
+
+    let count = 0;
+
+    try {
+
+      count = notifications.getUnreadCount({
+
+        scope: profileId
+
+      });
+
+    } catch (error) {
+
+      reportError(error);
+
+    }
+
+    const visible = Number(count) > 0;
+
+    notificationCount.hidden = !visible;
+
+    notificationCount.textContent =
+
+      count > 99
+
+        ? "99+"
+
+        : String(count);
+
+    const label = isCompact()
+
+      ? "Раскрыть Dock"
+
+      : "Свернуть Dock";
+
+    toggle.setAttribute(
+
+      "aria-label",
+
+      visible
+
+        ? `${label} · уведомлений: ${count}`
+
+        : label
+
+    );
+
+  }
+
+
+// ==================================================
+// 13. VIEWPORT SAFE AREAS
+// ==================================================
+
+  function readCSSNumber(style, property) {
+
+    const value = parseFloat(
+
+      style.getPropertyValue(property)
+
+    );
+
+    return Number.isFinite(value)
+
+      ? Math.max(0, value)
+
+      : 0;
+
+  }
 
   function getPositionBounds() {
 
-    const width = window.innerWidth;
-    const height = window.innerHeight;
+    const width = Math.max(
+      1,
+      window.innerWidth
+    );
 
-    const margin = CONFIGURATION.margin;
+    const height = Math.max(
+      1,
+      window.innerHeight
+    );
 
-    const top = editorial
+    const style = getComputedStyle(
+      document.documentElement
+    );
 
-      ? 56
+    const margin = DOCK_CONFIG.margin;
 
-      : Math.max(
-          margin,
-          systemBar.element
-            .getBoundingClientRect().bottom + margin
-        );
+    const safeTop = readCSSNumber(
+
+      style,
+
+      "--dual-safe-area-top"
+
+    );
+
+    const left = margin;
+
+    const right = margin;
+
+    const bottom = margin;
+
+    let top = margin + safeTop;
+
+    if (editorial) {
+
+      const header = root.querySelector(
+
+        ".dual-window.is-active" +
+
+        "[data-mode='maximized'] " +
+
+        ".window-header"
+
+      );
+
+      const headerBottom =
+
+        header?.getBoundingClientRect()
+
+          .bottom ?? 44;
+
+      top = Math.max(
+
+        top,
+
+        headerBottom + margin
+
+      );
+
+    } else {
+
+      const barRect =
+
+        systemBar.element.getBoundingClientRect();
+
+      top = Math.max(
+
+        top,
+
+        barRect.bottom + margin
+
+      );
+
+    }
 
     return {
+
       width,
+
       height,
-      margin,
-      top
+
+      left,
+
+      right,
+
+      top,
+
+      bottom
+
     };
+
+  }
+
+
+// ==================================================
+// 14. FLOATING GEOMETRY
+// ==================================================
+
+  function clearPositionStyles() {
+
+    for (const property of [
+
+      "left",
+
+      "right",
+
+      "top",
+
+      "bottom"
+
+    ]) {
+
+      element.style.removeProperty(property);
+
+    }
 
   }
 
   function applyPosition() {
 
-    if (destroyed || isMobile()) return;
+    if (
 
-    const {
-      width,
-      height,
-      margin,
-      top
-    } = getPositionBounds();
+      destroyed ||
+
+      isMobile() ||
+
+      !element.isConnected
+
+    ) {
+
+      return;
+
+    }
+
+    const area = getPositionBounds();
 
     const rect = element.getBoundingClientRect();
 
-    if (!rect.width || !rect.height) return;
+    if (
 
-    const minX = margin;
+      rect.width <= 0 ||
+
+      rect.height <= 0
+
+    ) {
+
+      return;
+
+    }
+
+    const minX = area.left;
 
     const maxX = Math.max(
-      minX,
-      width - rect.width - margin
-    );
 
-    const minY = Math.min(
-      top,
-      Math.max(
-        margin,
-        height - rect.height - margin
-      )
+      minX,
+
+      area.width -
+
+        rect.width -
+
+        area.right
+
     );
 
     const maxY = Math.max(
-      minY,
-      height - rect.height - margin
+
+      DOCK_CONFIG.margin,
+
+      area.height -
+
+        rect.height -
+
+        area.bottom
+
     );
 
-    const centerX = position.x * width;
+    const minY = Math.min(
 
-    const centerY = position.y * height;
+      area.top,
+
+      maxY
+
+    );
 
     const left = clamp(
-      centerX - rect.width / 2,
+
+      position.x * area.width -
+
+        rect.width / 2,
+
       minX,
+
       maxX
+
     );
 
-    const upper = clamp(
-      centerY - rect.height / 2,
+    const top = clamp(
+
+      position.y * area.height -
+
+        rect.height / 2,
+
       minY,
+
       maxY
+
     );
 
-    element.style.left = `${Math.round(left)}px`;
+    element.style.left =
 
-    element.style.top = `${Math.round(upper)}px`;
+      `${Math.round(left)}px`;
 
-    element.style.bottom = "auto";
+    element.style.top =
+
+      `${Math.round(top)}px`;
 
     element.style.right = "auto";
 
+    element.style.bottom = "auto";
+
     element.dataset.menuDirection =
 
-      upper + rect.height / 2 > height / 2
+      top + rect.height / 2 >
 
-        ? "up"
+        area.height / 2
 
-        : "down";
+          ? "up"
+
+          : "down";
 
   }
 
-  function clearPositionStyles() {
-    for (const property of [
-      "left",
-      "right",
-      "top",
-      "bottom"
-    ]) {
-      element.style.removeProperty(property);
-    }
-  }
+
+// ==================================================
+// 15. MAIN RENDER
+// ==================================================
 
   function render() {
 
@@ -352,46 +1140,139 @@ export function createFloatingDock({
 
     synchronizeEditorial();
 
+    const compact = isCompact();
+
     const mobile = isMobile();
 
-    const compact = !mobile && isCompact();
-
     element.classList.toggle(
+
       "is-dock-compact",
-      compact
+
+      !mobile && compact
+
     );
 
     element.classList.toggle(
+
       "is-dock-expanded",
+
       !mobile && !compact
+
     );
 
     element.dataset.position =
 
-      isBottomPosition()
+      getPositionName();
 
-        ? "bottom"
+    element.dataset.editorial =
 
-        : position.x < 0.5
-
-          ? "left"
-
-          : "right";
+      String(editorial);
 
     toggle.setAttribute(
+
       "aria-expanded",
+
       String(!compact)
+
     );
 
-    toggle.setAttribute(
-      "aria-label",
+    toggle.title = compact
 
-      compact
+      ? "Раскрыть Dock · перетащите для перемещения"
 
-        ? "Раскрыть Dock"
+      : "Свернуть Dock · перетащите для перемещения";
 
-        : "Свернуть или переместить Dock"
-    );
+    const activeWindow =
+
+      windows.getActiveWindow();
+
+    const activeElement = activeWindow
+
+      ? Array.from(
+
+          root.querySelectorAll(".dual-window")
+
+        ).find(node =>
+
+          node.dataset.windowId === activeWindow.id
+
+        )
+
+      : null;
+
+    if (editorial && activeElement) {
+
+      const style = getComputedStyle(activeElement);
+
+      const color = style.getPropertyValue(
+
+        "--window-header-background"
+
+      ).trim();
+
+      const text = style.getPropertyValue(
+
+        "--window-header-text"
+
+      ).trim();
+
+      if (color) {
+
+        element.style.setProperty(
+
+          "--floating-dock-accent",
+
+          color
+
+        );
+
+      } else {
+
+        element.style.removeProperty(
+
+          "--floating-dock-accent"
+
+        );
+
+      }
+
+      if (text) {
+
+        element.style.setProperty(
+
+          "--floating-dock-on-accent",
+
+          text
+
+        );
+
+      } else {
+
+        element.style.removeProperty(
+
+          "--floating-dock-on-accent"
+
+        );
+
+      }
+
+    } else {
+
+      element.style.removeProperty(
+
+        "--floating-dock-accent"
+
+      );
+
+      element.style.removeProperty(
+
+        "--floating-dock-on-accent"
+
+      );
+
+    }
+
+    renderNotifications();
 
     if (mobile) {
 
@@ -407,171 +1288,311 @@ export function createFloatingDock({
 
   function scheduleRender() {
 
-    if (destroyed || frame !== null) return;
+    if (
+
+      destroyed ||
+
+      frame !== null
+
+    ) {
+
+      return;
+
+    }
 
     frame = requestAnimationFrame(() => {
 
       frame = null;
 
-      render();
+      try {
+
+        render();
+
+      } catch (error) {
+
+        reportError(error);
+
+      }
 
     });
 
   }
 
-  function savePosition() {
 
-    try {
-      writePosition(profileId, position);
-    } catch (error) {
-      onError(error);
+// ==================================================
+// 16. EXPAND AND COLLAPSE
+// ==================================================
+
+  function expand() {
+
+    if (!isInteractive()) {
+
+      return false;
+
     }
+
+    manuallyCollapsed = false;
+
+    expanded = true;
+
+    render();
+
+    return true;
 
   }
 
+  function collapse({
 
-  // ------------------------------------------------
-  // Expand / collapse
-  // ------------------------------------------------
+    force = false,
 
-  function collapse() {
+    restoreFocus = false
 
-    systemBar.closeAllMenus();
+  } = {}) {
+
+    if (destroyed) return false;
+
+    closeSystemMenus();
 
     expanded = false;
 
+    if (force && !isEditing()) {
+
+      manuallyCollapsed = true;
+
+    }
+
     render();
+
+    if (
+
+      restoreFocus &&
+
+      isInteractive()
+
+    ) {
+
+      toggle.focus({
+
+        preventScroll: true
+
+      });
+
+    }
+
+    return true;
 
   }
 
   function toggleExpanded() {
 
     if (
-      destroyed ||
-      isMobile() ||
+
+      !isInteractive() ||
+
+      interaction ||
+
       performance.now() < suppressClickUntil
+
     ) {
+
       return;
+
     }
 
-    if (isBottomPosition()) {
+    if (isEditing()) return;
 
-      position = {
-        x: 0.90,
-        y: 0.65
-      };
+    if (isCompact()) {
 
-      expanded = false;
-
-      savePosition();
+      expand();
 
     } else {
 
-      if (expanded) {
-        systemBar.closeAllMenus();
-      }
+      collapse({
 
-      expanded = !expanded;
+        force: true,
+
+        restoreFocus: true
+
+      });
 
     }
 
-    render();
-
   }
 
-  toggle.addEventListener(
-    "click",
-    toggleExpanded
-  );
 
-
-  // ------------------------------------------------
-  // Whole-Dock dragging
-  // ------------------------------------------------
+// ==================================================
+// 17. DRAG START
+// ==================================================
 
   function startDrag(event) {
 
     if (
-      destroyed ||
-      isMobile() ||
+
+      !isInteractive() ||
+
       event.button !== 0 ||
+
       !event.isPrimary ||
-      interaction
+
+      interaction ||
+
+      isEditing()
+
     ) {
+
       return;
+
     }
 
-    const rect = element.getBoundingClientRect();
+    const rect =
+
+      toggle.getBoundingClientRect();
 
     interaction = {
+
       pointerId: event.pointerId,
+
+      profileId,
+
       startX: event.clientX,
+
       startY: event.clientY,
-      centerX: rect.left + rect.width / 2,
-      centerY: rect.top + rect.height / 2,
+
+      handleX:
+
+        event.clientX -
+
+        (rect.left + rect.width / 2),
+
+      handleY:
+
+        event.clientY -
+
+        (rect.top + rect.height / 2),
+
       previous: { ...position },
+
       previousExpanded: expanded,
+
+      previousCollapsed: manuallyCollapsed,
+
       moved: false
+
     };
 
     try {
+
       toggle.setPointerCapture(
+
         event.pointerId
+
       );
+
     } catch {}
 
   }
+
+
+// ==================================================
+// 18. DRAG MOVEMENT
+// ==================================================
 
   function moveDrag(event) {
 
     const state = interaction;
 
     if (
+
       !state ||
-      event.pointerId !== state.pointerId
+
+      state.pointerId !== event.pointerId ||
+
+      state.profileId !== profileId
+
     ) {
+
       return;
+
     }
 
-    const dx = event.clientX - state.startX;
+    if (!isInteractive()) {
 
-    const dy = event.clientY - state.startY;
+      finishDrag(null, true);
+
+      return;
+
+    }
+
+    const distance = Math.hypot(
+
+      event.clientX - state.startX,
+
+      event.clientY - state.startY
+
+    );
 
     if (!state.moved) {
 
       if (
-        Math.hypot(dx, dy) <
-        CONFIGURATION.dragThreshold
+
+        distance <
+
+        DOCK_CONFIG.dragThreshold
+
       ) {
+
         return;
+
       }
 
       state.moved = true;
 
-      systemBar.closeAllMenus();
+      closeSystemMenus();
 
       expanded = false;
 
+      manuallyCollapsed = true;
+
       element.classList.add(
+
         "is-floating-dock-dragging"
+
       );
 
     }
 
     if (event.cancelable) {
+
       event.preventDefault();
+
     }
+
+    const width = Math.max(
+      1,
+      window.innerWidth
+    );
+
+    const height = Math.max(
+      1,
+      window.innerHeight
+    );
 
     position = {
 
       x: clamp(
-        (state.centerX + dx) /
-        Math.max(1, window.innerWidth)
+
+        (event.clientX - state.handleX) /
+
+        width
+
       ),
 
       y: clamp(
-        (state.centerY + dy) /
-        Math.max(1, window.innerHeight)
+
+        (event.clientY - state.handleY) /
+
+        height
+
       )
 
     };
@@ -580,17 +1601,33 @@ export function createFloatingDock({
 
   }
 
-  function finishDrag(event, cancelled = false) {
+
+// ==================================================
+// 19. FINISH OR CANCEL DRAG
+// ==================================================
+
+  function finishDrag(
+
+    event = null,
+
+    cancelled = false
+
+  ) {
 
     const state = interaction;
 
     if (!state) return;
 
     if (
+
       event &&
-      event.pointerId !== state.pointerId
+
+      state.pointerId !== event.pointerId
+
     ) {
+
       return;
+
     }
 
     interaction = null;
@@ -601,94 +1638,180 @@ export function createFloatingDock({
 
       expanded = state.previousExpanded;
 
+      manuallyCollapsed =
+
+        state.previousCollapsed;
+
     } else if (state.moved) {
 
       expanded = false;
 
-      savePosition();
+      manuallyCollapsed = false;
+
+      if (
+
+        !positionsEqual(
+
+          position,
+
+          state.previous
+
+        )
+
+      ) {
+
+        void savePosition(
+
+          state.profileId,
+
+          position
+
+        );
+
+      }
 
     }
 
     if (state.moved) {
+
       suppressClickUntil =
-        performance.now() + 250;
+
+        performance.now() +
+
+        DOCK_CONFIG.clickSuppression;
+
     }
 
     element.classList.remove(
+
       "is-floating-dock-dragging"
+
     );
 
     try {
 
       if (
+
         toggle.hasPointerCapture(
+
           state.pointerId
+
         )
+
       ) {
 
         toggle.releasePointerCapture(
+
           state.pointerId
+
         );
 
       }
 
     } catch {}
 
+    if (!destroyed) {
+
+      render();
+
+    }
+
+  }
+
+  function handlePointerUp(event) {
+
+    moveDrag(event);
+
+    finishDrag(event);
+
+  }
+
+  function handlePointerCancel(event) {
+
+    finishDrag(event, true);
+
+  }
+
+
+// ==================================================
+// 20. KEYBOARD INTERACTION
+// ==================================================
+
+  function handleToggleKeyboard(event) {
+
+    if (
+
+      !isInteractive() ||
+
+      !event.altKey ||
+
+      isEditing()
+
+    ) {
+
+      return;
+
+    }
+
+    const step = DOCK_CONFIG.keyboardStep;
+
+    const directions = {
+
+      ArrowLeft: [-step, 0],
+
+      ArrowRight: [step, 0],
+
+      ArrowUp: [0, -step],
+
+      ArrowDown: [0, step]
+
+    };
+
+    const direction = directions[event.key];
+
+    if (!direction) return;
+
+    event.preventDefault();
+
+    event.stopPropagation();
+
+    closeSystemMenus();
+
+    position = {
+
+      x: clamp(position.x + direction[0]),
+
+      y: clamp(position.y + direction[1])
+
+    };
+
+    expanded = false;
+
+    manuallyCollapsed = false;
+
+    void savePosition();
+
     render();
 
   }
 
-  function pointerUp(event) {
-    moveDrag(event);
-    finishDrag(event);
-  }
-
-  function pointerCancel(event) {
-    finishDrag(event, true);
-  }
-
-  function handleBlur() {
-    finishDrag(null, true);
-  }
-
-  toggle.addEventListener(
-    "pointerdown",
-    startDrag
-  );
-
-  toggle.addEventListener(
-    "pointermove",
-    moveDrag
-  );
-
-  toggle.addEventListener(
-    "pointerup",
-    pointerUp
-  );
-
-  toggle.addEventListener(
-    "pointercancel",
-    pointerCancel
-  );
-
-  toggle.addEventListener(
-    "lostpointercapture",
-    pointerCancel
-  );
-
-
-  // ------------------------------------------------
-  // Keyboard and outside interaction
-  // ------------------------------------------------
-
   function handleKeyboard(event) {
 
-    if (event.defaultPrevented) return;
-
     if (
-      event.key === "Escape" &&
-      interaction
+
+      event.defaultPrevented ||
+
+      event.key !== "Escape" ||
+
+      !isInteractive()
+
     ) {
+
+      return;
+
+    }
+
+    if (interaction) {
 
       event.preventDefault();
 
@@ -698,63 +1821,55 @@ export function createFloatingDock({
 
     }
 
+    if (hasOpenSystemMenu()) {
+
+      return;
+
+    }
+
     if (
-      event.key === "Escape" &&
-      expanded
+
+      expanded &&
+
+      element.contains(document.activeElement)
+
     ) {
 
       event.preventDefault();
 
-      collapse();
+      collapse({
 
-      toggle.focus({
-        preventScroll: true
+        restoreFocus: true
+
       });
 
     }
 
   }
 
-  function handleToggleKeyboard(event) {
 
-    if (!event.altKey || isMobile()) return;
-
-    const directions = {
-      ArrowLeft: [-0.05, 0],
-      ArrowRight: [0.05, 0],
-      ArrowUp: [0, -0.05],
-      ArrowDown: [0, 0.05]
-    };
-
-    const direction = directions[event.key];
-
-    if (!direction) return;
-
-    event.preventDefault();
-
-    systemBar.closeAllMenus();
-
-    position = {
-      x: clamp(position.x + direction[0]),
-      y: clamp(position.y + direction[1])
-    };
-
-    expanded = false;
-
-    savePosition();
-
-    render();
-
-  }
+// ==================================================
+// 21. OUTSIDE INTERACTION
+// ==================================================
 
   function handleOutside(event) {
 
     if (
+
+      destroyed ||
+
       !expanded ||
+
       interaction ||
+
+      isEditing() ||
+
       element.contains(event.target)
+
     ) {
+
       return;
+
     }
 
     collapse();
@@ -764,20 +1879,44 @@ export function createFloatingDock({
   function handleDockClick(event) {
 
     if (
-      !expanded ||
+
+      destroyed ||
+
       interaction ||
-      element.classList.contains("is-editing")
+
+      isEditing() ||
+
+      isCompact()
+
     ) {
+
       return;
+
     }
 
-    if (
-      event.target.closest(
-        ".dock-pinned-apps .dock-app, " +
-        ".dock-system-apps .dock-app, " +
-        ".system-notifications"
-      )
-    ) {
+    if (!(event.target instanceof Element)) {
+
+      return;
+
+    }
+
+    const button = event.target.closest(
+
+      ".dock-pinned-apps .dock-app, " +
+
+      ".dock-system-apps .dock-app, " +
+
+      ".system-notifications"
+
+    );
+
+    if (!button || button.disabled) {
+
+      return;
+
+    }
+
+    if (!isBottomPosition()) {
 
       collapse();
 
@@ -785,208 +1924,709 @@ export function createFloatingDock({
 
   }
 
-  toggle.addEventListener(
-    "keydown",
-    handleToggleKeyboard
-  );
 
-  element.addEventListener(
-    "click",
-    handleDockClick
-  );
-
-  document.addEventListener(
-    "pointerdown",
-    handleOutside
-  );
-
-  document.addEventListener(
-    "keydown",
-    handleKeyboard
-  );
-
-  window.addEventListener(
-    "blur",
-    handleBlur
-  );
+// ==================================================
+// 22. RESPONSIVE INTERACTION
+// ==================================================
 
   function handleResize() {
 
     finishDrag(null, true);
 
-    systemBar.closeAllMenus();
+    closeSystemMenus();
+
+    if (isMobile()) {
+
+      expanded = false;
+
+      manuallyCollapsed = false;
+
+    }
 
     scheduleRender();
 
   }
 
-  window.addEventListener(
-    "resize",
-    handleResize
+  function handleBlur() {
+
+    finishDrag(null, true);
+
+  }
+
+  function handlePageShow() {
+
+    scheduleRender();
+
+  }
+
+  function handleVisibility() {
+
+    if (document.hidden) {
+
+      finishDrag(null, true);
+
+    } else {
+
+      scheduleRender();
+
+    }
+
+  }
+
+
+// ==================================================
+// 23. EVENT LISTENERS
+// ==================================================
+
+  function listen(
+
+    target,
+
+    name,
+
+    handler,
+
+    options
+
+  ) {
+
+    target.addEventListener(
+
+      name,
+
+      handler,
+
+      options
+
+    );
+
+    cleanup.add(() => {
+
+      target.removeEventListener(
+
+        name,
+
+        handler,
+
+        options
+
+      );
+
+    });
+
+  }
+
+  listen(
+
+    toggle,
+
+    "click",
+
+    toggleExpanded
+
   );
 
-  cleanup.add(() => {
+  listen(
 
-    document.removeEventListener(
-      "pointerdown",
-      handleOutside
-    );
+    toggle,
 
-    document.removeEventListener(
-      "keydown",
-      handleKeyboard
-    );
+    "pointerdown",
 
-    window.removeEventListener(
-      "blur",
-      handleBlur
-    );
+    startDrag
 
-    window.removeEventListener(
-      "resize",
-      handleResize
-    );
+  );
 
-  });
+  listen(
+
+    toggle,
+
+    "pointermove",
+
+    moveDrag
+
+  );
+
+  listen(
+
+    toggle,
+
+    "pointerup",
+
+    handlePointerUp
+
+  );
+
+  listen(
+
+    toggle,
+
+    "pointercancel",
+
+    handlePointerCancel
+
+  );
+
+  listen(
+
+    toggle,
+
+    "lostpointercapture",
+
+    handlePointerCancel
+
+  );
+
+  listen(
+
+    toggle,
+
+    "keydown",
+
+    handleToggleKeyboard
+
+  );
+
+  listen(
+
+    element,
+
+    "click",
+
+    handleDockClick
+
+  );
+
+  listen(
+
+    document,
+
+    "pointerdown",
+
+    handleOutside
+
+  );
+
+  listen(
+
+    document,
+
+    "keydown",
+
+    handleKeyboard
+
+  );
+
+  listen(
+
+    document,
+
+    "visibilitychange",
+
+    handleVisibility
+
+  );
+
+  listen(
+
+    window,
+
+    "resize",
+
+    handleResize
+
+  );
+
+  listen(
+
+    window,
+
+    "orientationchange",
+
+    handleResize
+
+  );
+
+  listen(
+
+    window,
+
+    "blur",
+
+    handleBlur
+
+  );
+
+  listen(
+
+    window,
+
+    "pageshow",
+
+    handlePageShow
+
+  );
 
 
-  // ------------------------------------------------
-  // System subscriptions
-  // ------------------------------------------------
+// ==================================================
+// 24. PROFILE CHANGES
+// ==================================================
+
+  function handleProfileChange() {
+
+    finishDrag(null, true);
+
+    closeSystemMenus();
+
+    profileId = profiles.getActiveId();
+
+    position = {
+
+      ...(positions.get(profileId) ||
+
+        DEFAULT_POSITION)
+
+    };
+
+    expanded = false;
+
+    manuallyCollapsed = false;
+
+    render();
+
+    void loadProfilePosition(profileId);
+
+  }
+
+
+// ==================================================
+// 25. DESKTOP EDITING
+// ==================================================
+
+  function handleEditStart() {
+
+    finishDrag(null, true);
+
+    closeSystemMenus();
+
+    expanded = true;
+
+    manuallyCollapsed = false;
+
+    scheduleRender();
+
+  }
+
+  function handleEditEnd() {
+
+    expanded = false;
+
+    manuallyCollapsed = false;
+
+    scheduleRender();
+
+  }
+
+
+// ==================================================
+// 26. SYSTEM EVENTS
+// ==================================================
+
+  const subscribedEvents = new Set();
 
   function subscribe(eventName, handler) {
 
-    if (typeof eventName !== "string") return;
+    if (
+
+      typeof eventName !== "string" ||
+
+      subscribedEvents.has(eventName)
+
+    ) {
+
+      return;
+
+    }
+
+    subscribedEvents.add(eventName);
 
     const unsubscribe = on(
+
       eventName,
+
       handler
+
     );
 
     if (typeof unsubscribe === "function") {
+
       cleanup.add(unsubscribe);
+
     }
 
   }
 
   subscribe(
+
     EVENTS.WINDOWS_CHANGED,
+
     scheduleRender
+
   );
 
   subscribe(
+
+    EVENTS.WINDOW_FOCUSED,
+
+    scheduleRender
+
+  );
+
+  subscribe(
+
     EVENTS.DEVICE_MODE_CHANGED,
-    scheduleRender
+
+    handleResize
+
   );
 
   subscribe(
+
     EVENTS.PROFILE_CHANGED,
+
+    handleProfileChange
+
+  );
+
+  subscribe(
+
+    EVENTS.DESKTOP_EDIT_STARTED,
+
+    handleEditStart
+
+  );
+
+  subscribe(
+
+    EVENTS.DESKTOP_EDIT_SAVED,
+
+    handleEditEnd
+
+  );
+
+  subscribe(
+
+    EVENTS.DESKTOP_EDIT_CANCELLED,
+
+    handleEditEnd
+
+  );
+
+  subscribe(
+
+    EVENTS.DOCK_CHANGED,
+
+    scheduleRender
+
+  );
+
+  subscribe(
+
+    EVENTS.THEME_CHANGED,
+
+    scheduleRender
+
+  );
+
+  subscribe(
+
+    EVENTS.THEME_PREVIEW_CHANGED,
+
+    scheduleRender
+
+  );
+
+  subscribe(
+
+    EVENTS.TYPOGRAPHY_CHANGED,
+
+    scheduleRender
+
+  );
+
+  subscribe(
+
+    EVENTS.NOTIFICATIONS_CHANGED,
+
+    scheduleRender
+
+  );
+
+  subscribe(
+
+    EVENTS.NOTIFICATION_CHANGED,
+
+    scheduleRender
+
+  );
+
+  subscribe(
+
+    EVENTS.NOTIFICATION_CREATED,
+
+    scheduleRender
+
+  );
+
+  subscribe(
+
+    EVENTS.NOTIFICATION_UPDATED,
+
+    scheduleRender
+
+  );
+
+  subscribe(
+
+    EVENTS.NOTIFICATION_REMOVED,
+
+    scheduleRender
+
+  );
+
+  subscribe(
+
+    EVENTS.LIFECYCLE_STATE_CHANGED,
+
     () => {
 
       finishDrag(null, true);
 
-      systemBar.closeAllMenus();
-
-      profileId = profiles.getActiveId();
-
-      position = readPosition(profileId);
-
-      expanded = false;
-
-      render();
-
-    }
-  );
-
-  subscribe(
-    EVENTS.DESKTOP_EDIT_STARTED,
-    scheduleRender
-  );
-
-  subscribe(
-    EVENTS.DESKTOP_EDIT_SAVED,
-    scheduleRender
-  );
-
-  subscribe(
-    EVENTS.DESKTOP_EDIT_CANCELLED,
-    scheduleRender
-  );
-
-  subscribe(
-    EVENTS.DOCK_CHANGED,
-    scheduleRender
-  );
-
-  subscribe(
-    EVENTS.THEME_CHANGED,
-    scheduleRender
-  );
-
-  subscribe(
-    EVENTS.LIFECYCLE_STATE_CHANGED,
-    () => {
-
       collapse();
 
     }
+
   );
+
+
+// ==================================================
+// 27. RESIZE OBSERVATION
+// ==================================================
 
   if (typeof ResizeObserver === "function") {
 
     const observer = new ResizeObserver(
+
       scheduleRender
+
     );
 
     observer.observe(element);
 
-    cleanup.add(() => observer.disconnect());
+    observer.observe(systemBar.element);
+
+    cleanup.add(() => {
+
+      observer.disconnect();
+
+    });
 
   }
 
 
-  // ------------------------------------------------
-  // Reset and diagnostics
-  // ------------------------------------------------
+// ==================================================
+// 28. NOTIFICATION OBSERVATION
+// ==================================================
 
-  function resetPosition() {
+  if (typeof MutationObserver === "function") {
+
+    const observer = new MutationObserver(
+
+      scheduleRender
+
+    );
+
+    const observed =
+
+      systemBar.element.querySelectorAll(
+
+        ".system-notification-count"
+
+      );
+
+    for (const node of observed) {
+
+      observer.observe(node, {
+
+        childList: true,
+
+        characterData: true,
+
+        subtree: true,
+
+        attributes: true,
+
+        attributeFilter: ["hidden"]
+
+      });
+
+    }
+
+    cleanup.add(() => {
+
+      observer.disconnect();
+
+    });
+
+  }
+
+
+// ==================================================
+// 29. RESET POSITION
+// ==================================================
+
+  async function resetPosition() {
+
+    if (!isInteractive()) {
+
+      return false;
+
+    }
+
+    finishDrag(null, true);
+
+    closeSystemMenus();
 
     position = { ...DEFAULT_POSITION };
 
     expanded = false;
 
-    savePosition();
+    manuallyCollapsed = false;
 
     render();
 
+    return savePosition();
+
   }
+
+
+// ==================================================
+// 30. DIAGNOSTICS
+// ==================================================
 
   function getDiagnostics() {
 
+    const bounds =
+
+      element.getBoundingClientRect();
+
     return {
+
+      version: "1.1.0",
+
       profileId,
+
       editorial,
-      expanded,
+
+      expanded: !isCompact(),
+
       compact: isCompact(),
+
+      manuallyCollapsed,
+
       position: { ...position },
+
+      placement: getPositionName(),
+
       dragging: Boolean(interaction),
+
+      editing: isEditing(),
+
+      mobile: isMobile(),
+
       independentLayer:
+
         element.parentElement === root,
-      mobile: isMobile()
+
+      systemControlsMounted:
+
+        Boolean(
+
+          systemHost.querySelector(
+
+            ".system-bar-actions"
+
+          )
+
+        ),
+
+      systemMenuOpen:
+
+        hasOpenSystemMenu(),
+
+      storage: {
+
+        key: STORAGE_KEY,
+
+        provider: "local",
+
+        profileScoped: true,
+
+        loaded:
+
+          loadedProfiles.has(profileId),
+
+        pendingLoads:
+
+          pendingLoads.size,
+
+        pendingSaves:
+
+          pendingSaves.size,
+
+        error: storageError
+
+      },
+
+      bounds: {
+
+        x: bounds.left,
+
+        y: bounds.top,
+
+        width: bounds.width,
+
+        height: bounds.height
+
+      },
+
+      insideViewport:
+
+        bounds.left >= -1 &&
+
+        bounds.top >= -1 &&
+
+        bounds.right <= window.innerWidth + 1 &&
+
+        bounds.bottom <= window.innerHeight + 1,
+
+      destroyed
+
     };
 
   }
 
 
-  // ------------------------------------------------
-  // Cleanup
-  // ------------------------------------------------
+// ==================================================
+// 31. CLEANUP
+// ==================================================
 
   function destroy() {
 
     if (destroyed) return;
 
     finishDrag(null, true);
+
+    closeSystemMenus();
 
     destroyed = true;
 
@@ -1003,32 +2643,80 @@ export function createFloatingDock({
     systemBar.setDockHost(null);
 
     root.classList.remove(
+
       "is-editorial-workspace"
+
     );
 
     element.classList.remove(
+
       "is-floating-dock",
+
       "is-dock-compact",
+
       "is-dock-expanded",
+
       "is-floating-dock-dragging"
+
     );
 
+    delete element.dataset.position;
+
+    delete element.dataset.editorial;
+
+    delete element.dataset.menuDirection;
+
     clearPositionStyles();
+
+    element.style.removeProperty(
+
+      "--floating-dock-accent"
+
+    );
+
+    element.style.removeProperty(
+
+      "--floating-dock-on-accent"
+
+    );
 
     toggle.remove();
 
     systemHost.remove();
 
+    positions.clear();
+
+    revisions.clear();
+
+    loadedProfiles.clear();
+
   }
+
+
+// ==================================================
+// 32. INITIALIZATION
+// ==================================================
+
+  const ready = loadProfilePosition(profileId);
 
   scheduleRender();
 
   return Object.freeze({
+
+    ready,
+
     render,
+
+    expand,
+
     collapse,
+
     resetPosition,
+
     getDiagnostics,
+
     destroy
+
   });
 
 }
