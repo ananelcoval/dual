@@ -53,6 +53,7 @@ import {
 import createSystemBar from "./ui/system-bar.js";
 import createDesktop from "./ui/desktop.js";
 import createDock from "./ui/dock.js";
+import createFloatingDock from "./ui/floating-dock.js";
 import createWindowInterface from "./ui/windows.js";
 import createCommandCenter from "./ui/command-center.js";
 import createNotificationInterface from "./ui/notifications.js";
@@ -549,7 +550,13 @@ function createDiagnosticReport() {
         isSessionConfirmationOpen()
 
     },
+    
+    floatingDock:
 
+      controllers.floatingDock
+
+        ?.getDiagnostics() ?? null,
+    
     appearance: {
 
       initialized:
@@ -1733,6 +1740,8 @@ function closeOverlays(except = null) {
   }
 
   controllers.systemBar?.closeWorkspaceMenu();
+
+  controllers.floatingDock?.collapse();
 
   scheduleViewportUpdate();
 }
@@ -4152,23 +4161,52 @@ function initializeInterface(root) {
   // Mount desktop components
   // ------------------------------------------------
 
-  
-  controllers.desktop.element.append(
-    controllers.dock.element
-  );
+  // ------------------------------------------------
+  // Independent workspace layers
+  // ------------------------------------------------
 
-  // Independent system interface layers.
+  // Floating Dock must remain outside the desktop
+  // stacking context and above application windows.
 
   root.replaceChildren(
+
     controllers.desktop.element,
+
     controllers.windowInterface.element,
+
     controllers.systemBar.element,
+
+    controllers.dock.element,
+
     controllers.mobileMenu.element,
+
     controllers.appLibrary.element,
+
     controllers.commandCenter.element,
+
     controllers.notificationInterface.element
+
   );
 
+  // ------------------------------------------------
+  // Floating Dock controller
+  // ------------------------------------------------
+
+  controllers.floatingDock = createFloatingDock({
+
+    root,
+
+    dock: controllers.dock,
+
+    systemBar: controllers.systemBar,
+
+    onShowDesktop: showDesktop,
+
+    canInteract: canUseWorkspaceNavigation,
+
+    onError
+
+  });
 
   // ------------------------------------------------
   // Independent appearance gallery
@@ -5067,12 +5105,6 @@ function installResponsiveHandlers() {
 
     );
 
-    observer.observe(
-
-      controllers.dock.element
-
-    );
-
     cleanup.add(() => observer.disconnect());
 
   }
@@ -5470,7 +5502,31 @@ function exposePublicInterface() {
         controllers.idleMonitor
           ?.getDiagnostics() ?? null
     }),
+    
+    floatingDock: Object.freeze({
 
+      getDiagnostics: () =>
+
+        controllers.floatingDock
+
+          ?.getDiagnostics() ?? null,
+
+      resetPosition: () => {
+
+        if (!canUseWorkspaceNavigation()) {
+
+          return false;
+
+        }
+
+        return controllers.floatingDock
+
+          ?.resetPosition() ?? false;
+
+      }
+
+    }),
+    
     diagnostics: Object.freeze({
 
       getErrors: getErrorLog,
@@ -5640,7 +5696,13 @@ async function performInitialization() {
 
     exposePublicInterface();
 
-    await controllers.polaroidWidget.ready;
+    await Promise.all([
+
+      controllers.polaroidWidget.ready,
+
+      controllers.floatingDock.ready
+
+    ]);
 
     ensureStartupActive();
 
@@ -5797,7 +5859,9 @@ export function destroy() {
     "appLibrary",
 
     "mobileMenu",
-
+    
+    "floatingDock",
+    
     "dock",
 
     "systemBar",
