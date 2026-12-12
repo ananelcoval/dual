@@ -1,6 +1,6 @@
 // ==================================================
 // DUAL. — Gallery Application
-// Version 1.4.0
+// Version 1.5.0
 // ==================================================
 
 import galleryData from "./data.js";
@@ -28,6 +28,10 @@ import renderCollectionScreen, {
 
 } from "./collections.js";
 
+import renderViewerScreen from "./viewer.js";
+
+import renderSearchScreen from "./search.js";
+
 import {
   getActiveProfileId,
   isValidProfile
@@ -44,7 +48,7 @@ import {
 // Configuration
 // ==================================================
 
-export const GALLERY_VERSION = "1.4.0";
+export const GALLERY_VERSION = "1.5.0";
 
 export const GALLERY_APP_ID = "gallery";
 
@@ -884,6 +888,42 @@ export function createGallerySelection() {
 
   }
 
+  function restore(snapshot) {
+
+    if (
+
+      !snapshot ||
+
+      !Array.isArray(snapshot.ids)
+
+    ) {
+
+      return clear();
+
+    }
+
+    replace(snapshot.ids);
+
+    anchor =
+
+      validateIdentifier(snapshot.anchor)
+
+        ? snapshot.anchor
+
+        : anchor;
+
+    active =
+
+      validateIdentifier(snapshot.active)
+
+        ? snapshot.active
+
+        : active;
+
+    return getState();
+
+  }
+
   return Object.freeze({
 
     getState,
@@ -899,13 +939,14 @@ export function createGallerySelection() {
     selectRange,
 
     select,
-
+    
+    restore,
+    
     retain
 
   });
 
 }
-
 
 // ==================================================
 // Screen registry
@@ -1038,11 +1079,123 @@ for (const route of [
   );
 
 }
+
+registerGalleryScreen(
+
+  GALLERY_ROUTES.VIEWER,
+
+  renderViewerScreen
+
+);
+
+registerGalleryScreen(
+
+  GALLERY_ROUTES.SEARCH,
+
+  renderSearchScreen
+
+);
+
 // ==================================================
 // Application stylesheet
 // ==================================================
 
+
 let stylesheetPromise = null;
+
+function loadGalleryStyle(filename, marker) {
+
+  const url = new URL(
+
+    filename,
+
+    import.meta.url
+
+  ).href;
+
+  return new Promise((resolve, reject) => {
+
+    let existing = document.querySelector(
+
+      `link[${marker}]`
+
+    );
+
+    if (
+
+      existing &&
+
+      existing.href !== url
+
+    ) {
+
+      existing.remove();
+
+      existing = null;
+
+    }
+
+    if (existing?.sheet) {
+
+      resolve();
+
+      return;
+
+    }
+
+    const link =
+
+      existing ||
+
+      document.createElement("link");
+
+    link.rel = "stylesheet";
+
+    link.href = url;
+
+    link.setAttribute(marker, "true");
+
+    link.addEventListener(
+
+      "load",
+
+      resolve,
+
+      { once: true }
+
+    );
+
+    link.addEventListener(
+
+      "error",
+
+      () => {
+
+        link.remove();
+
+        reject(new GalleryError(
+
+          `Не удалось загрузить оформление Gallery: ${filename}`,
+
+          "STYLESHEET_LOAD_FAILED"
+
+        ));
+
+      },
+
+      { once: true }
+
+    );
+
+    if (!existing) {
+
+      document.head.append(link);
+
+    }
+
+  });
+
+}
 
 function loadStylesheet() {
 
@@ -1052,91 +1205,25 @@ function loadStylesheet() {
 
   }
 
-    const url = new URL(
+  stylesheetPromise = (async () => {
 
-      "./styles.css?v=1.6.0",
+    await loadGalleryStyle(
 
-      import.meta.url
+      "./styles.css?v=1.7.0",
 
-    ).href;
+      "data-dual-gallery-styles"
 
-  stylesheetPromise = new Promise(
+    );
 
-    (resolve, reject) => {
+    await loadGalleryStyle(
 
-      let existing = document.querySelector(
+      "./browsing.css?v=1.0.0",
 
-        'link[data-dual-gallery-styles]'
+      "data-dual-gallery-browsing-styles"
 
-      );
+    );
 
-      if (existing && existing.href !== url) {
-
-        existing.remove();
-
-        existing = null;
-
-      }
-
-      if (existing?.sheet) {
-
-        resolve();
-
-        return;
-
-      }
-
-      const link = existing ||
-
-        document.createElement("link");
-
-      link.rel = "stylesheet";
-
-      link.href = url;
-
-      link.dataset.dualGalleryStyles = "true";
-
-      link.addEventListener(
-
-        "load",
-
-        resolve,
-
-        { once: true }
-
-      );
-
-      link.addEventListener(
-
-        "error",
-
-        () => {
-
-          link.remove();
-
-          reject(new GalleryError(
-
-            "Не удалось загрузить оформление Gallery.",
-
-            "STYLESHEET_LOAD_FAILED"
-
-          ));
-
-        },
-
-        { once: true }
-
-      );
-
-      if (!existing) {
-
-        document.head.append(link);
-
-      }
-
-    }
-
-  ).catch(error => {
+  })().catch(error => {
 
     stylesheetPromise = null;
 
@@ -1147,7 +1234,6 @@ function loadStylesheet() {
   return stylesheetPromise;
 
 }
-
 
 // ==================================================
 // Application controller
@@ -1214,7 +1300,13 @@ export async function mount(context) {
   const selection = createGallerySelection();
 
   const routeSnapshots = new Map();
+  
+  const viewerSnapshots = new Map();
 
+  let viewerCollection = null;
+
+  let pendingViewerCollection = null;
+  
   let destroyed = false;
 
   let visible = false;
@@ -2069,7 +2161,45 @@ export async function mount(context) {
       activeNavigation
 
     );
+    
+    if (
 
+      activeNavigation.route === "viewer" &&
+
+      viewerCollection
+
+    ) {
+
+      const viewerState =
+
+        screenController?.getState?.();
+
+      if (viewerState) {
+
+        viewerCollection = {
+
+          ...viewerCollection,
+
+          info: viewerState.infoOpen === true,
+
+          infoTab:
+
+            viewerState.infoTab ?? "general"
+
+        };
+
+        viewerSnapshots.set(
+
+          key,
+
+          clone(viewerCollection)
+
+        );
+
+      }
+
+    }
+    
     routeSnapshots.set(key, {
 
       scrollTop: content.scrollTop,
@@ -2116,7 +2246,7 @@ export async function mount(context) {
 
       activeMediaId = null;
 
-      openStackId = null;
+      infoPanelOpen = false;
 
       searchQuery =
 
@@ -2128,7 +2258,7 @@ export async function mount(context) {
 
     }
 
-    selection.replace(snapshot.selection.ids);
+    selection.restore(snapshot.selection);
 
     activeMediaId = snapshot.activeMediaId;
 
@@ -2191,6 +2321,14 @@ export async function mount(context) {
         (
 
           route !== "archive" &&
+
+          !(
+
+            route === "viewer" &&
+
+            parameters.source === "archive"
+
+          ) &&
 
           folder.state !== "active"
 
@@ -2418,7 +2556,15 @@ export async function mount(context) {
 
       ].title;
 
-    context.setTitle?.(title);
+    context.setTitle?.(
+
+      title.endsWith(".")
+
+        ? title
+
+        : `${title}.`
+
+    );
 
   }
 
@@ -3210,6 +3356,146 @@ export async function mount(context) {
 
 
   // =================================================
+  // Viewer collection context
+  // ==================================================
+
+  function setViewerCollection(value) {
+
+    if (
+
+      !canInteract() ||
+
+      !isRecord(value) ||
+
+      !COLLECTION_ROUTES.includes(value.source)
+
+    ) return false;
+
+    const available = new Set([
+
+      ...galleryData.getLibrary(profileId).images,
+
+      ...galleryData.getLibrary(
+
+        profileId,
+
+        { archived: true }
+
+      ).images
+
+    ].map(image => image.id));
+
+    const ids = [
+
+      ...new Set(
+
+        (
+
+          Array.isArray(value.ids)
+
+            ? value.ids
+
+            : []
+
+        ).filter(id =>
+
+          validateIdentifier(id) &&
+
+          available.has(id)
+
+        )
+
+      )
+
+    ];
+
+    if (!ids.length) return false;
+
+    const allowed = new Set(ids);
+
+    pendingViewerCollection = {
+
+      source: value.source,
+
+      profileId,
+
+      ids,
+
+      folderId:
+
+        validateIdentifier(value.folderId)
+
+          ? value.folderId
+
+          : null,
+
+      query:
+
+        String(value.query ?? "").slice(0, 2000),
+
+      filters:
+
+        isRecord(value.filters)
+
+          ? clone(value.filters)
+
+          : {},
+
+      presentation:
+
+        isRecord(value.presentation)
+
+          ? clone(value.presentation)
+
+          : {},
+
+      includeDescendants:
+
+        value.includeDescendants === true,
+
+      archived:
+
+        value.archived === true,
+
+      selectedIds: [
+
+        ...new Set(
+
+          (
+
+            Array.isArray(value.selectedIds)
+
+              ? value.selectedIds
+
+              : []
+
+          ).filter(id => allowed.has(id))
+
+        )
+
+      ],
+
+      info: value.info === true,
+
+      infoTab: "general"
+
+    };
+
+    return true;
+
+  }
+
+  function getViewerCollection() {
+
+    return viewerCollection
+
+      ? clone(viewerCollection)
+
+      : null;
+
+  }
+
+  // =================================================
   // Initial home screen
   // ==================================================
 
@@ -3298,8 +3584,6 @@ export async function mount(context) {
         event.preventDefault();
 
         const query = input.value.trim();
-
-        if (!query) return;
 
         navigate("search", { query });
 
@@ -4090,7 +4374,25 @@ export async function mount(context) {
         )
 
       }),
+      
+      makeButton({
 
+        label: "Поиск в папке",
+
+        icon: "search",
+
+        className: "gallery-icon-button",
+
+        onClick: () => navigate(
+
+          "search",
+
+          { folderId }
+
+        )
+
+      }),
+      
       makeButton({
 
         label: "Оформление папки",
@@ -4384,7 +4686,23 @@ export async function mount(context) {
       onVisibilityChange:
 
         collection.onVisibilityChange,
+      
+      refresh: collection.reload,
 
+      reload: collection.reload,
+
+      getCollection:
+
+        collection.getCollection,
+
+      getOrderedIds:
+
+        collection.getOrderedIds,
+
+      getPreferences:
+
+        collection.getPreferences,
+      
       getDiagnostics:
 
         collection.getDiagnostics
@@ -4566,7 +4884,27 @@ export async function mount(context) {
       setOpenStack,
 
       setSearchState,
+      
+      setViewerCollection,
 
+      getViewerCollection,
+
+      getRouteSnapshot: () => {
+
+        const snapshot = routeSnapshots.get(
+
+          createRouteKey(navigation)
+
+        );
+
+        return snapshot
+
+          ? clone(snapshot)
+
+          : null;
+
+      },
+      
       showFeedback,
 
       reportError,
@@ -4708,7 +5046,51 @@ export async function mount(context) {
       screenController
 
         ?.onVisibilityChange?.(visible);
+      if (
 
+        visible &&
+
+        (
+
+          COLLECTION_ROUTES.includes(
+            navigation.route
+          ) ||
+
+          navigation.route === "viewer"
+
+        )
+
+      ) {
+
+        const focusTarget =
+
+          navigation.route === "search"
+
+            ? node.querySelector(
+                ".gallery-search-input"
+              )
+
+            : navigation.route === "viewer"
+
+              ? node.querySelector(
+                  ".gallery-viewer-viewport"
+                )
+
+              : node.matches(".gallery-browsing")
+
+                ? node
+
+                : node.querySelector(
+                    ".gallery-browsing"
+                  );
+
+        focusTarget?.focus({
+
+          preventScroll: true
+
+        });
+
+      }
     } catch (error) {
 
       if (
@@ -4869,9 +5251,60 @@ export async function mount(context) {
 
         }
         
-        await renderScreen();
+ 
+        if (
 
-      } catch (error) {
+          COLLECTION_ROUTES.includes(
+
+            activeNavigation?.route
+
+          ) ||
+
+          activeNavigation?.route === "viewer"
+
+        ) {
+
+          const controller = screenController;
+
+          if (controller) {
+
+            const refresh =
+
+              controller.refresh ??
+
+              controller.reload;
+
+            if (typeof refresh === "function") {
+
+              const scrollTop = content.scrollTop;
+
+              await refresh.call(controller, {
+
+                preserveLimit: true
+
+              });
+
+              if (
+
+                isAlive() &&
+
+                controller === screenController
+
+              ) {
+
+                content.scrollTop = scrollTop;
+
+              }
+
+              return;
+
+            }
+
+          }
+
+        }
+
+        await renderScreen();
 
         reportError(error);
 
@@ -4982,6 +5415,9 @@ export async function mount(context) {
 
     try {
 
+
+      closeFolderContextMenu();
+
       rememberCurrentScreen();
 
       activeNavigation = next;
@@ -4990,13 +5426,101 @@ export async function mount(context) {
 
       if (next.route === "viewer") {
 
-        activeMediaId = next.parameters.mediaId;
+        const key = createRouteKey(next);
+
+        const candidate =
+          pendingViewerCollection;
+
+        if (
+
+          candidate &&
+
+          candidate.ids.includes(
+            next.parameters.mediaId
+          ) &&
+
+          (
+
+            !next.parameters.source ||
+
+            candidate.source ===
+              next.parameters.source
+
+          )
+
+        ) {
+
+          viewerCollection = clone(candidate);
+
+          viewerSnapshots.set(
+
+            key,
+
+            clone(viewerCollection)
+
+          );
+
+          while (viewerSnapshots.size > 100) {
+
+            viewerSnapshots.delete(
+
+              viewerSnapshots.keys().next().value
+
+            );
+
+          }
+
+        } else {
+
+          viewerCollection =
+
+            viewerSnapshots.has(key)
+
+              ? clone(viewerSnapshots.get(key))
+
+              : null;
+
+        }
+
+        pendingViewerCollection = null;
+
+        activeMediaId =
+
+          next.parameters.mediaId;
+
+        if (viewerCollection) {
+
+          selection.replace(
+
+            viewerCollection.selectedIds ?? []
+
+          );
+
+          infoPanelOpen =
+
+            viewerCollection.info === true;
+
+        }
+
+      } else {
+
+        viewerCollection = null;
+
+        pendingViewerCollection = null;
 
       }
 
-      if (next.route === "search") {
+      if (
 
-        searchQuery = next.parameters.query ?? "";
+        next.route === "search" &&
+
+        !snapshot
+
+      ) {
+
+        searchQuery =
+
+          next.parameters.query ?? "";
 
       }
 
@@ -5052,7 +5576,9 @@ export async function mount(context) {
     visible = nextVisible === true;
 
     if (!visible) {
-
+      
+      closeFolderContextMenu();
+      
       folderEditor?.close("aborted");
 
       folderEditor = null;
@@ -5124,6 +5650,8 @@ export async function mount(context) {
 
       }
 
+      notifyScreenState("selection-changed");
+
       scheduleRender();
 
     })
@@ -5153,6 +5681,40 @@ export async function mount(context) {
         renderSidebar();
 
         return;
+
+      }
+
+      if (
+
+        COLLECTION_ROUTES.includes(
+
+          activeNavigation?.route
+
+        ) ||
+
+        activeNavigation?.route === "viewer"
+
+      ) {
+
+        if ([
+
+          "appearance",
+
+          "folderView",
+
+          "folderViews",
+
+          "management",
+
+          "copy"
+
+        ].includes(detail.section)) {
+
+          notifyScreenState("settings-changed");
+
+          return;
+
+        }
 
       }
 
@@ -5282,6 +5844,8 @@ export async function mount(context) {
 
         "home",
 
+        "folder",
+
         ...screenRenderers.keys()
 
       ].filter(
@@ -5310,7 +5874,45 @@ export async function mount(context) {
 
       screen: screenController
         ?.getDiagnostics?.() ?? null,
+      
+      browsing: {
 
+        enabled: true,
+
+        stylesheetVersion: "1.0.0",
+
+        collectionVersion: "2.0.0",
+
+        viewerVersion: "1.0.0",
+
+        searchVersion: "1.0.0",
+
+        viewerCollectionSize:
+
+          viewerCollection?.ids?.length ?? 0,
+
+        viewerSource:
+
+          viewerCollection?.source ?? null,
+
+        viewerSnapshotCount:
+
+          viewerSnapshots.size,
+
+        activeMediaId,
+
+        infoPanelOpen,
+
+        searchQuery,
+
+        searchFilters: clone(searchFilters),
+
+        inPlaceRefresh: true,
+
+        preservedRouteSelection: true
+
+      },
+      
       browserTestsCompleted: false
 
     };
@@ -5347,7 +5949,13 @@ export async function mount(context) {
     selection.clear();
 
     routeSnapshots.clear();
+    
+    viewerCollection = null;
 
+    pendingViewerCollection = null;
+
+    viewerSnapshots.clear();
+    
     screenSubscribers.clear();
 
     backHistory.length = 0;
@@ -5400,7 +6008,16 @@ export async function mount(context) {
       )
 
     );
+    
+    restoreScreenSnapshot(activeNavigation);
 
+    if (activeNavigation.route === "viewer") {
+
+      activeMediaId =
+        activeNavigation.parameters.mediaId;
+
+    }
+    
     setWindowTitle();
 
     renderSidebar();
