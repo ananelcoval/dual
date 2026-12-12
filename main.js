@@ -4286,9 +4286,6 @@ function updateWorkspaceBounds() {
   const barRect =
     systemBar.getBoundingClientRect();
 
-  const dockRect =
-    dock.getBoundingClientRect();
-
   // Do not apply invalid geometry while
   // the startup root is still hidden.
 
@@ -4331,17 +4328,10 @@ function updateWorkspaceBounds() {
 
   );
 
-  const bottom = Math.min(
+  // Dock is an independent floating layer.
+  // Its position must not constrain window geometry.
 
-    height - margin,
-
-    dockRect.height > 0
-
-      ? dockRect.top - margin
-
-      : height - margin
-
-  );
+  const bottom = height - margin;
 
   const availableWidth =
     right - left;
