@@ -721,13 +721,17 @@
   /* ================================================
      15. COMPACT DOCK
      ================================================ */
-
+   
   #dual-root
   > .desktop-dock.is-floating-dock.is-dock-compact {
 
     display: grid;
 
-    place-items: center;
+    grid-template-columns: minmax(0, 1fr);
+
+    grid-template-rows: minmax(0, 1fr);
+
+    place-items: stretch;
 
     width: var(--floating-dock-size);
 
@@ -739,27 +743,13 @@
 
     max-width: var(--floating-dock-size);
 
+    max-height: var(--floating-dock-size);
+
     padding: 0;
 
     gap: 0;
 
-    border-radius: var(--floating-dock-radius);
-
-  }
-
-  .desktop-dock.is-floating-dock.is-dock-compact
-  > :not(.floating-dock-toggle) {
-
-    display: none !important;
-
-  }
-
-  .desktop-dock.is-floating-dock.is-dock-compact
-  > .floating-dock-toggle {
-
-    width: 100%;
-
-    height: 100%;
+    border: 0;
 
     border-radius: var(--floating-dock-radius);
 
@@ -776,22 +766,67 @@
   }
 
   .desktop-dock.is-floating-dock.is-dock-compact
+  > :not(.floating-dock-toggle) {
+
+    display: none !important;
+
+  }
+
+  .desktop-dock.is-floating-dock.is-dock-compact
+  > .floating-dock-toggle {
+
+    position: absolute;
+
+    inset: 0;
+
+    display: grid;
+
+    place-items: center;
+
+    width: 100%;
+
+    height: 100%;
+
+    min-width: 0;
+
+    min-height: 0;
+
+    max-width: none;
+
+    max-height: none;
+
+    margin: 0;
+
+    padding: 0;
+
+    border: 0;
+
+    border-radius: inherit;
+
+    background: transparent;
+
+    color: inherit;
+
+    box-shadow: none;
+
+  }
+
+  .desktop-dock.is-floating-dock.is-dock-compact
   .floating-dock-toggle svg {
 
-    width: 21px;
+    width: 23px;
 
-    height: 21px;
+    height: 23px;
 
   }
 
   .desktop-dock.is-floating-dock.is-dock-compact
   .floating-dock-toggle:hover {
 
-    filter: brightness(1.06);
+    background: rgb(255 255 255 / 8%);
 
   }
-
-
+   
   /* ================================================
      16. COMPACT NOTIFICATION INDICATOR
      ================================================ */
