@@ -1,12 +1,21 @@
 
 /* ==================================================
    DUAL. — Editorial & Floating Dock
-   Version 1.0.0
+   Version 1.1.0
+   ==================================================
+
+   - Maximized application windows
+   - Editorial window headers
+   - Independent Floating Dock
+   - Compact Dock presentation
+   - System controls and menus
+   - Responsive workspace protection
+
    ================================================== */
 
 
 /* ==================================================
-   01. EDITORIAL DESIGN TOKENS
+   01. DESIGN TOKENS
    ================================================== */
 
 :root {
@@ -17,20 +26,90 @@
 
   --editorial-date-size: 10px;
 
+  --editorial-header-gap: 8px;
+
   --floating-dock-size: 48px;
 
   --floating-dock-radius: 12px;
 
   --floating-dock-margin: 12px;
 
+  --floating-dock-gap: 8px;
+
+  --floating-dock-control-size: 34px;
+
 }
 
 
 /* ==================================================
-   02. MAXIMIZED WINDOW SURFACE
+   02. DEFAULT PRESENTATION
+   ================================================== */
+
+.window-editorial-date,
+
+.window-editorial-heading,
+
+.floating-dock-toggle,
+
+.floating-dock-system {
+
+  display: none;
+
+}
+
+.window-editorial-date[hidden],
+
+.window-editorial-heading[hidden],
+
+.floating-dock-system[hidden] {
+
+  display: none !important;
+
+}
+
+
+/* ==================================================
+   03. DESKTOP & TABLET WORKSPACE
    ================================================== */
 
 @media (min-width: 601px) {
+
+  /* ================================================
+     04. EDITORIAL WORKSPACE
+     ================================================ */
+
+  #dual-root.is-editorial-workspace
+  > .system-bar {
+
+    visibility: hidden;
+
+    pointer-events: none;
+
+  }
+
+  #dual-root.is-editorial-workspace
+  > .dual-desktop {
+
+    visibility: hidden;
+
+    pointer-events: none;
+
+  }
+
+  html:has(#dual-root.is-editorial-workspace),
+
+  body:has(#dual-root.is-editorial-workspace) {
+
+    overflow: hidden;
+
+    overscroll-behavior: none;
+
+  }
+
+
+  /* ================================================
+     05. MAXIMIZED WINDOW SURFACE
+     ================================================ */
 
   .window-layer
   .dual-window[data-mode="maximized"] {
@@ -51,9 +130,103 @@
   }
 
   .dual-window[data-mode="maximized"]
-  .window-header {
+  .window-resize-handle {
+
+    display: none !important;
+
+  }
+
+  .dual-window[data-mode="maximized"]
+  > .window-body {
+
+    flex: 1 1 0;
+
+    min-width: 0;
+
+    min-height: 0;
+
+    padding-left: var(--window-safe-left, 0px);
+
+    padding-right: var(--window-safe-right, 0px);
+
+    padding-bottom: var(--window-safe-bottom, 0px);
+
+  }
+
+  .dual-window[data-mode="maximized"]
+  > .window-body
+  > .window-content {
+
+    flex: 1 1 0;
+
+    min-width: 0;
+
+    min-height: 0;
+
+  }
+
+
+  /* ================================================
+     06. EDITORIAL HEADER
+     ================================================ */
+
+  .window-layer
+  .dual-window[data-mode="maximized"]
+  > .window-header {
+
+    --editorial-side-width:
+      calc(var(--window-control-size, 30px) * 3 + 8px);
+
+    position: relative;
+
+    display: grid;
+
+    grid-template-columns:
+      minmax(var(--editorial-side-width), 1fr)
+      minmax(0, 2fr)
+      minmax(var(--editorial-side-width), 1fr);
+
+    grid-template-rows: minmax(0, auto);
+
+    align-items: center;
+
+    flex: 0 0 auto;
+
+    gap: var(--editorial-header-gap);
+
+    width: 100%;
+
+    min-width: 0;
+
+    min-height: max(
+      var(--editorial-header-height),
+      calc(var(--window-control-size, 30px) + 8px)
+    );
+
+    padding-block-start:
+      max(4px, var(--dual-safe-area-top, 0px));
+
+    padding-block-end: 4px;
+
+    padding-inline: max(
+      10px,
+      var(--window-safe-left, 0px),
+      var(--window-safe-right, 0px)
+    );
+
+    border: 0;
 
     border-radius: 0;
+
+    background: var(
+      --window-header-background,
+      var(--app-color, var(--color-primary))
+    );
+
+    color: var(
+      --window-header-text,
+      #FFFFFF
+    );
 
     cursor: default;
 
@@ -61,10 +234,1001 @@
 
   }
 
+
+  /* ================================================
+     07. LEFT APPLICATION IDENTITY
+     ================================================ */
+
   .dual-window[data-mode="maximized"]
-  .window-resize-handle {
+  .window-header
+  > .window-header-identity {
+
+    position: relative;
+
+    grid-column: 1;
+
+    grid-row: 1;
+
+    justify-self: start;
+
+    display: flex;
+
+    align-items: center;
+
+    flex: 0 0 auto;
+
+    gap: 5px;
+
+    width: auto;
+
+    min-width: 0;
+
+    max-width: 100%;
+
+    overflow: visible;
+
+  }
+
+  .dual-window[data-mode="maximized"]
+  .window-app-icon {
+
+    flex: 0 0 auto;
+
+    width: 28px;
+
+    height: 28px;
+
+    border-radius: 6px;
+
+    background: color-mix(
+      in srgb,
+      currentColor 14%,
+      transparent
+    );
+
+  }
+
+  .dual-window[data-mode="maximized"]
+  .window-app-icon svg {
+
+    width: 18px;
+
+    height: 18px;
+
+  }
+
+  .dual-window[data-mode="maximized"]
+  .window-navigation-toggle {
+
+    flex-shrink: 0;
+
+    pointer-events: auto;
+
+  }
+
+
+  /* ================================================
+     08. CENTERED EDITORIAL IDENTITY
+     ================================================ */
+
+  .dual-window[data-mode="maximized"]
+  .window-editorial-heading:not([hidden]) {
+
+    grid-column: 2;
+
+    grid-row: 1;
+
+    justify-self: stretch;
+
+    display: flex;
+
+    flex-direction: column;
+
+    align-items: center;
+
+    justify-content: center;
+
+    gap: 1px;
+
+    width: 100%;
+
+    min-width: 0;
+
+    max-width: 100%;
+
+    overflow: hidden;
+
+    text-align: center;
+
+    pointer-events: none;
+
+  }
+
+  .dual-window[data-mode="maximized"]
+  .window-editorial-heading
+  .window-title {
+
+    position: static;
+
+    flex: 0 0 auto;
+
+    display: block;
+
+    width: 100%;
+
+    min-width: 0;
+
+    max-width: 100%;
+
+    margin: 0;
+
+    padding: 0;
+
+    color: inherit;
+
+    font-family:
+      var(--font-editorial, Georgia, serif);
+
+    font-size:
+      var(--editorial-title-size);
+
+    font-weight: 400;
+
+    line-height: 1.08;
+
+    letter-spacing: -0.025em;
+
+    text-align: center;
+
+    white-space: nowrap;
+
+    overflow: hidden;
+
+    text-overflow: ellipsis;
+
+    pointer-events: none;
+
+  }
+
+
+  /* ================================================
+     09. COMPACT EDITORIAL DATE
+     ================================================ */
+
+  .dual-window[data-mode="maximized"]
+  .window-editorial-date:not([hidden]) {
+
+    display: block;
+
+    width: 100%;
+
+    min-width: 0;
+
+    max-width: 100%;
+
+    margin: 0;
+
+    padding: 0;
+
+    color: inherit;
+
+    font-family: var(--font-body);
+
+    font-size: var(--editorial-date-size);
+
+    font-weight: 400;
+
+    line-height: 1.2;
+
+    letter-spacing: 0.065em;
+
+    font-variant-numeric: tabular-nums;
+
+    text-transform: uppercase;
+
+    text-align: center;
+
+    white-space: nowrap;
+
+    overflow: hidden;
+
+    text-overflow: ellipsis;
+
+    opacity: 0.85;
+
+    pointer-events: none;
+
+  }
+
+
+  /* ================================================
+     10. RIGHT WINDOW CONTROLS
+     ================================================ */
+
+  .dual-window[data-mode="maximized"]
+  .window-header
+  > .window-controls {
+
+    position: relative;
+
+    grid-column: 3;
+
+    grid-row: 1;
+
+    justify-self: end;
+
+    display: flex;
+
+    align-items: center;
+
+    flex: 0 0 auto;
+
+    min-width: max-content;
+
+    gap: 3px;
+
+  }
+
+
+  /* ================================================
+     11. INDEPENDENT FLOATING DOCK
+     ================================================ */
+
+  #dual-root
+  > .desktop-dock.is-floating-dock {
+
+    position: fixed;
+
+    z-index: var(--z-dock, 10100);
+
+    display: flex;
+
+    align-items: center;
+
+    flex-wrap: wrap;
+
+    justify-content: center;
+
+    gap: var(--floating-dock-gap);
+
+    width: max-content;
+
+    min-width: 0;
+
+    max-width: calc(
+      100vw
+      - var(--floating-dock-margin) * 2
+      - env(safe-area-inset-left, 0px)
+      - env(safe-area-inset-right, 0px)
+    );
+
+    min-height: 54px;
+
+    padding: 6px 9px;
+
+    border: 1px solid var(--color-border);
+
+    border-radius: 16px;
+
+    background: var(
+      --dock-background,
+      var(--color-surface)
+    );
+
+    color: var(
+      --dock-text,
+      var(--color-text)
+    );
+
+    box-shadow:
+      0 8px 28px rgb(0 0 0 / 10%);
+
+    transform: none;
+
+    overflow: visible;
+
+    pointer-events: auto;
+
+    box-sizing: border-box;
+
+  }
+
+
+  /* ================================================
+     12. EXISTING DOCK APPLICATIONS
+     ================================================ */
+
+  .desktop-dock.is-floating-dock
+  > .dock-pinned-apps {
+
+    display: flex;
+
+    align-items: center;
+
+    flex: 0 1 auto;
+
+    gap: 6px;
+
+    min-width: 0;
+
+    max-width: 100%;
+
+    padding: 0 4px;
+
+    overflow-x: auto;
+
+    overflow-y: hidden;
+
+    scrollbar-width: none;
+
+    overscroll-behavior-x: contain;
+
+  }
+
+  .desktop-dock.is-floating-dock
+  > .dock-pinned-apps::-webkit-scrollbar {
 
     display: none;
+
+  }
+
+  .desktop-dock.is-floating-dock
+  > .dock-system-apps {
+
+    flex: 0 0 auto;
+
+    gap: 5px;
+
+    min-width: 0;
+
+  }
+
+  .desktop-dock.is-floating-dock
+  > .dock-divider {
+
+    flex: 0 0 1px;
+
+    width: 1px;
+
+    height: 28px;
+
+    background: var(--color-border);
+
+  }
+
+  .desktop-dock.is-floating-dock
+  .dock-app-wrapper {
+
+    flex-shrink: 0;
+
+  }
+
+  .desktop-dock.is-floating-dock
+  .dock-app {
+
+    touch-action: manipulation;
+
+  }
+
+  .desktop-dock.is-floating-dock.is-editing
+  .dock-app[draggable="true"] {
+
+    touch-action: none;
+
+    cursor: grab;
+
+  }
+
+
+  /* ================================================
+     13. DOCK HANDLE
+     ================================================ */
+
+  .desktop-dock.is-floating-dock
+  > .floating-dock-toggle {
+
+    position: relative;
+
+    display: grid;
+
+    place-items: center;
+
+    flex: 0 0 auto;
+
+    width: var(--floating-dock-control-size);
+
+    height: 36px;
+
+    min-width: 0;
+
+    padding: 0;
+
+    border: 0;
+
+    border-radius: 8px;
+
+    background: transparent;
+
+    color: inherit;
+
+    cursor: grab;
+
+    touch-action: none;
+
+    user-select: none;
+
+    -webkit-user-select: none;
+
+    -webkit-tap-highlight-color: transparent;
+
+  }
+
+  .floating-dock-toggle svg {
+
+    width: 18px;
+
+    height: 18px;
+
+    flex-shrink: 0;
+
+    pointer-events: none;
+
+  }
+
+  .floating-dock-toggle:hover {
+
+    background: color-mix(
+      in srgb,
+      currentColor 8%,
+      transparent
+    );
+
+  }
+
+
+  /* ================================================
+     14. DRAG INTERACTION
+     ================================================ */
+
+  #dual-root
+  > .desktop-dock.is-floating-dock-dragging {
+
+    cursor: grabbing;
+
+    transition: none !important;
+
+    user-select: none;
+
+    -webkit-user-select: none;
+
+  }
+
+  .desktop-dock.is-floating-dock-dragging
+  .floating-dock-toggle {
+
+    cursor: grabbing;
+
+  }
+
+  .desktop-dock.is-floating-dock-dragging
+  .dock-app {
+
+    transform: none;
+
+  }
+
+
+  /* ================================================
+     15. COMPACT DOCK
+     ================================================ */
+
+  #dual-root
+  > .desktop-dock.is-floating-dock.is-dock-compact {
+
+    display: grid;
+
+    place-items: center;
+
+    width: var(--floating-dock-size);
+
+    height: var(--floating-dock-size);
+
+    min-width: var(--floating-dock-size);
+
+    min-height: var(--floating-dock-size);
+
+    max-width: var(--floating-dock-size);
+
+    padding: 0;
+
+    gap: 0;
+
+    border-radius: var(--floating-dock-radius);
+
+  }
+
+  .desktop-dock.is-floating-dock.is-dock-compact
+  > :not(.floating-dock-toggle) {
+
+    display: none !important;
+
+  }
+
+  .desktop-dock.is-floating-dock.is-dock-compact
+  > .floating-dock-toggle {
+
+    width: 100%;
+
+    height: 100%;
+
+    border-radius: var(--floating-dock-radius);
+
+    background: var(
+      --floating-dock-accent,
+      var(--color-primary)
+    );
+
+    color: var(
+      --floating-dock-on-accent,
+      var(--color-primary-contrast, #FFFFFF)
+    );
+
+  }
+
+  .desktop-dock.is-floating-dock.is-dock-compact
+  .floating-dock-toggle svg {
+
+    width: 21px;
+
+    height: 21px;
+
+  }
+
+  .desktop-dock.is-floating-dock.is-dock-compact
+  .floating-dock-toggle:hover {
+
+    filter: brightness(1.06);
+
+  }
+
+
+  /* ================================================
+     16. COMPACT NOTIFICATION INDICATOR
+     ================================================ */
+
+  .floating-dock-notification-count {
+
+    position: absolute;
+
+    top: 3px;
+
+    right: 3px;
+
+    display: grid;
+
+    place-items: center;
+
+    min-width: 15px;
+
+    height: 15px;
+
+    padding-inline: 3px;
+
+    border-radius: 999px;
+
+    background: var(--color-secondary);
+
+    color: var(
+      --color-secondary-contrast,
+      #FFFFFF
+    );
+
+    font-size: 9px;
+
+    font-weight: 600;
+
+    line-height: 1;
+
+    pointer-events: none;
+
+  }
+
+  .floating-dock-notification-count[hidden] {
+
+    display: none !important;
+
+  }
+
+  .desktop-dock:not(.is-dock-compact)
+  .floating-dock-notification-count {
+
+    display: none;
+
+  }
+
+
+  /* ================================================
+     17. EDITORIAL SYSTEM CONTROLS
+     ================================================ */
+
+  .desktop-dock.is-floating-dock
+  > .floating-dock-system:not([hidden]) {
+
+    position: relative;
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    flex: 0 0 auto;
+
+    gap: 5px;
+
+    min-width: 0;
+
+    max-width: 100%;
+
+    padding-inline-start: 8px;
+
+    border-inline-start:
+      1px solid var(--color-border);
+
+    color: inherit;
+
+  }
+
+  .floating-dock-system
+  .system-bar-actions {
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    flex: 0 0 auto;
+
+    gap: 5px;
+
+    min-width: 0;
+
+    color: inherit;
+
+  }
+
+  .floating-dock-system
+  .system-mobile-notifications,
+
+  .floating-dock-system
+  .mobile-menu-toggle,
+
+  .floating-dock-system
+  .system-bar-divider,
+
+  .floating-dock-system
+  .workspace-switcher-label {
+
+    display: none !important;
+
+  }
+
+
+  /* ================================================
+     18. SYSTEM ACTION BUTTONS
+     ================================================ */
+
+  .floating-dock-system
+  .system-bar-button,
+
+  .floating-dock-system
+  .floating-dock-desktop-button {
+
+    position: relative;
+
+    display: grid;
+
+    place-items: center;
+
+    flex: 0 0 auto;
+
+    width: var(--floating-dock-control-size);
+
+    height: var(--floating-dock-control-size);
+
+    padding: 0;
+
+    border: 0;
+
+    border-radius: 7px;
+
+    color: inherit;
+
+    background: transparent;
+
+    cursor: pointer;
+
+    touch-action: manipulation;
+
+  }
+
+  .floating-dock-system
+  .system-bar-button:hover:not(:disabled),
+
+  .floating-dock-system
+  .floating-dock-desktop-button:hover {
+
+    background: color-mix(
+      in srgb,
+      currentColor 9%,
+      transparent
+    );
+
+  }
+
+  .floating-dock-system
+  .system-bar-button svg,
+
+  .floating-dock-desktop-button svg {
+
+    width: 18px;
+
+    height: 18px;
+
+    flex-shrink: 0;
+
+    pointer-events: none;
+
+  }
+
+  .floating-dock-system
+  .system-power-button[data-connection-mode="offline"]::after {
+
+    content: "";
+
+    position: absolute;
+
+    top: 3px;
+
+    right: 3px;
+
+    width: 5px;
+
+    height: 5px;
+
+    border-radius: 50%;
+
+    background: var(--color-warning, currentColor);
+
+    pointer-events: none;
+
+  }
+
+
+  /* ================================================
+     19. WORKSPACE SWITCHER
+     ================================================ */
+
+  .floating-dock-system
+  .workspace-switcher {
+
+    display: flex;
+
+    align-items: center;
+
+    flex: 0 0 auto;
+
+    gap: 5px;
+
+    min-width: 0;
+
+    min-height: var(--floating-dock-control-size);
+
+    padding: 5px 7px;
+
+    border: 0;
+
+    border-radius: 7px;
+
+    background: transparent;
+
+    color: inherit;
+
+    white-space: nowrap;
+
+  }
+
+  .floating-dock-system
+  .workspace-switcher:hover {
+
+    background: color-mix(
+      in srgb,
+      currentColor 9%,
+      transparent
+    );
+
+  }
+
+  .floating-dock-system
+  .workspace-switcher-text {
+
+    gap: 0;
+
+    min-width: 0;
+
+  }
+
+  .floating-dock-system
+  .workspace-switcher-name {
+
+    font-family:
+      var(--font-editorial, Georgia, serif);
+
+    font-size: 17px;
+
+    font-weight: 400;
+
+    line-height: 1;
+
+    white-space: nowrap;
+
+  }
+
+
+  /* ================================================
+     20. FLOATING SYSTEM MENUS
+     ================================================ */
+
+  .floating-dock-system
+  .workspace-menu:not([hidden]) {
+
+    position: fixed;
+
+    z-index: var(--z-dropdown, 10200);
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 3px;
+
+    width: 230px;
+
+    min-width: 0;
+
+    max-width: calc(100vw - 24px);
+
+    max-height: calc(100dvh - 24px);
+
+    padding: 12px;
+
+    border: 1px solid var(--color-border);
+
+    border-radius: var(--radius-lg, 14px);
+
+    background: var(--color-surface);
+
+    color: var(--color-text);
+
+    box-shadow:
+      0 12px 36px rgb(0 0 0 / 13%);
+
+    overflow-x: hidden;
+
+    overflow-y: auto;
+
+    overscroll-behavior: contain;
+
+    box-sizing: border-box;
+
+  }
+
+  .floating-dock-system
+  .system-power-menu:not([hidden]) {
+
+    width: min(300px, calc(100vw - 24px));
+
+    min-width: 0;
+
+    padding: 13px;
+
+  }
+
+  .floating-dock-system
+  .workspace-menu-item {
+
+    flex-shrink: 0;
+
+    min-width: 0;
+
+  }
+
+  .floating-dock-system
+  .system-power-action-title {
+
+    font-size: 14px;
+
+  }
+
+  .floating-dock-system
+  .system-power-action-description {
+
+    font-family: var(--font-body);
+
+    font-size: 10px;
+
+  }
+
+  .floating-dock-system
+  .system-power-action-icon {
+
+    display: grid;
+
+    place-items: center;
+
+    flex: 0 0 auto;
+
+    width: 32px;
+
+    height: 32px;
+
+  }
+
+
+  /* ================================================
+     21. SYSTEM OVERLAYS IN EDITORIAL MODE
+     ================================================ */
+
+  #dual-root.is-editorial-workspace
+  .notification-overlay {
+
+    padding-top: max(
+      calc(var(--editorial-header-height) + 16px),
+      var(--dual-safe-area-top, 0px)
+    );
+
+  }
+
+  #dual-root.is-editorial-workspace
+  .notification-toasts {
+
+    top: max(
+      calc(var(--editorial-header-height) + 12px),
+      var(--dual-safe-area-top, 0px)
+    );
+
+  }
+
+
+  /* ================================================
+     22. SHORT VIEWPORTS
+     ================================================ */
+
+  @media (max-height: 500px) {
+
+    #dual-root
+    > .desktop-dock.is-floating-dock {
+
+      min-height: 48px;
+
+      padding-block: 4px;
+
+    }
+
+    #dual-root
+    > .desktop-dock.is-floating-dock.is-dock-compact {
+
+      padding: 0;
+
+    }
+
+    .floating-dock-system
+    .workspace-menu:not([hidden]) {
+
+      max-height: calc(100dvh - 24px);
+
+    }
 
   }
 
@@ -72,24 +1236,249 @@
 
 
 /* ==================================================
-   03. EDITORIAL HEADER FOUNDATION
+   23. TABLET ADAPTATION
    ================================================== */
 
-.window-editorial-date {
+@media (min-width: 601px) and (max-width: 1024px) {
 
-  display: none;
+  :root {
 
-}
+    --editorial-title-size: 18px;
 
-.window-editorial-heading {
+    --editorial-header-gap: 5px;
 
-  min-width: 0;
+    --floating-dock-gap: 5px;
 
-  max-width: 100%;
+  }
+
+  #dual-root
+  > .desktop-dock.is-floating-dock {
+
+    --dock-icon-size: 36px;
+
+    max-width: calc(100vw - 24px);
+
+  }
+
+  .desktop-dock.is-floating-dock
+  > .dock-pinned-apps {
+
+    flex: 1 1 auto;
+
+  }
+
+  .floating-dock-system
+  .workspace-switcher-name {
+
+    font-size: 15px;
+
+  }
+
+  .floating-dock-system
+  .system-bar-actions {
+
+    gap: 3px;
+
+  }
 
 }
 
 
 /* ==================================================
-   END — EDITORIAL FOUNDATION
+   24. NARROW TABLET — SYSTEM ROW
+   ================================================== */
+
+@media (min-width: 601px) and (max-width: 820px) {
+
+  #dual-root.is-editorial-workspace
+  > .desktop-dock.is-floating-dock:not(.is-dock-compact) {
+
+    width: min(460px, calc(100vw - 24px));
+
+  }
+
+  #dual-root.is-editorial-workspace
+  .desktop-dock.is-floating-dock
+  > .floating-dock-system:not([hidden]) {
+
+    flex: 1 0 100%;
+
+    justify-content: center;
+
+    padding-inline-start: 0;
+
+    padding-top: 6px;
+
+    border-inline-start: 0;
+
+    border-top: 1px solid var(--color-border);
+
+  }
+
+}
+
+
+/* ==================================================
+   25. TOUCH ADAPTATION
+   ================================================== */
+
+@media (min-width: 601px) and (pointer: coarse) {
+
+  :root {
+
+    --floating-dock-control-size: 40px;
+
+    --floating-dock-size: 52px;
+
+  }
+
+  .desktop-dock.is-floating-dock
+  > .floating-dock-toggle {
+
+    height: 40px;
+
+  }
+
+  .desktop-dock.is-dock-compact
+  > .floating-dock-toggle {
+
+    height: 100%;
+
+  }
+
+}
+
+
+/* ==================================================
+   26. MOBILE CONTRACT
+   ================================================== */
+
+@media (max-width: 600px) {
+
+  #dual-root
+  > .desktop-dock.is-floating-dock {
+
+    display: none !important;
+
+  }
+
+  .window-editorial-heading,
+
+  .window-editorial-date,
+
+  .floating-dock-toggle,
+
+  .floating-dock-system {
+
+    display: none !important;
+
+  }
+
+}
+
+
+/* ==================================================
+   27. KEYBOARD ACCESSIBILITY
+   ================================================== */
+
+.floating-dock-toggle:focus-visible,
+
+.floating-dock-desktop-button:focus-visible,
+
+.floating-dock-system
+.workspace-switcher:focus-visible,
+
+.floating-dock-system
+.system-bar-button:focus-visible {
+
+  outline: 2px solid currentColor;
+
+  outline-offset: -3px;
+
+}
+
+.desktop-dock.is-floating-dock
+.dock-app:focus-visible {
+
+  outline: 2px solid var(--color-focus);
+
+  outline-offset: 2px;
+
+}
+
+.desktop-dock.is-floating-dock
+[hidden] {
+
+  display: none !important;
+
+}
+
+
+/* ==================================================
+   28. FORCED COLORS
+   ================================================== */
+
+@media (forced-colors: active) {
+
+  .desktop-dock.is-floating-dock {
+
+    border-color: ButtonText;
+
+  }
+
+  .desktop-dock.is-dock-compact
+  .floating-dock-toggle {
+
+    background: ButtonFace;
+
+    color: ButtonText;
+
+  }
+
+  .floating-dock-toggle:focus-visible,
+
+  .floating-dock-desktop-button:focus-visible {
+
+    outline-color: Highlight;
+
+  }
+
+  .floating-dock-notification-count {
+
+    background: Highlight;
+
+    color: HighlightText;
+
+  }
+
+}
+
+
+/* ==================================================
+   29. REDUCED MOTION
+   ================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .desktop-dock.is-floating-dock,
+
+  .desktop-dock.is-floating-dock *,
+
+  .desktop-dock.is-floating-dock *::before,
+
+  .desktop-dock.is-floating-dock *::after {
+
+    animation-duration: 0.01ms !important;
+
+    transition-duration: 0.01ms !important;
+
+    scroll-behavior: auto !important;
+
+  }
+
+}
+
+
+/* ==================================================
+   END — EDITORIAL & FLOATING DOCK
    ================================================== */
