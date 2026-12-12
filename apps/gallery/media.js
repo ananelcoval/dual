@@ -1,21 +1,34 @@
 
 // ==================================================
 // DUAL. — Gallery Media Integration
-// Version 1.1.0
+// Version 1.2.0
 // ==================================================
 
 import galleryData from "./data.js";
 import gallerySettings from "./settings.js";
+import {
 
+  buildCollection,
+
+  createFolderIndex,
+
+  createImagePredicate,
+
+  matchesQuery,
+
+  tokenizeQuery,
+
+  validateFilters
+
+} from "./query.js";
 import mediaService
   from "../../engines/hosting/service.js";
-
 import {
   getActiveProfileId,
   isValidProfile
 } from "../../core/profiles.js";
 
-export const GALLERY_MEDIA_VERSION = "1.1.0";
+export const GALLERY_MEDIA_VERSION = "1.2.0";
 
 const MEDIA_ID_PATTERN =
   /^media-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
@@ -992,6 +1005,388 @@ export function createGalleryMedia({
 
   }
 
+// ================================================
+// Complete Gallery collection queries
+// ================================================
+
+  async function queryCollection({
+
+    profileId = activeProfile(),
+
+    folderId = undefined,
+
+    includeDescendants = false,
+
+    archived = false,
+
+    favoritesOnly = false,
+
+    query = "",
+
+    filters = {},
+
+    presentation = {},
+
+    manualOrder = [],
+
+    signal
+
+  } = {}) {
+
+    await initialize(profileId);
+
+    checkAbort(signal);
+
+    const normalizedQuery = String(
+      query ?? ""
+    ).slice(0, 2000);
+
+    const normalizedFilters =
+      validateFilters(filters);
+
+    const tokens =
+      tokenizeQuery(normalizedQuery);
+
+
+    // Retry once if the organization changes
+    // while metadata is being collected.
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+
+      checkAbort(signal);
+
+      const activeLibrary =
+        data.getLibrary(profileId);
+
+      const library = archived
+
+        ? data.getLibrary(profileId, {
+            archived: true
+          })
+
+        : activeLibrary;
+
+      const revision = library.revision;
+
+
+      // Include active parent folders when
+      // resolving archived image paths.
+
+      const folders = [
+
+        ...new Map(
+
+          [
+
+            ...activeLibrary.folders,
+
+            ...library.folders
+
+          ].map(folder => [
+
+            folder.id,
+
+            folder
+
+          ])
+
+        ).values()
+
+      ];
+
+
+      const folderIndex =
+        createFolderIndex(folders);
+
+      const images = [];
+
+      const knownIds = new Set();
+
+      let offset = 0;
+
+      let consistent = true;
+
+
+      // Read metadata in bounded pages.
+      // No image resources are acquired here.
+
+      while (true) {
+
+        checkAbort(signal);
+
+        const page = await listImages({
+
+          profileId,
+
+          folderId,
+
+          includeDescendants,
+
+          archived,
+
+          favoritesOnly,
+
+          offset,
+
+          limit: 500,
+
+          signal
+
+        });
+
+        checkAbort(signal);
+
+        const currentRevision =
+          data.getLibrary(profileId).revision;
+
+        if (currentRevision !== revision) {
+
+          consistent = false;
+
+          break;
+
+        }
+
+        for (const image of page.items) {
+
+          if (knownIds.has(image.id)) {
+
+            continue;
+
+          }
+
+          knownIds.add(image.id);
+
+          images.push(image);
+
+        }
+
+        if (
+
+          !page.hasMore ||
+
+          !page.items.length
+
+        ) break;
+
+        offset += page.items.length;
+
+      }
+
+      if (!consistent) {
+
+        continue;
+
+      }
+
+
+      // Search organization and file metadata first.
+      // Only resolve public links for candidates
+      // that do not already match the text query.
+
+      const publicURLs = new Map();
+
+      const linkWarnings = [];
+
+
+      if (tokens.length) {
+
+        const matchesFilters =
+          createImagePredicate({
+
+            filters: normalizedFilters,
+
+            folderIndex
+
+          });
+
+        const candidates = images.filter(image =>
+
+          image.publicLinkAvailable &&
+
+          matchesFilters(image) &&
+
+          !matchesQuery(
+
+            image,
+
+            tokens,
+
+            folderIndex
+
+          )
+
+        );
+
+
+        // Bound concurrent link lookups.
+
+        let cursor = 0;
+
+        async function resolveNextLink() {
+
+          while (cursor < candidates.length) {
+
+            checkAbort(signal);
+
+            const image =
+              candidates[cursor++];
+
+            try {
+
+              const link = await getPublicLink(
+
+                image.id,
+
+                { profileId }
+
+              );
+
+              checkAbort(signal);
+
+              if (link?.url) {
+
+                publicURLs.set(
+
+                  image.id,
+
+                  link.url
+
+                );
+
+              }
+
+            } catch (error) {
+
+              checkAbort(signal);
+
+              if (error?.name === "AbortError") {
+
+                throw error;
+
+              }
+
+              linkWarnings.push({
+
+                id: image.id,
+
+                code:
+
+                  error?.code ||
+
+                  "PUBLIC_LINK_LOOKUP_FAILED"
+
+              });
+
+            }
+
+          }
+
+        }
+
+        await Promise.all(
+
+          Array.from({
+
+            length: Math.min(
+
+              4,
+
+              candidates.length
+
+            )
+
+          }, () => resolveNextLink())
+
+        );
+
+      }
+
+      checkAbort(signal);
+
+
+      // Do not combine different organization
+      // revisions in a single collection.
+
+      if (
+
+        data.getLibrary(profileId).revision
+
+        !== revision
+
+      ) {
+
+        continue;
+
+      }
+
+
+      const collection = buildCollection(
+
+        images,
+
+        {
+
+          folders,
+
+          query: normalizedQuery,
+
+          filters: normalizedFilters,
+
+          presentation,
+
+          publicURLs,
+
+          manualOrder,
+
+          folderId,
+
+          includeDescendants,
+
+          favoritesOnly,
+
+          archived
+
+        }
+
+      );
+
+      return {
+
+        ...collection,
+
+        profileId,
+
+        revision,
+
+        sourceCount: images.length,
+
+        archived,
+
+        favoritesOnly,
+
+        folderId: folderId ?? null,
+
+        includeDescendants,
+
+        warnings: linkWarnings,
+
+        searchComplete: linkWarnings.length === 0
+
+      };
+
+    }
+
+
+    fail(
+
+      "Медиатека изменилась во время загрузки. Повторите действие.",
+
+      "COLLECTION_REVISION_CONFLICT"
+
+    );
+
+  }
 
   // ================================================
   // Attach existing media
@@ -2381,7 +2776,19 @@ export function createGalleryMedia({
       resourceGeneration,
 
       capabilities: {
+        
+        completeCollectionQueries: true,
 
+        metadataOnlyCollectionQueries: true,
+
+        fullCollectionSorting: true,
+
+        fullCollectionFiltering: true,
+
+        verifiedURLSearch: true,
+
+        collectionRevisionChecks: true,
+        
         hostingServiceIntegration: true,
 
         profileOwnership: true,
@@ -2442,7 +2849,9 @@ export function createGalleryMedia({
     getImage,
 
     listImages,
-
+    
+    queryCollection,
+    
     attachMedia,
 
     importImages,
